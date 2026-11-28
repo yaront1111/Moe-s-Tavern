@@ -10,6 +10,7 @@ const MAX_BUFFER = 128 * 1024;
 const MAX_FAILURE_CHARS = 240;
 
 export interface CachedPlanPaths {
+  repository?: string;
   ref: string;
   commit: string;
   paths: string[];
@@ -21,7 +22,7 @@ export interface CachedPlanMiss {
   miss: string;
 }
 
-/** Only an explicitly configured, literal consolidation branch is evidence. */
+/** Only an explicitly configured, literal branch of origin is evidence. */
 export function cachedPlanRef(branch: unknown): string | undefined {
   if (typeof branch !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$/.test(branch)
       || branch.includes('..') || branch.includes('//') || branch.endsWith('/')
@@ -157,6 +158,7 @@ export async function openProjectGit(
  */
 export async function findCachedPlanPaths(
   projectRoot: string, branch: unknown, missing: string[], run: PlanPathGitRunner = runGit,
+  expectedCommit?: string,
 ): Promise<CachedPlanPaths | CachedPlanMiss> {
   const ref = cachedPlanRef(branch);
   if (!ref) {
@@ -176,6 +178,9 @@ export async function findCachedPlanPaths(
     const git = await openProjectGit(projectRoot, run);
     const commit = (await git('rev-parse --verify', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
     if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit)) return { miss: `${ref} did not resolve to a commit id` };
+    if (expectedCommit !== undefined && commit !== expectedCommit) {
+      return { miss: `${ref} does not match the operator-approved commit ${expectedCommit}` };
+    }
     // ls-tree does not support icase pathspec magic. Cached evidence requires
     // the exact committed spelling, even on Windows; filesystem/collision
     // normalization is unchanged. Never combine global literal/other magic.
@@ -186,6 +191,7 @@ export async function findCachedPlanPaths(
     for (const entry of listing.split('\0').filter(Boolean)) {
       const match = /^(?:[0-7]{6}) (?:blob|tree|commit) [0-9a-f]{40,64}\t([\s\S]+)$/.exec(entry);
       if (!match) return { miss: `unparsable ls-tree output for ${ref}` };
+      if (expectedCommit !== undefined && !/^100(?:644|755) blob /.test(entry)) continue;
       keys.add(pathKey(match[1]));
     }
     const paths = missing.filter(p => keys.has(pathKey(p)));

@@ -9,6 +9,7 @@ import { MoeError, MoeErrorCode } from '../util/errors.js';
 import { findMissingPaths } from '../util/affectedFiles.js';
 import { WARN_STEP_DESCRIPTION_CHARS } from '../util/planSize.js';
 import * as cachedPlanPaths from '../util/cachedPlanPaths.js';
+import * as planPathSources from '../util/planPathSources.js';
 import fs from 'fs';
 import { execFileSync } from 'node:child_process';
 import path from 'path';
@@ -939,9 +940,9 @@ describe('affected-path existence gate', () => {
     expect(stored.implementationPlan[0].newFiles).toBeUndefined();
   });
 
-  function cachedBranch(files: string[], branch = 'main'): string {
+  function cachedBranch(files: string[], branch = 'main', dir = testDir): string {
     const git = (...args: string[]) => execFileSync('git', args, {
-      cwd: testDir, encoding: 'utf8',
+      cwd: dir, encoding: 'utf8',
       env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.test',
         GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.test' },
     }).trim();
@@ -949,13 +950,13 @@ describe('affected-path existence gate', () => {
     git('commit', '-q', '--allow-empty', '-m', 'stale root');
     // Only this disposable fixture writes Git. The cached remote has a newer
     // tree, while HEAD, worktree and default index keep the empty baseline.
-    const index = path.join(testDir, '.git', 'fixture-index');
+    const index = path.join(dir, '.git', 'fixture-index');
     const treeGit = (...args: string[]) => execFileSync('git', args, {
-      cwd: testDir, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: index },
+      cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: index },
     }).trim();
     treeGit('read-tree', '--empty');
     const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
-      cwd: testDir, encoding: 'utf8', input: 'delivered source\n',
+      cwd: dir, encoding: 'utf8', input: 'delivered source\n',
     }).trim();
     for (const file of files) treeGit('update-index', '--add', '--cacheinfo', `100644,${blob},${file}`);
     const tree = treeGit('write-tree');
@@ -963,6 +964,80 @@ describe('affected-path existence gate', () => {
     git('update-ref', `refs/remotes/origin/${branch}`, commit);
     return commit;
   }
+
+  it('keeps a feature-only file affected when the operator pinned the child repository for this task', async () => {
+    const dir = path.join(testDir, 'child');
+    fs.mkdirSync(dir);
+    const branch = 'feat/test';
+    const commit = cachedBranch(['src/lib.ts'], branch, dir);
+    const tool = await loadTool();
+    await state.updateSettings({ planPathSources: { 'task-exists': { repository: 'child', branch, commit } } });
+    const files = ['child/src/lib.ts'];
+    const result = await tool.handler({
+      taskId: 'task-exists', steps: [{ description: 'Edit existing feature file', affectedFiles: files }],
+    }, state) as any;
+    expect(result.pathValidation).toMatchObject({ repository: 'child', ref: 'refs/remotes/origin/feat/test', commit, paths: files });
+    expect(state.getTask('task-exists')!.implementationPlan[0]).toMatchObject({ affectedFiles: files });
+    expect(state.getTask('task-exists')!.implementationPlan[0].newFiles).toBeUndefined();
+    expect(fs.existsSync(path.join(testDir, files[0]))).toBe(false);
+  });
+
+  it.each(['wrong task', 'wrong repo prefix', 'advanced ref', 'directory', 'unlisted file'] as const)(
+    'refuses an unproven feature file: %s', async (variant) => {
+      const dir = path.join(testDir, 'child');
+      fs.mkdirSync(dir);
+      const branch = 'feat/test';
+      const commit = cachedBranch(['src/file'], branch, dir);
+      const task = variant === 'wrong task' ? 'task-other' : 'task-exists';
+      const pin = { repository: 'child', branch, commit: variant === 'advanced ref' ? '1'.repeat(40) : commit };
+      const tool = await loadTool({ planPathSources: { [task]: pin } });
+      const file = variant === 'wrong repo prefix' ? 'other/src/file' : variant === 'directory' ? 'child/src'
+        : variant === 'unlisted file' ? 'child/src/missing' : 'child/src/file';
+      await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: [file] }] },
+        state)).rejects.toMatchObject({ code: MoeErrorCode.INVALID_INPUT, context: { missingPaths: [file] } });
+      expect(state.getTask('task-exists')!.status).toBe('PLANNING');
+    });
+
+  it('does not follow a linked child checkout', async () => {
+    const actual = path.join(testDir, 'actual');
+    fs.mkdirSync(actual);
+    const branch = 'feat/test';
+    const commit = cachedBranch(['src/file'], branch, actual);
+    fs.symlinkSync(actual, path.join(testDir, 'alias'), 'junction');
+    const tool = await loadTool({ planPathSources: { 'task-exists': { repository: 'alias', branch, commit } } });
+    await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: ['alias/src/file'] }] },
+      state)).rejects.toThrow('non-linked Git checkout');
+  });
+
+  it('cannot reuse pinned evidence after the board removes the pin during lookup', async () => {
+    const dir = path.join(testDir, 'child');
+    fs.mkdirSync(dir);
+    const branch = 'feat/test';
+    const commit = cachedBranch(['src/file'], branch, dir);
+    const tool = await loadTool({ consolidationBranch: branch,
+      planPathSources: { 'task-exists': { repository: 'child', branch, commit } } });
+    const original = planPathSources.findPinnedPlanPaths;
+    const spy = vi.spyOn(planPathSources, 'findPinnedPlanPaths').mockImplementationOnce(async (...args) => {
+      const result = await original(...args);
+      expect(result).toMatchObject({ repository: 'child', commit });
+      await state.runExclusive(() => state.updateSettings({ planPathSources: {} }));
+      return result;
+    });
+    try {
+      await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: ['child/src/file'] }] },
+        state)).rejects.toMatchObject({ code: MoeErrorCode.INVALID_INPUT });
+      expect(state.getTask('task-exists')!.status).toBe('PLANNING');
+    } finally { spy.mockRestore(); }
+  });
+
+  it.each([{ repository: '../outside' }, { repository: '.worktrees' }, { repository: 'X:/abs' },
+    { branch: 'HEAD~1' }, { commit: 'abcdef' }, { extra: true }])('refuses invalid operator pin %j before saving', async override => {
+    await loadTool();
+    await expect(state.updateSettings({ planPathSources: { 'task-exists': {
+      repository: 'child', branch: 'feat/test', commit: 'a'.repeat(40), ...override,
+    } } })).rejects.toThrow('planPathSources');
+    expect(state.project!.settings.planPathSources).toBeUndefined();
+  });
 
   it('accepts missing-worktree files from the pinned cached consolidation ref without Git writes', async () => {
     const tool = await loadTool({ consolidationBranch: 'main' });

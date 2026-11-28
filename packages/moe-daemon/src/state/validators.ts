@@ -36,6 +36,7 @@ import type {
   WorktreeMode,
 } from '../types/schema.js';
 import { invalidInput } from '../util/errors.js';
+import { validatePlanPathSources } from '../util/planPathSources.js';
 import { assertExecutionProfileReady, EXECUTION_PROFILES, resolveExecutionProfile } from '../delivery/executionProfile.js';
 import { MAX_STEP_DESCRIPTION_CHARS, MAX_STEP_FILES, MAX_STEP_NOTE_CHARS } from '../util/planSize.js';
 import { normalizeAffectedFile, normalizeAffectedFiles } from '../util/affectedFiles.js';
@@ -397,6 +398,7 @@ export function validateSettingsUpdate(project: Project, settings: Partial<Proje
     'qualityGate',
     'qualityGateScope',
     'consolidationBranch',
+    'planPathSources',
     'worktreeMode',
     'appendOnlyFiles',
     'refusalCascadeAutoBacklog',
@@ -507,6 +509,7 @@ export function validateSettingsUpdate(project: Project, settings: Partial<Proje
   if (input.worktreeMode !== undefined) {
     next.worktreeMode = validateEnumValue(input.worktreeMode, 'worktreeMode', WORKTREE_MODES);
   }
+  if (input.planPathSources !== undefined) next.planPathSources = validatePlanPathSources(input.planPathSources);
   if (input.consolidationBranch !== undefined) {
     // Literal branch name or a `*` glob checked at complete_task. Empty
     // string is the documented off switch; the cap bounds the pattern that
