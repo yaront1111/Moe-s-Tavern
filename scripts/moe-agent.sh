@@ -936,6 +936,8 @@ if [ -z "$WORKER_ID" ]; then
     WORKER_ID="${ROLE}-${SHORT_ID}"
 fi
 export MOE_WORKER_ID="$WORKER_ID"
+# Windows Python reads UTF-8 files and git output as cp1252: seats get UTF-8 mode unless already set.
+: "${PYTHONUTF8:=1}"; export PYTHONUTF8
 
 # Protected runtime gate, before any MCP config, daemon, proxy RPC or CLI. The
 # refusal names the variable, never its value; byte-identical in moe-agent.ps1.
