@@ -196,6 +196,13 @@ export interface AttemptWorkspace {
   target: string | null;
 }
 
+/** Operator-approved, local path-existence evidence, never a landing target. */
+export interface PlanPathSource {
+  repository: string;
+  branch: string;
+  commit: string;
+}
+
 export interface ProjectSettings {
   /** Absent = legacy. Observe never weakens deliveryPolicy; verified-local is not yet runnable. */
   executionProfile?: ExecutionProfile;
@@ -262,6 +269,8 @@ export interface ProjectSettings {
    * #governors, so wrapper rollout stays graceful.
    */
   consolidationBranch?: string;
+  /** One explicit repository/feature pin per task id; absent by default. */
+  planPathSources?: Record<string, PlanPathSource>;
   /**
    * 'on' runs each new WORKING claim in <projectPath>/.worktrees/<taskId>
    * on moe/task/<taskId>. Read once at claim time, pinned on the attempt's

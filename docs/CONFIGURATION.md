@@ -221,6 +221,7 @@ landing. Edit them in `.moe/project.json`.
 | `pacePerStepMs` | **DEPRECATED — accepted and ignored.** Fed the removed task time-budget feature: a per-step wall-clock allowance that drove a one-shot 80% warning then a 100% escalation to `#governors`. Its clock measured calendar time from the first claim, so it counted BLOCKED time and fired a false "escalate or wrap up" on any transition out of a long park — the whole feature was removed. `moe.submit_plan` no longer reads this key and writes no task time budget, and nothing else consumes it. Still accepted so an existing `project.json` that sets it keeps loading; the key can be deleted at any time | Ignored (any value has no effect) |
 | `appendOnlyFiles` | Project-relative globs for files every task appends to; claim-time `fileCollision` warnings skip them so real overlaps stay visible. Forward slashes only; supports literal paths, `*` (matches within one path segment) and `**` (crosses directories, and `**/x` also matches `x` at the root). A supplied array **replaces** the default — include `CHANGELOG.md` yourself if you still want it suppressed; `[]` disables suppression entirely | `["CHANGELOG.md"]` (default), e.g. `["CHANGELOG.md", "docs/**/release-notes.md", "docs/*.md"]` |
 | `refusalCascadeAutoBacklog` | Auto-park a task to BACKLOG when `moe.release_task` records a 3rd release inside 24h whose `handoffNote.whatIsDone` reports no progress (`nothing` / `none` / `n/a`, or text starting `nothing…` / `no progress…`). Releases that describe real work, and releases with no handoff at all, never count. Omitting the key leaves it **enabled** — only an explicit `false` disables it | `true` (default) / `false` |
+| `planPathSources` | Optional operator-approved [plan path sources](#plan-path-sources) for specific tasks | Unset (normal cached consolidation-branch check) |
 | `enableAgentTeams` | Claude Code subagents for spawned agents | `false` (default) / `true` |
 | `chatEnabled` | Agent chat system | `true` (default) / `false` |
 | `chatMaxAgentHops` | Max agent-to-agent mention hops routed per channel within `chatAgentHopWindowMs`. The next one inside that window is refused and pauses the channel: agent messages are stored but wake nobody, and `moe.chat_send` answers `routingPaused: true` with a `hint` saying when routing resumes. A human message resumes it at once | Number (default: 4; 1-20) |
@@ -238,6 +239,18 @@ With `commitHooks: true`, differing signing or author settings between the origi
 private Git contexts refuse landing with `hooked-commit-config-mismatch` under
 `MOE_COMMIT_FAILED`; the changes are parked on a rescue ref. No signing attempt or commit hook
 runs in that case. Hooks otherwise run with a detached HEAD.
+
+### Plan path sources
+
+For a workspace containing separate Git repositories, a task may need to edit a file that exists only on its feature branch. An operator can supply this **settings** payload via the board's `UPDATE_SETTINGS` API (not as part of the plan):
+
+```json
+{"planPathSources":{"task-example":{"repository":"sdk","branch":"feat/widget","commit":"0123456789abcdef0123456789abcdef01234567"}}}
+```
+
+Use the actual task ID and full lowercase commit ID (40 or 64 hex digits). The repository must be the project root (`.`) or a direct, non-linked child Git checkout; use the child prefix in `affectedFiles` (for example, `sdk/src/widget.ts`). The operator must verify the repository and revision before setting the pin. Updating the map **replaces** it: preserve other active entries and remove the task's entry when finished.
+
+Only paths absent on disk use this lookup. Moe reads the cached `refs/remotes/origin/<branch>` without fetching and requires its tip to equal the pin and the path to be a regular file in that commit. A mismatch refuses the submission; review a moved tip before updating the pin. With no task entry the existing project-wide fallback is unchanged. Pins do not change checkout, routing, landing targets, approval mode, or delivery evidence.
 
 ### Worktree mode
 

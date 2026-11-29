@@ -1,6 +1,6 @@
 import type { ToolDefinition } from './index.js';
 import type { StateManager } from '../state/StateManager.js';
-import type { Effort, ProjectSettings, RecipeInstance, TaskStatus } from '../types/schema.js';
+import type { Effort, PlanPathSource, ProjectSettings, RecipeInstance, TaskStatus } from '../types/schema.js';
 import { MAX_CRITIQUE_BLOCKS_DEFAULT } from '../types/schema.js';
 import { assertPlanRails, checkPlanRails, planRailText } from '../util/rails.js';
 import {
@@ -12,6 +12,7 @@ import { notFound, invalidState, invalidInput, MoeError, MoeErrorCode } from '..
 import { assertWorkerOwns } from '../util/enforcement.js';
 import { normalizeAffectedFiles, findMissingPaths, pathKey } from '../util/affectedFiles.js';
 import { cachedPlanRef, findCachedPlanPaths, type CachedPlanPaths } from '../util/cachedPlanPaths.js';
+import { findPinnedPlanPaths, validatePlanPathSources } from '../util/planPathSources.js';
 import { assessPlanSize, MAX_STEP_DESCRIPTION_CHARS, planTextWarnings, WARN_STEP_DESCRIPTION_CHARS } from '../util/planSize.js';
 import {
   allowedEfforts, clampEffort, EFFORTS, effortFloor, isEffort, isLowEffortPlan, isTier, maxEffort, maxTier, modelsForTier,
@@ -38,7 +39,7 @@ function missingPathsError(projectRoot: string, missingPaths: string[], cachedRe
     MoeErrorCode.INVALID_INPUT,
     `Plan cites affectedFiles that do not exist under the project root ${projectRoot}: ${shown}${extra}. ` +
       (cachedRefMiss ? `Cached origin ref check: ${cachedRefMiss}. ` : '') +
-      `If an existing file is absent from this checkout and the configured cached origin ref, provide a current source checkout to Moe. Never omit the path. ` +
+      `If an existing file is absent from this checkout and the configured cached origin ref, provide a current source checkout or ask the operator to bind this task via settings.planPathSources. Never omit the path. ` +
       `(1) Check that affectedFiles paths are relative to the PROJECT ROOT, ` +
       `not to a package subdirectory — write "packages/moe-daemon/src/x.ts", not "src/x.ts". Correct the path and resubmit. ` +
       `(2) If this task will CREATE the file, list it in that step's "newFiles" array instead of (or in addition to) affectedFiles; ` +
@@ -323,6 +324,7 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
       const basis = await capturePlanSourceBasis(state.projectPath);
       let cachedPaths: CachedPlanPaths | undefined;
       let lookupBranch: unknown;
+      let source: PlanPathSource | undefined;
       const submit = () => state.runExclusive(async () => {
         const params = args as {
           taskId: string;
@@ -473,7 +475,14 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
         }
         const diskMissing = await findMissingPaths(state.projectPath, existenceCandidates);
         lookupBranch = project.settings.consolidationBranch;
-        const pathValidation = cachedPaths?.ref === cachedPlanRef(lookupBranch) ? cachedPaths : undefined;
+        source = diskMissing.length && project.settings.planPathSources !== undefined
+          ? validatePlanPathSources(project.settings.planPathSources)[task.id] : undefined;
+        // Both submit attempts read settings under the mutex. A re-pin, removal
+        // or change of repo while Git ran cannot authorize the previous proof.
+        const pathValidation = source
+          ? (cachedPaths?.repository === source.repository && cachedPaths.ref === cachedPlanRef(source.branch) &&
+              cachedPaths.commit === source.commit ? cachedPaths : undefined)
+          : (!cachedPaths?.repository && cachedPaths?.ref === cachedPlanRef(lookupBranch) ? cachedPaths : undefined);
         const cachedKeys = new Set((pathValidation?.paths ?? []).map(pathKey));
         const missingPaths = diskMissing.filter(p => !cachedKeys.has(pathKey(p)));
         if (missingPaths.length > 0) {
@@ -804,7 +813,8 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
         if (!(error instanceof MoeError) || error.code !== MoeErrorCode.INVALID_INPUT
             || !Array.isArray(error.context?.missingPaths)) throw error;
         const missing = error.context.missingPaths as string[];
-        const lookup = await findCachedPlanPaths(state.projectPath, lookupBranch, missing);
+        const lookup = source ? await findPinnedPlanPaths(state.projectPath, source, missing)
+          : await findCachedPlanPaths(state.projectPath, lookupBranch, missing);
         if ('miss' in lookup) throw missingPathsError(state.projectPath, missing, lookup.miss);
         cachedPaths = lookup;
         // Re-read everything under the lock; never submit from a pre-Git task
