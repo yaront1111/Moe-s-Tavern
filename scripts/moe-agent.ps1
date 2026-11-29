@@ -9653,6 +9653,164 @@ function Remove-MoeAgentGitGuard {
     $script:AgentGitGuard = $null
 }
 
+# CLI exit guard (codex exec). PowerShell reads a piped native command's stdout
+# until EOF, and EOF needs every write handle to that pipe closed. On Windows
+# each process codex starts inherits one, even a child whose own stdio is a
+# separate pipe: codex spawns with bInheritHandles, and the stdout handle it
+# inherited is itself inheritable. So a shell it leaves running holds the
+# pipeline open, -End never runs, the prompt-cache helper never sees stdin
+# close, and post-flight waits. Measured 2026-11-29: an orphaned 25-minute
+# `gh run list` loop held worker-fb3b93b9 22 minutes past complete_task, its
+# attempt stuck in `finalizing`. The guard puts the CLI's process tree in a job
+# object. Once the CLI has exited it gives the pipeline MoeCliExitGraceSec to
+# drain (its MCP servers exit on their own at stdin EOF), then ends what is
+# left of the tree, so EOF arrives and -End runs. A pipeline that drains ends
+# nothing, and a guard that cannot arm leaves the launch as it was. No
+# KILL_ON_JOB_CLOSE: the tree outlives a wrapper that dies, as before.
+$script:MoeCliExitGraceSec = 10
+$script:MoeCliExitGuardSource = @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading;
+using Microsoft.Win32.SafeHandles;
+public sealed class MoeCliExitGuard : IDisposable {
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct Entry {
+        public uint size, usage, pid; public IntPtr heap; public uint module, threads, parent; public int priority; public uint flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=260)] public string exe;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Basic {
+        public long processTime, jobTime; public uint flags; public UIntPtr min,max; public uint active;
+        public UIntPtr affinity; public uint priority, scheduling;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Limits { public Basic basic; public ulong ro,wo,oo,rb,wb,ob; public UIntPtr pm,jm,peakp,peakj; }
+    sealed class Exit : WaitHandle { public Exit(IntPtr h) { SafeWaitHandle = new SafeWaitHandle(h, false); } }
+    [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags,uint pid);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool Process32FirstW(IntPtr s,ref Entry e);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool Process32NextW(IntPtr s,ref Entry e);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+    [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h,out long created,out long exited,out long kernel,out long user);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr a,string n);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetInformationJobObject(IntPtr j,int c,ref Limits l,uint s);
+    [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr j,int c,IntPtr info,uint s,IntPtr length);
+    [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr j,IntPtr p);
+    [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr j,uint code);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    readonly uint parent; readonly int grace; readonly HashSet<string> before = new HashSet<string>(); readonly Thread thread;
+    readonly ManualResetEvent stop = new ManualResetEvent(false); IntPtr job, root; int disposed;
+    public string Ended = "";
+    public MoeCliExitGuard(int parentPid, int graceMs) {
+        parent = (uint)parentPid; grace = graceMs; long created;
+        foreach (Entry e in Snapshot()) { // the wrapper's children now, by pid and creation time
+            if (e.parent != parent) continue;
+            IntPtr h = Open(e.pid, 0, 0, out created);
+            if (h != IntPtr.Zero) { before.Add(e.pid + "/" + created); CloseHandle(h); }
+        }
+        job = CreateJobObject(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        Limits limits = new Limits(); limits.basic.flags = 0x800; // BREAKAWAY_OK: a child that asks to leave the job still starts
+        if (!SetInformationJobObject(job, 9, ref limits, (uint)Marshal.SizeOf(typeof(Limits)))) {
+            int error = Marshal.GetLastWin32Error(); CloseHandle(job); throw new System.ComponentModel.Win32Exception(error);
+        }
+        thread = new Thread(Run); thread.IsBackground = true; thread.Start();
+    }
+    static List<Entry> Snapshot() {
+        List<Entry> all = new List<Entry>(); IntPtr s = CreateToolhelp32Snapshot(2, 0);
+        if (s.ToInt64() == -1) return all;
+        try { Entry e = new Entry(); e.size = (uint)Marshal.SizeOf(typeof(Entry)); for (bool ok = Process32FirstW(s, ref e); ok; ok = Process32NextW(s, ref e)) all.Add(e); }
+        finally { CloseHandle(s); }
+        return all;
+    }
+    static uint ParentOf(uint pid) { foreach (Entry e in Snapshot()) if (e.pid == pid) return e.parent; return 0; }
+    // Opens pid only when it was created at or after notBefore, so a stale parent id never matches. An open
+    // handle pins the pid: a fresh ParentOf then tells whether it was reused before the open.
+    static IntPtr Open(uint pid, uint access, long notBefore, out long created) {
+        long exited, kernel, user; created = 0;
+        IntPtr h = OpenProcess(access | 0x1000, false, pid); // | QUERY_LIMITED_INFORMATION
+        if (h == IntPtr.Zero) return h;
+        if (GetProcessTimes(h, out created, out exited, out kernel, out user) && created >= notBefore) return h;
+        CloseHandle(h); return IntPtr.Zero;
+    }
+    void Run() { try { Watch(); } catch { } } // a thread's unhandled exception would end the wrapper
+    void Watch() {
+        uint pid = 0; long created = 0;
+        while (root == IntPtr.Zero) { // the CLI: the wrapper's first child that was not running at the start
+            if (stop.WaitOne(20)) return;
+            foreach (Entry e in Snapshot()) {
+                if (e.parent != parent) continue;
+                IntPtr h = Open(e.pid, 0x100101, 0, out created); // | SYNCHRONIZE | SET_QUOTA | TERMINATE
+                if (h == IntPtr.Zero) continue;
+                if (before.Contains(e.pid + "/" + created) || ParentOf(e.pid) != parent) { CloseHandle(h); continue; }
+                if (!AssignProcessToJobObject(job, h)) { CloseHandle(h); return; } // unguarded: the pipeline waits as before
+                root = h; pid = e.pid; break;
+            }
+        }
+        // A process joins its parent's job when it is created, so adopt what the CLI started before it joined.
+        // Each adopted process stays open until the walk ends, pinning its pid for its own children's checks.
+        Dictionary<uint, long> tree = new Dictionary<uint, long>(); tree[pid] = created; List<IntPtr> pins = new List<IntPtr>();
+        try {
+            for (bool grew = true; grew; ) {
+                grew = false;
+                foreach (Entry e in Snapshot()) {
+                    long parentCreated, born;
+                    if (tree.ContainsKey(e.pid) || !tree.TryGetValue(e.parent, out parentCreated)) continue;
+                    IntPtr h = Open(e.pid, 0x0101, parentCreated, out born); // SET_QUOTA | TERMINATE
+                    if (h == IntPtr.Zero) continue;
+                    pins.Add(h);
+                    if (ParentOf(e.pid) != e.parent) continue;
+                    AssignProcessToJobObject(job, h); tree[e.pid] = born; grew = true;
+                }
+            }
+        } finally { foreach (IntPtr h in pins) CloseHandle(h); }
+        if (WaitHandle.WaitAny(new WaitHandle[] { stop, new Exit(root) }) == 0 || stop.WaitOne(grace)) return;
+        string ended = "its leftover processes"; // naming them must never stop the ending
+        try { ended = Members(); } catch { }
+        TerminateJobObject(job, 143);
+        Ended = ended;
+    }
+    // Up to five "name(pid)" of the job's live processes, for the wrapper's warning.
+    string Members() {
+        const int max = 256; IntPtr list = Marshal.AllocHGlobal(8 + max * IntPtr.Size);
+        try {
+            if (!QueryInformationJobObject(job, 3, list, (uint)(8 + max * IntPtr.Size), IntPtr.Zero)) return "its leftover processes";
+            int count = Marshal.ReadInt32(list), listed = Marshal.ReadInt32(list, 4);
+            Dictionary<uint, string> exe = new Dictionary<uint, string>(); foreach (Entry e in Snapshot()) exe[e.pid] = e.exe;
+            List<string> names = new List<string>(); string name;
+            for (int i = 0; i < listed && names.Count < 5; i++) {
+                uint id = (uint)Marshal.ReadIntPtr(list, 8 + i * IntPtr.Size).ToInt64();
+                names.Add((exe.TryGetValue(id, out name) ? name : "?") + "(" + id + ")");
+            }
+            return string.Join(", ", names.ToArray()) + (count > names.Count ? ", +" + (count - names.Count) + " more" : "");
+        } finally { Marshal.FreeHGlobal(list); }
+    }
+    public void Dispose() {
+        if (Interlocked.Exchange(ref disposed, 1) == 1) return;
+        stop.Set();
+        if (!thread.Join(5000)) return; // still running: keep the handles rather than race it
+        if (root != IntPtr.Zero) CloseHandle(root);
+        CloseHandle(job); stop.Close();
+    }
+}
+'@
+# Arms the guard for the wrapper's next child, the CLI: call it last before the launch.
+function Start-MoeCliExitGuard {
+    $script:CliExitGuard = $null
+    if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) { return }
+    try {
+        # Named after its source, like the gate's type: a hot reload with a changed definition compiles anew.
+        $type = 'MoeCliExitGuard' + (Get-MoeSha256Hex ([Text.Encoding]::UTF8.GetBytes($script:MoeCliExitGuardSource))).Substring(0, 12)
+        if (-not ($type -as [type])) { Add-Type -TypeDefinition $script:MoeCliExitGuardSource.Replace('MoeCliExitGuard', $type) -ErrorAction Stop }
+        $script:CliExitGuard = New-Object -TypeName $type -ArgumentList @($PID, ($script:MoeCliExitGraceSec * 1000))
+    } catch {
+        Write-Host "[WARN] The CLI exit guard is off for this launch ($($_.Exception.Message)): a process the CLI leaves running can hold the session open." -ForegroundColor Yellow
+    }
+}
+function Stop-MoeCliExitGuard([string]$Cli) {
+    $guard = $script:CliExitGuard
+    $script:CliExitGuard = $null
+    if (-not $guard) { return }
+    try { $guard.Dispose() } catch {} # -End must go on to close the helper's input
+    if ($guard.Ended) { Write-Host "[WARN] MOE_CLI_ORPHANS_ENDED: $Cli exited, but processes it started still held its output open $($script:MoeCliExitGraceSec)s later: $($guard.Ended). Ended them so the session can finish." -ForegroundColor Yellow }
+}
+# End CLI exit guard.
+
 # The values never leave this process: they are held in memory only to put
 # back right after the spawn, so an unrotated launch later still sees them.
 function Set-MoeAccountEnv {
@@ -11427,11 +11585,15 @@ $mentionsJson
                     # The usage receipt pair too (Invoke-MoeUsageHelper's why).
                     if ($script:MoeUsageReceiptFile) { $psi.EnvironmentVariables['MOE_USAGE_RECEIPT_FILE'] = $script:MoeUsageReceiptFile; $psi.EnvironmentVariables['MOE_USAGE_CONTEXT_JSON'] = $script:MoeUsageContextJson }
                     $cacheStream = [System.Diagnostics.Process]::Start($psi)
+                    # Last, so codex is the wrapper's next child: a shell codex leaves running
+                    # cannot hold this pipeline open past its exit (Start-MoeCliExitGuard).
+                    Start-MoeCliExitGuard
                 } -Process {
                     $cacheBytes = [System.Text.Encoding]::UTF8.GetBytes("$_`n")
                     $cacheStream.StandardInput.BaseStream.Write($cacheBytes, 0, $cacheBytes.Length)
                     $cacheStream.StandardInput.BaseStream.Flush()
                 } -End {
+                    Stop-MoeCliExitGuard 'codex'
                     $cacheStream.StandardInput.Close()
                     $cacheStream.WaitForExit()
                     # Merge the helper's TOP-relative witnesses into the TOOL tier, as
@@ -11461,6 +11623,7 @@ $mentionsJson
                 $script:CliExitCode = $LASTEXITCODE
             }
         } finally {
+            Stop-MoeCliExitGuard 'codex'
             Stop-HeartbeatSidecar
             foreach ($cacheFile in @($script:CodexSeatInstructionsFile, $script:CodexSessionContextFile, $script:CodexToolWritesFile)) {
                 if ($cacheFile) { Remove-Item -LiteralPath $cacheFile -Force -ErrorAction SilentlyContinue }

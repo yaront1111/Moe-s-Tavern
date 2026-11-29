@@ -23,6 +23,8 @@ function between(text, from, to) {
 const guard = (ext, text) => ext === 'ps1'
   ? `$script:AgentGitGuard=$null\n${between(text, 'function Invoke-MoeGuardedCommand {', 'function Remove-MoeAgentGitGuard')}\n`
   : `AGENT_GIT_GUARD_ENV=()\n${between(text, 'agent_git_exec() (', '\n)\n')}\n)\n`;
+// The CLI exit guard the ps1 Codex exec block arms and stops, with the hash it names its type by.
+const exitGuard = text => `${between(text, 'function Get-MoeSha256Hex(', '\n}\n')}\n}\n${between(text, '# CLI exit guard (codex exec).', '# End CLI exit guard.')}\n`;
 function run(t, ext, engine, body, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'moe usage launcher '));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -148,7 +150,7 @@ process.exitCode=23;`;
       let body;
       if (ext === 'ps1') {
         const pipeline = between(text, "                Start-MoeUsageReceipt 'codex' 'headless'", '            } else {');
-        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
+        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n${exitGuard(text)}${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
       } else {
         const pipeline = between(text, '            start_moe_usage_receipt codex headless', '            set -e');
         body = `COMMAND_BIN="$MOE_TEST_NODE"\nCOMMAND_ARGV=("$MOE_TEST_FAKE")\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT=pointer\n${pipeline}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
@@ -176,7 +178,7 @@ process.exitCode=23;`;
       if (ext === 'ps1') {
         const hintBlock = between(text, '            # Per-task model/effort (launch.codex hint).', '            if ($CodexExec) {');
         const pipeline = between(text, "                Start-MoeUsageReceipt 'codex' 'headless'", '            } else {');
-        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n$explicitModel=''\n$taskLaunchTier='${hint ? 'light' : ''}'\n$taskLaunchCodexModel='${hint ? 'gpt-6.1-sol' : ''}'\n$taskLaunchCodexEffort='${hint ? 'medium' : ''}'\n${hintBlock}\n${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
+        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n$explicitModel=''\n$taskLaunchTier='${hint ? 'light' : ''}'\n$taskLaunchCodexModel='${hint ? 'gpt-6.1-sol' : ''}'\n$taskLaunchCodexEffort='${hint ? 'medium' : ''}'\n${hintBlock}\n${exitGuard(text)}${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
       } else {
         const hintBlock = between(text, '        # Per-task model/effort (launch.codex hint).', '        if [ "$CODEX_EXEC" = true ]; then');
         const pipeline = between(text, '            start_moe_usage_receipt codex headless', '            set -e');

@@ -540,6 +540,28 @@ To keep a real sandbox on Windows, install the MSI PowerShell 7 (`winget install
 so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`. Codex seats are interactive (TUI) by default again since 0.8.0; headless
 stays opt-in via `-CodexExec` / `--codex-exec`.
 
+### Codex exec session ends long after codex exits, or prints `MOE_CLI_ORPHANS_ENDED`
+
+**Symptom:** a headless codex seat on Windows calls `complete_task` and codex exits, but the wrapper prints
+`worker session ended` only minutes later. Until then the task's attempt stays `finalizing`, so QA cannot claim
+the REVIEW row, and the seat starts nothing new. Measured 2026-11-29: a `bash -lc "… while …; do gh run list …;
+sleep 120; done"` loop that codex had started and never stopped held worker-fb3b93b9 for 22 minutes, until the
+loop's own 25-minute deadline.
+
+**Cause:** the PowerShell wrapper reads codex's stdout through a pipe until EOF, and on Windows every process
+codex starts inherits a write handle to that pipe, even one whose own stdio is a separate pipe. The pipeline
+cannot end while any of them runs, so the prompt-cache helper never sees its input close and post-flight waits.
+
+**Fix:** the wrapper now puts codex's process tree in a job object. When the pipe is still open 10 s after codex
+exits, it ends what is left of the tree, and the seat prints
+`[WARN] MOE_CLI_ORPHANS_ENDED: codex exited, but processes it started still held its output open 10s later: <name>(<pid>), …`.
+That line is informational unless it names a process that should have outlived the session.
+`[WARN] The CLI exit guard is off for this launch (…)` means the guard could not arm (for example, `Add-Type` is
+blocked by policy); that launch runs unguarded, as before. A running seat keeps its old wrapper until it restarts
+on a rebuilt plugin; to free a held one sooner, end the processes the exited codex left behind (their parent
+`codex.exe` is gone). `moe-agent.sh` has no such guard: on Linux, macOS and WSL a child holds the pipe only when
+it is handed codex's stdout itself.
+
 ### Copilot seat stops with a `MOE_COPILOT_*` or `MOE_CLI_ARGV_REJECTED` line
 
 **Symptom:** a copilot seat (`agentCommand` `copilot`, or `--command copilot`) prints one of the `[ERROR]` lines
