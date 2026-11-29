@@ -649,7 +649,7 @@ interface ImplementationStep {
   startedAt?: string;            // When step started
   completedAt?: string;          // When step finished
   note?: string;                 // Optional note from complete_step
-  modifiedFiles?: string[];      // EVERY file this step created/modified (complete_step; omitted → warning).
+  modifiedFiles?: string[];      // EVERY file this step created/modified (complete_step; [] = none, no affectedFiles fallback; omitted → warning).
                                  // ASSERTED attribution tier: the wrapper commits it when this task produced its dirty bytes (else MOE_ATTR_ASSERTED_FOREIGN)
   amendments?: StepAmendment[];  // Append-only revisions from moe.amend_plan_step (oldest first, max 10)
   activeAmendmentId?: string;    // Which amendment is in force; absent = follow `description`

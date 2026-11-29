@@ -13,13 +13,13 @@ import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 export function completeStepTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.complete_step',
-    description: 'Mark a step as COMPLETED. Report EVERY path you created or modified in modifiedFiles — the agent wrapper commits the task from a completed step\'s modifiedFiles (falling back to the step\'s planned affectedFiles), so an omitted list degrades attribution to planned/measured paths and returns a warning. Under verified-local, completion needs workerId, attemptId, generation and the sessionId that read moe.get_context, with the current plan revision approved, and records step evidence on the attempt; refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE.',
+    description: 'Mark a step as COMPLETED. Report EVERY path you created or modified in modifiedFiles — the agent wrapper commits the task from a completed step\'s modifiedFiles (falling back to the step\'s planned affectedFiles only when the list is omitted), so an omitted list degrades attribution to planned/measured paths and returns a warning. Pass modifiedFiles: [] when the step changed no project path (a verify-only step, or work done outside the project): it asserts none of the step\'s affectedFiles and draws no warning. Under verified-local, completion needs workerId, attemptId, generation and the sessionId that read moe.get_context, with the current plan revision approved, and records step evidence on the attempt; refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE.',
     inputSchema: {
       type: 'object',
       properties: {
         taskId: { type: 'string' },
         stepId: { type: 'string' },
-        modifiedFiles: { type: 'array', items: { type: 'string' }, description: `Every project-relative path this step created or modified (ASSERTED attribution tier for the auto-commit). Omit nothing. At most ${MAX_STEP_FILES}: more is refused; pass the rest to moe.declare_files.` },
+        modifiedFiles: { type: 'array', items: { type: 'string' }, description: `Every project-relative path this step created or modified (ASSERTED attribution tier for the auto-commit). Omit nothing. [] asserts the step changed no project path; omitting the field falls back to the step's affectedFiles. At most ${MAX_STEP_FILES}: more is refused; pass the rest to moe.declare_files.` },
         note: { type: 'string' },
         workerId: { type: 'string' },
         attemptId: { type: 'string', maxLength: 128, description: 'The attemptId moe.claim_next_task returned. Optional under legacy/observe (a presented one is fenced); required under verified-local.' },
@@ -100,6 +100,11 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
       // Same normalizer as declare_files and submit_plan: get_commit_scope
       // drops paths it cannot normalize, so refuse them here instead of storing them.
       const modifiedFiles = normalizeAffectedFiles(params.modifiedFiles, 'modifiedFiles');
+      // A reported list is stored even when empty: [] asserts the step changed
+      // no project path, and every reader (`modifiedFiles || affectedFiles`)
+      // then keeps the step's planned affectedFiles out of the ASSERTED tier.
+      // Only an omitted list falls back to them.
+      const modifiedFilesReported = Array.isArray(params.modifiedFiles);
 
       // Strict evidence goes on the attempt BEFORE the task write, on purpose:
       // evidence without the task write is repaired by the worker's retry, while
@@ -119,7 +124,7 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
               status: 'COMPLETED' as const,
               completedAt: new Date().toISOString(),
               ...(params.note ? { note: params.note } : {}),
-              ...(modifiedFiles.length ? { modifiedFiles } : {}),
+              ...(modifiedFilesReported ? { modifiedFiles } : {}),
             }
           : step
       );
@@ -159,10 +164,11 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
       } catch { /* never block tool */ }
 
       // Attribution warning: the wrapper's ASSERTED tier is built from
-      // complete_step.modifiedFiles (falling back to affectedFiles), so a step
-      // that reports nothing leaves its real edits to planned/measured
-      // attribution — or unattributed when peers are active.
-      const modifiedFilesOmitted = modifiedFiles.length === 0;
+      // complete_step.modifiedFiles (falling back to affectedFiles when it is
+      // omitted), so a step that reports nothing leaves its real edits to
+      // planned/measured attribution — or unattributed when peers are active.
+      // An explicit [] is a report, not an omission.
+      const modifiedFilesOmitted = !modifiedFilesReported;
       const warning = modifiedFilesOmitted
         ? `MODIFIED-FILES-OMITTED: step ${params.stepId} completed without modifiedFiles — the wrapper attributes this task's commit from complete_step.modifiedFiles and fell back to the step's affectedFiles (${(existingStep.affectedFiles || []).length} path(s)). Report every path you created or modified, or declare them with moe.declare_files.`
         : undefined;

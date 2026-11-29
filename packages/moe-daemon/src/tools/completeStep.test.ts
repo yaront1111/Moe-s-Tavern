@@ -450,10 +450,11 @@ describe('moe.complete_step', () => {
     expect(h.state.getTask('task-1')!.implementationPlan.find((s) => s.stepId === 'step-1')?.status).toBe('COMPLETED');
   });
 
-  it('treats an explicit empty modifiedFiles as omitted and reports nothing when paths are given', async () => {
+  it('warns neither for an explicit empty modifiedFiles nor when paths are given', async () => {
     const tool = completeStepTool(h.state);
+    // [] reports that the step changed no project path: nothing falls back, so nothing to warn about.
     const empty = await tool.handler({ taskId: 'task-1', stepId: 'step-1', modifiedFiles: [] }, h.state) as { warning?: string };
-    expect(empty.warning).toContain('MODIFIED-FILES-OMITTED');
+    expect(empty.warning).toBeUndefined();
 
     await h.state.updateTask('task-1', {
       implementationPlan: [

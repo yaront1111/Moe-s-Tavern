@@ -493,7 +493,10 @@ export interface ImplementationStep {
    * wrapper whenever this task produced the path's dirty bytes (bytes already
    * dirty before the session and untouched since are MOE_ATTR_ASSERTED_FOREIGN;
    * only moe.declare_files lands regardless of the baseline), so omitting it
-   * degrades the task's commit to planned/measured attribution.
+   * degrades the task's commit to planned/measured attribution. An empty list
+   * is stored as reported and asserts that the step changed no project path:
+   * its affectedFiles stay PLANNED only. Only an absent list falls back to
+   * affectedFiles.
    */
   modifiedFiles?: string[];
   /**
