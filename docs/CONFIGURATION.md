@@ -250,7 +250,9 @@ For a workspace containing separate Git repositories, a task may need to edit a 
 
 Use the actual task ID and full lowercase commit ID (40 or 64 hex digits). The repository must be the project root (`.`) or a direct, non-linked child Git checkout; use the child prefix in `affectedFiles` (for example, `sdk/src/widget.ts`). The operator must verify the repository and revision before setting the pin. Updating the map **replaces** it: preserve other active entries and remove the task's entry when finished.
 
-Only paths absent on disk use this lookup. Moe reads the cached `refs/remotes/origin/<branch>` without fetching and requires its tip to equal the pin and the path to be a regular file in that commit. A mismatch refuses the submission; review a moved tip before updating the pin. With no task entry the existing project-wide fallback is unchanged. Pins do not change checkout, routing, landing targets, approval mode, or delivery evidence.
+A feature branch that is never pushed has no origin ref. To pin one, add the optional fourth key `"source":"local"`, for example `{"repository":"sdk","branch":"feat/widget","commit":"<full commit of the local tip>","source":"local"}`; read that commit with `git -C sdk rev-parse refs/heads/feat/widget`. `"origin"` is the default when `source` is omitted; any other value, like any other key, is refused.
+
+Only paths absent on disk use this lookup. Moe reads the cached `refs/remotes/origin/<branch>`, or with `"source":"local"` the repository's own `refs/heads/<branch>`, without fetching and requires its tip to equal the pin and the path to be a regular file in that commit. A mismatch refuses the submission; review a moved tip before updating the pin. With no task entry the existing project-wide fallback is unchanged. Pins do not change checkout, routing, landing targets, approval mode, or delivery evidence.
 
 ### Worktree mode
 

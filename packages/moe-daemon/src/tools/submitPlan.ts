@@ -480,7 +480,7 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
         // Both submit attempts read settings under the mutex. A re-pin, removal
         // or change of repo while Git ran cannot authorize the previous proof.
         const pathValidation = source
-          ? (cachedPaths?.repository === source.repository && cachedPaths.ref === cachedPlanRef(source.branch) &&
+          ? (cachedPaths?.repository === source.repository && cachedPaths.ref === cachedPlanRef(source.branch, source.source) &&
               cachedPaths.commit === source.commit ? cachedPaths : undefined)
           : (!cachedPaths?.repository && cachedPaths?.ref === cachedPlanRef(lookupBranch) ? cachedPaths : undefined);
         const cachedKeys = new Set((pathValidation?.paths ?? []).map(pathKey));
