@@ -940,7 +940,7 @@ describe('affected-path existence gate', () => {
     expect(stored.implementationPlan[0].newFiles).toBeUndefined();
   });
 
-  function cachedBranch(files: string[], branch = 'main', dir = testDir): string {
+  function cachedBranch(files: string[], branch = 'main', dir = testDir, refs = 'refs/remotes/origin/'): string {
     const git = (...args: string[]) => execFileSync('git', args, {
       cwd: dir, encoding: 'utf8',
       env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.test',
@@ -961,7 +961,7 @@ describe('affected-path existence gate', () => {
     for (const file of files) treeGit('update-index', '--add', '--cacheinfo', `100644,${blob},${file}`);
     const tree = treeGit('write-tree');
     const commit = git('commit-tree', tree, '-p', 'HEAD', '-m', 'delivered tree');
-    git('update-ref', `refs/remotes/origin/${branch}`, commit);
+    git('update-ref', refs + branch, commit);
     return commit;
   }
 
@@ -972,6 +972,7 @@ describe('affected-path existence gate', () => {
     const commit = cachedBranch(['src/lib.ts'], branch, dir);
     const tool = await loadTool();
     await state.updateSettings({ planPathSources: { 'task-exists': { repository: 'child', branch, commit } } });
+    expect(Object.keys(state.project!.settings.planPathSources!['task-exists'])).toEqual(['repository', 'branch', 'commit']);
     const files = ['child/src/lib.ts'];
     const result = await tool.handler({
       taskId: 'task-exists', steps: [{ description: 'Edit existing feature file', affectedFiles: files }],
@@ -1031,12 +1032,89 @@ describe('affected-path existence gate', () => {
   });
 
   it.each([{ repository: '../outside' }, { repository: '.worktrees' }, { repository: 'X:/abs' },
-    { branch: 'HEAD~1' }, { commit: 'abcdef' }, { extra: true }])('refuses invalid operator pin %j before saving', async override => {
+    { branch: 'HEAD~1' }, { commit: 'abcdef' }, { extra: true }, { source: 'remote' }, { source: 'LOCAL' },
+    { source: '' }, { source: null }, { source: 'local', remote: 'upstream' }])('refuses invalid operator pin %j before saving', async override => {
     await loadTool();
     await expect(state.updateSettings({ planPathSources: { 'task-exists': {
       repository: 'child', branch: 'feat/test', commit: 'a'.repeat(40), ...override,
     } } })).rejects.toThrow('planPathSources');
     expect(state.project!.settings.planPathSources).toBeUndefined();
+  });
+
+  // The Cordum workspace's feat/drawerrr exists only as a local branch (an epic
+  // rail forbids pushing it), so no refs/remotes/origin ref can vouch for it.
+  it.each([['local', 'refs/heads/'], ['origin', 'refs/remotes/origin/']] as const)(
+    'keeps a feature file affected from the branch a pin with source %s names', async (source, refs) => {
+      const dir = path.join(testDir, 'child');
+      fs.mkdirSync(dir);
+      const branch = 'feat/test';
+      const commit = cachedBranch(['src/lib.ts'], branch, dir, refs);
+      const gitState = () => execFileSync('git', ['for-each-ref', '--format=%(refname) %(objectname)'], { cwd: dir, encoding: 'utf8' })
+        + fs.readFileSync(path.join(dir, '.git', 'HEAD'), 'utf8') + fs.readFileSync(path.join(dir, '.git', 'index')).toString('hex');
+      const before = gitState();
+      const tool = await loadTool();
+      const pin = { repository: 'child', branch, commit, source };
+      await state.updateSettings({ planPathSources: { 'task-exists': pin } });
+      expect(state.project!.settings.planPathSources).toEqual({ 'task-exists': pin });
+      const files = ['child/src/lib.ts'];
+      const result = await tool.handler({
+        taskId: 'task-exists', steps: [{ description: 'Edit existing feature file', affectedFiles: files }],
+      }, state) as any;
+      expect(result.status).toBe('WORKING');
+      expect(result.pathValidation).toMatchObject({ repository: 'child', ref: refs + branch, commit, paths: files });
+      expect(state.getTask('task-exists')!.implementationPlan[0]).toMatchObject({ affectedFiles: files });
+      expect(fs.existsSync(path.join(testDir, files[0]))).toBe(false);
+      expect(gitState()).toBe(before);
+    });
+
+  // A pin reads exactly one ref: refs/heads/<branch> with source "local", else refs/remotes/origin/<branch>.
+  it.each([[undefined, 'refs/heads/'], ['origin', 'refs/heads/'], ['local', 'refs/remotes/origin/']] as const)(
+    'a pin with source %s refuses a branch that exists only under %s', async (source, refs) => {
+      const dir = path.join(testDir, 'child');
+      fs.mkdirSync(dir);
+      const branch = 'feat/test';
+      const commit = cachedBranch(['src/file'], branch, dir, refs);
+      const tool = await loadTool({ planPathSources: { 'task-exists': { repository: 'child', branch, commit, ...(source && { source }) } } });
+      await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: ['child/src/file'] }] },
+        state)).rejects.toMatchObject({ code: MoeErrorCode.INVALID_INPUT, context: { missingPaths: ['child/src/file'],
+        cachedRefMiss: expect.stringMatching(/^git rev-parse --verify: 128: fatal: /) } });
+      expect(state.getTask('task-exists')!.status).toBe('PLANNING');
+    });
+
+  it('refuses a pinned local branch whose tip moved after the pin', async () => {
+    const dir = path.join(testDir, 'child');
+    fs.mkdirSync(dir);
+    const branch = 'feat/test';
+    const pinned = cachedBranch(['src/file'], branch, dir, 'refs/heads/');
+    const moved = cachedBranch(['src/file'], branch, dir, 'refs/heads/');
+    expect(moved).not.toBe(pinned);
+    const tool = await loadTool({ planPathSources: { 'task-exists': { repository: 'child', branch, commit: pinned, source: 'local' } } });
+    await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: ['child/src/file'] }] },
+      state)).rejects.toMatchObject({ code: MoeErrorCode.INVALID_INPUT, context: { missingPaths: ['child/src/file'],
+      cachedRefMiss: `refs/heads/feat/test does not match the operator-approved commit ${pinned}` } });
+    expect(state.getTask('task-exists')!.status).toBe('PLANNING');
+  });
+
+  it('cannot reuse local-branch evidence after the board re-pins the task to origin during lookup', async () => {
+    const dir = path.join(testDir, 'child');
+    fs.mkdirSync(dir);
+    const branch = 'feat/test';
+    const commit = cachedBranch(['src/file'], branch, dir, 'refs/heads/');
+    const pin = { repository: 'child', branch, commit };
+    const tool = await loadTool({ planPathSources: { 'task-exists': { ...pin, source: 'local' } } });
+    const original = planPathSources.findPinnedPlanPaths;
+    const spy = vi.spyOn(planPathSources, 'findPinnedPlanPaths').mockImplementationOnce(async (...args) => {
+      const result = await original(...args);
+      expect(result).toMatchObject({ ref: 'refs/heads/feat/test', commit });
+      await state.runExclusive(() => state.updateSettings({ planPathSources: { 'task-exists': pin } }));
+      return result;
+    });
+    try {
+      await expect(tool.handler({ taskId: 'task-exists', steps: [{ description: 'Edit', affectedFiles: ['child/src/file'] }] },
+        state)).rejects.toMatchObject({ code: MoeErrorCode.INVALID_INPUT, context: { missingPaths: ['child/src/file'] } });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(state.getTask('task-exists')!.status).toBe('PLANNING');
+    } finally { spy.mockRestore(); }
   });
 
   it('accepts missing-worktree files from the pinned cached consolidation ref without Git writes', async () => {

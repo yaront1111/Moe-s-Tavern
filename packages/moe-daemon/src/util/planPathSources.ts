@@ -16,10 +16,10 @@ export function validatePlanPathSources(input: unknown): Record<string, PlanPath
   for (const [id, value] of Object.entries(input)) {
     const field = 'planPathSources.' + id;
     if (!/^task-[A-Za-z0-9_-]{1,120}$/.test(id) || !plain(value) ||
-        Object.keys(value).sort().join(',') !== 'branch,commit,repository') {
-      throw invalidInput(field, 'expected a task id and exactly repository, branch and commit');
+        !/^branch,commit,repository(?:,source)?$/.test(Object.keys(value).sort().join(','))) {
+      throw invalidInput(field, 'expected a task id and exactly repository, branch, commit and an optional source');
     }
-    const { repository, branch, commit } = value;
+    const { repository, branch, commit, source } = value;
     if (typeof repository !== 'string' || (repository !== '.' && (
       !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(repository) || repository.endsWith('.') ||
       /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(repository)))) {
@@ -27,9 +27,12 @@ export function validatePlanPathSources(input: unknown): Record<string, PlanPath
     }
     if (typeof branch !== 'string' || !cachedPlanRef(branch) || branch.split('/').some(p => p.startsWith('.')) ||
         typeof commit !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit)) {
-      throw invalidInput(field, 'expected a literal origin branch and full lowercase commit id');
+      throw invalidInput(field, 'expected a literal branch and full lowercase commit id');
     }
-    pins[id] = { repository, branch, commit };
+    if (source !== undefined && source !== 'origin' && source !== 'local') {
+      throw invalidInput(field, 'source must be "origin" or "local"');
+    }
+    pins[id] = { repository, branch, commit, ...(source && { source }) };
   }
   return pins;
 }
@@ -46,7 +49,7 @@ Promise<CachedPlanPaths | CachedPlanMiss> {
         !(await fs.lstat(path.join(dir, '.git'))).isDirectory())) {
       return { miss: 'approved child repository must be a direct, non-linked Git checkout' };
     }
-    const found = await findCachedPlanPaths(dir, pin.branch, relative, undefined, pin.commit);
+    const found = await findCachedPlanPaths(dir, pin.branch, relative, undefined, pin.commit, pin.source);
     if ('miss' in found) return found;
     return { ...found, repository: pin.repository, paths: found.paths.map(p => prefix + p),
       warning: 'Approved repository ' + pin.repository + '. ' + found.warning };

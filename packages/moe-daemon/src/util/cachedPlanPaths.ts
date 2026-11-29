@@ -22,12 +22,12 @@ export interface CachedPlanMiss {
   miss: string;
 }
 
-/** Only an explicitly configured, literal branch of origin is evidence. */
-export function cachedPlanRef(branch: unknown): string | undefined {
+/** Only an explicitly configured, literal branch is evidence: origin's, or a local one an operator pinned. */
+export function cachedPlanRef(branch: unknown, source?: 'origin' | 'local'): string | undefined {
   if (typeof branch !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$/.test(branch)
       || branch.includes('..') || branch.includes('//') || branch.endsWith('/')
       || branch.endsWith('.') || branch.split('/').some(p => p.endsWith('.lock'))) return undefined;
-  return `refs/remotes/origin/${branch}`;
+  return source === 'local' ? `refs/heads/${branch}` : `refs/remotes/origin/${branch}`;
 }
 
 export type PlanPathGitRunner = (args: string[], cwd: string, timeout: number, maxBuffer?: number) => Promise<string>;
@@ -158,9 +158,9 @@ export async function openProjectGit(
  */
 export async function findCachedPlanPaths(
   projectRoot: string, branch: unknown, missing: string[], run: PlanPathGitRunner = runGit,
-  expectedCommit?: string,
+  expectedCommit?: string, source?: 'origin' | 'local',
 ): Promise<CachedPlanPaths | CachedPlanMiss> {
-  const ref = cachedPlanRef(branch);
+  const ref = cachedPlanRef(branch, source);
   if (!ref) {
     const shown = typeof branch === 'string' ? JSON.stringify(branch.slice(0, 80)) : String(branch ?? null);
     return { miss: `consolidationBranch ${shown} is not a literal branch name` };

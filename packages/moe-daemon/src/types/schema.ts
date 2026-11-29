@@ -201,6 +201,8 @@ export interface PlanPathSource {
   repository: string;
   branch: string;
   commit: string;
+  /** Absent or 'origin' = refs/remotes/origin/<branch>; 'local' = refs/heads/<branch>, for a branch never pushed. */
+  source?: 'origin' | 'local';
 }
 
 export interface ProjectSettings {
