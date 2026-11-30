@@ -9665,6 +9665,8 @@ get_account_lease() {
         rest=""
         case "$pick" in *$'\t'*) rest="${pick#*$'\t'}" ;; esac
         if [ "$kind" = leased ] && [ -n "$f1" ] && [ -n "$f3" ]; then
+            # The real launch leases again with its task's launch directory.
+            [ "${1:-}" != before-claim ] || return 0
             if [ -n "$ACCOUNT_PREV_ID" ] && [ "$ACCOUNT_PREV_ID" != "$f1" ]; then
                 account_say "MOE_ACCOUNT_SWITCHED from=$ACCOUNT_PREV_ID to=$f1"
             fi
@@ -9703,6 +9705,10 @@ get_account_lease() {
         if [ "$kind" = wait ] && [ -n "$f2" ]; then
             case "$f1" in ''|*[!0-9]*) f1=60 ;; esac
             [ "$f1" -ge 1 ] || f1=60
+            if [ "${1:-}" = before-claim ]; then
+                account_say "MOE_ACCOUNT_WAIT next_reset=$f2 - no task claimed; checking on the next task poll."
+                return 0
+            fi
             account_say "MOE_ACCOUNT_WAIT retry_in=${f1}s next_reset=$f2 - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)"
             ACCOUNT_LEASE_WAITED=true
             idle_wait "$f1"
@@ -9717,6 +9723,14 @@ get_account_lease() {
         account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation."
         return 0
     done
+}
+
+claim_for_launch() {
+    CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+    # Task text can also mention accountWait. Only a top-level true signals a wait.
+    if [[ "$CLAIM_RESULT" == *'"accountWait"'* ]] && "$PYTHON_CMD" -c 'import json,sys; sys.exit(json.load(sys.stdin).get("accountWait") is not True)' <<< "$CLAIM_RESULT" 2>/dev/null; then
+        get_account_lease before-claim
+    fi
 }
 
 # After a lease that WAITED (every account spent, or an untrusted account), the
@@ -10411,6 +10425,10 @@ sys.stdout.write("\x1f".join([p, "true" if r else "false", ", ".join(clean(x) fo
     done
 }
 
+if [ "$CLI_TYPE" = claude ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate 2>/dev/null)" = go ]; then
+    CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresClaudeAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
+fi
+
 # Bash reads scripts incrementally from a saved file offset. An in-place save
 # (same inode: editor/apply_patch) could end the loop on NEW bytes at the OLD
 # offset ("e: command not found", task-f31d415d). Parse the loop and tail as one
@@ -10676,7 +10694,7 @@ except Exception:
                 echo -e "${YELLOW}[launch-outage]${NC} Launch outage (streak $LAUNCH_FAIL_STREAK): this seat holds no task, so it calls no claim_next_task until a launch probe succeeds."
                 CLAIM_RESULT='{"hasNext":false}'
             else
-                CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+                claim_for_launch
             fi
             # A teamless seat is refused with code NO_TEAM_MEMBERSHIP, which is not an
             # empty queue: say so, or the [no-task] banner below reads as "no work".
@@ -10792,7 +10810,7 @@ except Exception:
                     idle_wait "$MOE_TASKLESS_POLL_SEC"
                     TASKLESS_WAITED=$((TASKLESS_WAITED + MOE_TASKLESS_POLL_SEC))
                     [ "$TEAM_JOINED" = true ] || retry_team_join || true
-                    CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+                    claim_for_launch
                     if claim_refused_no_team "$CLAIM_RESULT"; then TEAM_JOINED=false; fi
                     if [ -z "$CLAIM_RESULT" ]; then
                         # Unreachable daemon/proxy. Falling through to a launch

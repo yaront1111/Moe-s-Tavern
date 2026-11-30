@@ -239,6 +239,15 @@ function choose(fleet: Fleet, file: string, registry: Registry, nowMs: number): 
   return registry.accounts.find(eligible)?.id ?? null;
 }
 
+/** True only when leaseAccount would wait. An absent registry or no subscription launches unrotated. */
+export function claudeAccountPoolSpent(state: StateManager): boolean {
+  const fleet = fleetOf(state);
+  const file = registryFilePath();
+  const { registry } = loadRegistry(fleet, file);
+  return !!registry && registry.accounts.some(account => account.signIn === 'subscription')
+    && choose(fleet, file, registry, Date.now()) === null;
+}
+
 export function accountRotationView(state: StateManager, nowMs: number = Date.now()): AccountRotationView & { accounts: AccountViewWithVmToken[] } {
   const fleet = fleetOf(state);
   const file = registryFilePath();
