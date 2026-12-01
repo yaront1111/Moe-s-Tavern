@@ -176,11 +176,11 @@ ${hint ? `assert.equal(a[a.indexOf('-m')+1], 'gpt-6.1-sol'); assert.ok(a.include
 process.exitCode=23;`;
       let body;
       if (ext === 'ps1') {
-        const hintBlock = between(text, '            # Per-task model/effort (launch.codex hint).', '            if ($CodexExec) {');
+        const hintBlock = between(text, '            # Per-task model/effort (launch.codex hint).', '            if (-not $moeLaunchInteractive) {');
         const pipeline = between(text, "                Start-MoeUsageReceipt 'codex' 'headless'", '            } else {');
         body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n$explicitModel=''\n$taskLaunchTier='${hint ? 'light' : ''}'\n$taskLaunchCodexModel='${hint ? 'gpt-6.1-sol' : ''}'\n$taskLaunchCodexEffort='${hint ? 'medium' : ''}'\n${hintBlock}\n${exitGuard(text)}${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
       } else {
-        const hintBlock = between(text, '        # Per-task model/effort (launch.codex hint).', '        if [ "$CODEX_EXEC" = true ]; then');
+        const hintBlock = between(text, '        # Per-task model/effort (launch.codex hint).', '        if [ "$LAUNCH_INTERACTIVE" != true ]; then');
         const pipeline = between(text, '            start_moe_usage_receipt codex headless', '            set -e');
         body = `COMMAND_BIN="$MOE_TEST_NODE"\nCOMMAND_ARGV=("$MOE_TEST_FAKE")\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT=pointer\nEXPLICIT_MODEL=\nTASK_LAUNCH_TIER=${hint ? 'light' : ''}\nTASK_LAUNCH_CODEX_MODEL=${hint ? 'gpt-6.1-sol' : ''}\nTASK_LAUNCH_CODEX_EFFORT=${hint ? 'medium' : ''}\n${hintBlock}\n${pipeline}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
       }

@@ -10509,8 +10509,9 @@ while [ "$LOOP_RUNNING" = true ]; do
 
     CLI_EXIT_CODE=0
     CURRENT_LAUNCH_FAILED=false
-    # This iteration's launch is a taskless launch probe (launch outage mode).
-    LAUNCH_PROBE=false
+    # This iteration launches a taskless session: a notification-only session, or
+    # a launch probe (launch outage mode). It runs one-shot (the launch decision).
+    TASKLESS_LAUNCH=false
 
     # WT-14 (§1.9): the orphan sweep, at most once per MOE_WORKTREE_SWEEP_INTERVAL_SEC
     # for the whole checkout. A worktree-mode control checkout only, so shared mode
@@ -11690,7 +11691,6 @@ $PROMPT_BODY"
     if [ "$AUTO_CLAIM" = true ] && { [ "$PREFLIGHT_NO_TASK" = true ] || [ "$PREFLIGHT_CLAIM_FAILED" = true ]; } \
         && [ "$PREFLIGHT_OK" != true ] && [ "$ROLE" != "governor" ]; then
         if [ "$LAUNCH_OUTAGE" = true ]; then
-            LAUNCH_PROBE=true
             echo "MOE_LAUNCH_PROBE role=$ROLE worker=$WORKER_ID streak=$LAUNCH_FAIL_STREAK - launch outage: launching a taskless launch probe; claiming resumes once a launch succeeds."
         elif [ "${PREFLIGHT_ROUTED_MENTIONS_COUNT:-0}" -eq 0 ] 2>/dev/null; then
             MOE_SKIP_LAUNCH=true
@@ -11698,7 +11698,25 @@ $PROMPT_BODY"
     fi
 
     if [ "$VM_ROUTE" = true ] && [ "$MOE_SKIP_LAUNCH" != true ] && { [ "$PREFLIGHT_OK" != true ] || [ -z "$PREFLIGHT_TASK_ID" ]; }; then
-        MOE_SKIP_LAUNCH=true; LAUNCH_PROBE=false; VM_TASKLESS_SKIP=true
+        MOE_SKIP_LAUNCH=true; VM_TASKLESS_SKIP=true
+    fi
+    # This launch's mode. A taskless session (either prompt above) runs its CLI's
+    # one-shot mode whatever the seat's: codex exec, claude and agy --print, grok
+    # --prompt-file, copilot headless. Its prompt ends the turn so the wrapper can
+    # claim, but a TUI never exits on its own and this wrapper blocks in the CLI
+    # call for the CLI's whole life. Measured 2026-12-01: a mention to an idle
+    # codex architect parked the seat (IDLE in list_workers, claiming nothing)
+    # until an operator typed /exit. A task session keeps the seat's mode. Twin:
+    # $moeTasklessLaunch / $moeLaunchInteractive in moe-agent.ps1.
+    TASKLESS_LAUNCH=false
+    if [ -n "$NOTIFICATION_PROMPT" ] && [ "$MOE_SKIP_LAUNCH" != true ]; then TASKLESS_LAUNCH=true; fi
+    LAUNCH_INTERACTIVE=false
+    if [ "$CODEX_INTERACTIVE" = true ] || [ "$GEMINI_INTERACTIVE" = true ] || [ "$CLAUDE_INTERACTIVE" = true ] || [ "$GROK_INTERACTIVE" = true ] || [ "$COPILOT_INTERACTIVE" = true ]; then
+        if [ "$TASKLESS_LAUNCH" = true ]; then
+            echo "MOE_TASKLESS_ONE_SHOT role=$ROLE worker=$WORKER_ID cli=$CLI_TYPE - a taskless session runs one-shot, so it exits when its turn ends and the wrapper goes on to claim; a task session keeps the TUI."
+        else
+            LAUNCH_INTERACTIVE=true
+        fi
     fi
     if [ "$MOE_SKIP_LAUNCH" != true ] && { [ "$CLI_TYPE" = claude ] || [ "$CLI_TYPE" = codex ]; }; then
         # Settings can change between tasks in a long-lived wrapper.
@@ -11817,7 +11835,7 @@ $PROMPT_BODY"
         CODEX_TASK_BANNER=""
         if [ "${#CODEX_TASK_ARGS[@]}" -gt 0 ]; then CODEX_TASK_BANNER=" ${CODEX_TASK_ARGS[*]}"; fi
 
-        if [ "$CODEX_EXEC" = true ]; then
+        if [ "$LAUNCH_INTERACTIVE" != true ]; then
             # Non-interactive exec mode: codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> [--sandbox <mode>] "<prompt>"
             # Never pass --full-auto here: codex-cli 0.147+ rejects it (`error: unexpected
             # argument '--full-auto' found`, exit 2 before any work -- a relaunch loop the
@@ -11990,7 +12008,7 @@ $PROMPT_BODY"
         fi
 
         route_prompt_overflow SHORT_PROMPT
-        if [ "$GEMINI_EXEC" = true ]; then
+        if [ "$LAUNCH_INTERACTIVE" != true ]; then
             # Non-interactive headless mode
             echo -e "Starting Gemini (headless, --dangerously-skip-permissions)..."
             echo ""
@@ -12093,7 +12111,7 @@ $PROMPT_BODY"
         # per-branch start here.
         if [ "$LAUNCH_SKIPPED" = true ]; then
             : # CLI spawn skipped this iteration; post-flight + loop continue below.
-        elif [ "$GROK_INTERACTIVE" = false ]; then
+        elif [ "$LAUNCH_INTERACTIVE" != true ]; then
             # Non-interactive headless mode
             echo ""
             echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} --prompt-file \"$GROK_PROMPT_FILE\" --yolo --cwd \"${CLI_ROOT:-$PROJECT}\" --no-auto-update --output-format plain$GROK_EXTRA_DISPLAY"
@@ -12152,7 +12170,7 @@ $PROMPT_BODY"
             printf '%b[ERROR]%b %s\n' "$RED" "$NC" "MOE_COPILOT_CONFIG_FAILED: cannot write $COPILOT_FAILED_FILE; refusing to launch copilot without its prompt and moe server." >&2
             exit 1
         fi
-        if [ "$COPILOT_INTERACTIVE" = false ]; then
+        if [ "$LAUNCH_INTERACTIVE" != true ]; then
             if ! COPILOT_LOG_DIR="$(mktemp -d "$SECURE_TEMP_DIR/copilot-log.XXXXXX")"; then
                 printf '[ERROR] Cannot create private Copilot log directory; refusing to launch.\n' >&2
                 exit 1
@@ -12278,9 +12296,10 @@ $PROMPT_BODY"
         # through each compaction; MOE_DISABLE_COMPACTION_KEEPER=1 leaves it out.
         # moe-account-switch (scripts/mods/) ends a TUI session once Moe says
         # its Claude account is spent, so this loop relaunches the seat on the
-        # next one. Only for an interactive seat whose loop relaunches it (a
-        # --print run already ends per task; a --no-loop seat would end for
-        # good); MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where this loop
+        # next one. Only for a TUI launch whose loop relaunches the seat (a
+        # --print run, a taskless one included, already ends per task; a
+        # --no-loop seat would end for good);
+        # MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where this loop
         # also claims for the seat (auto-claim, not a governor) it sets
         # MOE_SESSION_ENDS_WHEN_IDLE, and the mod ends a session whose seat holds
         # no task once a turn is over instead of parking until an operator /exit.
@@ -12305,7 +12324,7 @@ $PROMPT_BODY"
             fi
             moe_switch_dir="$SCRIPT_DIR/mods/moe-account-switch"
             unset MOE_SESSION_ENDS_WHEN_IDLE
-            if [ "$CLAUDE_INTERACTIVE" = true ] && [ "$LOOP_ENABLED" = true ] \
+            if [ "$LAUNCH_INTERACTIVE" = true ] && [ "$LOOP_ENABLED" = true ] \
                 && [ -z "${MOE_DISABLE_ACCOUNT_SWITCH_MOD:-}" ] && [ -d "$moe_switch_dir" ]; then
                 case ":${CLAUDE_CODE_PLUGIN_DIRS:-}:" in
                     *":$moe_switch_dir:"*) ;;
@@ -12322,11 +12341,12 @@ $PROMPT_BODY"
         # task and resets context (and standards-compliance decay) per task.
         # Workers/QA default to it; architect/governor default to interactive;
         # --interactive / --no-interactive override (see INTERACTIVE above).
-        # stream-json + the parser below keep tool activity visible — without
-        # it --print is silent for minutes during tool phases, which is
-        # indistinguishable from a hang.
+        # A taskless session runs --print even on an interactive seat
+        # (LAUNCH_INTERACTIVE). stream-json + the parser below keep tool
+        # activity visible — without it --print is silent for minutes during
+        # tool phases, which is indistinguishable from a hang.
         PRINT_ARGS=()
-        if [ "$CLI_TYPE" = "claude" ] && [ "$CLAUDE_INTERACTIVE" = false ]; then
+        if [ "$CLI_TYPE" = "claude" ] && [ "$LAUNCH_INTERACTIVE" != true ]; then
             PRINT_ARGS=(--print --permission-mode bypassPermissions --output-format stream-json --include-partial-messages --verbose)
         fi
         # An interactive leased seat prints no stream-json, so its account usage
@@ -13155,11 +13175,11 @@ except Exception:
 
     # A launch failure never started a session, so even a single-shot seat
     # (codex/gemini/grok TUI) relaunches after the backoff it just announced,
-    # unless the caller asked for one run with --no-loop. A launch probe never
-    # started one either: once it launches, the seat goes on to claim the
-    # session it is for. An account relaunch moves it onto the next account at
-    # once, even under --no-loop.
-    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$LAUNCH_PROBE" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ]; then
+    # unless the caller asked for one run with --no-loop. A taskless session (a
+    # launch probe, or a notification-only session) never started one either:
+    # once it ends, the seat goes on to claim the session it is for. An account
+    # relaunch moves it onto the next account at once, even under --no-loop.
+    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$TASKLESS_LAUNCH" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ]; then
         break
     fi
 done

@@ -307,3 +307,120 @@ for (const [name, src] of wrappers) {
       'an adopted task with a dirty tree must produce a named refusal, not silence');
   });
 }
+
+// ---- Taskless launch mode. A taskless session (the notification-only session,
+// or a launch probe) tells its CLI to end the turn so the wrapper can claim, but
+// a TUI never exits on its own and the wrapper blocks in the CLI call for the
+// CLI's whole life. Observed 2026-12-01: a mention to an idle codex architect
+// parked the seat (IDLE in list_workers, its TUI idle after replying) while
+// PLANNING rows sat unclaimed, until an operator typed /exit. The REAL
+// notification-prompt block, launch decision and loop condition run here: a
+// taskless session runs one-shot, a task session keeps the seat's mode, and a
+// seat whose loop is off (a codex, gemini, grok or copilot TUI) goes on to claim
+// after the taskless session instead of ending.
+const psNotice = between(ps, '    $notificationPrompt = $null', '    if ($preflightOk) {');
+const shNotice = between(sh, '    NOTIFICATION_PROMPT=""', '    if [ "$PREFLIGHT_OK" = true ]; then');
+const psDecision = between(ps, '    $moeSkipLaunch = $false; $moeVmTasklessSkip = $false', "    if (-not $moeSkipLaunch -and $cliType -in @('claude', 'codex')) {");
+const shDecision = between(sh, '    MOE_SKIP_LAUNCH=false; VM_TASKLESS_SKIP=false', '    if [ "$MOE_SKIP_LAUNCH" != true ] && { [ "$CLI_TYPE" = claude ]');
+const psLoop = /^\} while (\(\$loopEnabled .*\))$/m.exec(ps)?.[1];
+const shLoop = between(sh, '    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ]', '\ndone\n');
+const CLIS = ['codex', 'gemini', 'claude', 'grok', 'copilot'];
+
+function launchDecision(engine, executable, options) {
+  const o = { cli: 'codex', role: 'architect', tui: true, claimed: false, mentions: 1, outage: false, claimFailed: false, vm: false, loop: false, noLoop: false, ...options };
+  const noTask = !o.claimed && !o.claimFailed;
+  let script;
+  if (engine === 'bash') {
+    script = [
+      `ROLE=${o.role}; CLI_TYPE=${o.cli}; WORKER_ID=${o.role}-fixture; AUTO_CLAIM=true`,
+      CLIS.map(cli => `${cli.toUpperCase()}_INTERACTIVE=${o.tui && cli === o.cli}`).join('; '),
+      `PREFLIGHT_OK=${o.claimed}; PREFLIGHT_NO_TASK=${noTask}; PREFLIGHT_CLAIM_FAILED=${o.claimFailed}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}`,
+      `PREFLIGHT_ROUTED_MENTIONS_COUNT=${o.mentions}; LAUNCH_OUTAGE=${o.outage}; LAUNCH_FAIL_STREAK=3; VM_ROUTE=${o.vm}`,
+      `LOOP_ENABLED=${o.loop}; NO_LOOP=${o.noLoop}; CURRENT_LAUNCH_FAILED=false; ACCOUNT_RELAUNCH=false`,
+      shNotice + shDecision,
+      `NEXT=stop\nfor _ in 1; do\n${shLoop}\nNEXT=claim\ndone`,
+      'printf \'\\036%s %s %s %s\' "$TASKLESS_LAUNCH" "$LAUNCH_INTERACTIVE" "$MOE_SKIP_LAUNCH" "$NEXT"',
+    ].join('\n');
+  } else {
+    script = '﻿' + [
+      "$ErrorActionPreference = 'Stop'",
+      `$Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='${o.role}-fixture'; $AutoClaim=$true`,
+      CLIS.map(cli => `$${cli}Interactive=$${o.tui && cli === o.cli}`).join('; '),
+      `$preflightOk=$${o.claimed}; $preflightNoTask=$${noTask}; $preflightClaimFailed=$${o.claimFailed}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'`,
+      `$preflightRoutedMentions=@(${o.mentions ? "[pscustomobject]@{content='reply-fixture'}" : ''})`,
+      `$script:LaunchOutage=$${o.outage}; $script:LaunchFailStreak=3; $script:MoeVmRoute=$${o.vm}`,
+      `$loopEnabled=$${o.loop}; $NoLoop=$${o.noLoop}; $moeCurrentLaunchFailed=$false; $script:AccountRelaunch=$false; $script:MoeQaGateParked=$false`,
+      psNotice + psDecision,
+      `$next = if ${psLoop} { 'claim' } else { 'stop' }`,
+      '[Console]::Write([string][char]30 + "$moeTasklessLaunch $moeLaunchInteractive $moeSkipLaunch $next")',
+    ].join('\n');
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), 'moe-launch-mode-'));
+  const file = path.join(dir, engine === 'bash' ? 'decide.sh' : 'decide.ps1');
+  let result;
+  try {
+    writeFileSync(file, script);
+    const args = engine === 'bash'
+      ? ['--noprofile', '--norc', file.replaceAll('\\', '/')]
+      : ['-NoProfile', '-NonInteractive', '-File', file];
+    result = spawnSync(executable, args, { encoding: 'utf8', timeout: 20000, env: baseEnv });
+  } finally {
+    unlinkSync(file);
+    rmdirSync(dir);
+  }
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const [taskless, tui, skip, next] = result.stdout.split('\x1e').at(-1).trim().toLowerCase().split(' ');
+  return { taskless: taskless === 'true', tui: tui === 'true', skip: skip === 'true', next, out: result.stdout };
+}
+
+test('launch-mode slices: the loop condition and decision blocks are where this suite cuts them', () => {
+  assert.ok(psLoop, 'moe-agent.ps1 main loop condition `} while ($loopEnabled ...)` not found');
+  for (const slice of [psDecision, shDecision]) assert.match(slice, /MOE_TASKLESS_ONE_SHOT role=/);
+  assert.match(shLoop, /^\s*break$/m);
+});
+// [name, options, taskless, TUI launch, launch skipped, next iteration, MOE_TASKLESS_ONE_SHOT printed]
+const launchCases = [
+  ['a mention to an idle codex architect runs codex exec, then the seat claims', {}, true, false, false, 'claim', true],
+  ['-NoLoop: the taskless session still runs exec, and the run ends there', { noLoop: true }, true, false, false, 'stop', true],
+  ['a codex architect holding a task keeps the TUI', { claimed: true }, false, true, false, 'stop', false],
+  ['an idle codex architect with nothing to answer launches nothing', { mentions: 0 }, false, true, true, 'stop', false],
+  ['a launch probe on a codex architect runs exec', { mentions: 0, outage: true }, true, false, false, 'claim', true],
+  ['a failed claim with a mention answers it one-shot', { claimFailed: true }, true, false, false, 'claim', true],
+  ['a codex worker (already exec) is unchanged', { role: 'worker', tui: false, loop: true }, true, false, false, 'claim', false],
+  ['a codex governor keeps its TUI and never launches taskless', { role: 'governor' }, false, true, false, 'stop', false],
+  ['a verified-local VM seat launches no taskless session', { cli: 'claude', role: 'worker', tui: false, loop: true, vm: true }, false, false, true, 'claim', false],
+  ['a claude architect holding a task keeps the TUI', { cli: 'claude', claimed: true, loop: true }, false, true, false, 'claim', false],
+  ...['claude', 'gemini', 'grok', 'copilot'].map(cli =>
+    [`a mention to an idle ${cli} architect TUI runs one-shot, then the seat claims`, { cli, loop: cli === 'claude' }, true, false, false, 'claim', true]),
+];
+for (const [engine, executable] of engines) {
+  for (const [name, options, taskless, tui, skip, next, oneShotLine] of launchCases) {
+    test(`${engine}: ${name}`, () => {
+      const r = launchDecision(engine, executable, options);
+      assert.deepEqual({ taskless: r.taskless, tui: r.tui, skip: r.skip, next: r.next }, { taskless, tui, skip, next }, r.out);
+      const { role = 'architect', cli = 'codex' } = options;
+      assert.equal(r.out.includes(`MOE_TASKLESS_ONE_SHOT role=${role} worker=${role}-fixture cli=${cli} - `), oneShotLine, r.out);
+    });
+  }
+}
+// Every CLI branch launches in the decision's mode, never the seat's: a branch
+// that reads a seat flag again would launch a taskless session in its TUI.
+function cliBranches(dispatch, openers) {
+  const at = openers.map(opener => dispatch.indexOf(opener));
+  at.forEach((i, n) => assert.ok(i >= 0 && (n === 0 || i > at[n - 1]), `missing CLI branch: ${openers[n].trim()}`));
+  return openers.map((opener, n) => [opener.trim(), dispatch.slice(at[n], at[n + 1] ?? dispatch.length)]);
+}
+for (const [name, dispatch, openers, launchMode, seatMode] of [
+  ['moe-agent.ps1', between(ps, '    } elseif ($cliType -eq "codex") {', '\n    Remove-MoeAgentGitGuard\n'),
+    ['} elseif ($cliType -eq "codex") {', '} elseif ($cliType -eq "gemini") {', '} elseif ($cliType -eq "grok") {', "} elseif ($cliType -eq 'copilot') {", '\n    } else {\n'],
+    '$moeLaunchInteractive', /\$(?:CodexExec|GeminiExec|GrokExec|Interactive|(?:claude|codex|gemini|grok|copilot)Interactive)\b/],
+  ['moe-agent.sh', between(sh, '    elif [ "$CLI_TYPE" = "codex" ]; then', '    if [ -n "${AGENT_GIT_GUARD_ROOT:-}" ]; then rm -rf'),
+    ['elif [ "$CLI_TYPE" = "codex" ]; then', 'elif [ "$CLI_TYPE" = "gemini" ]; then', 'elif [ "$CLI_TYPE" = "grok" ]; then', 'elif [ "$CLI_TYPE" = "copilot" ]; then', '\n    else\n'],
+    '"$LAUNCH_INTERACTIVE"', /\$\{?(?:CODEX_EXEC|GEMINI_EXEC|GROK_EXEC|INTERACTIVE|(?:CLAUDE|CODEX|GEMINI|GROK|COPILOT)_INTERACTIVE)\b/],
+]) {
+  test(`${name}: every CLI branch launches in this launch's mode, never the seat's`, () => {
+    assert.doesNotMatch(dispatch, seatMode);
+    for (const [branch, body] of cliBranches(dispatch, openers)) assert.ok(body.includes(launchMode), `${branch} never reads ${launchMode}`);
+  });
+}
