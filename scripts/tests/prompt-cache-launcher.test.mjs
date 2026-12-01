@@ -443,7 +443,8 @@ setTimeout(() => { process.exitCode = 23; }, 600);
 
 // Per-role auto-compact window and the Moe mods' plugin dirs: the wrapper's
 // real env block, run twice (a reload pass) over each inherited env. The
-// account-switch mod joins only a TUI seat whose loop relaunches it, and ends
+// account-switch mod joins only a TUI launch whose loop relaunches the seat
+// (a taskless launch runs --print, see taskless-handoff.test.mjs), and ends
 // a taskless session only where that loop also claims for the seat.
 const HEADLESS = { interactive: false, loop: true };
 const TUI = { interactive: true, loop: true };
@@ -483,12 +484,12 @@ for (const [ext, engine] of engines) {
         const block = between(read('ps1'), '            if (-not $env:CLAUDE_CODE_PROMPT_CACHE_TTL)', '            # Inline stream-json parser.');
         keeperDir = path.join(dir, 'mods', 'moe-compaction-keeper');
         switchDir = path.join(dir, 'mods', 'moe-account-switch');
-        script = `$ErrorActionPreference='Stop'\n$script:MoeScriptRoot=$PSScriptRoot\n$Role='${role}'\n$AutoClaim=$${autoClaim}\n$claudeInteractive=$${seat.interactive}\n$loopEnabled=$${seat.loop}\n${block}\n${block}\n[Console]::Write("$env:CLAUDE_CODE_AUTO_COMPACT_WINDOW|$env:MOE_COMPACT_WINDOW_DEFAULT|$env:CLAUDE_CODE_PLUGIN_DIRS|$env:MOE_SESSION_ENDS_WHEN_IDLE")`;
+        script = `$ErrorActionPreference='Stop'\n$script:MoeScriptRoot=$PSScriptRoot\n$Role='${role}'\n$AutoClaim=$${autoClaim}\n$moeLaunchInteractive=$${seat.interactive}\n$loopEnabled=$${seat.loop}\n${block}\n${block}\n[Console]::Write("$env:CLAUDE_CODE_AUTO_COMPACT_WINDOW|$env:MOE_COMPACT_WINDOW_DEFAULT|$env:CLAUDE_CODE_PLUGIN_DIRS|$env:MOE_SESSION_ENDS_WHEN_IDLE")`;
       } else {
         const block = between(read('sh'), '        if [ "$CLI_TYPE" = "claude" ]; then\n            export CLAUDE_CODE_PROMPT_CACHE_TTL', '        # Per-task one-shot mode');
         keeperDir = `${dir.replaceAll('\\', '/')}/mods/moe-compaction-keeper`;
         switchDir = `${dir.replaceAll('\\', '/')}/mods/moe-account-switch`;
-        script = `set -eu\nCLI_TYPE=claude\nROLE=${role}\nAUTO_CLAIM=${autoClaim}\nCLAUDE_INTERACTIVE=${seat.interactive}\nLOOP_ENABLED=${seat.loop}\nSCRIPT_DIR=${quote(dir.replaceAll('\\', '/'))}\n${block}\n${block}\nprintf '%s|%s|%s|%s' "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" "\${MOE_COMPACT_WINDOW_DEFAULT:-}" "\${CLAUDE_CODE_PLUGIN_DIRS:-}" "\${MOE_SESSION_ENDS_WHEN_IDLE:-}"`;
+        script = `set -eu\nCLI_TYPE=claude\nROLE=${role}\nAUTO_CLAIM=${autoClaim}\nLAUNCH_INTERACTIVE=${seat.interactive}\nLOOP_ENABLED=${seat.loop}\nSCRIPT_DIR=${quote(dir.replaceAll('\\', '/'))}\n${block}\n${block}\nprintf '%s|%s|%s|%s' "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" "\${MOE_COMPACT_WINDOW_DEFAULT:-}" "\${CLAUDE_CODE_PLUGIN_DIRS:-}" "\${MOE_SESSION_ENDS_WHEN_IDLE:-}"`;
       }
       const file = path.join(dir, `compact.${ext}`);
       writeFileSync(file, script);

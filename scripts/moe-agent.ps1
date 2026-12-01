@@ -10508,8 +10508,9 @@ do {
     $moeLandingDone = $false
     $moeStopLoop = $false
     $moeCurrentLaunchFailed = $false
-    # This iteration's launch is a taskless launch probe (launch outage mode).
-    $moeLaunchProbe = $false
+    # This iteration launches a taskless session: a notification-only session, or
+    # a launch probe (launch outage mode). It runs one-shot (the launch decision).
+    $moeTasklessLaunch = $false
     $script:MoeToolWritten = @{}
     $script:MoeToolPending = [hashtable]::new([StringComparer]::Ordinal)
     $script:MoeToolSettled = [hashtable]::new([StringComparer]::Ordinal)
@@ -11336,14 +11337,27 @@ $mentionsJson
     $moeSkipLaunch = $false; $moeVmTasklessSkip = $false
     if ($AutoClaim -and ($preflightNoTask -or $preflightClaimFailed) -and -not $preflightOk -and $Role -ne 'governor') {
         if ($script:LaunchOutage) {
-            $moeLaunchProbe = $true
             Write-Host "MOE_LAUNCH_PROBE role=$Role worker=$WorkerId streak=$($script:LaunchFailStreak) - launch outage: launching a taskless launch probe; claiming resumes once a launch succeeds." -ForegroundColor Yellow
         } elseif ($preflightRoutedMentions.Count -eq 0) {
             $moeSkipLaunch = $true
         }
     }
     if ($script:MoeVmRoute -and -not $moeSkipLaunch -and (-not $preflightOk -or -not $preflightTaskId)) {
-        $moeSkipLaunch = $true; $moeLaunchProbe = $false; $moeVmTasklessSkip = $true
+        $moeSkipLaunch = $true; $moeVmTasklessSkip = $true
+    }
+    # This launch's mode. A taskless session (either prompt above) runs its CLI's
+    # one-shot mode whatever the seat's: codex exec, claude and agy --print, grok
+    # --prompt-file, copilot headless. Its prompt ends the turn so the wrapper can
+    # claim, but a TUI never exits on its own and this wrapper blocks in the CLI
+    # call for the CLI's whole life. Measured 2026-12-01: a mention to an idle
+    # codex architect parked the seat (IDLE in list_workers, claiming nothing)
+    # until an operator typed /exit. A task session keeps the seat's mode. Twin:
+    # TASKLESS_LAUNCH / LAUNCH_INTERACTIVE in moe-agent.sh.
+    $moeTasklessLaunch = [bool]$notificationPrompt -and -not $moeSkipLaunch
+    $moeLaunchInteractive = $codexInteractive -or $geminiInteractive -or $claudeInteractive -or $grokInteractive -or $copilotInteractive
+    if ($moeTasklessLaunch -and $moeLaunchInteractive) {
+        $moeLaunchInteractive = $false
+        Write-Host "MOE_TASKLESS_ONE_SHOT role=$Role worker=$WorkerId cli=$cliType - a taskless session runs one-shot, so it exits when its turn ends and the wrapper goes on to claim; a task session keeps the TUI." -ForegroundColor Cyan
     }
     if (-not $moeSkipLaunch -and $cliType -in @('claude', 'codex')) {
         # Settings can change between tasks in a long-lived wrapper.
@@ -11468,7 +11482,7 @@ $mentionsJson
                 $codexEffortLabel = if ($iterCodexEffort) { $iterCodexEffort } elseif ($env:MOE_CODEX_REASONING_EFFORT) { $env:MOE_CODEX_REASONING_EFFORT } else { 'xhigh' }
                 Write-Host "[OK] Task tier: $taskLaunchTier (model $codexModelLabel, effort $codexEffortLabel)" -ForegroundColor Green
             }
-            if ($CodexExec) {
+            if (-not $moeLaunchInteractive) {
                 # Non-interactive exec mode: codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> [--sandbox <mode>] "<prompt>"
                 # Never pass --full-auto here: codex-cli 0.147+ rejects it (`error: unexpected
                 # argument '--full-auto' found`, exit 2 before any work -- a relaunch loop the
@@ -11683,7 +11697,7 @@ $mentionsJson
         # Heartbeat sidecar — same rationale as the codex branch above.
         Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
         try {
-            if ($GeminiExec) {
+            if (-not $moeLaunchInteractive) {
                 # Non-interactive headless mode
                 Write-Host "Command: $Command --print `"<prompt>`" --dangerously-skip-permissions"
                 try {
@@ -11804,7 +11818,7 @@ $mentionsJson
             # Heartbeat sidecar - same rationale as the codex/gemini branches.
             Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             try {
-                if ($grokInteractive) {
+                if ($moeLaunchInteractive) {
                     # Interactive TUI: the initial prompt is a POSITIONAL argument -
                     # a short quote-free pointer at the prompt file (the path is one
                     # argv token, spaces and all); the TUI reads the role doc and
@@ -11885,7 +11899,7 @@ $mentionsJson
         try {
             Push-Location -LiteralPath $script:cliRoot
             try {
-                if ($copilotInteractive) {
+                if ($moeLaunchInteractive) {
                     $copilotPointerPrompt = "Session context (routed mentions, pre-flight data) is in $($script:CopilotPromptFile) - read it. If a routed_mentions block is present, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
                     Write-Host "Command: $Command $($CommandArgs -join ' ') -C `"$script:cliRoot`" --no-auto-update --disable-builtin-mcps --additional-mcp-config `"@$($script:CopilotMcpFile)`" $($copilotOptions -join ' ') -i `"<prompt>`""
                     Invoke-MoeGuardedCommand @CommandArgs -C "$script:cliRoot" --no-auto-update --disable-builtin-mcps --additional-mcp-config "@$($script:CopilotMcpFile)" @copilotOptions -i "$copilotPointerPrompt"
@@ -12042,8 +12056,9 @@ $mentionsJson
             # drive the agent (clarifying questions, follow-ups, etc.). Because
             # each polling-loop iteration spawns a fresh CLI invocation, the
             # cached prefix is paid once per task in either mode — there is no
-            # multi-turn replay penalty for interactive mode.
-            $usePrintMode = -not $Interactive
+            # multi-turn replay penalty for interactive mode. A taskless session
+            # runs --print even on an interactive seat ($moeLaunchInteractive).
+            $usePrintMode = -not $moeLaunchInteractive
             $printArgs = @()
             if ($usePrintMode) {
                 $printArgs = @(
@@ -12100,9 +12115,10 @@ $mentionsJson
             # leaves it out.
             # moe-account-switch (scripts/mods/) ends a TUI session once Moe
             # says its Claude account is spent, so this loop relaunches the seat
-            # on the next one. Only for an interactive seat whose loop relaunches
-            # it (a --print run already ends per task; a -NoLoop seat would end
-            # for good); MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where
+            # on the next one. Only for a TUI launch whose loop relaunches the
+            # seat (a --print run, a taskless one included, already ends per
+            # task; a -NoLoop seat would end for good);
+            # MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where
             # this loop also claims for the seat (auto-claim, not a governor) it
             # sets MOE_SESSION_ENDS_WHEN_IDLE, and the mod ends a session whose
             # seat holds no task once a turn is over instead of parking until an
@@ -12124,7 +12140,7 @@ $mentionsJson
             }
             $moeSwitchDir = Join-Path $script:MoeScriptRoot 'mods\moe-account-switch'
             $env:MOE_SESSION_ENDS_WHEN_IDLE = $null
-            if ($claudeInteractive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and (Test-Path -LiteralPath $moeSwitchDir -PathType Container)) {
+            if ($moeLaunchInteractive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and (Test-Path -LiteralPath $moeSwitchDir -PathType Container)) {
                 $moePluginDirs = @("$env:CLAUDE_CODE_PLUGIN_DIRS" -split [regex]::Escape([IO.Path]::PathSeparator) | Where-Object { $_ })
                 if ($moePluginDirs -notcontains $moeSwitchDir) {
                     $env:CLAUDE_CODE_PLUGIN_DIRS = (@($moePluginDirs) + $moeSwitchDir) -join [IO.Path]::PathSeparator
@@ -12681,13 +12697,14 @@ $mentionsJson
     # -------- End post-flight --------
     # A launch failure never started a session, so even a single-shot seat
     # (codex/gemini/grok TUI) relaunches after the backoff it just announced,
-    # unless the caller asked for one run with -NoLoop. A launch probe never
-    # started one either: once it launches, the seat goes on to claim the
-    # session it is for. An account relaunch (the account ran out or signed
-    # out) never finished its session either, so it relaunches too, at once,
-    # even under -NoLoop. Neither did a QA pre-flight whose row the landed gate
-    # parked: it goes on to a fresh pre-flight and claim, even under -NoLoop.
-} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeLaunchProbe) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:MoeQaGateParked)
+    # unless the caller asked for one run with -NoLoop. A taskless session (a
+    # launch probe, or a notification-only session) never started one either:
+    # once it ends, the seat goes on to claim the session it is for. An account
+    # relaunch (the account ran out or signed out) never finished its session
+    # either, so it relaunches too, at once, even under -NoLoop. Neither did a QA
+    # pre-flight whose row the landed gate parked: it goes on to a fresh
+    # pre-flight and claim, even under -NoLoop.
+} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:MoeQaGateParked)
 } catch {
     # A pipeline stop is operator Ctrl+C, not an unexpected failure. Record
     # terminating errors but rethrow them without changing teardown behavior.
