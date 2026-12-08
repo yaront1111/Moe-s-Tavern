@@ -9508,6 +9508,10 @@ LAUNCH_OUTAGE_RELEASE_TRIED=""
 # Set on the iteration that enters the outage, for the line its post-flight posts.
 LAUNCH_OUTAGE_ANNOUNCE=false
 LAUNCH_OUTAGE_RELEASE_CODE=""
+# MOE_COPILOT_EFFORT_UNSUPPORTED (PS twin: $script:CopilotEffortUnsupported): the Copilot model rejected --reasoning-effort, so no later launch of this seat passes it, MOE_COPILOT_EFFORT included.
+COPILOT_EFFORT_UNSUPPORTED=false
+# Set only by the launch that found it: the next launch starts at once, and this exit is not a launch failure (no streak, backoff or outage).
+COPILOT_EFFORT_RELAUNCH=false
 
 # launch_outage_release TASK_ID -- moe.release_task with an outage handoff,
 # fenced by the pinned attempt when there is one. 0 = released; 1 = refused or
@@ -10430,6 +10434,8 @@ while [ "$LOOP_RUNNING" = true ]; do
             idle_wait "$LAUNCH_FAIL_BACKOFF_SEC"
         elif [ "$ACCOUNT_RELAUNCH" = true ]; then
             account_say "Relaunching now on the next account."
+        elif [ "$COPILOT_EFFORT_RELAUNCH" = true ]; then
+            : # No poll sleep: the launch before printed MOE_COPILOT_EFFORT_UNSUPPORTED and relaunches at once.
         else
             echo -e "${YELLOW}Agent idle, checking for tasks in ${POLL_INTERVAL} seconds... (Ctrl+C to stop)${NC}"
             # Honor --poll-interval (PS parity); a hardcoded 2s near-busy-spins a
@@ -10442,6 +10448,7 @@ while [ "$LOOP_RUNNING" = true ]; do
     # account relaunch must not skip it again (the reload deferral below
     # `continue`s straight back here).
     ACCOUNT_RELAUNCH=false
+    COPILOT_EFFORT_RELAUNCH=false
 
     # WT-13 (§6.2): a worktree-mode control checkout (HEAD on moe/control) follows
     # the target BEFORE the hash check, so a landed wrapper change reaches the
@@ -12143,6 +12150,7 @@ $PROMPT_BODY"
         fi
         COPILOT_MODEL="${EXPLICIT_MODEL:-${MOE_COPILOT_MODEL:-}}"
         COPILOT_EFFORT="${MOE_COPILOT_EFFORT:-${TASK_LAUNCH_EFFORT:-}}"
+        [ "$COPILOT_EFFORT_UNSUPPORTED" != true ] || COPILOT_EFFORT=""
         COPILOT_OPTIONS=()
         [ -z "$COPILOT_MODEL" ] || COPILOT_OPTIONS+=(--model "$COPILOT_MODEL")
         [ -z "$COPILOT_EFFORT" ] || COPILOT_OPTIONS+=(--reasoning-effort "$COPILOT_EFFORT")
@@ -12211,6 +12219,13 @@ $PROMPT_BODY"
                 COPILOT_FATAL='MOE_COPILOT_MCP_BLOCKED: the Copilot policy of this account blocked the moe MCP server, so this seat can neither claim nor complete a task. Use an account or organization whose Copilot policy allows MCP servers (github.com/settings/copilot); moe and serena are local stdio servers, and no MCP registry allowlist may exclude them. This seat exits instead of looping.'
             elif grep -qE "blocked by policy.*'serena'" "$COPILOT_ERR_FILE" 2>/dev/null; then
                 echo -e "${YELLOW}[WARN]${NC} The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them."
+            fi
+            # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
+            if [ -z "$COPILOT_FATAL" ] && [ "$CLI_EXIT_CODE" -ne 0 ] && [ -n "$COPILOT_EFFORT" ] \
+                && grep -qF 'does not support reasoning effort configuration' "$COPILOT_ERR_FILE" 2>/dev/null; then
+                COPILOT_EFFORT_UNSUPPORTED=true
+                COPILOT_EFFORT_RELAUNCH=true
+                printf '%b[WARN]%b %s\n' "$YELLOW" "$NC" "MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $COPILOT_EFFORT). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now."
             fi
             rm -rf -- "$COPILOT_LOG_DIR" "$COPILOT_ERR_FILE" 2>/dev/null || true
             [ -z "$COPILOT_FATAL" ] || copilot_fatal "$COPILOT_FATAL"
@@ -12714,6 +12729,11 @@ PYEOF
         if [ "$RESUME_ATTEMPTS" -gt 0 ]; then RESUME_ATTEMPTS=$((RESUME_ATTEMPTS - 1)); fi
         LAUNCH_FAIL_STREAK=0
         LAUNCH_FAIL_BACKOFF_SEC=0
+    elif [ "$COPILOT_EFFORT_RELAUNCH" = true ]; then
+        # MOE_COPILOT_EFFORT_UNSUPPORTED: the seat removed the argv the model rejected, so the streak and the outage stay as they were. A fast exit still did no work, which the landing reads.
+        if [ "$CLI_ELAPSED_SEC" -ge 0 ] && [ "$CLI_ELAPSED_SEC" -lt "$LAUNCH_FAIL_SEC" ]; then CURRENT_LAUNCH_FAILED=true; fi
+        if [ "$RESUME_ATTEMPTS" -gt 0 ]; then RESUME_ATTEMPTS=$((RESUME_ATTEMPTS - 1)); fi
+        LAUNCH_FAIL_BACKOFF_SEC=0
     elif { [ "$CLI_EXIT_FOR_LAUNCH" != "0" ] || [ "$ACCOUNT_LIMIT_HIT" = true ]; } && [ "$CLI_ELAPSED_SEC" -ge 0 ] && [ "$CLI_ELAPSED_SEC" -lt "$LAUNCH_FAIL_SEC" ]; then
         CURRENT_LAUNCH_FAILED=true
         LAUNCH_FAIL_STREAK=$((LAUNCH_FAIL_STREAK + 1))
@@ -13179,7 +13199,8 @@ except Exception:
     # launch probe, or a notification-only session) never started one either:
     # once it ends, the seat goes on to claim the session it is for. An account
     # relaunch moves it onto the next account at once, even under --no-loop.
-    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$TASKLESS_LAUNCH" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ]; then
+    # So does a MOE_COPILOT_EFFORT_UNSUPPORTED relaunch, without --reasoning-effort.
+    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$TASKLESS_LAUNCH" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ] && [ "$COPILOT_EFFORT_RELAUNCH" != true ]; then
         break
     fi
 done

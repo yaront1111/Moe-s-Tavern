@@ -142,6 +142,7 @@ if(e.FAKE_CP_STDOUT)console.log(t("FAKE_CP_STDOUT"));
 if(e.FAKE_CP_STDERR)console.error(t("FAKE_CP_STDERR"));
 if(e.FAKE_CP_LOGTEXT&&logDir)fs.writeFileSync(logDir+"/process-test-"+process.pid+".log",t("FAKE_CP_LOGTEXT"));
 if(e.FAKE_CP_STALE)for(const d of [require("path").dirname(logDir)+"/copilot-log.stale",e.HOME+"/.copilot/logs"]){fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+"/process-old.log",t("FAKE_CP_STALE"))}
+if(e.FAKE_CP_EFFORT_REJECT&&argv.includes("--reasoning-effort")){console.error(" \u25cf Using model \"auto\" for this session because of an administrator-managed setting.\n\nError: Model \"auto\" does not support reasoning effort configuration (requested: \""+argv[argv.indexOf("--reasoning-effort")+1]+"\").");process.exit(1)}
 process.exit(mode==="two"?(n===1?0:1):Number(e.FAKE_CP_EXIT||0));' "$REC" > "$BIN/copilot"
 chmod +x "$BIN/copilot"; cp "$BIN/copilot" "$BIN/copilot.exe"; cp "$BIN/copilot" "$BIN/copilot.cmd"
 cp_assert() {
@@ -294,6 +295,32 @@ JS
   [ "$VMR_CODE" = 1 ] && [ ! -e "$REC.copilot" ] && grep -Fq 'Cannot create private Copilot stderr copy' "$OUT" || vmr_fail CP-copyfail 'launched without its stderr copy'
 )
 echo '[copilot policy] ok CP-NE, CP-MB0, CP-MB1, CP-SER, CP-NEG'
+
+# --- [copilot effort]: a model that takes no reasoning effort exits 1 on --reasoning-effort. The seat drops the flag for good, MOE_COPILOT_EFFORT included, and relaunches at once with no launch failure.
+# cp_effort RUNS FIRST_EFFORT FLAGGED(0|1)
+cp_effort() {
+  "$NODE" - "$REC.copilot" "$OUT" "$CALLS" "$VMR_CODE" "$@" <<'JS' || vmr_fail "$VMR_ROW" 'copilot effort'
+const fs=require('fs'),a=require('assert/strict'),[f,o,c,code,runs,first,flagged]=process.argv.slice(2),rows=p=>fs.readFileSync(p,'utf8').trim().split('\n').map(JSON.parse);
+const all=rows(f),r=all.filter(x=>x.kind==='run'),text=fs.readFileSync(o,'utf8'),lines=text.split('\n'),eff=x=>x.argv.includes('--reasoning-effort')?x.argv[x.argv.indexOf('--reasoning-effort')+1]:'';
+a.equal(code,'0','wrapper exit');a.equal(r.length,Number(runs),'launches');a.equal(all.filter(x=>x.kind==='probe').length,1,'one argv probe');
+a.equal(eff(r[0]),first,'first launch effort');for(const x of r.slice(1))a.equal(eff(x),'','a later launch passed --reasoning-effort');
+const warn=lines.filter(l=>l.includes('MOE_COPILOT_EFFORT_UNSUPPORTED'));a.equal(warn.length,Number(flagged),'MOE_COPILOT_EFFORT_UNSUPPORTED lines');
+if(flagged==='1'){a.ok(warn[0].includes('[WARN]')&&warn[0].includes('(requested: '+first+')')&&warn[0].includes('This seat now launches Copilot without --reasoning-effort'),'WARN text');
+  for(const s of ['[launch-failure]','[launch-outage]','Backing off','Agent idle, checking for tasks'])a.ok(!text.includes(s),'no '+s);}
+else a.ok(text.includes('[launch-failure]'),'a plain launch failure');
+a.equal(rows(c).filter(x=>x.tool==='chat_send'&&/MOE_COPILOT_/.test(x.args.content)).length,0,'no escalation');
+JS
+}
+(
+  export MOE_SERENA_PATH="$TMP_DIR/serena-bin/serena" FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING
+  export FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}'
+  RUN_TMP="$TMP_DIR/copilot temp"
+  vmr_run CP-EFF worker copilot - off - FAKE_CP_EFFORT_REJECT=1; cp_effort 2 xhigh 1
+  vmr_run CP-EFF-env worker copilot - off - FAKE_CP_EFFORT_REJECT=1 MOE_COPILOT_EFFORT=max; cp_effort 2 max 1
+  unset FAKE_CLAIM_LAUNCH
+  vmr_run CP-EFF-none worker copilot - off - FAKE_CP_EXIT=1 FAKE_CP_STDERR='Error: Model "auto" does not support reasoning effort configuration (requested: "xhigh").'; cp_effort 1 '' 0
+)
+echo '[copilot effort] ok CP-EFF, CP-EFF-env, CP-EFF-none'
 
 echo "[vm route] today's path: every non-verified-local answer launches the same CLI"
 LEGACY='{"profile":"legacy","ready":true,"missingCapabilities":[],"evaluatedAt":"2026-11-01T00:00:00.000Z"}'

@@ -9273,6 +9273,10 @@ $script:LaunchOutageReleaseTried = ''
 $script:LaunchOutageAnnounce = $false
 $script:LaunchOutageReleaseCode = ''
 $script:LaunchFailHead = ''
+# MOE_COPILOT_EFFORT_UNSUPPORTED (sh twin: COPILOT_EFFORT_UNSUPPORTED): the Copilot model rejected --reasoning-effort, so no later launch of this seat passes it, MOE_COPILOT_EFFORT included.
+$script:CopilotEffortUnsupported = $false
+# Set only by the launch that found it: the next launch starts at once, and this exit is not a launch failure (no streak, backoff or outage).
+$script:CopilotEffortRelaunch = $false
 
 # Invoke-MoeLaunchOutageRelease TASK_ID -- moe.release_task with an outage
 # handoff, fenced by the pinned attempt when there is one. $true = released;
@@ -10361,6 +10365,8 @@ do {
             Start-Sleep -Seconds $script:LaunchFailBackoffSec
         } elseif ($script:AccountRelaunch) {
             Write-Host "[account] Relaunching now on the next account." -ForegroundColor Yellow
+        } elseif ($script:CopilotEffortRelaunch) {
+            # No poll sleep: the launch before printed MOE_COPILOT_EFFORT_UNSUPPORTED and relaunches at once.
         } else {
             Write-Host "Agent idle, checking for tasks in ${PollInterval} seconds... (Ctrl+C to stop)"
             Start-Sleep -Seconds $PollInterval
@@ -10371,6 +10377,7 @@ do {
     # account relaunch must not skip it again (the reload deferral below
     # `continue`s straight back here).
     $script:AccountRelaunch = $false
+    $script:CopilotEffortRelaunch = $false
     # Set only by this pass's Invoke-MoeQaGatePark; the do-while below reads it.
     $script:MoeQaGateParked = $false
 
@@ -11855,6 +11862,7 @@ $mentionsJson
         if ($Model) { $copilotModel = $Model }
         elseif ($projConfig -and $projConfig.settings -and $projConfig.settings.models -and $projConfig.settings.models.$Role) { $copilotModel = [string]$projConfig.settings.models.$Role }
         $copilotEffort = if ($env:MOE_COPILOT_EFFORT) { $env:MOE_COPILOT_EFFORT } else { $taskLaunchEffort }
+        if ($script:CopilotEffortUnsupported) { $copilotEffort = '' }
         $copilotOptions = @()
         if ($copilotModel) { $copilotOptions += @('--model', $copilotModel) }
         if ($copilotEffort) { $copilotOptions += @('--reasoning-effort', $copilotEffort) }
@@ -11952,6 +11960,12 @@ $mentionsJson
                             $copilotFatal = 'MOE_COPILOT_MCP_BLOCKED: the Copilot policy of this account blocked the moe MCP server, so this seat can neither claim nor complete a task. Use an account or organization whose Copilot policy allows MCP servers (github.com/settings/copilot); moe and serena are local stdio servers, and no MCP registry allowlist may exclude them. This seat exits instead of looping.'
                         } elseif ($copilotErrText -cmatch "blocked by policy.*'serena'") {
                             Write-Host '[WARN] The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them.' -ForegroundColor Yellow
+                        }
+                        # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
+                        if (-not $copilotFatal -and $script:CliExitCode -ne 0 -and $copilotEffort -and $copilotErrText.Contains('does not support reasoning effort configuration')) {
+                            $script:CopilotEffortUnsupported = $true
+                            $script:CopilotEffortRelaunch = $true
+                            Write-Host "[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $copilotEffort). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now." -ForegroundColor Yellow
                         }
                     }
                     Remove-Item -LiteralPath $copilotLogDir, $copilotErrFile -Recurse -Force -ErrorAction SilentlyContinue
@@ -12389,6 +12403,11 @@ $mentionsJson
         if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $script:LaunchFailStreak = 0
         $script:LaunchFailBackoffSec = 0
+    } elseif ($script:CopilotEffortRelaunch) {
+        # MOE_COPILOT_EFFORT_UNSUPPORTED: the seat removed the argv the model rejected, so the streak and the outage stay as they were. A fast exit still did no work, which the landing reads.
+        if ($cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) { $moeCurrentLaunchFailed = $true }
+        if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
+        $script:LaunchFailBackoffSec = 0
     } elseif (($cliExitForLaunch -ne 0 -or $script:AccountLimitHit) -and $cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) {
         $moeCurrentLaunchFailed = $true
         $script:LaunchFailStreak++
@@ -12703,8 +12722,9 @@ $mentionsJson
     # relaunch (the account ran out or signed out) never finished its session
     # either, so it relaunches too, at once, even under -NoLoop. Neither did a QA
     # pre-flight whose row the landed gate parked: it goes on to a fresh
-    # pre-flight and claim, even under -NoLoop.
-} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:MoeQaGateParked)
+    # pre-flight and claim, even under -NoLoop. A MOE_COPILOT_EFFORT_UNSUPPORTED
+    # relaunch also goes on at once, without --reasoning-effort, even under -NoLoop.
+} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:CopilotEffortRelaunch -or $script:MoeQaGateParked)
 } catch {
     # A pipeline stop is operator Ctrl+C, not an unexpected failure. Record
     # terminating errors but rethrow them without changing teardown behavior.
