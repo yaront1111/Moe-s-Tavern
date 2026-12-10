@@ -398,6 +398,40 @@ describe('switching accounts between tasks', () => {
       await reportUsage('acct-1', utilization, 'architect-b');
     }
 
+    it('leaves new work available while every rotating Claude account is spent', async () => {
+      await load();
+      twoAccounts();
+      await reportUsage('acct-1', 0.95, null);
+      await reportUsage('acct-2', 0.95, null);
+      const preflight = { requiresClaudeAccount: true, workerType: 'CLAUDE' };
+      for (const extra of [preflight, { ...preflight, taskId: 'task-3' }]) {
+        const waiting = await claim('architect-b', false, extra);
+        expect(waiting).toEqual({ hasNext: false, accountWait: true });
+      }
+      expect(state.getTask('task-3')?.assignedWorkerId).toBeNull();
+      expect(listAttempts(state, 'task-3')).toEqual([]);
+      await expect(claim('architect-b', false, { ...preflight, taskId: 'task-2' })).rejects.toThrow(/already assigned/);
+      expect(await claim('architect-b', false, { ...preflight, taskId: 'task-2', replaceExisting: true }))
+        .toEqual({ hasNext: false, accountWait: true });
+      expect(state.getTask('task-2')?.assignedWorkerId).toBe('architect-a');
+      expect(await claim('architect-a', false, preflight)).toMatchObject({ alreadyAssigned: { taskId: 'task-2' } });
+      expect(await claim('architect-a', false, { ...preflight, taskId: 'task-2' })).toMatchObject({ hasNext: true });
+      expect(await claim('architect-b', false, { ...preflight, workerType: 'CODEX' })).toMatchObject({ hasNext: true, task: { id: 'task-3' } });
+    });
+
+    it('admits a rotating launcher when rotation is unconfigured and after the spent windows reset', async () => {
+      await load();
+      const preflight = { requiresClaudeAccount: true, workerType: 'CLAUDE' };
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true });
+      await load();
+      twoAccounts();
+      await reportUsage('acct-1', 0.96, null);
+      await reportUsage('acct-2', 0.96, null);
+      expect(await claim('architect-b', false, preflight)).toEqual({ hasNext: false, accountWait: true });
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 7_201_000);
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true });
+    });
+
     it('tells a seat between tasks to end its turn instead of claiming, and writes nothing', async () => {
       await idleArchitectOnAcct1(0.93);
       const expected = {

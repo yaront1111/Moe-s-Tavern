@@ -354,6 +354,7 @@ jobs:
         run: bash scripts/tests/mention-provenance.sh
 
       - name: Test PowerShell routed-mention provenance
+        timeout-minutes: 10
         # -PowerShell picks the wrapper's host: Windows PowerShell 5.1, then PowerShell 7.
         if: runner.os == 'Windows'
         run: |

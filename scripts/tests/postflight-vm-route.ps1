@@ -201,6 +201,7 @@ function Invoke-CopilotRows {
         Invoke-CopilotProbeRows
         Invoke-CopilotAuthRows
         Invoke-CopilotPolicyRows
+        Invoke-CopilotEffortRows
         foreach ($name in @('copilot', 'copilot.exe', 'copilot.cmd')) {
             $script:VmrCommand = "$tempRoot\missing\$name"; $r = Invoke-VmrRow CP-NF worker copilot '' off
             $lines = @($r.Text -split '\r?\n' | Where-Object { $_.Contains('MOE_COPILOT_NOT_FOUND') })
@@ -312,6 +313,35 @@ function Invoke-CopilotPolicyRows {
         Set-CopilotFake @{}; Remove-Item Env:\MOE_LAUNCH_BACKOFF_BASE_SEC, Env:\MOE_LAUNCH_BACKOFF_MAX_SEC -ErrorAction SilentlyContinue
         $script:VmrLoop = @('-NoLoop', '-PollInterval', '0')
     }
+}
+
+# [copilot effort]: a model that takes no reasoning effort exits 1 on --reasoning-effort. The seat drops the flag for good, MOE_COPILOT_EFFORT included, and relaunches at once with no launch failure.
+function Assert-CopilotEffort($R, [int]$Runs, [string]$First, [bool]$Flagged) {
+    $all = @(Get-Content "$rec.copilot" | ConvertFrom-Json); $runRows = @($all | Where-Object kind -eq run)
+    if ($R.Code -ne 0 -or $runRows.Count -ne $Runs -or @($all | Where-Object kind -eq probe).Count -ne 1) { Stop-Vmr $R "exit $($R.Code), launches $($runRows.Count)" }
+    $effort = if ($runRows[0].argv -contains '--reasoning-effort') { [string]$runRows[0].argv[[Array]::IndexOf($runRows[0].argv, '--reasoning-effort') + 1] } else { '' }
+    if ($effort -cne $First -or @($runRows | Select-Object -Skip 1 | Where-Object { $_.argv -contains '--reasoning-effort' }).Count) { Stop-Vmr $R 'effort of each launch' }
+    $warn = @($R.Text -split '\r?\n' | Where-Object { $_.Contains('MOE_COPILOT_EFFORT_UNSUPPORTED') })
+    if ($warn.Count -ne [int]$Flagged) { Stop-Vmr $R "MOE_COPILOT_EFFORT_UNSUPPORTED lines: $($warn.Count)" }
+    if ($Flagged) {
+        if (-not ($warn[0].Contains('[WARN]') -and $warn[0].Contains("(requested: $First)") -and $warn[0].Contains('This seat now launches Copilot without --reasoning-effort'))) { Stop-Vmr $R 'WARN text' }
+        foreach ($s in @('[launch-failure]', '[launch-outage]', 'Backing off', 'Agent idle, checking for tasks')) { if ($R.Text.Contains($s)) { Stop-Vmr $R "unexpected $s" } }
+    } elseif (-not $R.Text.Contains('[launch-failure]')) { Stop-Vmr $R 'no launch-failure line' }
+    if ((Get-VmeCount (Read-VmeJsonl $calls) 'chat_send' 'MOE_COPILOT_') -ne 0) { Stop-Vmr $R 'escalation' }
+}
+function Invoke-CopilotEffortRows {
+    $keys = @('FAKE_CP_EFFORT_REJECT', 'FAKE_CP_STDERR', 'FAKE_CP_EXIT', 'FAKE_CLAIM_MODE', 'FAKE_TASK_STATUS', 'FAKE_CLAIM_LAUNCH', 'MOE_COPILOT_EFFORT'); $saved = @{}
+    foreach ($k in $keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k) }
+    try {
+        $env:FAKE_CLAIM_MODE = 'resume'; $env:FAKE_TASK_STATUS = 'WORKING'; $env:FAKE_CLAIM_LAUNCH = '{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}'; $env:FAKE_CP_EFFORT_REJECT = '1'
+        $r = Invoke-VmrRow CP-EFF worker copilot '' off; Assert-CopilotEffort $r 2 'xhigh' $true
+        $env:MOE_COPILOT_EFFORT = 'max'
+        $r = Invoke-VmrRow CP-EFF-env worker copilot '' off; Assert-CopilotEffort $r 2 'max' $true
+        Remove-Item Env:\FAKE_CP_EFFORT_REJECT, Env:\MOE_COPILOT_EFFORT, Env:\FAKE_CLAIM_LAUNCH -ErrorAction SilentlyContinue
+        $env:FAKE_CP_EXIT = '1'; $env:FAKE_CP_STDERR = 'Error: Model "auto" does not support reasoning effort configuration (requested: "xhigh").'
+        $r = Invoke-VmrRow CP-EFF-none worker copilot '' off; Assert-CopilotEffort $r 1 '' $false
+        Write-Host '[copilot effort] ok CP-EFF, CP-EFF-env, CP-EFF-none'
+    } finally { foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) } }
 }
 
 # --- [vm seat] CQ-M07n3: port of af8ca2bb's seat-job rows; shared stub only. ---
@@ -1686,12 +1716,14 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
   if(e.FAKE_CP_STDERR)console.error(t('FAKE_CP_STDERR'));
   if(e.FAKE_CP_LOGTEXT&&logDir)fs.writeFileSync(logDir+'/process-test-'+process.pid+'.log',t('FAKE_CP_LOGTEXT'));
   if(e.FAKE_CP_STALE)for(const d of [require('path').dirname(logDir)+'/copilot-log.stale',e.USERPROFILE+'/.copilot/logs']){fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+'/process-old.log',t('FAKE_CP_STALE'))}
+  if(e.FAKE_CP_EFFORT_REJECT&&argv.includes('--reasoning-effort')){console.error(' \u25cf Using model "auto" for this session because of an administrator-managed setting.\n\nError: Model "auto" does not support reasoning effort configuration (requested: "'+argv[argv.indexOf('--reasoning-effort')+1]+'").');process.exit(1)}
   process.exit(mode==='two'?(n===1?0:1):Number(e.FAKE_CP_EXIT||0));
 } else if (cli !== 'normalize') {
   fs.writeFileSync(RECORD, JSON.stringify({cli, argv, cwd:process.cwd(), env:process.env}));
   // PS 5.1 routes a quoted prompt through a private context file, not argv.
   const pointer = argv.join(' ').match(/First read the private session context file at (.+?)\. It contains/);
   if (pointer) fs.copyFileSync(pointer[1], RECORD + '.context');
+  else if (cli === 'claude' && argv.includes('--print') && argv.at(-1) === '--verbose') fs.writeFileSync(RECORD + '.context', fs.readFileSync(0));
 } else {
   const rec = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
   delete rec.env.FAKE_READINESS;

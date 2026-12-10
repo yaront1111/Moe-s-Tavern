@@ -9508,6 +9508,10 @@ LAUNCH_OUTAGE_RELEASE_TRIED=""
 # Set on the iteration that enters the outage, for the line its post-flight posts.
 LAUNCH_OUTAGE_ANNOUNCE=false
 LAUNCH_OUTAGE_RELEASE_CODE=""
+# MOE_COPILOT_EFFORT_UNSUPPORTED (PS twin: $script:CopilotEffortUnsupported): the Copilot model rejected --reasoning-effort, so no later launch of this seat passes it, MOE_COPILOT_EFFORT included.
+COPILOT_EFFORT_UNSUPPORTED=false
+# Set only by the launch that found it: the next launch starts at once, and this exit is not a launch failure (no streak, backoff or outage).
+COPILOT_EFFORT_RELAUNCH=false
 
 # launch_outage_release TASK_ID -- moe.release_task with an outage handoff,
 # fenced by the pinned attempt when there is one. 0 = released; 1 = refused or
@@ -9665,6 +9669,8 @@ get_account_lease() {
         rest=""
         case "$pick" in *$'\t'*) rest="${pick#*$'\t'}" ;; esac
         if [ "$kind" = leased ] && [ -n "$f1" ] && [ -n "$f3" ]; then
+            # The real launch leases again with its task's launch directory.
+            [ "${1:-}" != before-claim ] || return 0
             if [ -n "$ACCOUNT_PREV_ID" ] && [ "$ACCOUNT_PREV_ID" != "$f1" ]; then
                 account_say "MOE_ACCOUNT_SWITCHED from=$ACCOUNT_PREV_ID to=$f1"
             fi
@@ -9703,6 +9709,10 @@ get_account_lease() {
         if [ "$kind" = wait ] && [ -n "$f2" ]; then
             case "$f1" in ''|*[!0-9]*) f1=60 ;; esac
             [ "$f1" -ge 1 ] || f1=60
+            if [ "${1:-}" = before-claim ]; then
+                account_say "MOE_ACCOUNT_WAIT next_reset=$f2 - no task claimed; checking on the next task poll."
+                return 0
+            fi
             account_say "MOE_ACCOUNT_WAIT retry_in=${f1}s next_reset=$f2 - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)"
             ACCOUNT_LEASE_WAITED=true
             idle_wait "$f1"
@@ -9717,6 +9727,14 @@ get_account_lease() {
         account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation."
         return 0
     done
+}
+
+claim_for_launch() {
+    CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+    # Task text can also mention accountWait. Only a top-level true signals a wait.
+    if [[ "$CLAIM_RESULT" == *'"accountWait"'* ]] && "$PYTHON_CMD" -c 'import json,sys; sys.exit(json.load(sys.stdin).get("accountWait") is not True)' <<< "$CLAIM_RESULT" 2>/dev/null; then
+        get_account_lease before-claim
+    fi
 }
 
 # After a lease that WAITED (every account spent, or an untrusted account), the
@@ -9747,8 +9765,8 @@ agent_git_guard_node() { # $1 = the git the program runs
     "$NODE_CMD" - "$PROJECT" "$SECURE_TEMP_DIR" "$1" <<'MOE_GIT_GUARD_JS'
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [project, rawTemp, gitCmd] = process.argv.slice(-3), win = process.platform === 'win32';
-// Git reports the real path of core.hooksPath; macOS $TMPDIR (/var/...) is a symlink to /private/var/....
-let temp = rawTemp; try { temp = fs.realpathSync(rawTemp); } catch {}
+// Match Git's physical hooks path, including Windows 8.3 temp directories and macOS /var symlinks.
+let temp = rawTemp; try { temp = fs.realpathSync.native(rawTemp); } catch {}
 const native = p => win ? p.replaceAll('\\', '/') : p;
 const env = { ...process.env, LC_ALL: 'C' };
 // Under MOE_RUNTIME_PROTECTED=1 nothing runs by bare name: Node can look one up in the current directory or through a
@@ -10411,6 +10429,10 @@ sys.stdout.write("\x1f".join([p, "true" if r else "false", ", ".join(clean(x) fo
     done
 }
 
+if [ "$CLI_TYPE" = claude ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate 2>/dev/null)" = go ]; then
+    CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresClaudeAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
+fi
+
 # Bash reads scripts incrementally from a saved file offset. An in-place save
 # (same inode: editor/apply_patch) could end the loop on NEW bytes at the OLD
 # offset ("e: command not found", task-f31d415d). Parse the loop and tail as one
@@ -10430,6 +10452,8 @@ while [ "$LOOP_RUNNING" = true ]; do
             idle_wait "$LAUNCH_FAIL_BACKOFF_SEC"
         elif [ "$ACCOUNT_RELAUNCH" = true ]; then
             account_say "Relaunching now on the next account."
+        elif [ "$COPILOT_EFFORT_RELAUNCH" = true ]; then
+            : # No poll sleep: the launch before printed MOE_COPILOT_EFFORT_UNSUPPORTED and relaunches at once.
         else
             echo -e "${YELLOW}Agent idle, checking for tasks in ${POLL_INTERVAL} seconds... (Ctrl+C to stop)${NC}"
             # Honor --poll-interval (PS parity); a hardcoded 2s near-busy-spins a
@@ -10442,6 +10466,7 @@ while [ "$LOOP_RUNNING" = true ]; do
     # account relaunch must not skip it again (the reload deferral below
     # `continue`s straight back here).
     ACCOUNT_RELAUNCH=false
+    COPILOT_EFFORT_RELAUNCH=false
 
     # WT-13 (§6.2): a worktree-mode control checkout (HEAD on moe/control) follows
     # the target BEFORE the hash check, so a landed wrapper change reaches the
@@ -10677,7 +10702,7 @@ except Exception:
                 echo -e "${YELLOW}[launch-outage]${NC} Launch outage (streak $LAUNCH_FAIL_STREAK): this seat holds no task, so it calls no claim_next_task until a launch probe succeeds."
                 CLAIM_RESULT='{"hasNext":false}'
             else
-                CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+                claim_for_launch
             fi
             # A teamless seat is refused with code NO_TEAM_MEMBERSHIP, which is not an
             # empty queue: say so, or the [no-task] banner below reads as "no work".
@@ -10793,7 +10818,7 @@ except Exception:
                     idle_wait "$MOE_TASKLESS_POLL_SEC"
                     TASKLESS_WAITED=$((TASKLESS_WAITED + MOE_TASKLESS_POLL_SEC))
                     [ "$TEAM_JOINED" = true ] || retry_team_join || true
-                    CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
+                    claim_for_launch
                     if claim_refused_no_team "$CLAIM_RESULT"; then TEAM_JOINED=false; fi
                     if [ -z "$CLAIM_RESULT" ]; then
                         # Unreachable daemon/proxy. Falling through to a launch
@@ -11576,7 +11601,7 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
             # Governor: enter_governance was already invoked in the preflight
             # short-circuit. Now subscribe to #governors and #general via
             # chat_wait — never call claim_next_task.
-            PROMPT_BODY="You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and a long timeout. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+            PROMPT_BODY="You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and timeoutMs=600000 while idle. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
         elif [ -n "$NOTIFICATION_PROMPT" ]; then
             PROMPT_BODY="$NOTIFICATION_PROMPT"
         else
@@ -12143,6 +12168,7 @@ $PROMPT_BODY"
         fi
         COPILOT_MODEL="${EXPLICIT_MODEL:-${MOE_COPILOT_MODEL:-}}"
         COPILOT_EFFORT="${MOE_COPILOT_EFFORT:-${TASK_LAUNCH_EFFORT:-}}"
+        [ "$COPILOT_EFFORT_UNSUPPORTED" != true ] || COPILOT_EFFORT=""
         COPILOT_OPTIONS=()
         [ -z "$COPILOT_MODEL" ] || COPILOT_OPTIONS+=(--model "$COPILOT_MODEL")
         [ -z "$COPILOT_EFFORT" ] || COPILOT_OPTIONS+=(--reasoning-effort "$COPILOT_EFFORT")
@@ -12211,6 +12237,13 @@ $PROMPT_BODY"
                 COPILOT_FATAL='MOE_COPILOT_MCP_BLOCKED: the Copilot policy of this account blocked the moe MCP server, so this seat can neither claim nor complete a task. Use an account or organization whose Copilot policy allows MCP servers (github.com/settings/copilot); moe and serena are local stdio servers, and no MCP registry allowlist may exclude them. This seat exits instead of looping.'
             elif grep -qE "blocked by policy.*'serena'" "$COPILOT_ERR_FILE" 2>/dev/null; then
                 echo -e "${YELLOW}[WARN]${NC} The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them."
+            fi
+            # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
+            if [ -z "$COPILOT_FATAL" ] && [ "$CLI_EXIT_CODE" -ne 0 ] && [ -n "$COPILOT_EFFORT" ] \
+                && grep -qF 'does not support reasoning effort configuration' "$COPILOT_ERR_FILE" 2>/dev/null; then
+                COPILOT_EFFORT_UNSUPPORTED=true
+                COPILOT_EFFORT_RELAUNCH=true
+                printf '%b[WARN]%b %s\n' "$YELLOW" "$NC" "MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $COPILOT_EFFORT). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now."
             fi
             rm -rf -- "$COPILOT_LOG_DIR" "$COPILOT_ERR_FILE" 2>/dev/null || true
             [ -z "$COPILOT_FATAL" ] || copilot_fatal "$COPILOT_FATAL"
@@ -12645,6 +12678,23 @@ PYEOF
         # really is launching.
         LAUNCH_SKIPPED=false
 
+        prepare_claude_tui_usage() {
+            MOE_MEASURE_TUI=false
+            [ -n "${USAGE_RECEIPT_FILE:-}" ] || return 0
+            local arg id
+            for arg in "${COMMAND_ARGV[@]}"; do
+                case "${arg%%=*}" in --session-id|--resume|--continue|--fork-session|--from-pr|--name|-c|-r|-n) return 0 ;; esac
+            done
+            # The usage helper may be native Windows node under Git Bash.
+            id="${USAGE_RECEIPT_FILE##*\\}"; id="${id##*/}"
+            CACHE_ARGS+=(--session-id "${id%.jsonl}")
+            MOE_MEASURE_TUI=true
+        }
+        finish_claude_tui_usage() {
+            if [ "$MOE_MEASURE_TUI" = true ]; then
+                CLAUDE_CONFIG_DIR="${ACCOUNT_LEASED_DIR:-${CLAUDE_CONFIG_DIR:-}}" MOE_USAGE_RECEIPT_FILE="$USAGE_RECEIPT_FILE" MOE_USAGE_CONTEXT_JSON="$USAGE_RECEIPT_CONTEXT" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-interactive || true
+            fi
+        }
         if [ "$LAUNCH_SKIPPED" = true ]; then
             : # CLI spawn skipped this iteration; post-flight + loop continue below.
         elif [ "$AUTO_CLAIM" = true ]; then
@@ -12663,11 +12713,18 @@ PYEOF
             if [ ${#PRINT_ARGS[@]} -gt 0 ]; then
                 # Pipe through the parser; the subshell's exit (the CLI's) is
                 # PIPESTATUS[0] — the parser's own status is irrelevant.
-                (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" "$PROMPT" 2>&1) | MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-stream | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_ACCOUNT_ID="$ACCOUNT_LEASED_ID" MOE_ACCOUNT_SAMPLE_FILE="$ACCOUNT_SAMPLE_FILE" $PYTHON_CMD -u -c "$STREAM_JSON_PARSER"
+                (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" || exit 1
+                 if [ -n "${PROMPT_OVERFLOW_FILE:-}" ]; then
+                     agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" < "$PROMPT_OVERFLOW_FILE" 2>&1
+                 else
+                     agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" "$PROMPT" 2>&1
+                 fi) | MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-stream | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_ACCOUNT_ID="$ACCOUNT_LEASED_ID" MOE_ACCOUNT_SAMPLE_FILE="$ACCOUNT_SAMPLE_FILE" $PYTHON_CMD -u -c "$STREAM_JSON_PARSER"
                 CLI_EXIT_CODE=${PIPESTATUS[0]}
             else
+                prepare_claude_tui_usage
                 (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "$PROMPT")
                 CLI_EXIT_CODE=$?
+                finish_claude_tui_usage
             fi
 
             set -e
@@ -12680,8 +12737,10 @@ PYEOF
                 CLI_EXIT_CODE=${PIPESTATUS[0]}
             else
                 start_moe_usage_receipt "$CLI_TYPE" interactive
+                prepare_claude_tui_usage
                 (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT")
                 CLI_EXIT_CODE=$?
+                finish_claude_tui_usage
             fi
 
             set -e
@@ -12713,6 +12772,11 @@ PYEOF
         if [ "$CLI_ELAPSED_SEC" -ge 0 ] && [ "$CLI_ELAPSED_SEC" -lt "$LAUNCH_FAIL_SEC" ]; then CURRENT_LAUNCH_FAILED=true; fi
         if [ "$RESUME_ATTEMPTS" -gt 0 ]; then RESUME_ATTEMPTS=$((RESUME_ATTEMPTS - 1)); fi
         LAUNCH_FAIL_STREAK=0
+        LAUNCH_FAIL_BACKOFF_SEC=0
+    elif [ "$COPILOT_EFFORT_RELAUNCH" = true ]; then
+        # MOE_COPILOT_EFFORT_UNSUPPORTED: the seat removed the argv the model rejected, so the streak and the outage stay as they were. A fast exit still did no work, which the landing reads.
+        if [ "$CLI_ELAPSED_SEC" -ge 0 ] && [ "$CLI_ELAPSED_SEC" -lt "$LAUNCH_FAIL_SEC" ]; then CURRENT_LAUNCH_FAILED=true; fi
+        if [ "$RESUME_ATTEMPTS" -gt 0 ]; then RESUME_ATTEMPTS=$((RESUME_ATTEMPTS - 1)); fi
         LAUNCH_FAIL_BACKOFF_SEC=0
     elif { [ "$CLI_EXIT_FOR_LAUNCH" != "0" ] || [ "$ACCOUNT_LIMIT_HIT" = true ]; } && [ "$CLI_ELAPSED_SEC" -ge 0 ] && [ "$CLI_ELAPSED_SEC" -lt "$LAUNCH_FAIL_SEC" ]; then
         CURRENT_LAUNCH_FAILED=true
@@ -13179,7 +13243,8 @@ except Exception:
     # launch probe, or a notification-only session) never started one either:
     # once it ends, the seat goes on to claim the session it is for. An account
     # relaunch moves it onto the next account at once, even under --no-loop.
-    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$TASKLESS_LAUNCH" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ]; then
+    # So does a MOE_COPILOT_EFFORT_UNSUPPORTED relaunch, without --reasoning-effort.
+    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ] || { [ "$CURRENT_LAUNCH_FAILED" != true ] && [ "$TASKLESS_LAUNCH" != true ]; }; } && [ "$ACCOUNT_RELAUNCH" != true ] && [ "$COPILOT_EFFORT_RELAUNCH" != true ]; then
         break
     fi
 done

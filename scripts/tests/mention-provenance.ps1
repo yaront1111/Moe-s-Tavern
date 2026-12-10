@@ -113,9 +113,8 @@ if ([int]$caseCount -lt 8) {
 }
 Write-Host "[seed] $caseCount stored cases + 2 synthetic delivery-failure cases"
 
-# Capture stands in for the CLI. With a fat prompt the wrapper takes its Windows
-# overflow path and references a private user-context file. Capture both the
-# stable instructions and the referenced context, exactly as the agent reads them.
+# Capture the stable instructions and the same user context the CLI receives
+# through stdin or an interactive file pointer.
 $captureCmd = Join-Path $tempRoot 'claude.cmd'
 $captureJs = Join-Path $tempRoot 'capture-context.cjs'
 [System.IO.File]::WriteAllText($captureJs, @'
@@ -127,6 +126,7 @@ for (let i = 0; i < args.length; i++) {
   const match = /^First read the private session context file at (.+?)\. It contains/.exec(args[i]);
   if (match) chunks.push(fs.readFileSync(match[1], 'utf8'));
 }
+if (args.includes('--print') && args.at(-1) === '--verbose') chunks.push(fs.readFileSync(0, 'utf8'));
 fs.writeFileSync(process.env.MOE_PROVENANCE_CAPTURE, chunks.join('\n'));
 '@, [System.Text.UTF8Encoding]::new($false))
 $captureBody = @'
@@ -169,7 +169,7 @@ function Invoke-ProvenanceMode {
             -Role worker `
             -NoStartDaemon `
             -Command $captureCmd `
-            -Loop `
+            -NoLoop `
             -PollInterval 0 `
             *> $wrapperOut
         $rc = $LASTEXITCODE

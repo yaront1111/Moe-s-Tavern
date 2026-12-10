@@ -326,7 +326,7 @@ for (const [ext, engine] of engines) {
       writeFileSync(path.join(dir, 'task.txt'), task);
       writeFileSync(path.join(dir, 'system.md'), 'stable Claude instructions');
       const block = between(read('ps1'), '            $userPromptForCli = $claimPrompt', '            # Per-task one-shot mode.');
-      const script = `\ufeff$ErrorActionPreference='Stop'\n$env:TEMP=$env:MOE_TEST_DIR\n$env:OS='Windows_NT'\n$systemPromptFile=Join-Path $env:TEMP 'system.md'\n$claimPrompt=[IO.File]::ReadAllText((Join-Path $env:TEMP 'task.txt'))\n${block}\n[IO.File]::WriteAllText((Join-Path $env:TEMP 'pointer.txt'), $userPromptForCli)\n[IO.File]::WriteAllText((Join-Path $env:TEMP 'context-path.txt'), $sessionContextFile)`;
+      const script = `\ufeff$ErrorActionPreference='Stop'\n$env:TEMP=$env:MOE_TEST_DIR\n$env:OS='Windows_NT'\n$moeLaunchInteractive=$true\n$systemPromptFile=Join-Path $env:TEMP 'system.md'\n$claimPrompt=[IO.File]::ReadAllText((Join-Path $env:TEMP 'task.txt'))\n${block}\n[IO.File]::WriteAllText((Join-Path $env:TEMP 'pointer.txt'), $userPromptForCli)\n[IO.File]::WriteAllText((Join-Path $env:TEMP 'context-path.txt'), $sessionContextFile)`;
       const file = path.join(dir, 'render.ps1');
       writeFileSync(file, script);
       const result = spawnSync(engine, ['-NoProfile', '-File', file], { encoding: 'utf8', timeout: 20000, env: { ...process.env, MOE_TEST_DIR: dir } });
@@ -370,9 +370,11 @@ process.exitCode=23;
     const file = path.join(dir, `stream.${ext}`);
     writeFileSync(file, script);
     const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', file] : [file.replaceAll('\\', '/')], {
-      encoding: 'utf8', timeout: 20000,
+      // PowerShell compiles the exit guard on cold hosted runners. The assertions below check the child exit and stream.
+      encoding: 'utf8', timeout: ext === 'ps1' ? 60_000 : 20_000,
       env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: helper },
     });
+    assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /cache 漢字/);
     assert.match(result.stdout, /hit=90.0%/);

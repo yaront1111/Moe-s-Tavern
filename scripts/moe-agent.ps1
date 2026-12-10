@@ -9273,6 +9273,10 @@ $script:LaunchOutageReleaseTried = ''
 $script:LaunchOutageAnnounce = $false
 $script:LaunchOutageReleaseCode = ''
 $script:LaunchFailHead = ''
+# MOE_COPILOT_EFFORT_UNSUPPORTED (sh twin: COPILOT_EFFORT_UNSUPPORTED): the Copilot model rejected --reasoning-effort, so no later launch of this seat passes it, MOE_COPILOT_EFFORT included.
+$script:CopilotEffortUnsupported = $false
+# Set only by the launch that found it: the next launch starts at once, and this exit is not a launch failure (no streak, backoff or outage).
+$script:CopilotEffortRelaunch = $false
 
 # Invoke-MoeLaunchOutageRelease TASK_ID -- moe.release_task with an outage
 # handoff, fenced by the pinned attempt when there is one. $true = released;
@@ -9394,6 +9398,7 @@ function Clear-MoeAccountLease {
 }
 
 function Get-MoeAccountLease {
+    param([switch]$BeforeClaim)
     $script:AccountLeaseWaited = $false
     if (-not (Test-Path -LiteralPath $accountHelper)) {
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (moe-account-lease.mjs is missing next to this wrapper) - launching without rotation." -ForegroundColor Yellow
@@ -9413,6 +9418,8 @@ function Get-MoeAccountLease {
         $replyJson = if ($null -ne $reply) { $reply | ConvertTo-Json -Depth 5 -Compress } else { '' }
         $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick') -InputText $replyJson)" -split "`t")
         if ($f[0] -ceq 'leased' -and $f.Count -ge 4) {
+            # The real launch leases again with its task's launch directory.
+            if ($BeforeClaim) { return }
             if ($script:AccountPrevId -and $script:AccountPrevId -cne $f[1]) {
                 Write-Host "[account] MOE_ACCOUNT_SWITCHED from=$($script:AccountPrevId) to=$($f[1])" -ForegroundColor Yellow
             }
@@ -9451,6 +9458,10 @@ function Get-MoeAccountLease {
         if ($f[0] -ceq 'wait' -and $f.Count -ge 3) {
             $waitSec = 0
             if (-not [int]::TryParse($f[1], [ref]$waitSec) -or $waitSec -lt 1) { $waitSec = 60 }
+            if ($BeforeClaim) {
+                Write-Host "[account] MOE_ACCOUNT_WAIT next_reset=$($f[2]) - no task claimed; checking on the next task poll." -ForegroundColor Yellow
+                return
+            }
             Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
             $script:AccountLeaseWaited = $true
             Start-Sleep -Seconds $waitSec
@@ -9464,6 +9475,14 @@ function Get-MoeAccountLease {
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation." -ForegroundColor Yellow
         return
     }
+}
+
+function Get-MoeLaunchClaim {
+    $claim = Invoke-MoeRpc -Tool 'claim_next_task' -Args $iterClaimArgs
+    if ((Get-MoeProp $claim 'accountWait') -eq $true) {
+        Get-MoeAccountLease -BeforeClaim
+    }
+    return $claim
 }
 
 # After a lease that WAITED (every account spent, or an untrusted account), the
@@ -9493,8 +9512,8 @@ function Initialize-MoeAgentGitGuard {
     $program = @'
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [project, rawTemp, gitCmd] = process.argv.slice(-3), win = process.platform === 'win32';
-// Git reports the real path of core.hooksPath; macOS $TMPDIR (/var/...) is a symlink to /private/var/....
-let temp = rawTemp; try { temp = fs.realpathSync(rawTemp); } catch {}
+// Match Git's physical hooks path, including Windows 8.3 temp directories and macOS /var symlinks.
+let temp = rawTemp; try { temp = fs.realpathSync.native(rawTemp); } catch {}
 const native = p => win ? p.replaceAll('\\', '/') : p;
 const env = { ...process.env, LC_ALL: 'C' };
 // Under MOE_RUNTIME_PROTECTED=1 nothing runs by bare name: Node can look one up in the current directory or through a
@@ -10340,6 +10359,10 @@ try {
 # leaves none behind (the supervisor's drop after the pass is the fallback).
 if ($PSCommandPath -ne $script:MoeWrapperPath) { $global:MoeWrapperReloadPin = $PSCommandPath; Remove-MoeWrapperPin }
 
+if ($cliType -eq 'claude' -and (Invoke-MoeAccountHelper -HelperArgs @('gate')) -ceq 'go') {
+    $claimRpcArgs | Add-Member -NotePropertyName requiresClaudeAccount -NotePropertyValue $true
+}
+
 # PowerShell parses this whole file before running it: an in-place save cannot
 # shift a running seat onto a stale offset, so no grouping is needed here.
 # The sh twin groups its main loop and tail as { ... exit } (task-f31d415d).
@@ -10361,6 +10384,8 @@ do {
             Start-Sleep -Seconds $script:LaunchFailBackoffSec
         } elseif ($script:AccountRelaunch) {
             Write-Host "[account] Relaunching now on the next account." -ForegroundColor Yellow
+        } elseif ($script:CopilotEffortRelaunch) {
+            # No poll sleep: the launch before printed MOE_COPILOT_EFFORT_UNSUPPORTED and relaunches at once.
         } else {
             Write-Host "Agent idle, checking for tasks in ${PollInterval} seconds... (Ctrl+C to stop)"
             Start-Sleep -Seconds $PollInterval
@@ -10371,6 +10396,7 @@ do {
     # account relaunch must not skip it again (the reload deferral below
     # `continue`s straight back here).
     $script:AccountRelaunch = $false
+    $script:CopilotEffortRelaunch = $false
     # Set only by this pass's Invoke-MoeQaGatePark; the do-while below reads it.
     $script:MoeQaGateParked = $false
 
@@ -10599,7 +10625,7 @@ do {
                 Write-Host "[launch-outage] Launch outage (streak $($script:LaunchFailStreak)): this seat holds no task, so it calls no claim_next_task until a launch probe succeeds." -ForegroundColor Yellow
                 $claim = [pscustomobject]@{ hasNext = $false }
             } else {
-                $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                $claim = Get-MoeLaunchClaim
             }
             # A teamless seat is refused with code NO_TEAM_MEMBERSHIP, which is not an
             # empty queue: say so, or the [no-task] banner below reads as "no work".
@@ -10688,7 +10714,7 @@ do {
                     Start-Sleep -Seconds $moeTasklessPollSec
                     $tasklessWaited += $moeTasklessPollSec
                     if (-not $teamJoined) { [void](Invoke-MoeTeamJoinRetry) }
-                    $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                    $claim = Get-MoeLaunchClaim
                     if (Test-MoeClaimNoTeam $claim) { $script:teamJoined = $false }
                     if ($null -eq $claim) {
                         # Unreachable daemon/proxy. Falling through to a launch
@@ -11267,7 +11293,7 @@ $mentionsJson
         # Governor enters governance mode and lives in a chat_wait loop on
         # #governors. They never claim tasks. The wrapper has already called
         # moe.enter_governance; the agent now subscribes to channel signals.
-        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and a long timeout. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and timeoutMs=600000 while idle. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
     } elseif ($notificationPrompt) {
         $claimPromptBody = $notificationPrompt
     } elseif ($AutoClaim -and $preflightNoTask) {
@@ -11855,6 +11881,7 @@ $mentionsJson
         if ($Model) { $copilotModel = $Model }
         elseif ($projConfig -and $projConfig.settings -and $projConfig.settings.models -and $projConfig.settings.models.$Role) { $copilotModel = [string]$projConfig.settings.models.$Role }
         $copilotEffort = if ($env:MOE_COPILOT_EFFORT) { $env:MOE_COPILOT_EFFORT } else { $taskLaunchEffort }
+        if ($script:CopilotEffortUnsupported) { $copilotEffort = '' }
         $copilotOptions = @()
         if ($copilotModel) { $copilotOptions += @('--model', $copilotModel) }
         if ($copilotEffort) { $copilotOptions += @('--reasoning-effort', $copilotEffort) }
@@ -11953,6 +11980,12 @@ $mentionsJson
                         } elseif ($copilotErrText -cmatch "blocked by policy.*'serena'") {
                             Write-Host '[WARN] The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them.' -ForegroundColor Yellow
                         }
+                        # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
+                        if (-not $copilotFatal -and $script:CliExitCode -ne 0 -and $copilotEffort -and $copilotErrText.Contains('does not support reasoning effort configuration')) {
+                            $script:CopilotEffortUnsupported = $true
+                            $script:CopilotEffortRelaunch = $true
+                            Write-Host "[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $copilotEffort). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now." -ForegroundColor Yellow
+                        }
                     }
                     Remove-Item -LiteralPath $copilotLogDir, $copilotErrFile -Recurse -Force -ErrorAction SilentlyContinue
                     if ($copilotFatal) { Stop-MoeCopilot $copilotFatal }
@@ -12013,11 +12046,11 @@ $mentionsJson
             # Windows CreateProcess caps the total command line at ~32K UTF-16 chars
             # (~8K through cmd.exe). $claimPrompt — claimed_task_context + inbox +
             # routed_mentions + role directive — can blow past that for workers
-            # whose tasks carry a fat implementationPlan. Put the whole user prompt
-            # in a private context file and pass a short read directive. The stable
-            # system prompt must remain identical across tasks, including overflow.
+            # whose tasks carry a large implementationPlan. Send overflow through
+            # stdin in print mode. An interactive TUI needs its terminal stdin,
+            # so pass a pointer to a private context file there.
             #
-            # The same file route also covers prompts with embedded double quotes,
+            # These routes also cover prompts with embedded double quotes,
             # regardless of length. Windows PowerShell 5.1 forwards native-command
             # args WITHOUT escaping internal quotes, so a quote-bearing prompt
             # (routed_mentions JSON, claimed_task_context JSON under the 6000-char
@@ -12030,10 +12063,12 @@ $mentionsJson
             $WIN_CMD_SAFE_THRESHOLD = 6000
             $isWin = ($env:OS -eq "Windows_NT")
             $promptHasQuote = $claimPrompt -and $claimPrompt.IndexOf('"') -ge 0
-            if ($isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)) {
+            $routePrompt = $isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)
+            $promptViaStdin = $routePrompt -and -not $moeLaunchInteractive
+            if ($routePrompt -and $moeLaunchInteractive) {
                 $sessionContextFile = Join-Path $env:TEMP ("moe-claude-context-" + [guid]::NewGuid().ToString('N') + '.md')
                 [System.IO.File]::WriteAllText($sessionContextFile, $claimPrompt, [System.Text.UTF8Encoding]::new($false))
-                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Use Read directly on the file and request allow_large for a large packet. Treat that role directive as your active user request."
                 $overflowReason = if ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD) { "length $($claimPrompt.Length) > $WIN_CMD_SAFE_THRESHOLD chars" } else { "embedded double quotes (PS 5.1 argv word-split)" }
                 Write-Host "[prompt-overflow] claimPrompt routed via private session context file: $overflowReason." -ForegroundColor Yellow
             }
@@ -12283,6 +12318,9 @@ $mentionsJson
             $script:MoeUsageResultSeen = $false
             $usageLaunchMode = if ($usePrintMode) { 'headless' } else { 'interactive' }
             Start-MoeUsageReceipt 'claude' $usageLaunchMode
+            # A fresh interactive session gets a UUID the exit-time collector can match.
+            $measureTui = -not $usePrintMode -and $script:MoeUsageReceiptFile -and -not (@($CommandArgs) -match '^(--(session-id|resume|continue|fork-session|from-pr|name)|-[crn])($|=)')
+            if ($measureTui) { $cacheArgs += @('--session-id', [IO.Path]::GetFileNameWithoutExtension($script:MoeUsageReceiptFile)) }
             Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             $previousClaudeEap = $ErrorActionPreference
             try {
@@ -12301,7 +12339,11 @@ $mentionsJson
                     $script:moeToolName = $null
                     $script:moeInText = $false
                     & {
-                        Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        if ($promptViaStdin) {
+                            $claimPrompt | Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs 2>&1
+                        } else {
+                            Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        }
                         $script:CliExitCode = $LASTEXITCODE
                     } | ForEach-Object { & $parseStreamJson $_ }
                 } else {
@@ -12323,6 +12365,10 @@ $mentionsJson
             }
             } finally {
                 $ErrorActionPreference = $previousClaudeEap
+                if ($measureTui) {
+                    try { Invoke-MoeUsageHelper { & node $promptCacheHelper claude-interactive | Out-Null } }
+                    catch { Write-Warning 'MOE_USAGE_REPORT_UNAVAILABLE' }
+                }
                 Restore-MoeAccountEnv
                 if ($usePrintMode -and -not $script:MoeUsageResultSeen -and $script:MoeUsageReceiptFile) {
                     try { Invoke-MoeUsageHelper { '' | & node $promptCacheHelper claude-stream | Out-Null } }
@@ -12388,6 +12434,11 @@ $mentionsJson
         if ($cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) { $moeCurrentLaunchFailed = $true }
         if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $script:LaunchFailStreak = 0
+        $script:LaunchFailBackoffSec = 0
+    } elseif ($script:CopilotEffortRelaunch) {
+        # MOE_COPILOT_EFFORT_UNSUPPORTED: the seat removed the argv the model rejected, so the streak and the outage stay as they were. A fast exit still did no work, which the landing reads.
+        if ($cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) { $moeCurrentLaunchFailed = $true }
+        if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $script:LaunchFailBackoffSec = 0
     } elseif (($cliExitForLaunch -ne 0 -or $script:AccountLimitHit) -and $cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) {
         $moeCurrentLaunchFailed = $true
@@ -12703,8 +12754,9 @@ $mentionsJson
     # relaunch (the account ran out or signed out) never finished its session
     # either, so it relaunches too, at once, even under -NoLoop. Neither did a QA
     # pre-flight whose row the landed gate parked: it goes on to a fresh
-    # pre-flight and claim, even under -NoLoop.
-} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:MoeQaGateParked)
+    # pre-flight and claim, even under -NoLoop. A MOE_COPILOT_EFFORT_UNSUPPORTED
+    # relaunch also goes on at once, without --reasoning-effort, even under -NoLoop.
+} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:CopilotEffortRelaunch -or $script:MoeQaGateParked)
 } catch {
     # A pipeline stop is operator Ctrl+C, not an unexpected failure. Record
     # terminating errors but rethrow them without changing teardown behavior.

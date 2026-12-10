@@ -2,13 +2,15 @@ import { createInterface } from 'node:readline';
 import { checkPolicy } from './prompt-cache-policy.mjs';
 import { formatUsage, renderCodexEvent } from './prompt-cache-usage.mjs';
 import { createWitnessWriter } from './prompt-cache-witness.mjs';
-import { createUsageReceiptWriter } from './usage-receipt.mjs';
+import { createUsageReceiptWriter, finishInteractiveUsage } from './usage-receipt.mjs';
 
 const [command, provider, project, ...args] = process.argv.slice(2);
 try {
   if (command === 'check') {
     const mode = checkPolicy({ provider, project, args });
     console.log(`[prompt-cache] provider=${provider} policy=${mode} caching=provider-managed; hits require provider usage evidence`);
+  } else if (command === 'claude-interactive') {
+    await finishInteractiveUsage();
   } else if (command === 'usage-start' && ['claude', 'codex'].includes(provider)) {
     createUsageReceiptWriter(provider).start();
   } else if (command === 'claude-stream' || command === 'codex-stream') {
