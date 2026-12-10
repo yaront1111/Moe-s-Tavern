@@ -607,6 +607,13 @@ exit 0 is PASS, and exit 3 is BLOCKED with the same line. `ps1` and the WSL prof
 
   `MOE_DISABLE_ARGV_PROBE=1` skips this check, but then the launch itself fails.
 
+A `[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: …` line does not stop the seat. The Copilot model takes no reasoning
+effort (an organization can force the model `auto`), so copilot exited nonzero with
+`does not support reasoning effort configuration`. From then on the seat launches copilot without
+`--reasoning-effort`, also when `MOE_COPILOT_EFFORT` is set. That exit is not a launch failure: the next launch
+starts at once, with no backoff and no launch outage. No fix is necessary. A seat that restarts launches once more
+with the effort and gets the same line.
+
 ---
 
 ## Task Sync Issues
