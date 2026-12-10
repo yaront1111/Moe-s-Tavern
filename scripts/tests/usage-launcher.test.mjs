@@ -109,7 +109,7 @@ for (const [ext, engine] of engines) {
   test(`${engine}: headless Claude receives the complete overflow prompt on stdin`, t => {
     const prefix = 'A "quoted" \u03a9 task\n';
     const setup = ext === 'ps1'
-      ? "$promptViaStdin=$true\n$claimPrompt=$env:MOE_TEST_TEXT + ('x' * 142000)\n$sessionContextFile=Join-Path $env:MOE_TEST_DIR 'context.md'\n[IO.File]::WriteAllText($sessionContextFile,$claimPrompt)\n"
+      ? "[Console]::InputEncoding=[Text.UTF8Encoding]::new($true)\n$promptViaStdin=$true\n$claimPrompt=$env:MOE_TEST_TEXT + ('x' * 142000)\n$sessionContextFile=Join-Path $env:MOE_TEST_DIR 'context.md'\n[IO.File]::WriteAllText($sessionContextFile,$claimPrompt)\n"
       : `PROMPT_OVERFLOW_FILE="$MOE_TEST_DIR/context.md"\n"$MOE_TEST_NODE" -e 'require("fs").writeFileSync(process.argv[1],process.env.MOE_TEST_TEXT+"x".repeat(142000))' "$PROMPT_OVERFLOW_FILE"\n`;
     const fakeSource = `import fs from 'node:fs';
       fs.writeFileSync(process.env.MOE_TEST_DIR+'/delivered',fs.readFileSync(0));
