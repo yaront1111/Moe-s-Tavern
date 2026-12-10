@@ -353,3 +353,24 @@ test('G1: the prompt-cache tests and the onboarding smoke never append to an inh
   const after = readFileSync(file);
   assert.deepEqual(after, before, `receipt grew by: ${after.toString('utf8').slice(before.length)}`);
 });
+
+test('a planner claiming another row keeps only session-level usage attribution', async t => {
+  const { finishInteractiveUsage } = await import('../usage-receipt.mjs');
+  const root = mkdtempSync(path.join(tmpdir(), 'moe transcript '));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = path.join(root, 'projects', 'example');
+  mkdirSync(folder, { recursive: true });
+  const launchId = '12345678-abcd-1234-abcd-123456789abc';
+  const env = { CLAUDE_CONFIG_DIR: root, MOE_USAGE_RECEIPT_FILE: path.join(root, 'receipt'),
+    MOE_USAGE_CONTEXT_JSON: JSON.stringify({ role: 'architect', workerId: 'architect-one', taskId: 'task-A', attemptId: 'attempt-A', planRevision: 1, launchId }) };
+  const row = { type: 'assistant', sessionId: launchId, message: { id: 'msg-1', model: 'claude-test', usage,
+    content: [{ type: 'tool_use', name: 'mcp__moe__moe_claim_next_task' }] } };
+  writeFileSync(path.join(folder, launchId + '.jsonl'), JSON.stringify(row));
+  await finishInteractiveUsage(env);
+  const receipt = JSON.parse(readFileSync(env.MOE_USAGE_RECEIPT_FILE));
+  assert.equal(receipt.usage.totalTokens, 2080);
+  assert.equal(receipt.workerId, 'architect-one');
+  assert.equal(receipt.taskId, null);
+  assert.equal(receipt.attemptId, null);
+  assert.equal(receipt.planRevision, null);
+});

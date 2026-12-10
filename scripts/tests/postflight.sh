@@ -6779,7 +6779,7 @@ exit 0
 OVFCLI
 chmod +x "$OVF/fake-cli"
 
-# Run A: claude --print, two sessions in ONE wrapper process. Only a live process
+# Run A: interactive Claude, two sessions in ONE wrapper process. Only a live process
 # can prove per-session removal: at exit, cleanup_temp's rm -rf hides it.
 OVF_A="$OVF/a"
 ovf_project "$OVF_A" fake-cli
@@ -6787,7 +6787,7 @@ OVF_OUT="$OVF_A/wrapper.out"
 env ${OVF_LOCALE:+LC_ALL="$OVF_LOCALE"} PATH="$TMP_DIR:$PATH" HOME="$HOME_DIR" MOE_PROXY_PATH="$FAKE_PROXY" \
   FAKE_CLAIM_MODE=resume FAKE_CTX_PAD_BYTES=135000 MOE_DISABLE_HEARTBEAT=1 \
   "$WRAPPER" --project "$OVF_A/project" --worker-id qa-overflow --role qa --team Smoke --no-start-daemon \
-  --command "$OVF_A/fake-cli" --loop --poll-interval 1 >"$OVF_OUT" 2>&1 &
+  --command "$OVF_A/fake-cli" --interactive --loop --poll-interval 1 >"$OVF_OUT" 2>&1 &
 ovf_pid=$!
 ovf_live_before="$LIVE_PIDS"
 LIVE_PIDS="$LIVE_PIDS $ovf_pid"

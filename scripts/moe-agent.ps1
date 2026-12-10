@@ -11267,7 +11267,7 @@ $mentionsJson
         # Governor enters governance mode and lives in a chat_wait loop on
         # #governors. They never claim tasks. The wrapper has already called
         # moe.enter_governance; the agent now subscribes to channel signals.
-        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and a long timeout. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and timeoutMs=600000 while idle. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
     } elseif ($notificationPrompt) {
         $claimPromptBody = $notificationPrompt
     } elseif ($AutoClaim -and $preflightNoTask) {
@@ -12013,11 +12013,11 @@ $mentionsJson
             # Windows CreateProcess caps the total command line at ~32K UTF-16 chars
             # (~8K through cmd.exe). $claimPrompt — claimed_task_context + inbox +
             # routed_mentions + role directive — can blow past that for workers
-            # whose tasks carry a fat implementationPlan. Put the whole user prompt
-            # in a private context file and pass a short read directive. The stable
-            # system prompt must remain identical across tasks, including overflow.
+            # whose tasks carry a large implementationPlan. Send overflow through
+            # stdin in print mode. An interactive TUI needs its terminal stdin,
+            # so pass a pointer to a private context file there.
             #
-            # The same file route also covers prompts with embedded double quotes,
+            # These routes also cover prompts with embedded double quotes,
             # regardless of length. Windows PowerShell 5.1 forwards native-command
             # args WITHOUT escaping internal quotes, so a quote-bearing prompt
             # (routed_mentions JSON, claimed_task_context JSON under the 6000-char
@@ -12030,10 +12030,12 @@ $mentionsJson
             $WIN_CMD_SAFE_THRESHOLD = 6000
             $isWin = ($env:OS -eq "Windows_NT")
             $promptHasQuote = $claimPrompt -and $claimPrompt.IndexOf('"') -ge 0
-            if ($isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)) {
+            $routePrompt = $isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)
+            $promptViaStdin = $routePrompt -and -not $moeLaunchInteractive
+            if ($routePrompt -and $moeLaunchInteractive) {
                 $sessionContextFile = Join-Path $env:TEMP ("moe-claude-context-" + [guid]::NewGuid().ToString('N') + '.md')
                 [System.IO.File]::WriteAllText($sessionContextFile, $claimPrompt, [System.Text.UTF8Encoding]::new($false))
-                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Use Read directly on the file and request allow_large for a large packet. Treat that role directive as your active user request."
                 $overflowReason = if ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD) { "length $($claimPrompt.Length) > $WIN_CMD_SAFE_THRESHOLD chars" } else { "embedded double quotes (PS 5.1 argv word-split)" }
                 Write-Host "[prompt-overflow] claimPrompt routed via private session context file: $overflowReason." -ForegroundColor Yellow
             }
@@ -12283,6 +12285,9 @@ $mentionsJson
             $script:MoeUsageResultSeen = $false
             $usageLaunchMode = if ($usePrintMode) { 'headless' } else { 'interactive' }
             Start-MoeUsageReceipt 'claude' $usageLaunchMode
+            # A fresh interactive session gets a UUID the exit-time collector can match.
+            $measureTui = -not $usePrintMode -and $script:MoeUsageReceiptFile -and -not (@($CommandArgs) -match '^(--(session-id|resume|continue|fork-session|from-pr|name)|-[crn])($|=)')
+            if ($measureTui) { $cacheArgs += @('--session-id', [IO.Path]::GetFileNameWithoutExtension($script:MoeUsageReceiptFile)) }
             Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             $previousClaudeEap = $ErrorActionPreference
             try {
@@ -12301,7 +12306,11 @@ $mentionsJson
                     $script:moeToolName = $null
                     $script:moeInText = $false
                     & {
-                        Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        if ($promptViaStdin) {
+                            $claimPrompt | Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs 2>&1
+                        } else {
+                            Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        }
                         $script:CliExitCode = $LASTEXITCODE
                     } | ForEach-Object { & $parseStreamJson $_ }
                 } else {
@@ -12323,6 +12332,10 @@ $mentionsJson
             }
             } finally {
                 $ErrorActionPreference = $previousClaudeEap
+                if ($measureTui) {
+                    try { Invoke-MoeUsageHelper { & node $promptCacheHelper claude-interactive | Out-Null } }
+                    catch { Write-Warning 'MOE_USAGE_REPORT_UNAVAILABLE' }
+                }
                 Restore-MoeAccountEnv
                 if ($usePrintMode -and -not $script:MoeUsageResultSeen -and $script:MoeUsageReceiptFile) {
                     try { Invoke-MoeUsageHelper { '' | & node $promptCacheHelper claude-stream | Out-Null } }

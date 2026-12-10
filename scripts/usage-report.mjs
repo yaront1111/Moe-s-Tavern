@@ -251,11 +251,13 @@ export function buildUsageReport(project) {
   const warnings = [];
   const stats = { files: 0, emptyFiles: 0, malformedLines: 0, invalidRecords: 0, unreadableFiles: 0, invalidCounters: 0,
     supersededUnknownRecords: 0, duplicateRecords: 0, unidentifiedRecords: 0, conflictingGroups: 0, ambiguousCorrelationGroups: 0 };
-  const rows = identifiedGroups(supersedeInitial(readReceipts(path.join(project, 'logs/moe-usage'), stats), stats), stats);
+  const receipts = supersedeInitial(readReceipts(path.join(project, 'logs/moe-usage'), stats), stats);
+  const hasTranscripts = receipts.some(row => row.coverage === 'transcript');
+  const rows = identifiedGroups(receipts, stats);
   const summary = { ...stats, ...aggregate(rows), coverageScope: 'observed-log-records-only' };
   const hasCodex = rows.some(row => row.provider === 'codex');
   summary.codexStreamCoverage = hasCodex ? 'unconfirmed' : 'not-observed';
-  summary.coverageComplete = rows.length > 0 && !hasCodex && summary.usage.totalTokens.unknownRecords === 0
+  summary.coverageComplete = rows.length > 0 && !hasCodex && !hasTranscripts && summary.usage.totalTokens.unknownRecords === 0
     && !summary.overflowFields.length && !stats.malformedLines && !stats.invalidRecords && !stats.unreadableFiles
     && !stats.invalidCounters && !stats.unidentifiedRecords && !stats.conflictingGroups && !summary.unknownOutcomes && !stats.emptyFiles;
   if (!rows.length) warnings.push('No usage receipts are available; consumption is unknown, not zero.');
@@ -266,6 +268,7 @@ export function buildUsageReport(project) {
   if (stats.conflictingGroups) warnings.push('Conflicting identified receipts leave counters, outcomes, or task attribution unknown.');
   if (summary.overflowFields.length) warnings.push('Aggregate counters overflowed; affected totals are unknown.');
   if (summary.usage.totalTokens.unknownRecords) warnings.push('Some records have unknown usage; observed totals exclude that unmeasured consumption.');
+  if (hasTranscripts) warnings.push('Interactive Claude counts come from top-level transcripts. Subagent usage and provider-confirmed session totals are unavailable.');
   if (hasCodex) warnings.push('Codex completed turns do not prove the usage stream closed; launch/stream coverage is unconfirmed.');
   const taskMap = taskRecords(project, warnings);
   const groups = grouped(rows, taskMap);

@@ -1692,6 +1692,7 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
   // PS 5.1 routes a quoted prompt through a private context file, not argv.
   const pointer = argv.join(' ').match(/First read the private session context file at (.+?)\. It contains/);
   if (pointer) fs.copyFileSync(pointer[1], RECORD + '.context');
+  else if (cli === 'claude' && argv.includes('--print') && argv.at(-1) === '--verbose') fs.writeFileSync(RECORD + '.context', fs.readFileSync(0));
 } else {
   const rec = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
   delete rec.env.FAKE_READINESS;

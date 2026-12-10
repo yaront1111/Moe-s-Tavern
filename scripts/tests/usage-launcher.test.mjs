@@ -106,6 +106,42 @@ for (const [ext, engine] of engines) {
     if (ext === 'ps1') assert.match(r.stdout, /SAVED_EXIT=23/);
     assert.doesNotMatch(JSON.stringify(r.receipts), /STALE/);
   });
+  test(`${engine}: headless Claude receives the complete overflow prompt on stdin`, t => {
+    const prefix = 'A "quoted" \u03a9 task\n';
+    const setup = ext === 'ps1'
+      ? "$promptViaStdin=$true\n$claimPrompt=$env:MOE_TEST_TEXT + ('x' * 142000)\n$sessionContextFile=Join-Path $env:MOE_TEST_DIR 'context.md'\n[IO.File]::WriteAllText($sessionContextFile,$claimPrompt)\n"
+      : `PROMPT_OVERFLOW_FILE="$MOE_TEST_DIR/context.md"\n"$MOE_TEST_NODE" -e 'require("fs").writeFileSync(process.argv[1],process.env.MOE_TEST_TEXT+"x".repeat(142000))' "$PROMPT_OVERFLOW_FILE"\n`;
+    const fakeSource = `import fs from 'node:fs';
+      fs.writeFileSync(process.env.MOE_TEST_DIR+'/delivered',fs.readFileSync(0));
+      process.exitCode=process.argv.includes('pointer') ? 17 : 23;`;
+    const r = run(t, ext, engine, setup + claudeLaunch(ext, true), {
+      fakeSource, env: { MOE_TEST_TEXT: prefix },
+    });
+    assert.match(r.stdout, /CHILD_EXIT=23/);
+    assert.equal(readFileSync(path.join(r.dir,'delivered'),'utf8').replace(/\r?\n$/, ''), prefix + 'x'.repeat(142000));
+  });
+  test(`${engine}: interactive usage counts each provider message once and excludes sidechains`, t => {
+    const fakeSource = `${cliPrelude('claude')}import fs from 'node:fs';
+      const args = process.argv.slice(2);
+      const id = args[args.indexOf('--session-id')+1];
+      const dir = moePath.join(process.env.MOE_TEST_DIR,'account','projects','encoded-project');
+      fs.mkdirSync(dir,{recursive:true});
+      const row = { sessionId:id, type:'assistant', message:{id:'msg_A', model:'claude-test',
+        usage:{input_tokens:2,cache_read_input_tokens:31,cache_creation_input_tokens:11,output_tokens:7}}};
+      const rows=[row,row,{...row,isSidechain:true,message:{...row.message,id:'msg_child'}}];
+      fs.writeFileSync(moePath.join(dir,id+'.jsonl'),rows.map(x=>JSON.stringify(x)).join('\\n')+'\\n');
+      process.exitCode=23;`;
+    const setup = ext === 'ps1'
+      ? "$env:CLAUDE_CONFIG_DIR=Join-Path $env:MOE_TEST_DIR 'account'\n"
+      : 'export CLAUDE_CONFIG_DIR="$MOE_TEST_DIR/account"\n';
+    const r = run(t, ext, engine, setup + claudeLaunch(ext, false), { fakeSource });
+    assert.match(r.stdout, /CHILD_EXIT=23/);
+    assert.deepEqual(cliEnv(r.dir), NO_PAIR);
+    assert.equal(r.receipts.length, 2);
+    assert.equal(r.receipts[1].sessionId, r.receipts[0].launchId);
+    assert.equal(r.receipts[1].usage.totalTokens, 51);
+    assert.equal(r.receipts[1].outcome, 'unknown');
+  });
   test(`${engine}: disabled reporting clears inherited receipt metadata`, t => {
     const body = ext === 'ps1' ? `Start-MoeUsageReceipt 'claude' 'headless'\nif ($env:MOE_USAGE_RECEIPT_FILE -or $env:MOE_USAGE_CONTEXT_JSON) { throw 'stale metadata' }`
       : `start_moe_usage_receipt claude headless\n[ -z "\${MOE_USAGE_RECEIPT_FILE:-}" ] && [ -z "\${MOE_USAGE_CONTEXT_JSON:-}" ]`;
@@ -124,7 +160,8 @@ for (const [ext, engine] of engines) {
     const r = run(t, ext, engine, claudeLaunch(ext, false), { fakeSource: claudeFake(false) });
     assert.match(r.stdout, /CHILD_EXIT=23/);
     assert.deepEqual(cliEnv(r.dir), NO_PAIR);
-    assert.equal(r.receipts.length, 1);
+    assert.equal(r.receipts.length, 2);
+    assert.equal(r.receipts[1].coverage, 'missing');
     assert.equal(r.receipts[0].coverage, 'pending');
     assert.equal(r.receipts[0].launchMode, 'interactive');
   });

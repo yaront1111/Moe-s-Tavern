@@ -39,6 +39,14 @@ function run(project, json = true) {
   return json ? JSON.parse(result.stdout) : result.stdout;
 }
 
+test('interactive transcript totals retain partial coverage in the report', t => {
+  const { project } = fixture(t, { 'tui.jsonl': [receipt({ coverage: 'transcript', outcome: 'unknown' })] });
+  const report = run(project);
+  assert.equal(report.summary.usage.totalTokens.observedTokens, 1200);
+  assert.equal(report.summary.coverageComplete, false);
+  assert.match(report.warnings.join(' '), /top-level transcript/i);
+});
+
 test('groups measured usage by provider and task without adding the reasoning subset', t => {
   const codex = receipt({ provider: 'codex', scope: 'turn', launchId: 'launch-B', sessionId: 'thread-B',
     eventId: 'turn-B', usage: { ...measured, cacheWriteTokens: null, uncachedInputTokens: 200 } });

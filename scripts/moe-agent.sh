@@ -11576,7 +11576,7 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
             # Governor: enter_governance was already invoked in the preflight
             # short-circuit. Now subscribe to #governors and #general via
             # chat_wait — never call claim_next_task.
-            PROMPT_BODY="You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and a long timeout. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+            PROMPT_BODY="You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and timeoutMs=600000 while idle. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
         elif [ -n "$NOTIFICATION_PROMPT" ]; then
             PROMPT_BODY="$NOTIFICATION_PROMPT"
         else
@@ -12645,6 +12645,23 @@ PYEOF
         # really is launching.
         LAUNCH_SKIPPED=false
 
+        prepare_claude_tui_usage() {
+            MOE_MEASURE_TUI=false
+            [ -n "${USAGE_RECEIPT_FILE:-}" ] || return 0
+            local arg id
+            for arg in "${COMMAND_ARGV[@]}"; do
+                case "${arg%%=*}" in --session-id|--resume|--continue|--fork-session|--from-pr|--name|-c|-r|-n) return 0 ;; esac
+            done
+            # The usage helper may be native Windows node under Git Bash.
+            id="${USAGE_RECEIPT_FILE##*\\}"; id="${id##*/}"
+            CACHE_ARGS+=(--session-id "${id%.jsonl}")
+            MOE_MEASURE_TUI=true
+        }
+        finish_claude_tui_usage() {
+            if [ "$MOE_MEASURE_TUI" = true ]; then
+                CLAUDE_CONFIG_DIR="${ACCOUNT_LEASED_DIR:-${CLAUDE_CONFIG_DIR:-}}" MOE_USAGE_RECEIPT_FILE="$USAGE_RECEIPT_FILE" MOE_USAGE_CONTEXT_JSON="$USAGE_RECEIPT_CONTEXT" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-interactive || true
+            fi
+        }
         if [ "$LAUNCH_SKIPPED" = true ]; then
             : # CLI spawn skipped this iteration; post-flight + loop continue below.
         elif [ "$AUTO_CLAIM" = true ]; then
@@ -12663,11 +12680,18 @@ PYEOF
             if [ ${#PRINT_ARGS[@]} -gt 0 ]; then
                 # Pipe through the parser; the subshell's exit (the CLI's) is
                 # PIPESTATUS[0] — the parser's own status is irrelevant.
-                (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" "$PROMPT" 2>&1) | MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-stream | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_ACCOUNT_ID="$ACCOUNT_LEASED_ID" MOE_ACCOUNT_SAMPLE_FILE="$ACCOUNT_SAMPLE_FILE" $PYTHON_CMD -u -c "$STREAM_JSON_PARSER"
+                (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" || exit 1
+                 if [ -n "${PROMPT_OVERFLOW_FILE:-}" ]; then
+                     agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" < "$PROMPT_OVERFLOW_FILE" 2>&1
+                 else
+                     agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "${PRINT_ARGS[@]}" "$PROMPT" 2>&1
+                 fi) | MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" claude-stream | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_ACCOUNT_ID="$ACCOUNT_LEASED_ID" MOE_ACCOUNT_SAMPLE_FILE="$ACCOUNT_SAMPLE_FILE" $PYTHON_CMD -u -c "$STREAM_JSON_PARSER"
                 CLI_EXIT_CODE=${PIPESTATUS[0]}
             else
+                prepare_claude_tui_usage
                 (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT" "$PROMPT")
                 CLI_EXIT_CODE=$?
+                finish_claude_tui_usage
             fi
 
             set -e
@@ -12680,8 +12704,10 @@ PYEOF
                 CLI_EXIT_CODE=${PIPESTATUS[0]}
             else
                 start_moe_usage_receipt "$CLI_TYPE" interactive
+                prepare_claude_tui_usage
                 (apply_account_env; cd "${CLI_ROOT:-$PROJECT}" && agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" "${MODEL_ARGS[@]}" --append-system-prompt-file "$SYSTEM_PROMPT_FILE" "${CACHE_ARGS[@]}" "${ACCOUNT_ARGS[@]}" --effort "$ITER_EFFORT")
                 CLI_EXIT_CODE=$?
+                finish_claude_tui_usage
             fi
 
             set -e

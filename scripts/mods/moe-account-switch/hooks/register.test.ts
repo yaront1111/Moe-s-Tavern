@@ -169,8 +169,61 @@ test('a marked chat_wait waits at most CHAT_WAIT_MAX_MS, so its reply comes back
   await call($, 'chat_wait', { workerId: 'governor-1', timeoutMs: 0 })
   await call($, 'claim_next_task', { statuses: ['PLANNING'] })
   expect(CHAT_WAIT_MAX_MS).toBeLessThan(120_000)
-  expect(seen.calls.map(c => c.timeoutMs)).toEqual([CHAT_WAIT_MAX_MS, CHAT_WAIT_MAX_MS, 5_000, 0, undefined])
+  expect(seen.calls.map(c => c.timeoutMs)).toEqual([CHAT_WAIT_MAX_MS, CHAT_WAIT_MAX_MS, 5_000, CHAT_WAIT_MAX_MS, undefined])
 })
+
+test('Moe renews empty leased waits up to the original deadline without another model turn', async ($, on) => {
+  mock.env(on, SEAT)
+  const seen: number[] = []
+  on('tool.call', (_, e) => {
+    seen.push(Number((e as { timeoutMs?: number }).timeoutMs))
+    return { result: JSON.stringify({ hasMessage: false, timedOut: true }) }
+  })
+  const result = await call($, 'chat_wait', { timeoutMs: 245_000, channels: ['#governors'] })
+  expect(seen).toEqual([100_000, 100_000, 45_000])
+  expect(JSON.parse(String(result.result))).toEqual({ hasMessage: false, timedOut: true })
+})
+
+test('a renewed wait delivers an account switch immediately', async ($, on) => {
+  mock.env(on, SEAT)
+  const seen: unknown[] = []
+  on('tool.call', (_, e) => {
+    seen.push(e)
+    return { result: JSON.stringify(seen.length === 1 ? { hasMessage: false, timedOut: true } : WAIT_SWITCH) }
+  })
+  const result = await call($, 'chat_wait', { timeoutMs: 600_000, channels: ['#governors'] })
+  expect(seen).toHaveLength(2)
+  expect(seen[1]).toMatchObject({ acceptsAccountSwitch: true, channels: ['#governors'] })
+  expect(JSON.parse(String(result.result))).toEqual(WAIT_SWITCH)
+})
+
+test('a turn interrupted while waiting never starts another poll', async ($, on) => {
+  mock.env(on, SEAT)
+  let calls = 0
+  on('tool.call', async () => {
+    calls++
+    if (calls === 1) await $.turn.complete({ ...TURN, isAborted: true, turnId: 'interrupted' })
+    return { result: JSON.stringify({ hasMessage: false, timedOut: true }) }
+  })
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('session.usage', () => ({ value: usage() }))
+  await $.turn.start({ text: 'govern', turnId: 'interrupted' })
+  await call($, 'chat_wait', { timeoutMs: 600_000 })
+  expect(calls).toBe(1)
+})
+
+for (const reply of [{ hasMessage: true, messages: ['hello'] }, { hasMessage: false, cancelled: true },
+  { hasMessage: false, timedOut: true, newSignal: true }]) {
+  test('a renewal returns the first substantive reply ' + JSON.stringify(reply), async ($, on) => {
+    mock.env(on, SEAT)
+    let calls = 0
+    on('tool.call', () => ({ result: JSON.stringify(++calls === 1 ? { hasMessage: false, timedOut: true } : reply) }))
+    const r = await call($, 'chat_wait', { timeoutMs: 600_000 })
+    expect(calls).toBe(2)
+    expect(JSON.parse(String(r.result))).toEqual(reply)
+  })
+}
 
 test('an unmarked chat_wait keeps the wait it asked for', async ($, on) => {
   mock.env(on, { MOE_WORKER_ID: 'governor-1' })
