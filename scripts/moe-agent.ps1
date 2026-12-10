@@ -12340,7 +12340,14 @@ $mentionsJson
                     $script:moeInText = $false
                     & {
                         if ($promptViaStdin) {
-                            $claimPrompt | Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs 2>&1
+                            # .NET Framework's stdin writer takes its BOM from Console.InputEncoding.
+                            $priorInputEncoding = [Console]::InputEncoding
+                            try {
+                                [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+                                $claimPrompt | Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs 2>&1
+                            } finally {
+                                [Console]::InputEncoding = $priorInputEncoding
+                            }
                         } else {
                             Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
                         }
