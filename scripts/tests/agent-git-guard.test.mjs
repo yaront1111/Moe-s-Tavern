@@ -140,7 +140,7 @@ else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'clau
     if (f.temp) {
       const normalize = p => win ? path.resolve(p).toLowerCase() : path.resolve(p);
       // The guard places hooks under the real temp path: macOS os.tmpdir() (/var/...) is a symlink to /private/var/....
-      const seatTemp = win ? f.temp : fs.realpathSync(f.temp);
+      const seatTemp = fs.realpathSync.native(f.temp);
       assert.ok(normalize(observed.hooks).startsWith(normalize(seatTemp) + path.sep), 'hooks belong under the seat temp');
       assert.deepEqual(fs.readdirSync(f.temp, { recursive: true, withFileTypes: true }).filter(e => e.name.startsWith('moe-git-guard-')), []);
       if (win && f.mode === 'non-ascii-temp') for (const suffix of ['.codepage', '.exit-codepage']) assert.equal(fs.readFileSync(f.result + suffix, 'ascii').trim(), '850');

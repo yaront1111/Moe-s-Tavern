@@ -370,9 +370,11 @@ process.exitCode=23;
     const file = path.join(dir, `stream.${ext}`);
     writeFileSync(file, script);
     const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', file] : [file.replaceAll('\\', '/')], {
-      encoding: 'utf8', timeout: 20000,
+      // PowerShell compiles the exit guard on cold hosted runners. The assertions below check the child exit and stream.
+      encoding: 'utf8', timeout: ext === 'ps1' ? 60_000 : 20_000,
       env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: helper },
     });
+    assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /cache 漢字/);
     assert.match(result.stdout, /hit=90.0%/);

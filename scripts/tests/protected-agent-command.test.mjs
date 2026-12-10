@@ -51,7 +51,7 @@ const tailHas = (name) => TAIL.some((d) => CLI_FILES(name).some((f) => existsSyn
 // dir and a trusted dir without the CLI. Every CLI stub appends '<where> <name>'
 // to ran.log; the runtime stub appends to rpc.log.
 function fixture(t) {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'moe-protected-cmd-')));
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'moe-protected-cmd-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const fx = { root, home: path.join(root, 'home'), tmp: path.join(root, 'tmp'), project: path.join(root, 'project'),
     trusted: path.join(root, 'trusted'), empty: path.join(root, 'empty'), custom: path.join(root, 'custom'),
@@ -701,7 +701,7 @@ test('X1 the worktree-launch and board-snapshot programs spawn only MOE_PROTECTE
     assert.doesNotMatch(a, /[^\x00-\x7f]/, `the ${label} program is not ASCII`);
     assert.ok(!a.includes("spawnSync('git'"), `the ${label} program spawns git by bare name`);
   }
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'moe-protected-git-')));
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'moe-protected-git-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const project = path.join(root, 'project'), w = path.join(root, 'w'), log = path.join(root, 'spawn.log'), shim = path.join(root, 'shim.js');
   mkdirSync(path.join(project, '.moe'), { recursive: true }); mkdirSync(w);
