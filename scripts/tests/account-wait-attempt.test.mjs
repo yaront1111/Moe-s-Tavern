@@ -53,6 +53,7 @@ function shScript(fx) {
     // moves $AFTER's records into the store (the claim changed while the wrapper slept).
     'moe_rpc() {',
     '    printf \'%s\\t%s\\n\' "$1" "$2" >> "$RPC_LOG"',
+    '    if [ "$1" = claim_next_task ]; then printf \'%s\' "$CLAIM_REPLY"; return; fi',
     '    [ "$1" = lease_account ] || return 0',
     '    local n line',
     '    n=$(grep -c "^lease_account" "$RPC_LOG")',
@@ -64,6 +65,7 @@ function shScript(fx) {
     between(src, '# An externally killed idle/backoff sleep must not end the seat under set -e', '# moe_rpc TOOL ARGS_JSON'),
     between(src, "# Candidate evidence is pinned outside the CLI's mutable context projection.", 'moe_evidence_rpc() {'),
     between(src, '# printf, not echo -e: a reason from the daemon is printed as is.', "# Runs inside the CLI's subshell"),
+    ...(fx.beforeClaim ? ['CLAIM_ITER_JSON=\'{}\'', 'claim_for_launch', 'echo "CLAIM=$CLAIM_RESULT"', 'exit 0'] : []),
     'prepare_agent_git_guard() { :; }',
     'live_marker_remove() { printf \'%s\\n\' "$1" >> "$MARKER_LOG"; }',
     'PASS=0',
@@ -92,6 +94,7 @@ function ps1Script(fx) {
     'function Invoke-MoeRpc {',
     '    param([Parameter(Mandatory = $true)][string]$Tool, [object]$Args)',
     '    [IO.File]::AppendAllText($env:RPC_LOG, "$Tool`t$($Args | ConvertTo-Json -Compress -Depth 5)`n", $utf8)',
+    "    if ($Tool -eq 'claim_next_task') { return ($env:CLAIM_REPLY | ConvertFrom-Json) }",
     "    if ($Tool -ne 'lease_account') { return $null }",
     "    $n = @([IO.File]::ReadAllLines($env:RPC_LOG) | Where-Object { $_ -like \"lease_account`t*\" }).Count",
     "    if ([string]$n -eq $env:CLOSE_AT) { Copy-Item -Path (Join-Path $env:AFTER '*.json') -Destination (Join-Path $projectPath '.moe/attempts') -Force }",
@@ -111,6 +114,7 @@ function ps1Script(fx) {
     between(src, 'function Get-MoeProp($Obj, [string]$Name) {', '# Emits the strings one by one'),
     between(src, '# Immutable claim tokens belong to the runner, not the mutable CLI context.', "# A daemon restart parked this seat's attempt in `reconciling`"),
     between(src, "# One line from moe-account-lease.mjs ('' when it printed nothing)", '# The values never leave this process'),
+    ...(fx.beforeClaim ? ['$iterClaimArgs = @{}', '$claim = Get-MoeLaunchClaim', 'Write-Output "CLAIM=$($claim | ConvertTo-Json -Compress)"', 'exit 0'] : []),
     'function Initialize-MoeAgentGitGuard { }',
     'function Remove-MoeLiveMarker([string]$GitDir, [string]$TaskId) { [IO.File]::AppendAllText($env:MARKER_LOG, "$TaskId`n", $utf8) }',
     'Set-Location -LiteralPath $projectPath',
@@ -135,7 +139,7 @@ const WAIT = { rotation: true, accountId: null, retryAt: '2026-11-03T11:30:00.00
 const OFF = { rotation: false, reason: null };
 const record = (id, taskId, workerId, generation, phase) => JSON.stringify({ id, taskId, workerId, generation, phase });
 
-function run(t, ext, engine, { replies, closeAt = 0, interactive = false }) {
+function run(t, ext, engine, { replies, closeAt = 0, interactive = false, beforeClaim = false }) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'moe-account-wait-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const project = path.join(dir, 'proj');
@@ -154,9 +158,9 @@ function run(t, ext, engine, { replies, closeAt = 0, interactive = false }) {
     SLEEP_LOG: path.join(dir, 'sleep.log'), MARKER_LOG: path.join(dir, 'marker.log') };
   fs.writeFileSync(files.REPLIES, `${replies.map((r) => JSON.stringify(r === 'LEASED' ? leased : r)).join('\n')}\n`);
   const script = path.join(dir, `wait.${ext}`);
-  const fx = { dir, project, interactive };
+  const fx = { dir, project, interactive, beforeClaim };
   fs.writeFileSync(script, ext === 'ps1' ? ps1Script(fx) : shScript(fx));
-  const env = cleanEnv({ MOE_ACCOUNT_RETRY_SEC: '2', CLOSE_AT: String(closeAt), AFTER: fwd(after), NEXT: fwd(next),
+  const env = cleanEnv({ CLAIM_REPLY: '{"hasNext":false,"accountWait":true}', MOE_ACCOUNT_RETRY_SEC: '2', CLOSE_AT: String(closeAt), AFTER: fwd(after), NEXT: fwd(next),
     ...Object.fromEntries(Object.entries(files).map(([name, file]) => [name, fwd(file)])) });
   const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script] : [fwd(script)],
     { encoding: 'utf8', timeout: 60_000, env });
@@ -183,6 +187,14 @@ const ON_C = 'LAUNCH task=task-next attempt=attempt-c generation=1 resume=0';
 
 for (const [ext, engine] of ENGINES) {
   const skip = (ext === 'sh' && !PYTHON && 'no python 3') || (!runs(ext, engine) && `${engine} is not available`);
+
+  test(`${engine}: a quota-deferred claim reports presence and returns to the bounded taskless poll`, { skip }, (t) => {
+    const result = run(t, ext, engine, { replies: [WAIT], beforeClaim: true });
+    assert.match(result.out, /MOE_ACCOUNT_WAIT .*no task claimed/);
+    assert.match(result.out, /CLAIM=\{"hasNext":false,"accountWait":true\}/);
+    assert.equal(result.leases, 1);
+    assert.deepEqual(result.sleeps, []);
+  });
 
   test(`${engine}: a pin closed during the account wait launches nothing and re-runs pre-flight`, { skip }, (t) => {
     const run1 = run(t, ext, engine, { replies: [WAIT, 'LEASED', 'LEASED'], closeAt: 2 });

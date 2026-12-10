@@ -9394,6 +9394,7 @@ function Clear-MoeAccountLease {
 }
 
 function Get-MoeAccountLease {
+    param([switch]$BeforeClaim)
     $script:AccountLeaseWaited = $false
     if (-not (Test-Path -LiteralPath $accountHelper)) {
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (moe-account-lease.mjs is missing next to this wrapper) - launching without rotation." -ForegroundColor Yellow
@@ -9413,6 +9414,8 @@ function Get-MoeAccountLease {
         $replyJson = if ($null -ne $reply) { $reply | ConvertTo-Json -Depth 5 -Compress } else { '' }
         $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick') -InputText $replyJson)" -split "`t")
         if ($f[0] -ceq 'leased' -and $f.Count -ge 4) {
+            # The real launch leases again with its task's launch directory.
+            if ($BeforeClaim) { return }
             if ($script:AccountPrevId -and $script:AccountPrevId -cne $f[1]) {
                 Write-Host "[account] MOE_ACCOUNT_SWITCHED from=$($script:AccountPrevId) to=$($f[1])" -ForegroundColor Yellow
             }
@@ -9451,6 +9454,10 @@ function Get-MoeAccountLease {
         if ($f[0] -ceq 'wait' -and $f.Count -ge 3) {
             $waitSec = 0
             if (-not [int]::TryParse($f[1], [ref]$waitSec) -or $waitSec -lt 1) { $waitSec = 60 }
+            if ($BeforeClaim) {
+                Write-Host "[account] MOE_ACCOUNT_WAIT next_reset=$($f[2]) - no task claimed; checking on the next task poll." -ForegroundColor Yellow
+                return
+            }
             Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
             $script:AccountLeaseWaited = $true
             Start-Sleep -Seconds $waitSec
@@ -9464,6 +9471,14 @@ function Get-MoeAccountLease {
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation." -ForegroundColor Yellow
         return
     }
+}
+
+function Get-MoeLaunchClaim {
+    $claim = Invoke-MoeRpc -Tool 'claim_next_task' -Args $iterClaimArgs
+    if ((Get-MoeProp $claim 'accountWait') -eq $true) {
+        Get-MoeAccountLease -BeforeClaim
+    }
+    return $claim
 }
 
 # After a lease that WAITED (every account spent, or an untrusted account), the
@@ -10340,6 +10355,10 @@ try {
 # leaves none behind (the supervisor's drop after the pass is the fallback).
 if ($PSCommandPath -ne $script:MoeWrapperPath) { $global:MoeWrapperReloadPin = $PSCommandPath; Remove-MoeWrapperPin }
 
+if ($cliType -eq 'claude' -and (Invoke-MoeAccountHelper -HelperArgs @('gate')) -ceq 'go') {
+    $claimRpcArgs | Add-Member -NotePropertyName requiresClaudeAccount -NotePropertyValue $true
+}
+
 # PowerShell parses this whole file before running it: an in-place save cannot
 # shift a running seat onto a stale offset, so no grouping is needed here.
 # The sh twin groups its main loop and tail as { ... exit } (task-f31d415d).
@@ -10599,7 +10618,7 @@ do {
                 Write-Host "[launch-outage] Launch outage (streak $($script:LaunchFailStreak)): this seat holds no task, so it calls no claim_next_task until a launch probe succeeds." -ForegroundColor Yellow
                 $claim = [pscustomobject]@{ hasNext = $false }
             } else {
-                $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                $claim = Get-MoeLaunchClaim
             }
             # A teamless seat is refused with code NO_TEAM_MEMBERSHIP, which is not an
             # empty queue: say so, or the [no-task] banner below reads as "no work".
@@ -10688,7 +10707,7 @@ do {
                     Start-Sleep -Seconds $moeTasklessPollSec
                     $tasklessWaited += $moeTasklessPollSec
                     if (-not $teamJoined) { [void](Invoke-MoeTeamJoinRetry) }
-                    $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                    $claim = Get-MoeLaunchClaim
                     if (Test-MoeClaimNoTeam $claim) { $script:teamJoined = $false }
                     if ($null -eq $claim) {
                         # Unreachable daemon/proxy. Falling through to a launch

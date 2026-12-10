@@ -6,7 +6,7 @@ import { MoeError, missingRequired, notAllowed, invalidState, notFound, invalidI
 import { WORKER_TYPE_SCHEMA, normalizeWorkerType, refreshWorkerType } from './joinTeam.js';
 import { closeOpenAttempts, currentAttempt, listAttempts, openAttempt } from '../state/attemptStore.js';
 import { endReloadHold } from '../state/workerLifecycle.js';
-import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchReply, idleSwitchFor } from '../state/accountStore.js';
+import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchReply, claudeAccountPoolSpent, idleSwitchFor } from '../state/accountStore.js';
 import { planSubmissionSnapshot } from '../state/taskStore.js';
 import { resolveAttemptWorkspace, resolveWorktreeMode } from '../state/validators.js';
 import { validateEntityId } from '../util/sanitize.js';
@@ -402,6 +402,7 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
         epicId: { type: 'string' },
         workerId: { type: 'string' },
         workerType: WORKER_TYPE_SCHEMA,
+        requiresClaudeAccount: { type: 'boolean', description: 'Set by a launcher using Claude subscription rotation. A new claim returns accountWait while every signed-in account is spent.' },
         processStartedAt: {
           type: 'string',
           description: 'Optional; send together with host or not at all. The runner process start time as the runner itself records it (e.g. `<pid>@<start token>`): supplied by the runner, never derived by the daemon. Recorded on the attempt this claim opens and compared by moe.reattach_attempt as an exact string. Non-blank, no control characters, at most 200 chars.'
@@ -445,6 +446,7 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
           processStartedAt?: unknown;
           host?: unknown;
           workerType?: unknown;
+          requiresClaudeAccount?: boolean;
           executionRoute?: unknown;
           acceptsAccountSwitch?: unknown;
         };
@@ -732,36 +734,26 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
         // Enforce single worker per epic+status constraint — but allow different
         // roles (teams) to work in parallel.
         if (params.workerId) {
-          // Resolve the candidate's CURRENT owner (mutually-exclusive branches on
-          // one snapshot — an inactive owner is never also a live takeover):
-          if (state.isTaskAssignedToInactiveWorker(candidate)) {
-            // (1) Owner is gone / marked DEAD — clear the dangling assignment so
-            // the optimistic-concurrency guard lets us reassign.
-            await state.updateTask(candidate.id, { assignedWorkerId: null }, 'WORKER_REPLACED');
-            // Clearing the seat ends its attempt HERE, not at the reassignment
-            // below: the solo-claim check can still skip this row, and a row
-            // left unassigned must not keep an attempt running.
-            await closeOpenAttempts(state, candidate.id);
-          } else if (candidate.assignedWorkerId && candidate.assignedWorkerId !== params.workerId) {
-            // (2) Owner is present AND alive — only reachable on an explicit taskId
-            // claim (the ranked filter excludes live-owned tasks). Take over THIS
-            // task with replaceExisting: evict its ACTUAL owner (never a bystander)
-            // and idle it. Without replaceExisting it isn't claimable → next candidate.
-            if (!params.replaceExisting) {
-              continue;
-            }
-            // replaceExisting evicts a live owner — but not one who is mid-step.
-            // A granted start_step has to be a LEASE, or a worker can lose the
-            // row minutes into a build and only discover it at complete_step.
+          const incumbent = candidate.assignedWorkerId;
+          const inactive = state.isTaskAssignedToInactiveWorker(candidate);
+          const waitForAccount = params.requiresClaudeAccount === true && incumbent !== params.workerId
+            && (params.workerType ?? state.getWorker(params.workerId)?.type ?? 'CLAUDE') === 'CLAUDE'
+            && claudeAccountPoolSpent(state);
+
+          // An explicit takeover of a live owner still needs permission and must respect its step lease.
+          if (incumbent && incumbent !== params.workerId && !inactive) {
+            if (!params.replaceExisting) continue;
             assertNoLiveLease(candidate, false, params.workerId);
-            const incumbent = candidate.assignedWorkerId;
+          }
+          // Clear an inactive owner's orphan, or an admitted takeover's incumbent. A waiting
+          // launcher changes neither the previous owner's seat nor its attempt.
+          if (!waitForAccount && incumbent && (inactive || incumbent !== params.workerId)) {
             await state.updateTask(candidate.id, { assignedWorkerId: null }, 'WORKER_REPLACED');
-            // The evicted incumbent's execution is superseded from this point on.
             await closeOpenAttempts(state, candidate.id);
-            await state.touchWorker(incumbent, { status: 'IDLE', currentTaskId: null });
+            if (!inactive) await state.touchWorker(incumbent, { status: 'IDLE', currentTaskId: null });
           }
 
-          // (3) Single-worker-per-epic-status: a DIFFERENT task in the same
+          // Single-worker-per-epic-status: a DIFFERENT task in the same
           // epic+status already held by a live OTHER worker blocks a SOLO claim
           // (teams parallelize). This only BLOCKS — it never evicts the bystander
           // from its own task (replaceExisting overrides the block but still does
@@ -785,6 +777,8 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
               continue;
             }
           }
+
+          if (waitForAccount) return { hasNext: false, accountWait: true };
 
           // Read BEFORE the write: only a worker that already held this seat is
           // resuming. Both eviction branches above cleared the assignment, so
