@@ -938,6 +938,8 @@ fi
 export MOE_WORKER_ID="$WORKER_ID"
 # Windows Python reads UTF-8 files and git output as cp1252: seats get UTF-8 mode unless already set.
 : "${PYTHONUTF8:=1}"; export PYTHONUTF8
+# On Windows, Python 3.13+ takes an empty stdin (NUL) for a console, and its new prompt then spins forever: seats get the old one, which exits.
+: "${PYTHON_BASIC_REPL:=1}"; export PYTHON_BASIC_REPL
 
 # Protected runtime gate, before any MCP config, daemon, proxy RPC or CLI. The
 # refusal names the variable, never its value; byte-identical in moe-agent.ps1.
