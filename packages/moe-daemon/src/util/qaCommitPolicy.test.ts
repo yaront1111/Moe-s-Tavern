@@ -30,6 +30,9 @@ const ROUTE_SENTINELS = [
   'counts toward the reopen cap',
   'Landing gap:',
   '#governors',
+  // A completion that finds nothing left to commit is judged from the task's
+  // own checkpoints. Rejecting it loops: the next completion finds nothing too.
+  'checkpoint-only delivery',
 ];
 // 'shared mode only' pinned the shared-mode self-landing that the agent
 // Git-write guard made impossible, so it retires with that self-landing.
