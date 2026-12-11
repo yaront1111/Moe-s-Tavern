@@ -470,6 +470,8 @@ $env:MOE_WORKER_ID = $WorkerId
 $env:GIT_TERMINAL_PROMPT = '0'
 # Windows Python reads UTF-8 files and git output as cp1252: seats get UTF-8 mode unless already set.
 if (-not $env:PYTHONUTF8) { $env:PYTHONUTF8 = '1' }
+# On Windows, Python 3.13+ takes an empty stdin (NUL) for a console, and its new prompt then spins forever: seats get the old one, which exits.
+if (-not $env:PYTHON_BASIC_REPL) { $env:PYTHON_BASIC_REPL = '1' }
 
 # CQ-R13c2: the JetBrains launcher sets MOE_RUNTIME_PROTECTED=1 beside both paths.
 # Only exactly '1' protects: run exactly those files or refuse, never a fallback.
