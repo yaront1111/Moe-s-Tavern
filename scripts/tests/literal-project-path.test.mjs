@@ -121,9 +121,10 @@ function fakeCli() {
   const fixture = JSON.parse(process.env.LITERAL_FIXTURE), joined = argv.join(' ');
   const promptIndex = argv.indexOf('--append-system-prompt-file');
   const contextPaths = [...joined.matchAll(/session context file at (.+?\.md)\. /g)];
+  const stdinPrompt = argv.includes('--print') ? fs.readFileSync(0, 'utf8') : '';
   write(fixture.result, JSON.stringify({ cwd: process.cwd(), projectEnv: process.env.MOE_PROJECT_PATH, argv,
     systemPrompt: promptIndex < 0 ? '' : read(argv[promptIndex + 1]),
-    context: joined + contextPaths.map(match => read(match[1])).join('\n') }));
+    context: [joined, stdinPrompt, ...contextPaths.map(match => read(match[1]))].join('\n') }));
   write(path.join(fixture.project, 'owned.txt'), 'literal edit');
 }
 function fakeDaemon() {
@@ -171,7 +172,8 @@ function fixture(t, cli) {
   if (cli === 'claude') f.env.MOE_DAEMON_PATH = source;
   f.cli = path.join(root, `${cli}.ps1`);
   if (cli === 'gemini') f.env.MOE_AGY_COMMAND = f.cli; // gemini mode runs agy: point it at the fake, never the machine's real Antigravity
-  write(f.cli, `\ufeff& ${psquote(process.execPath)} ${psquote(source)} cli @args\nexit $LASTEXITCODE\n`);
+  const pipePrompt = cli === 'claude' ? '$input | ' : '';
+  write(f.cli, `\ufeff${pipePrompt}& ${psquote(process.execPath)} ${psquote(source)} cli @args\nexit $LASTEXITCODE\n`);
   return f;
 }
 function launch(f, cli, engine) {
