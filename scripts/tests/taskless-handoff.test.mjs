@@ -121,6 +121,7 @@ for (const [engine, executable] of engines) {
       assert.match(body, /verification permitted by the current rails/);
       assert.match(body, /moe\.report_blocked/);
       assert.match(body, /never treat an unrun check as passing/);
+      assert.match(body, /a check that only has to wait.*keep calling moe\.chat_wait until the hold closes/i);
       assert.doesNotMatch(body, /Run the tests\.|implement it \(write\/edit code, run tests\)/);
     });
   }
