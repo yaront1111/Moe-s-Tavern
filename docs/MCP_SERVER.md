@@ -777,9 +777,10 @@ All seven are required; `additionalProperties` is `false`.
   inferredPaths: string[],
   unattributedPaths: string[],
   peerDeclared: { path: string, taskId: string, peerActive: boolean, taskIds: string[], activeTaskIds: string[], editingTaskIds: string[] }[],   // the same union over every OTHER task with status ∉ {DONE, ARCHIVED} —
-                              // except: while this task is not DONE/ARCHIVED, a peer that waits on it (dependsOn ∪ blockedOnTaskIds, transitively)
-                              // and has no active assignee (peerActive's assignee test) and no non-closed attempt contributes its asserted paths only:
-                              // dependsOn gates it from WORKING until this task is DONE, so its plan is intent, not an edit. Once this task is
+                              // except: a peer with no active assignee (peerActive's assignee test) and no non-closed attempt contributes its asserted
+                              // paths only, because its plan is intent, not an edit, when either no step of it was ever begun (no workStartedAt, no
+                              // IN_PROGRESS or COMPLETED step), or, while this task is not DONE/ARCHIVED, it waits on this task (dependsOn ∪
+                              // blockedOnTaskIds, transitively): dependsOn gates it from WORKING until this task is DONE. Once this task is
                               // DONE/ARCHIVED its dependents are claimable, and a waiting peer with an active assignee or a non-closed attempt may
                               // be mid-step: either one counts like any other peer (planned and IN_PROGRESS paths, peerActive, activeTaskIds,
                               // editingTaskIds), so a landing of this task holds the dependent's paths instead of committing its half-done edit.
