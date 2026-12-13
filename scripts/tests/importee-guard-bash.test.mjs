@@ -7,6 +7,8 @@ import { test } from 'node:test';
 
 const wrapper = readFileSync(new URL('../moe-agent.sh', import.meta.url), 'utf8');
 // Execute the wrapper's complete attribution pass, not a copied guard implementation.
+// It goes in on stdin (`python -`), as the wrapper runs it: past 32,767 characters
+// a `-c` argument no longer fits a Windows command line.
 const algorithm = wrapper.split('resolve_attribution() {')[1].split("<<'PYEOF'\n")[1].split('\nPYEOF')[0];
 const streamParser = wrapper.split("STREAM_JSON_PARSER=$(cat <<'PYEOF'\n")[1].split('\nPYEOF')[0];
 const python = process.platform === 'win32' ? 'python' : 'python3';
@@ -45,9 +47,9 @@ function fixture(t, sources, { head = {}, selected = Object.keys(sources), peers
         });
         assert.equal(harvested.status, 0, harvested.stderr);
     }
-    const result = spawnSync(python, ['-c', algorithm, 'completion', 'task-importee',
+    const result = spawnSync(python, ['-', 'completion', 'task-importee',
         ...['snapshot', 'baseline', 'unattributed', 'tools', 'scope.json'].map(name => join(scratch, name)), scratch], {
-        encoding: 'utf8', windowsHide: true, timeout: 30_000,
+        input: algorithm, encoding: 'utf8', windowsHide: true, timeout: 30_000,
         env: { ...fixtureEnvironment, MOE_GIT_TOP: root, MOE_GIT_REL: '', MOE_PY_UNDECLARED: 'never',
             MOE_PY_CONTESTED: 'skip-untouched', MOE_PY_BOARD_STATE: 'false' },
     });
@@ -215,8 +217,8 @@ for (const stagedMissing of [false, true]) {
         writeFileSync(staged, `ASSERTED\t${blob}\ta.mjs\0`);
         const output = join(result.scratch, 'validated');
         mkdirSync(output);
-        const run = spawnSync(python, ['-c', algorithm, 'index', 'task-importee', staged, '', '', '', '', output], {
-            encoding: 'utf8', windowsHide: true, timeout: 30_000,
+        const run = spawnSync(python, ['-', 'index', 'task-importee', staged, '', '', '', '', output], {
+            input: algorithm, encoding: 'utf8', windowsHide: true, timeout: 30_000,
             env: { ...fixtureEnvironment, MOE_GIT_TOP: result.root, MOE_GIT_REL: '',
                 MOE_PY_BASE: result.git('rev-parse', 'HEAD').trim(), MOE_PY_INDEX: join(result.root, '.git', 'index') },
         });
