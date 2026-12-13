@@ -6701,7 +6701,8 @@ function Invoke-MoeQaGatePark([string]$Detail) {
 # Design §6.4, after Invoke-MoeQaControlPreflight: QA reviews only landed bytes.
 # The task's recorded completion C (get_context task.landing.lastCompletion.sha;
 # never a checkpoint, rescue ref or task-branch tip) must be a commit and an
-# ancestor of the control HEAD, which may be later. A miss is
+# ancestor of the control HEAD, which may be later. An explicit no-change
+# review instead needs the synced target and all named checkpoints. A miss is
 # MOE_CONTROL_CHECKOUT_BEHIND, one report_blocked and no CLI, split by what it
 # is a fact about:
 # - the row (Invoke-MoeQaGatePark, then nothing returned and
@@ -6719,8 +6720,17 @@ function Assert-MoeQaLandedCommit($Context, [string]$TaskId) {
     if (-not ($id -is [string] -and $id -ceq $TaskId)) {
         Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: the pre-flight get_context did not answer for this task, so its recorded completion is unknown"
     }
-    $sha = Get-MoeProp (Get-MoeProp (Get-MoeProp $task 'landing') 'lastCompletion') 'sha'
-    if (-not ($sha -is [string] -and $sha -cmatch '^[0-9a-f]{40}$')) {
+    $landing = Get-MoeProp $task 'landing'
+    $sha = Get-MoeProp (Get-MoeProp $landing 'lastCompletion') 'sha'
+    # Preserve [] (verification only): Get-MoeProp unrolls an empty array.
+    $noChange = $landing -and -not $landing.PSObject.Properties['lastCompletion'] -and
+        $landing.PSObject.Properties['noChangeReview'] -and $landing.noChangeReview -is [array]
+    if ($noChange) {
+        foreach ($c in $landing.noChangeReview) {
+            if ($c -isnot [string] -or $c -cnotmatch '\A[0-9a-f]{40}\z') { $noChange = $false; break }
+        }
+    }
+    if (-not $noChange -and -not ($sha -is [string] -and $sha -cmatch '^[0-9a-f]{40}$')) {
         Invoke-MoeQaGatePark "task ${TaskId}: no recorded completion commit (get_context task.landing.lastCompletion.sha is missing or not 40 lowercase hex); QA reviews landed bytes only"
         return
     }
@@ -6729,6 +6739,26 @@ function Assert-MoeQaLandedCommit($Context, [string]$TaskId) {
     $head = if ($r -and $r.Rc -eq 0) { "$(@($r.Out) | Select-Object -First 1)".Trim() } else { '' }
     if (-not $head) { Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: cannot read the control HEAD to review completion $sha" }
     $why = ''
+    if ($noChange) {
+        if ($head -cne $script:MoeQaLandB) {
+            Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: no-change review requires the synced target at control HEAD"
+        }
+        foreach ($c in $landing.noChangeReview) {
+            if ((Invoke-MoeGit -Top $git.Top -GitArgs @('cat-file', '-e', "$c^{commit}")).Rc -ne 0) {
+                Invoke-MoeQaGatePark "task ${TaskId}: checkpoint $c is not a commit in $($git.Top)"
+                return
+            }
+            $rc = (Invoke-MoeGit -Top $git.Top -GitArgs @('merge-base', '--is-ancestor', $c, $head)).Rc
+            if ($rc -ne 0) {
+                $why = "task ${TaskId}: checkpoint $c is not in the synced target $head (git merge-base --is-ancestor exited $rc)"
+                if ($rc -ne 1) { Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' $why }
+                Invoke-MoeQaGatePark $why
+                return
+            }
+        }
+        $checkpoints = if ($landing.noChangeReview.Count) { $landing.noChangeReview -join ',' } else { 'none' }
+        return "`n`nNo-change review of task $TaskId at synced target $head. No new completion commit. Checkpoints: $checkpoints. Verify the exact reported revision and every DoD item independently. Audit checkpoint diffs and path coverage, or confirm the plan permits verification alone. Never treat HEAD's diff, dirty files or the no-change result as delivery."
+    }
     if ((Invoke-MoeGit -Top $git.Top -GitArgs @('cat-file', '-e', "$sha^{commit}")).Rc -ne 0) {
         $why = "task ${TaskId}: completion $sha is not a commit in $($git.Top)"
     } else {

@@ -179,6 +179,8 @@ rm -f .claude/hooks/moe-require-claim.sh .claude/hooks/moe-require-claim.ps1
 
 ### moe.get_context
 
+**Worktree QA.** On an explicit current-round nothing-to-commit completion under legacy policy, `task.landing.noChangeReview` may list the checkpoint SHAs covering every reported change. An empty list means a verification-only review. The launcher must verify the synced target and every listed checkpoint. An absent list grants no fallback. This is not delivery evidence or a QA verdict.
+
 Get current project/epic/task context and rails.
 
 `task.executionContract` is present when set, for every role (including worker
