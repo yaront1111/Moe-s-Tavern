@@ -79,9 +79,10 @@ describe('check-architecture CLI dispatch (index.ts main)', () => {
   // Windows refuses to remove a live process's working directory. Production mode only: outside it the logger's
   // pino-pretty transport worker itself fails in a deleted cwd (10 s, exit 1), a logger issue outside this dispatch.
   it.skipIf(process.platform === 'win32')('a deleted working directory is repository-unavailable with exit 2', () => {
-    // tsx reads the cwd while it loads, so the child removes its own cwd after tsx loaded and before main() runs.
+    // tsx also needs a live cwd for its first TypeScript transform. Transform the preload itself
+    // before it removes the directory; an .mjs preload leaves that work until index.ts and can hang.
     const gone = fs.mkdtempSync(path.join(scratch, 'gone-'));
-    const remove = path.join(scratch, 'remove-cwd.mjs');
+    const remove = path.join(scratch, 'remove-cwd.mts');
     fs.writeFileSync(remove, "import fs from 'node:fs';\nprocess.chdir(process.env.CHECK_ARCH_GONE);\nfs.rmdirSync(process.env.CHECK_ARCH_GONE);\n");
     const { status, report } = outcome(cli(['--rules', 'arch.json'], 'production',
       { imports: [pathToFileURL(remove).href], env: { CHECK_ARCH_GONE: gone } }));
