@@ -184,6 +184,19 @@ describe('switching accounts at a step boundary', () => {
     expect(result.nextAction.tool).toBe('moe.start_step');
   });
 
+  it('complete_step with startNext leaves the next step pending on the spent account', async () => {
+    await load();
+    twoAccounts();
+    await lease();
+    await reportUsage('acct-1', 0.93);
+    const result = await completeStepTool(state).handler({ taskId: 'task-1', stepId: 'step-1', workerId: 'worker-a', startNext: true }, state) as Record<string, any>;
+    expect(result.accountSwitch).toMatchObject({ from: 'acct-1', to: 'acct-2' });
+    expect(result).not.toHaveProperty('started');
+    expect(result.startNextSkipped).toMatch(/account switch/);
+    expect(result.nextAction.tool).toBe('moe.start_step');
+    expect(state.getTask('task-1')?.implementationPlan.map((s) => s.status)).toEqual(['COMPLETED', 'PENDING', 'PENDING']);
+  });
+
   it('start_step refuses the next step on the spent account, and the relaunched session starts it', async () => {
     await load([
       { stepId: 'step-1', description: 'first', status: 'COMPLETED', affectedFiles: [] },

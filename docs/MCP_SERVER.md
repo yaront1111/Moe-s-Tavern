@@ -89,6 +89,10 @@ The daemon writes `.moe/daemon.json` with `{ port, pid, startedAt, projectPath }
 - Tool results are returned as `content: [{ type: "text", text: "<json>" }]`.
 - A tool's `MoeError` keeps its own code: `-32602` INVALID_INPUT, `-32001` NOT_FOUND, `-32002` INVALID_STATE/STATE_CONFLICT, `-32003` NOT_ALLOWED/CONSTRAINT_VIOLATION, `-32000` INTERNAL_ERROR. Its `message` is `[<codeName>] <text>`, where `codeName` may be a specific name such as `TASK_NOT_CLAIMED`.
 - `error.data` is exactly `{ tool, codeName }`. Any other tool exception is `-32000` with its message and `data: { tool }`; an unknown tool is `-32601`. `MoeError.context` is logged in the daemon and never sent, so clients key on `data.codeName` and read details from the message.
+- **Short task ids.** Seats hold short ids, because chat and titles carry them (`task-1a2b3c4d`), and they used to list the raw `.moe/tasks` folder to find the full one. A `taskId` of 8 to 31 hex characters, with or without `task-`, is handled in one of two ways:
+  - **Read tools take it** (`moe.get_context`, `moe.get_activity_log`, `moe.get_commit_scope`, `moe.get_handoff_history`, `moe.check_approval`, and `moe.list_tasks` `ids`): the daemon replaces it with the full id of the one task that starts with it, before the tool runs. A short id that several tasks share is refused `INVALID_INPUT` and names them.
+  - **Every tool that changes a task still refuses it**, on purpose. Seats send a short id with stand-in text (`probe`, `placeholder`) to try a call and count on the refusal, so a write that resolved the prefix would land that text on a real row. The refusal now ends with the full id (`[TASK_NOT_FOUND] Task not found: task-1a2b3c4d. This tool takes no short id. The full id is task-1a2b3c4d…`), or with the matching ids when several tasks start with it, so the seat can send the call again without a lookup.
+  - An exact id always wins and is never touched. An id that starts no task reaches the tool unchanged and gets the plain `TASK_NOT_FOUND`. An id list that a tool stores, such as `dependsOn`, needs full ids.
 - **Role-scoped `tools/list`.** `moe-proxy` adds the seat's `MOE_WORKER_ID` to every `tools/list` request. The daemon resolves the caller's role (team role, else the `architect-`/`worker-`/`qa-`/`governor-` id prefix) and lists only the tools that role uses, per `TOOL_AUDIENCE` in `packages/moe-daemon/src/tools/index.ts`. The governor sees every agent-facing tool; wrapper-only tools (`heartbeat`, `deregister_worker`, `get_commit_scope`, `record_candidate`, `record_delivery_receipt`, `reattach_attempt`, `lease_account`, `report_account_usage`) are listed to nobody. A request with no `workerId`, or whose role can't be resolved (IDE plugins, `moe-call.sh`, a human), gets the full list. This filters the listing only: `tools/call` still serves every registered tool. A new tool needs a `TOOL_AUDIENCE` entry (`toolAudience.test.ts` enforces it).
 
 ---
@@ -199,9 +203,13 @@ the contract declares `requiredChecks`.
   sessionId?: string,                      // the receiving session's incarnation, e.g. MOE_SESSION_ID `<workerId>@<preflight-iso>`; see **Served context** below
   view?: "full" | "status",                // omit = the normal read (role-trimmed default); "full" = also the sections left out for the role, only when one is needed; status is only for progress/commit polling
   commentsLimit?: number,                  // default: 3 recent comments, max 50; 0 omits comments
-  commentsMaxChars?: number                // default: 1000 per comment; 0 returns full comment text
+  commentsMaxChars?: number,               // default: 1000 per comment; 0 returns full comment text
+  commentIds?: string[],                   // read these 1 to 20 comments in full, by id or the start of one; see **Sections** below
+  sections?: string[]                      // a narrow re-read of 1 to 16 named sections; see **Sections** below
 }
 ```
+
+**Sections.** With `sections`, the reply holds only the named sections, on the packet's own paths, plus `sections` (the names asked for) and `sectionsMissing` (the names it could not serve). A name is a top-level section (`"allRails"`, `"chat"`, `"planningNotes"`) or one level under it (`"task.comments"`, `"task.implementationPlan"`, `"epic.architectureNotes"`); a nested pick also carries the section's `id`, and `"task.comments"` carries `commentSummary` and obeys `commentsLimit` and `commentsMaxChars`. It is for a seat that already made the full read and needs one section again, for example `{ sections: ["task.comments"], commentsMaxChars: 0 }` for the full comment thread without a second copy of the plan and rails. It is not the context read: it stamps no `contextFetchedBy`, records no receipt and carries no `packetManifest` or `servedContext`. The role trim still applies, so a section trimmed for the caller's role is listed in `sectionsMissing` unless the call also passes `view: "full"`. Anything but 1 to 16 names of that form, or `sections` together with `view: "status"`, is refused `INVALID_INPUT`. `commentIds` is the narrow read of single comments: `{ taskId, commentIds: ["comment-1a2b3c4d"] }` returns the comments whose id is, or starts with, one of the 1 to 20 names, of any age and in full (the text is cut only when the call also passes `commentsMaxChars`). It implies `sections: ["task.comments"]`, and other sections the call names are returned with it. `commentSummary.total` still counts every comment of the task, and `commentSummary.idsMissing` lists the names that matched none. Seats used to read the raw task record for one comment, because the default read serves the newest 3, each cut to 1000 characters.
 
 **Role trim.** Without `view`, the payload is trimmed by the caller's role (resolved from `workerId`: team role, else id prefix). A `qa` caller does not get `task.epicSiblings`, `planningNotes` or `routing` — no QA doc reads them, and together they are ~20% of an average payload. A `worker` caller does not get `routing`. The trimmed response carries `omitted` (e.g. `["task.epicSiblings", "planningNotes", "routing"]`) and an `omittedHint` saying the trimmed read is the complete one for the role. Architects, governors, and any caller whose role cannot be resolved get the full payload. Nothing the daemon returns asks for `view: "full"`: every `nextAction` that points at `get_context` carries no `view`, so a caller that follows it keeps its trim.
 
@@ -232,7 +240,7 @@ A step hint's reason quotes the step's effective text: its active amendment when
 ```typescript
 {
   project: { id, name, globalRails, settings },
-  epic: { id, title, description, architectureNotes, epicRails, finalTaskId? } | null,
+  epic: { id, title, description, architectureNotes, finalTaskId? } | null, // the epic's rails are served once, as allRails.epic
   task: {
     id, title, description, definitionOfDone, taskRails, status, implementationPlan,
     planSizeWarnings?: string[],        // present when the latest submit_plan drew warn-zone size warnings
@@ -485,7 +493,7 @@ Mark a step as `IN_PROGRESS` and set task status to `WORKING`.
 
 ### moe.complete_step
 
-Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated).
+Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated). With `startNext: true` it also starts the next pending step, so a step boundary is one call.
 
 **Parameters:**
 ```typescript
@@ -494,6 +502,7 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
   stepId: string,
   modifiedFiles?: string[],   // EVERY project-relative path this step created or modified, at most 50 — omitting it draws a `warning`
   note?: string,              // ≤10000 chars; longer is refused with INVALID_INPUT (never stored clipped)
+  startNext?: boolean,        // also start the next PENDING step, as moe.start_step would; a non-boolean is refused with INVALID_INPUT
   workerId?: string,
   attemptId?: string,         // as moe.start_step
   generation?: number,        // as moe.start_step
@@ -514,6 +523,8 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
     amendmentId, reason, amendedBy, amendedAt
   },
   nextStep: { stepId, description } | null,  // description is amendment-resolved too
+  started?: { stepId, stepNumber, totalSteps },  // startNext started this step: it is IN_PROGRESS, and nextAction is moe.complete_step for it
+  startNextSkipped?: string,          // startNext could not start a step; the completion still stands
   accountSwitch?: {                   // ABSENT unless the seat's Claude account is spent and a step remains
     from, to, fromPeakPercent, switchAtPercent,
     reason: 'usage' | 'limit' | 'signed_out' | 'removed',
@@ -523,6 +534,8 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
 ```
 
 **Notes:**
+- `startNext` exists because every tool call is a turn that sends the seat's whole context again. The next step is started by `moe.start_step`'s own rules (ownership, context read, execution identity), and a refusal never undoes the completion: the step stays `PENDING` and `startNextSkipped` carries the reason. It starts nothing when no step is left, when the remaining step is already `IN_PROGRESS`, or when the reply carries `accountSwitch`.
+- When every step is done, `chatHint` asks for the QA handoff in the `summary` of `moe.complete_task`, not in chat.
 - `effectiveDescription` is the amended text when the step has an active amendment (see `moe.amend_plan_step`), otherwise the step's planned `description`, cut to 200 characters (plus `…`) in the response — the full text is already in the worker's context, and an echoed multi-KB step would sit there for the rest of the session. The chat line posted for the completion uses the full text, so a worker following an amendment does not read as plan drift. The line records no mentions and routes to no seat, so a tag the step text spells (all-hands, a role group or a worker id) addresses nobody and pages nobody.
 - `amended` is omitted entirely (not `false`/`null`) on unamended steps, so existing consumers see an unchanged shape.
 - `nextStep.description` and the `nextAction` reason are amendment-resolved as well — the worker is pointed at the amended work, never the superseded work.
@@ -1363,6 +1376,7 @@ List tasks for an epic (optionally filtered by status).
 {
   epicId?: string,
   status?: string[],
+  ids?: string[],            // only these 1 to 50 tasks, by full or short id ("task-1a2b3c4d"); see note
   includeArchived?: boolean, // default: false — see note
   limit?: number,  // default: 100, max: 500
   offset?: number  // default: 0
@@ -1374,11 +1388,19 @@ context. They are returned only when `includeArchived: true` or when `ARCHIVED`
 is named in the `status` filter. `counts.archived` always reflects the true
 total regardless, so the existence of archived tickets is never hidden.
 
+**`ids`** returns the summaries of the named tasks in one call: the state, assignee,
+dependencies and step counts of a few rows, without one `moe.get_context` each and
+without reading `.moe/tasks` files. A named task is returned when it is ARCHIVED
+too. An id that names no task is listed in `idsMissing`; a short id that several
+tasks share, or anything but 1 to 50 strings, is refused `INVALID_INPUT`. `epicId`
+and `status` still filter the named tasks when given.
+
 **Returns:**
 ```typescript
 {
   epicId: string | null,
   epicTitle: string | null,
+  idsMissing?: string[],        // with `ids`: the names that matched no task
   tasks: Array<{
     id, epicId, title, status, priority, order,
     assignedWorkerId, hasWorker, reopenCount, hasPendingQuestion,
@@ -1403,12 +1425,14 @@ Search tasks by query and filters with relevance ranking.
 ```typescript
 {
   query?: string,           // Search query (searches title and description)
+  scope?: 'summary' | 'record', // default: 'summary'. 'record' also searches the rest of each task record
   filters?: {
     status?: string,        // Filter by task status
+    statuses?: string[],    // Filter by any of these statuses, e.g. the open rows: ["PLANNING", "AWAITING_APPROVAL", "WORKING", "REVIEW", "BLOCKED"]
     epicId?: string,        // Filter by epic ID
     assignedWorkerId?: string  // Filter by assigned worker ID
   },
-  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or filters.status === 'ARCHIVED'
+  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or a status filter names ARCHIVED
   limit?: number,           // Maximum results (default: 20, max: 200)
   detail?: 'summary' | 'full', // default: 'summary'
   maxDescriptionChars?: number // summary preview budget (default: 240, max: 2000)
@@ -1422,11 +1446,13 @@ Search tasks by query and filters with relevance ranking.
   totalMatches: number,     // Matching tasks before limit
   query: string | null,     // The search query used
   filters: object,          // Filters that were applied
-  detail: 'summary' | 'full'
+  detail: 'summary' | 'full',
+  scope: 'summary' | 'record'
 }
 ```
 
 **Notes:**
+- `scope: "record"` also searches the task id, `definitionOfDone`, `taskRails`, every plan step (description, amended description, note, affected, new and modified files), comments (id, author, text), `completionSummary`, `reviewSummary`, `reopenReason`, `blockedReason`, `dependsOn`, `blockedOnTaskIds`, `filesModified` and the verification command. In summary detail each hit then carries `matchedIn` (up to 3 places, for example `implementationPlan[1].affectedFiles` or `comments[comment-…]`) and one `snippet` of at most 162 characters around the first match. Use it for "which tasks touch this file" or "where is this comment" in place of reading `.moe/tasks` files; read one part of a hit with `moe.get_context { taskId, sections }`
 - Title matches are weighted 2x higher than description matches
 - Results are sorted by relevance score (highest first)
 - Filters are applied before search query
@@ -2738,7 +2764,7 @@ Read chat messages with cursor-based pagination. Auto-tracks read position per w
 - When no `channel` specified, reads up to `limit` messages per channel, merges them by timestamp, and returns the newest global `limit` messages
 - In all-channel mode, per-channel cursors and unread counts advance/clear only when doing so cannot skip fetched-but-omitted messages; any channel with omitted fetched messages stays unchanged so those messages remain readable on a later call
 - Long message content is truncated by default; pass `maxContentChars: 0` only when exact full text is needed
-- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
+- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. One line from a seat is feed too, in `#general` only: the launcher's `<role> session ended: task=<id> (CLI exit=0) commit=<sha|none> kind=<kind> paths=N inferred=N unattributed=0`, posted under the seat's own id after every clean session, with or without the no-op suffix ` outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT`. A non-zero exit, any other `outcome=… code=…`, a `held=…` suffix, or unattributed paths change that text, and such a line routes as before. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
 - Feed lines also page nobody: they never raise an unread count, so a worker's unread total counts people, agents and mentions only
 
 ---
@@ -2957,6 +2983,42 @@ Clear chat cursors and return a bounded, token-budgeted message window — for a
 
 **Notes:**
 - Skips the system feed, like `moe.chat_read` without `includeSystem`
+
+### moe.chat_search
+
+Find messages in one channel by text. A lookup, not a catch-up: it is read-only, moves no cursor and clears no unread count.
+
+**Parameters:**
+```typescript
+{
+  channel: string,          // Required: channel id, or name as "general" or "#general"
+  query: string,            // Required: 2 to 200 characters, case ignored; matched against each message's id, sender and content
+  limit?: number,           // Newest matches to return (default 10, max 50)
+  maxContentChars?: number, // Max chars/message in response (default 1000, 0 = full)
+  includeSystem?: boolean,  // Also search the system feed (default false)
+  workerId?: string         // Accepted (the proxy injects it); nothing is read or written for it
+}
+```
+
+**Returns:**
+```typescript
+{
+  channel,                  // the resolved channel id
+  query,
+  totalMatches: number,     // all matches in the searched part (counted up to 1000)
+  messages,                 // the newest `limit` matches, oldest first
+  truncated: number,        // messages whose content was cut to maxContentChars
+  searched: { bytes: number, wholeChannel: boolean },
+  hint?: string,            // present when a message was cut
+  note?: string             // present when nothing matched and older messages were not searched
+}
+```
+
+**Notes:**
+- It reads the newest 8 MiB of the channel's log; `moe.chat_read` and `moe.chat_wait` page through the newest 1 MiB only. `searched.wholeChannel` is false when the channel is larger than that
+- Use it for one earlier line: whether a hold is still open, what a message id said, who mentioned a task. Seats used to read the raw `.moe/messages` file for this
+- Skips the system feed, like `moe.chat_read` without `includeSystem`
+- The reply is bounded like `moe.chat_resync`: when the matches do not fit, the newest are kept
 
 ## Cross-Session Memory
 

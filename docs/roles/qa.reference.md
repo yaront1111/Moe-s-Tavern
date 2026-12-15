@@ -75,14 +75,18 @@ Add a separate issue for any defect your verification re-run found. Name `failed
 Cross-session memory lives in the Serena MCP server (`.serena/memories/`), not in Moe. When you find a recurring pattern or a subtle gap the tests didn't catch, `write_memory` a `gotcha-<area>` note (or `edit_memory` an existing one) so the next agent avoids it. Rejection `issues` you record on the task are already visible to the worker via `get_handoff_history`; use Serena memory for the broader, cross-task lesson.
 
 ## Mention reply examples
-Acknowledge ONCE. If the other side acks back, the thread is over — do not
-confirm a confirmation. A closure that needs restating was not a closure. If you
-have something NEW, say the new thing; if you only have agreement, stay silent
-and get back to your steps. Ack round-trips burn live task time. The Loop Guard caps
-agent-to-agent hops per channel, but it cannot tell agreement from progress —
-only you can.
+Chat carries what another seat must act on: a question, an answer, a blocker, a
+hold, a decision. Reply to a mention only when it asks you something or needs
+your action; one that only informs you needs no reply. Post no acknowledgement
+and no status line: the board shows your steps and verdicts, and a note about
+the task goes on the task (`moe.add_comment`, a step note). If you only have
+agreement, stay silent. Every post wakes each seat that waits on its channel,
+and a wake costs that seat a full turn. Send a post in the same turn as your
+next tool call. The Loop Guard caps agent-to-agent hops per channel, but it
+cannot tell agreement from progress — only you can.
 
-
-- "Rejecting: `rejectionDetails[2]` — the nil-guard in `foo.ts:41` is missing. Reopening with a fix note."
-- "Approved: all DoD items verified, tests green on commit `abcd123`."
 - "Before I approve, can you confirm the migration is idempotent? My read says it isn't."
+- "Your verification command skips `npm run build`, and the DoD names it. Which one is right?"
+- "@governors the gate fails on `main` too, so this row cannot pass. Who owns that fix?"
+
+Your verdict needs no post: `qa_approve` and `qa_reject` put it on the task, with your summary.

@@ -9,11 +9,12 @@ import { activeAmendment, effectiveStepDescription } from '../util/planAmendment
 import { accountSwitchFor, accountSwitchReply } from '../state/accountStore.js';
 import { recordStepCompletion } from '../state/attemptStore.js';
 import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
+import { startStepTool } from './startStep.js';
 
 export function completeStepTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.complete_step',
-    description: 'Mark a step as COMPLETED. Report EVERY path you created or modified in modifiedFiles — the agent wrapper commits the task from a completed step\'s modifiedFiles (falling back to the step\'s planned affectedFiles only when the list is omitted), so an omitted list degrades attribution to planned/measured paths and returns a warning. Pass modifiedFiles: [] when the step changed no project path (a verify-only step, or work done outside the project): it asserts none of the step\'s affectedFiles and draws no warning. Under verified-local, completion needs workerId, attemptId, generation and the sessionId that read moe.get_context, with the current plan revision approved, and records step evidence on the attempt; refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE.',
+    description: 'Mark a step as COMPLETED; with startNext: true, also start the next pending step in the same call. Report EVERY path you created or modified in modifiedFiles — the agent wrapper commits the task from a completed step\'s modifiedFiles (falling back to the step\'s planned affectedFiles only when the list is omitted), so an omitted list degrades attribution to planned/measured paths and returns a warning. Pass modifiedFiles: [] when the step changed no project path (a verify-only step, or work done outside the project): it asserts none of the step\'s affectedFiles and draws no warning. Under verified-local, completion needs workerId, attemptId, generation and the sessionId that read moe.get_context, with the current plan revision approved, and records step evidence on the attempt; refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -21,6 +22,7 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         stepId: { type: 'string' },
         modifiedFiles: { type: 'array', items: { type: 'string' }, description: `Every project-relative path this step created or modified (ASSERTED attribution tier for the auto-commit). Omit nothing. [] asserts the step changed no project path; omitting the field falls back to the step's affectedFiles. At most ${MAX_STEP_FILES}: more is refused; pass the rest to moe.declare_files.` },
         note: { type: 'string' },
+        startNext: { type: 'boolean', description: 'Also start the next pending step, as moe.start_step would, so a step boundary is one call. The reply then carries `started` and its nextAction is moe.complete_step for that step. When it cannot start one (no step left, the next one already IN_PROGRESS, an account switch, a start_step refusal) the completion still stands and `startNextSkipped` says why.' },
         workerId: { type: 'string' },
         attemptId: { type: 'string', maxLength: 128, description: 'The attemptId moe.claim_next_task returned. Optional under legacy/observe (a presented one is fenced); required under verified-local.' },
         generation: { type: 'integer', minimum: 1, description: 'The generation moe.claim_next_task returned. Optional under legacy/observe (a presented one is fenced); required under verified-local.' },
@@ -36,12 +38,16 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         stepId: string;
         modifiedFiles?: string[];
         note?: string;
+        startNext?: unknown;
         workerId?: string;
         attemptId?: unknown;
         generation?: unknown;
         sessionId?: unknown;
       };
       if (!params.taskId) throw missingRequired('taskId');
+      if (params.startNext !== undefined && typeof params.startNext !== 'boolean') {
+        throw invalidInput('startNext', 'must be a boolean');
+      }
 
       const task = state.getTask(params.taskId);
       if (!task) throw notFound('Task', params.taskId);
@@ -188,7 +194,9 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
           if (ch.type === 'general' || ch.name === 'general') { generalId = ch.id; break; }
         }
         if (generalId) {
-          chatHint = `All steps complete! Before calling moe.complete_task, consider posting handoff notes for QA in #general: moe.chat_send { channel: "${generalId}", content: "<explain non-obvious decisions or workarounds>" }`;
+          // The handoff belongs on the task, where QA reads it with the context. A
+          // post in #general wakes every seat that waits there.
+          chatHint = 'All steps complete. Put what QA must know (non-obvious decisions, workarounds) in the summary of moe.complete_task; QA reads it with the task. Post to chat only when another seat must act on it now.';
         }
       }
 
@@ -239,6 +247,31 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         ? accountSwitchFor(state, params.workerId ?? task.assignedWorkerId ?? undefined)
         : null;
 
+      // startNext folds the next moe.start_step into this call: every tool call
+      // is a turn that re-sends the seat's whole context, so a step boundary
+      // costs one turn, not two. The step is started by start_step itself (one
+      // rule set for a step entry), and a refusal never undoes the completion
+      // above: the step stays PENDING and the reply says why.
+      let started: { stepId: string; stepNumber: number; totalSteps: number } | undefined;
+      let startedSkill: unknown;
+      let startNextSkipped: string | undefined;
+      if (params.startNext === true) {
+        if (!nextStep) startNextSkipped = 'no step is left: call moe.complete_task';
+        else if (nextStep.status !== 'PENDING') startNextSkipped = `step ${nextStep.stepId} is already ${nextStep.status}`;
+        else if (accountChange) startNextSkipped = 'this session ends here for an account switch';
+        else {
+          try {
+            const entry = await startStepTool(state).handler(
+              { taskId: task.id, stepId: nextStep.stepId, workerId: params.workerId, attemptId, generation, sessionId }, state
+            ) as { stepNumber: number; totalSteps: number; nextAction?: { recommendedSkill?: unknown } };
+            started = { stepId: nextStep.stepId, stepNumber: entry.stepNumber, totalSteps: entry.totalSteps };
+            startedSkill = entry.nextAction?.recommendedSkill;
+          } catch (err) {
+            startNextSkipped = err instanceof Error ? err.message : String(err);
+          }
+        }
+      }
+
       return {
         success: true,
         taskId: task.id,
@@ -269,6 +302,8 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
             }
           : {}),
         nextStep: nextStep ? { stepId: nextStep.stepId, description: nextDescription } : null,
+        ...(started ? { started } : {}),
+        ...(startNextSkipped ? { startNextSkipped } : {}),
         ...(chatHint ? { chatHint } : {}),
         ...(warning ? { warning } : {}),
         ...(accountChange && nextStep
@@ -279,7 +314,14 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
               ),
             }
           : {}),
-        nextAction
+        nextAction: started
+          ? {
+              tool: 'moe.complete_step',
+              args: { taskId: task.id, stepId: started.stepId, workerId: params.workerId },
+              reason: `Step ${started.stepId} is started: implement it, run tests, then mark it complete.`,
+              ...(startedSkill ? { recommendedSkill: startedSkill } : {}),
+            }
+          : nextAction
       };
     }
   };

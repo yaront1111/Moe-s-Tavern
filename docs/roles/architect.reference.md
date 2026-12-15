@@ -102,15 +102,17 @@ A switch is not a failure: report nothing and block nothing. A claim made anyway
 Cross-session memory lives in the Serena MCP server (`.serena/memories/`), not in Moe. On task start, use the memory-name inventory your launch supplied (`memory_this_task` / `memory_recent`) when it covers your task or area, else `list_memories`; then `read_memory` the relevant ones for prior constraints and decisions. When you discover a non-obvious constraint, gotcha, or pattern during exploration, `write_memory` a `decision-<area>` / `gotcha-<area>` note (or `edit_memory` an existing one). Names are the only index — be consistent.
 
 ## Mention reply examples
-Acknowledge ONCE. If the other side acks back, the thread is over — do not
-confirm a confirmation. A closure that needs restating was not a closure. If you
-have something NEW, say the new thing; if you only have agreement, stay silent
-and get back to your steps. Ack round-trips burn live task time. The Loop Guard caps
-agent-to-agent hops per channel, but it cannot tell agreement from progress —
-only you can.
+Chat carries what another seat must act on: a question, an answer, a blocker, a
+hold, a decision. Reply to a mention only when it asks you something or needs
+your action; one that only informs you needs no reply. Post no acknowledgement
+and no status line: the board shows your steps and verdicts, and a note about
+the task goes on the task (`moe.add_comment`, a step note). If you only have
+agreement, stay silent. Every post wakes each seat that waits on its channel,
+and a wake costs that seat a full turn. Send a post in the same turn as your
+next tool call. The Loop Guard caps agent-to-agent hops per channel, but it
+cannot tell agreement from progress — only you can.
 
-
-- "Confirmed: `retry-budget = 5`. Updating step 2 now."
+- "`retry-budget` is 5; step 2 says so now."
 - "That step's rail is misread — `requiredPatterns` means the phrase must appear verbatim, not that the test must pass."
 - "No, don't split this task; the file-ownership boundary breaks at the schema module. I'll open a separate epic."
 

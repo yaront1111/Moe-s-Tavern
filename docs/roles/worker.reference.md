@@ -111,7 +111,7 @@ When a step needs exclusive-use infrastructure (a benchmark box, a staging DB, a
 
 Some machines run claude seats across several Claude subscription accounts. The wrapper picks the account before every launch. Once a usage window on yours reaches the switch percent (90% by default), or the account hits its limit, is signed out or is removed, the daemon moves you at the next step boundary:
 
-- `moe.complete_step` adds `accountSwitch { from, to, fromPeakPercent, switchAtPercent, reason, instruction }`. The step you just finished is saved. Do not start the next step. End the turn, even though `nextAction` still names `moe.start_step`.
+- `moe.complete_step` adds `accountSwitch { from, to, fromPeakPercent, switchAtPercent, reason, instruction }`. The step you just finished is saved. Do not start the next step (a `startNext: true` did not start it either: `startNextSkipped`). End the turn, even though `nextAction` still names `moe.start_step`.
 - `moe.start_step` refuses with `NOT_ALLOWED` and a reason starting `ACCOUNT-SWITCH:`. The step stays `PENDING`. End the turn; do not retry it in this session.
 
 The wrapper lands your work as usual, relaunches the same task on the next account, and the new session starts the pending step. A switch is not a failure: report nothing, block nothing, and do not call `release_task`. If you are mid-step when the account fills up, finish the step first. The switch only ever happens at a step boundary.
@@ -128,14 +128,16 @@ Naming convention (keeps a multi-agent fleet's knowledge coherent — one topic,
 Prefer `edit_memory` to append to an existing topic file over creating a near-duplicate. There is no BM25 ranking or auto-injection — this naming discipline is what replaces it, so be consistent.
 
 ## Mention reply examples
-Acknowledge ONCE. If the other side acks back, the thread is over — do not
-confirm a confirmation. A closure that needs restating was not a closure. If you
-have something NEW, say the new thing; if you only have agreement, stay silent
-and get back to your steps. Ack round-trips burn live task time. The Loop Guard caps
-agent-to-agent hops per channel, but it cannot tell agreement from progress —
-only you can.
-
+Chat carries what another seat must act on: a question, an answer, a blocker, a
+hold, a decision. Reply to a mention only when it asks you something or needs
+your action; one that only informs you needs no reply. Post no acknowledgement
+and no status line: the board shows your steps and verdicts, and a note about
+the task goes on the task (`moe.add_comment`, a step note). If you only have
+agreement, stay silent. Every post wakes each seat that waits on its channel,
+and a wake costs that seat a full turn. Send a post in the same turn as your
+next tool call. The Loop Guard caps agent-to-agent hops per channel, but it
+cannot tell agreement from progress — only you can.
 
 - "Step 2 is blocked on the `retry-budget` constant — do you want `5` or the env-var fallback?"
-- "Confirmed I own task-X; starting step 0 now."
-- "Tests are red after step 3; investigating before I `complete_step`."
+- "No: `retry-budget` must stay an env var, the deploy script sets it. I am keeping the fallback."
+- "@governors step 3 needs the staging DB, and task-Y holds its lease past the expiry. Can you release it?"

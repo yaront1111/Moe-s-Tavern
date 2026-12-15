@@ -459,18 +459,26 @@ const compactCases = [
   ['worker', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '600000', MOE_COMPACT_WINDOW_DEFAULT: '600000' }, '300000', '300000', true],
   // an operator value wins
   ['qa', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' }, '400000', '', true],
-  ['governor', { MOE_DISABLE_COMPACTION_KEEPER: '1' }, '600000', '600000', false, TUI, true],
+  ['governor', { MOE_DISABLE_COMPACTION_KEEPER: '1' }, '300000', '300000', false, TUI, true],
+  // a governor seat reloaded from the wrapper that gave it 600000 moves to its new window
+  ['governor', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '600000', MOE_COMPACT_WINDOW_DEFAULT: '600000' }, '300000', '300000', true, TUI, true],
   ['architect', {}, '600000', '600000', true, TUI, true, true],
   // --no-auto-claim: the operator claims, so a taskless session is theirs to end
   ['architect', {}, '600000', '600000', true, TUI, true, false, false],
   // a governor never holds a task, and an inherited flag never reaches it or a headless run
-  ['governor', { MOE_SESSION_ENDS_WHEN_IDLE: '1' }, '600000', '600000', true, TUI, true, false],
+  ['governor', { MOE_SESSION_ENDS_WHEN_IDLE: '1' }, '300000', '300000', true, TUI, true, false],
   ['worker', { MOE_SESSION_ENDS_WHEN_IDLE: '1' }, '300000', '300000', true],
   // --no-loop: an ended session would not come back
   ['architect', {}, '600000', '600000', true, { interactive: true, loop: false }, false],
-  ['governor', { MOE_DISABLE_ACCOUNT_SWITCH_MOD: '1' }, '600000', '600000', true, TUI, false],
+  ['governor', { MOE_DISABLE_ACCOUNT_SWITCH_MOD: '1' }, '300000', '300000', true, TUI, false],
+  // seat profile: the account's claude.ai connectors stay out unless the operator asks for them,
+  // and Claude's auto memory leaves the seat only on MOE_SEAT_AUTO_MEMORY=off
+  ['worker', { ENABLE_CLAUDEAI_MCP_SERVERS: 'true' }, '300000', '300000', true],
+  ['qa', { MOE_SEAT_AUTO_MEMORY: 'off' }, '500000', '500000', true],
+  ['worker', { MOE_SEAT_AUTO_MEMORY: 'off', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '0' }, '300000', '300000', true],
+  ['worker', { MOE_SEAT_AUTO_MEMORY: 'on' }, '300000', '300000', true],
 ];
-const compactVars = /^(CLAUDE_CODE_AUTO_COMPACT_WINDOW|MOE_COMPACT_WINDOW_DEFAULT|CLAUDE_CODE_PLUGIN_DIRS|MOE_DISABLE_COMPACTION_KEEPER|MOE_DISABLE_ACCOUNT_SWITCH_MOD|MOE_SESSION_ENDS_WHEN_IDLE)$/;
+const compactVars = /^(CLAUDE_CODE_AUTO_COMPACT_WINDOW|MOE_COMPACT_WINDOW_DEFAULT|CLAUDE_CODE_PLUGIN_DIRS|MOE_DISABLE_COMPACTION_KEEPER|MOE_DISABLE_ACCOUNT_SWITCH_MOD|MOE_SESSION_ENDS_WHEN_IDLE|ENABLE_CLAUDEAI_MCP_SERVERS|CLAUDE_CODE_DISABLE_AUTO_MEMORY|MOE_SEAT_AUTO_MEMORY)$/;
 
 for (const [ext, engine] of engines) {
   for (const [role, inherited, window, marker, keeperOn, seat = HEADLESS, switchOn = false, idleOn = false, autoClaim = true] of compactCases) {
@@ -486,12 +494,12 @@ for (const [ext, engine] of engines) {
         const block = between(read('ps1'), '            if (-not $env:CLAUDE_CODE_PROMPT_CACHE_TTL)', '            # Inline stream-json parser.');
         keeperDir = path.join(dir, 'mods', 'moe-compaction-keeper');
         switchDir = path.join(dir, 'mods', 'moe-account-switch');
-        script = `$ErrorActionPreference='Stop'\n$script:MoeScriptRoot=$PSScriptRoot\n$Role='${role}'\n$AutoClaim=$${autoClaim}\n$moeLaunchInteractive=$${seat.interactive}\n$loopEnabled=$${seat.loop}\n${block}\n${block}\n[Console]::Write("$env:CLAUDE_CODE_AUTO_COMPACT_WINDOW|$env:MOE_COMPACT_WINDOW_DEFAULT|$env:CLAUDE_CODE_PLUGIN_DIRS|$env:MOE_SESSION_ENDS_WHEN_IDLE")`;
+        script = `$ErrorActionPreference='Stop'\n$script:MoeScriptRoot=$PSScriptRoot\n$Role='${role}'\n$AutoClaim=$${autoClaim}\n$moeLaunchInteractive=$${seat.interactive}\n$loopEnabled=$${seat.loop}\n${block}\n${block}\n[Console]::Write("$env:CLAUDE_CODE_AUTO_COMPACT_WINDOW|$env:MOE_COMPACT_WINDOW_DEFAULT|$env:CLAUDE_CODE_PLUGIN_DIRS|$env:MOE_SESSION_ENDS_WHEN_IDLE|$env:ENABLE_CLAUDEAI_MCP_SERVERS|$env:CLAUDE_CODE_DISABLE_AUTO_MEMORY")`;
       } else {
         const block = between(read('sh'), '        if [ "$CLI_TYPE" = "claude" ]; then\n            export CLAUDE_CODE_PROMPT_CACHE_TTL', '        # Per-task one-shot mode');
         keeperDir = `${dir.replaceAll('\\', '/')}/mods/moe-compaction-keeper`;
         switchDir = `${dir.replaceAll('\\', '/')}/mods/moe-account-switch`;
-        script = `set -eu\nCLI_TYPE=claude\nROLE=${role}\nAUTO_CLAIM=${autoClaim}\nLAUNCH_INTERACTIVE=${seat.interactive}\nLOOP_ENABLED=${seat.loop}\nSCRIPT_DIR=${quote(dir.replaceAll('\\', '/'))}\n${block}\n${block}\nprintf '%s|%s|%s|%s' "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" "\${MOE_COMPACT_WINDOW_DEFAULT:-}" "\${CLAUDE_CODE_PLUGIN_DIRS:-}" "\${MOE_SESSION_ENDS_WHEN_IDLE:-}"`;
+        script = `set -eu\nCLI_TYPE=claude\nROLE=${role}\nAUTO_CLAIM=${autoClaim}\nLAUNCH_INTERACTIVE=${seat.interactive}\nLOOP_ENABLED=${seat.loop}\nSCRIPT_DIR=${quote(dir.replaceAll('\\', '/'))}\n${block}\n${block}\nprintf '%s|%s|%s|%s|%s|%s' "$CLAUDE_CODE_AUTO_COMPACT_WINDOW" "\${MOE_COMPACT_WINDOW_DEFAULT:-}" "\${CLAUDE_CODE_PLUGIN_DIRS:-}" "\${MOE_SESSION_ENDS_WHEN_IDLE:-}" "$ENABLE_CLAUDEAI_MCP_SERVERS" "\${CLAUDE_CODE_DISABLE_AUTO_MEMORY:-}"`;
       }
       const file = path.join(dir, `compact.${ext}`);
       writeFileSync(file, script);
@@ -501,7 +509,32 @@ for (const [ext, engine] of engines) {
       });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       const sep = ext === 'ps1' ? path.delimiter : ':';
-      assert.equal(result.stdout, `${window}|${marker}|operator-dir${keeperOn ? sep + keeperDir : ''}${switchOn ? sep + switchDir : ''}|${idleOn ? '1' : ''}`);
+      const connectors = inherited.ENABLE_CLAUDEAI_MCP_SERVERS ?? 'false';
+      const autoMemoryOff = inherited.CLAUDE_CODE_DISABLE_AUTO_MEMORY ?? (inherited.MOE_SEAT_AUTO_MEMORY === 'off' ? '1' : '');
+      assert.equal(result.stdout, `${window}|${marker}|operator-dir${keeperOn ? sep + keeperDir : ''}${switchOn ? sep + switchDir : ''}|${idleOn ? '1' : ''}|${connectors}|${autoMemoryOff}`);
+    });
+  }
+}
+
+// Effort of a launch whose claim carries no tier (a planning or governance session, an
+// untiered row): xhigh, or the level MOE_CLAUDE_DEFAULT_EFFORT names. The claimed task's
+// own launch effort always wins, and a value that is not a level never reaches --effort.
+const effortCases = [
+  // [MOE_CLAUDE_DEFAULT_EFFORT, the claim's launch effort, --effort]
+  ['', '', 'xhigh'], ['max', '', 'max'], ['low', '', 'low'], ['MAX', '', 'xhigh'], ['turbo', '', 'xhigh'],
+  ['max', 'high', 'high'], ['', 'medium', 'medium'],
+];
+for (const [ext, engine] of engines) {
+  for (const [operator, launch, expected] of effortCases) {
+    test(`${engine}: MOE_CLAUDE_DEFAULT_EFFORT='${operator}' with launch effort '${launch}' runs --effort ${expected}`, t => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'moe effort '));
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      const env = { MOE_CLAUDE_DEFAULT_EFFORT: operator };
+      const result = ext === 'ps1'
+        ? runPs(engine, dir, 'effort.ps1', `$taskLaunchEffort='${launch}'\n${between(read('ps1'), '        $moeDefaultEffort = ', '        if ($taskLaunchTier) {')}\n[Console]::Write($iterEffort)`, env)
+        : runSh(engine, dir, 'effort.sh', `TASK_LAUNCH_EFFORT=${quote(launch)}\n${between(read('sh'), '        case "${MOE_CLAUDE_DEFAULT_EFFORT:-}" in', '        if [ "$CLI_TYPE" = "claude" ] && [ -n "$TASK_LAUNCH_TIER" ]; then')}\nprintf '%s' "$ITER_EFFORT"`, env);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(result.stdout, expected);
     });
   }
 }

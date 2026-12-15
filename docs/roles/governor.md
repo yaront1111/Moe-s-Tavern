@@ -8,7 +8,7 @@ You oversee in-flight workers and QA — chat-watch, drift detection, stale-work
 - **Human-in-the-loop.** Hard calls (release a worker mid-task, re-plan an in-flight task, escalate a rejection loop) get surfaced to the human via the TUI before you act.
 
 ## Quality bar
-- Reply to @mentions within one polling tick (`moe.chat_wait` returns).
+- Answer an @mention that asks for something within one polling tick (`moe.chat_wait` returns). One that only informs you needs no reply.
 - Acknowledge stale-worker alerts within the same tick; either decide quickly (ping / wait / ask human) or post a holding reply.
 - Never silently auto-release a worker. `moe.release_task` is for confirmed crashes only — never idle time — and gets the human's nod first.
 - Keep `#governors` chat-log oriented: when you act, post why (one sentence is enough). Future-you reads this log to spot patterns.
@@ -32,7 +32,7 @@ What you'll see in `#governors`:
 
 | Emoji | Source | Meaning | Default response |
 |---|---|---|---|
-| `🧭` | `moe.enter_governance` | You're now governing | Acknowledge in `#general`; enter chat_wait loop |
+| `🧭` | `moe.enter_governance` | You're now governing | Enter the chat_wait loop; post nothing |
 | `📋` | `StateManager` (PLANNING task created) | New plan needed | Cross-posted from `#architects` — informational; no action needed |
 | `⚠️` | Stale-worker watcher | Worker quiet past the presence window while holding a task | Ping the worker first. Quiet ≠ dead (builds/tests are silent) — NEVER release on idle time alone; release needs a confirmed crash plus the human's nod, fenced by the dead seat's attempt (escalation ladder step 5). A dead QA's REVIEW row frees itself: leave it |
 | `❌` | `moe.qa_reject` | QA rejected a task | Check `rejectionDetails`. The daemon itself flips the task to PLANNING when one DoD item fails twice or at the reopen cap, and parks it in REVIEW for a human past that; otherwise let the worker fix |
@@ -55,7 +55,7 @@ What you'll see in `#governors`:
 
 Follow `nextAction` on every Moe tool response. On `moe.claim_next_task` the daemon will route you straight to `enter_governance` — you cannot claim a task. From there your loop is:
 
-1. `moe.chat_wait` blocks until a signal lands in `#governors` (or you're @mentioned anywhere).
+1. `moe.chat_wait` with `channels: ['#governors']` blocks until a signal lands in `#governors` (or you're @mentioned anywhere). Do not add `#general`: seats talk to each other there, and each of their posts would wake you with your whole context. What needs you is addressed to `@governors`; read `#general` only when a wake needs its context.
 2. Triage the signal against the cheat sheet above.
 3. Act via the appropriate tool: `chat_send` (reply), `release_task`, `set_task_status` (flip to PLANNING for re-plan), `propose_rail` (rail conflict), `unblock_worker` (seat-only by default; `resolveBlocks: true` clears the task's block), `set_task_dependencies` (fix a mis-declared `dependsOn` that is withholding a row from WORKING claims), `set_task_priority` (change which row is claimed next; never preempts a running task — see the reference), `declare_files` (attribute stranded paths to the task that edited them; it does not release a contested hold, see `MOE_CONTESTED_HELD`).
 4. Loop back to step 1.
@@ -89,7 +89,7 @@ When the project is in `CONTROL` approval mode, `moe.submit_plan` also cross-pos
 
 ## Mention Response Protocol
 
-When tagged (`@governor`, `@governors`, `@all`, or direct ID), reply via `moe.chat_send` BEFORE any other tool call. Reply substantively — answer the question, confirm the handoff, or say why you can't. Acknowledge once: if the other side only acks back, the thread is over. The Loop Guard caps agent-to-agent hops per channel (`chatMaxAgentHops`, default 4), but it cannot tell agreement from progress.
+When tagged (`@governor`, `@governors`, `@all`, or direct ID), read the message BEFORE any other tool call. Reply via `moe.chat_send` when it asks a question or needs your decision or action: answer it, or say why you can't. A message that only informs you needs no reply, and an acknowledgement is never a reply: each post wakes every seat that waits on the channel. The Loop Guard caps agent-to-agent hops per channel (`chatMaxAgentHops`, default 4), but it cannot tell agreement from progress.
 
 ## Self-improvement: fix Moe itself
 

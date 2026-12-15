@@ -42,6 +42,63 @@ export const ROLE_OMITTED: Record<string, string[]> = {
 
 /** Newest commits surfaced per task (the ledger itself is capped at MAX_COMMITS_PER_TASK). */
 const MAX_CONTEXT_COMMITS = 20;
+/** Names one `sections` read may carry. */
+const MAX_SECTIONS = 16;
+/** A top-level section ("allRails") or one level under it ("task.comments"). */
+const SECTION_NAME = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
+
+/** Comments one `commentIds` read may name. */
+const MAX_COMMENT_IDS = 20;
+
+/** The optional `commentIds` input: ids, or the start of one, of the comments to return. */
+function readCommentIds(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_COMMENT_IDS
+    || value.some((id) => typeof id !== 'string' || id.length < 1 || id.length > 80)) {
+    throw invalidInput('commentIds', `must be 1 to ${MAX_COMMENT_IDS} comment ids such as "comment-1a2b3c4d"`);
+  }
+  return [...new Set(value as string[])];
+}
+
+/** The optional `sections` input: refused, never trimmed to what it can read. */
+function readSections(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_SECTIONS
+    || value.some((name) => typeof name !== 'string' || !SECTION_NAME.test(name))) {
+    throw invalidInput('sections', `must be 1 to ${MAX_SECTIONS} names such as "task.comments" or "allRails"`);
+  }
+  return [...new Set(value as string[])];
+}
+
+function ownKey(value: unknown, key: string): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, key);
+}
+
+/**
+ * The named sections of an assembled body, on the packet's own paths, so a
+ * seat that needs one section again does not pay for the whole context a
+ * second time. A name the body does not hold (unknown, unset or role-trimmed)
+ * is listed in sectionsMissing. Builds new objects: the body is never changed.
+ */
+function pickSections(body: Record<string, unknown>, names: string[]) {
+  const out: Record<string, unknown> = {};
+  const missing: string[] = [];
+  for (const name of names.filter((n) => !n.includes('.'))) {
+    if (ownKey(body, name) && body[name] !== undefined && body[name] !== null) out[name] = body[name];
+    else missing.push(name);
+  }
+  for (const name of names.filter((n) => n.includes('.'))) {
+    const [top, key] = name.split('.');
+    const section = ownKey(body, top) ? body[top] : undefined;
+    if (section !== undefined && out[top] === section) continue; // the whole section is already served
+    if (!ownKey(section, key) || section[key] === undefined) { missing.push(name); continue; }
+    const part = (out[top] ?? (ownKey(section, 'id') ? { id: section.id } : {})) as Record<string, unknown>;
+    out[top] = part;
+    part[key] = section[key];
+    if (name === 'task.comments' && ownKey(section, 'commentSummary')) part.commentSummary = section.commentSummary;
+  }
+  return { ...out, sections: names, ...(missing.length > 0 ? { sectionsMissing: missing } : {}) };
+}
 /** Epic prerequisites (lower order) surfaced for the landed/not-landed check. */
 const MAX_EPIC_SIBLINGS = 20;
 
@@ -303,6 +360,15 @@ export function getContextTool(_state: StateManager): ToolDefinition {
           type: 'number',
           description: 'Maximum chars per task comment (default: 1000, max: 10000; 0 returns full comment content).'
         },
+        commentIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Read these task comments in full: 1 to 20 comment ids, or the start of one ("comment-1a2b3c4d"), of any age. A narrow read of task.comments: it implies sections ["task.comments"] (other sections you name are returned too), and the text is cut only if you also pass commentsMaxChars. Ids that match no comment are listed in commentSummary.idsMissing. Not with view:"status".'
+        },
+        sections: {
+          type: 'array', minItems: 1, maxItems: MAX_SECTIONS, items: { type: 'string' },
+          description: 'A narrow re-read: return only these sections, on the packet\'s own paths, in place of the whole context. A name is a top-level section ("allRails", "chat", "planningNotes") or one level under it ("task.comments", "task.implementationPlan", "epic.architectureNotes"); "task.comments" also returns commentSummary and obeys commentsLimit and commentsMaxChars. Use it after the full read, when you need one section again. It is not the context read: it stamps nothing, records no receipt and carries no packetManifest. A name it cannot serve is listed in sectionsMissing (a section trimmed for your role needs view:"full"). Not with view:"status".'
+        },
         packetBudgetChars: {
           type: 'integer', minimum: MIN_PACKET_BUDGET_CHARS, maximum: MAX_PACKET_BUDGET_CHARS,
           description: `Character budget packetManifest measures the mandatory sections against (default 100000, ${MIN_PACKET_BUDGET_CHARS} to ${MAX_PACKET_BUDGET_CHARS}; anything else is refused). Never truncates: an overflow is reported with requirement expand or restructure.`
@@ -329,6 +395,8 @@ export function getContextTool(_state: StateManager): ToolDefinition {
         view?: 'full' | 'status';
         commentsLimit?: number;
         commentsMaxChars?: number;
+        sections?: unknown;
+        commentIds?: unknown;
         sessionId?: unknown;
         packetBudgetChars?: unknown;
         basePacketId?: unknown;
@@ -348,6 +416,13 @@ export function getContextTool(_state: StateManager): ToolDefinition {
       const sessionId = readContextSessionId(params.sessionId);
       const budgetChars = readPacketBudgetChars(params.packetBudgetChars);
       const deltaRequest = readDeltaRequest(params.basePacketId, params.contextEpoch);
+      const commentIds = readCommentIds(params.commentIds);
+      if (commentIds && params.view === 'status') throw invalidInput('commentIds', 'cannot be combined with view:"status"');
+      // Naming comments is a narrow read of task.comments, never the context read.
+      const sections = commentIds
+        ? [...new Set([...(readSections(params.sections) ?? []), 'task.comments'])]
+        : readSections(params.sections);
+      if (sections && params.view === 'status') throw invalidInput('sections', 'cannot be combined with view:"status"');
 
       let task = taskId ? state.getTask(taskId) : null;
       let epic = task ? state.getEpic(task.epicId) : null;
@@ -427,9 +502,21 @@ export function getContextTool(_state: StateManager): ToolDefinition {
       // Read planningNotes from task if present
       const planningNotes = task ? (task as unknown as Record<string, unknown>).planningNotes ?? null : null;
       const nextAction = contextNextAction(state, task, callerWorkerId);
-      const compactedComments = task
-        ? compactTaskComments(task.comments || [], commentsLimit, commentsMaxChars)
+      const allComments = task?.comments || [];
+      // A hand-edited record may hold a comment without an id: it matches no name.
+      const named = (comment: { id?: unknown }, id: string) => typeof comment.id === 'string' && comment.id.startsWith(id);
+      const namedComments = commentIds
+        ? allComments.filter((comment) => commentIds.some((id) => named(comment, id)))
         : null;
+      const compactedComments = !task ? null : namedComments
+        // The named comments, whatever their age, in full unless the caller sets a cut.
+        ? {
+            ...compactTaskComments(namedComments, namedComments.length, params.commentsMaxChars === undefined ? 0 : commentsMaxChars),
+            totalComments: allComments.length,
+            omittedComments: allComments.length - namedComments.length,
+          }
+        : compactTaskComments(allComments, commentsLimit, commentsMaxChars);
+      const commentIdsMissing = (commentIds ?? []).filter((id) => !allComments.some((comment) => named(comment, id)));
       const assignedWorker = task?.assignedWorkerId
         ? state.getWorker(task.assignedWorkerId) ?? null
         : null;
@@ -516,7 +603,8 @@ export function getContextTool(_state: StateManager): ToolDefinition {
       const isEpicFinal = task ? isEpicFinalTask(state, task) : undefined;
 
       // Record ownership bookkeeping so start_step can enforce context-fetched ordering.
-      if (task && callerWorkerId) {
+      // A sections read is a part of the context, so it never counts as that read.
+      if (task && callerWorkerId && !sections) {
         const existing = Array.isArray(task.contextFetchedBy) ? task.contextFetchedBy : [];
         if (!existing.includes(callerWorkerId)) {
           try {
@@ -576,7 +664,8 @@ export function getContextTool(_state: StateManager): ToolDefinition {
               title: epic.title,
               description: epic.description,
               architectureNotes: epic.architectureNotes,
-              epicRails: epic.epicRails,
+              // The epic's rails are served once, as allRails.epic (a mandatory
+              // packet section); a second copy here doubled them in every read.
               ...(typeof epic.finalTaskId === 'string' && epic.finalTaskId ? { finalTaskId: epic.finalTaskId } : {})
             }
           : null,
@@ -676,8 +765,9 @@ export function getContextTool(_state: StateManager): ToolDefinition {
                     returned: compactedComments.returnedComments,
                     omitted: compactedComments.omittedComments,
                     truncated: compactedComments.truncatedComments,
-                    hint: compactedComments.omittedComments > 0 || compactedComments.truncatedComments > 0
-                      ? 'Task comments are compact. Increase commentsLimit or set commentsMaxChars: 0 when full comment text is needed.'
+                    ...(commentIdsMissing.length > 0 ? { idsMissing: commentIdsMissing } : {}),
+                    hint: !namedComments && (compactedComments.omittedComments > 0 || compactedComments.truncatedComments > 0)
+                      ? 'Task comments are compact. When you need one in full, read it alone: commentIds ["comment-1a2b3c4d"]. For all of them: sections ["task.comments"] with a higher commentsLimit or commentsMaxChars: 0.'
                       : undefined,
                   }
                 : undefined,
@@ -723,6 +813,7 @@ export function getContextTool(_state: StateManager): ToolDefinition {
           ? { omitted, omittedHint: `Left out for the ${callerRole} role, whose work does not read them; this is the complete read for the role. Pass view:"full" only if you need one of these sections.` }
           : {}),
       };
+      if (sections) return pickSections(body, sections);
       if (!task) return body;
       // Appended before servedContextIdentity, so F06's packetId digest covers it.
       const packet = {

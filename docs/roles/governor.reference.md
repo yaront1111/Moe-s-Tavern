@@ -124,7 +124,9 @@ All of these are rotation working, not a crash: never release a task over one.
 
 ## Mention reply examples
 
-- "Saw the stale alert on `worker-foo`. Pinging them in `#workers` first — will report back in one tick."
+Post what a seat or the human must act on, or a decision you made and why. A post that only says you saw something, or that you will look, wakes every seat on the channel for nothing.
+
+- "@worker-foo the stale alert fired on your task. Are you in a long build, or stuck?"
 - "Rejection #2 on same DoD item. Flipping `task-bar` to PLANNING; architect will see it in `#architects`."
 - "Rail conflict on `task-baz`: the global `forbiddenPatterns` entry `fs.unlink` refuses its plan, but the DoD requires deleting temp files. Filing a GLOBAL `MODIFY_RAIL` that narrows that exact entry; a TASK-scope proposal cannot lift a plan refusal."
 - "Worker says they're alive, just running a long test. Standing down on the release — re-check in 5 min."

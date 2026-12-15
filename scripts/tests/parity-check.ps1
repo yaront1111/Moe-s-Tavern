@@ -92,6 +92,7 @@ $required = [ordered]@{
         'MOE_CODEX_SANDBOX', 'MOE_CODEX_REASONING_EFFORT', 'MOE_CODEX_MCP_STARTUP_TIMEOUT_SEC',
         'CLAUDE_CODE_PROMPT_CACHE_TTL', 'CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
         'MOE_COMPACT_WINDOW_DEFAULT', 'CLAUDE_CODE_PLUGIN_DIRS', 'MOE_DISABLE_COMPACTION_KEEPER', 'MOE_DISABLE_ACCOUNT_SWITCH_MOD',
+        'MOE_CLAUDE_DEFAULT_EFFORT', 'ENABLE_CLAUDEAI_MCP_SERVERS', 'MOE_SEAT_AUTO_MEMORY', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
         'CLAUDE_CONFIG_DIR', 'MOE_ACCOUNT_ID', 'MOE_ACCOUNT_SAMPLE_FILE')
     'launch-failure prose' = @('run the printed Command by hand', 'a CLI auto-update dropped a flag the wrapper passes')
     # Launch outage prose: the local lines, the @governors line, the launch

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -33,7 +33,7 @@ const shPrompt = between(sh, '    DYNAMIC_CONTEXT=""', '    # -------- Pre-fligh
 const windows = process.platform === 'win32';
 // The planner budget is read from the environment; an operator's own value must
 // not leak into the default-budget assertions.
-const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, ...baseEnv } = process.env;
+const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, MOE_DISABLE_ACCOUNT_SWITCH_MOD: _operatorMod, ...baseEnv } = process.env;
 const engines = windows
   ? [['bash', 'C:/Program Files/Git/bin/bash.exe'], ['powershell', 'powershell.exe'], ['pwsh', 'pwsh.exe']]
   : [['bash', '/bin/bash']];
@@ -48,6 +48,7 @@ function render(engine, executable, options = {}) {
 CLAUDE_INTERACTIVE=${bool(o.interactive)}; GROK_INTERACTIVE=${bool(sessionInteractive)}
 CODEX_INTERACTIVE=${bool(sessionInteractive)}; GEMINI_INTERACTIVE=${bool(sessionInteractive)}
 LOOP_ENABLED=${bool(o.loop)}; AUTO_CLAIM=${bool(o.auto)}
+${o.scriptDir ? `SCRIPT_DIR='${o.scriptDir.replaceAll('\\', '/')}'` : ''}
 PREFLIGHT_OK=${bool(o.claimed)}; PREFLIGHT_NO_TASK=${bool(o.noTask)}
 PREFLIGHT_IS_RESUME=${bool(o.resume)}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}
 PREFLIGHT_CLAIM_FAILED=${bool(o.claimFailed)}
@@ -65,6 +66,7 @@ $Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='worker-fixture'
 $Interactive=$${bool(o.interactive)}; $grokInteractive=$${bool(sessionInteractive)}
 $codexInteractive=$${bool(sessionInteractive)}; $geminiInteractive=$${bool(sessionInteractive)}
 $loopEnabled=$${bool(o.loop)}; $AutoClaim=$${bool(o.auto)}
+${o.scriptDir ? `$script:MoeScriptRoot='${o.scriptDir}'` : ''}
 $preflightOk=$${bool(o.claimed)}; $preflightNoTask=$${bool(o.noTask)}
 $preflightIsResume=$${bool(o.resume)}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'
 $preflightClaimFailed=$${bool(o.claimFailed)}
@@ -180,6 +182,38 @@ for (const [engine, executable] of engines) {
       assert.match(rendered.combined, expected);
     });
   }
+  // Chat carries what another seat must act on. Every message wakes each seat that
+  // waits on its channel, and a wake re-sends that seat's whole context, so the
+  // prompts ask for a reply only where something is asked, forbid acknowledgements
+  // and status lines, and keep the governor off the seats' own channel.
+  test(`${engine}: prompts keep chat for what another seat must act on`, () => {
+    for (const role of ['architect', 'worker', 'qa']) {
+      const rendered = render(engine, executable, { role, claimed: true, noTask: false });
+      assert.match(rendered.body, /read it FIRST and reply via moe\.chat_send only to a message that asks you something or needs your action/, role);
+      assert.doesNotMatch(rendered.combined, /reply to each tagged message|MUST reply to each|Acknowledge once/, role);
+      assert.match(rendered.context, /Post no acknowledgement and no status or progress line/, role);
+      assert.match(rendered.context, /send it in the same turn as your next tool call/, role);
+    }
+    const governor = render(engine, executable, { role: 'governor' }).combined;
+    assert.match(governor, /moe\.chat_wait with channels=\['#governors'\] and timeoutMs=600000/);
+    assert.match(governor, /Do not wait on #general/);
+    assert.doesNotMatch(governor, /'#governors','#general'/);
+    assert.match(governor, /post no acknowledgement/);
+  });
+  // Board and chat facts come from the tools, which answer with less text than the raw .moe files.
+  test(`${engine}: prompts point at the lookup tools, not at .moe files`, () => {
+    const lookup = /Do not read files under \.moe\/ for board or chat facts.*the read tools take a short task id such as task-1a2b3c4d \(a tool that changes a task needs the full id; its refusal names it\).*moe\.get_context with its taskId and sections.*commentIds \['comment-1a2b3c4d'\].*moe\.list_tasks with ids.*moe\.search_tasks with scope 'record'.*filters\.statuses.*moe\.chat_search/s;
+    for (const role of ['architect', 'worker', 'qa']) {
+      assert.match(render(engine, executable, { role, claimed: true, noTask: false }).context, lookup, role);
+    }
+    assert.match(render(engine, executable, { role: 'governor' }).combined, lookup);
+  });
+  // One call per step boundary: complete_step starts the next step itself.
+  test(`${engine}: a claimed worker completes each step with startNext`, () => {
+    const { body } = render(engine, executable, { role: 'worker', claimed: true, noTask: false });
+    assert.match(body, /call moe\.start_step for step 0/);
+    assert.match(body, /call moe\.complete_step with startNext: true \(it also starts the next step, so moe\.start_step is only for step 0\)/);
+  });
   // A claimed worker/qa session is one task per CLI: the wrapper lands the row
   // it launched and claims the next one only once the CLI exits. No claimed
   // prompt may chain into moe.wait_for_task (a session that hops rows strands
@@ -227,6 +261,25 @@ for (const [engine, executable] of engines) {
       });
     }
   }
+  // A claude TUI whose loop relaunches it (the account-switch mod ends a taskless session)
+  // plans one task per session: a second plan would start on the first plan's context.
+  // Every other interactive planner keeps the in-session budget, because nothing relaunches it.
+  test(`${engine}: a claude TUI the loop relaunches plans one task per session`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe-mods-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(path.join(dir, 'mods', 'moe-account-switch'), { recursive: true });
+    const seat = { role: 'architect', interactive: true, claimed: true, noTask: false, scriptDir: dir };
+    const one = render(engine, executable, seat);
+    assert.doesNotMatch(one.body, /moe\.claim_next_task/);
+    assert.match(one.body, /record a 'task-task-fixture-handoff' note/);
+    for (const keep of [{ loop: false }, { env: { MOE_DISABLE_ACCOUNT_SWITCH_MOD: '1' } }, { scriptDir: path.join(dir, 'absent') }, { cli: 'codex' }]) {
+      assert.match(render(engine, executable, { ...seat, ...keep }).body, multiPlan, JSON.stringify(keep));
+    }
+    const three = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '3' } });
+    assert.match(three.body, /may plan up to 3 tasks, this one included/);
+    const junk = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '0' } });
+    assert.doesNotMatch(junk.body, /moe\.claim_next_task/, 'junk falls back to this seat\'s own default');
+  });
   test(`${engine}: MOE_ARCHITECT_TASKS_PER_SESSION=1 keeps an interactive planner to one task; junk falls back to 10`, () => {
     const one = render(engine, executable, { role: 'architect', interactive: true, claimed: true, noTask: false, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '1' } });
     assert.doesNotMatch(one.body, /moe\.claim_next_task/);

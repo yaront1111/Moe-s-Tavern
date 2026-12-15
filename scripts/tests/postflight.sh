@@ -1401,10 +1401,10 @@ if ! grep -Fq 'One-shot session:' "$CLI_ARGS_FILE"; then
   echo "Expected one-shot session warning in the CLI prompt" >&2
   exit 1
 fi
-# No launch hint on the claim: the seat default effort (max) is used.
-if ! grep -A1 -Fx -- '--effort' "$CLI_ARGS_FILE" | grep -Fqx 'max'; then
+# No launch hint on the claim: the seat default effort (xhigh) is used.
+if ! grep -A1 -Fx -- '--effort' "$CLI_ARGS_FILE" | grep -Fqx 'xhigh'; then
   cat "$CLI_ARGS_FILE" >&2 || true
-  echo "Expected --effort max when the claim carries no launch tier" >&2
+  echo "Expected --effort xhigh when the claim carries no launch tier" >&2
   exit 1
 fi
 

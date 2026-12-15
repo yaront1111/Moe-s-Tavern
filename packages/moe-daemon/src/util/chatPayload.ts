@@ -51,20 +51,42 @@ export function isRoutinePresenceLine(content: string): boolean {
       || RELOAD_HOLD_BANNER.test(content));
 }
 
+// The launchers' post-flight line (scripts/moe-agent.{sh,ps1}) for a session
+// that needs nobody: a clean CLI exit whose landing committed or had nothing to
+// commit (the launcher names that no-op " outcome=nothing code=
+// MOE_COMMIT_NOTHING_TO_COMMIT", the usual end of a control seat in worktree
+// mode). A non-zero exit, any other outcome (a refused or failed landing), held
+// contested paths (" held=...") and unattributed paths (a count above 0) all
+// change the text, never match, and keep routing.
+const ROUTINE_SESSION_ENDED_LINE = /^(?:architect|worker|qa|governor) session ended: task=\S+ \(CLI exit=0\) commit=\S+ kind=\S+ paths=\d+ inferred=\d+ unattributed=0(?: outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT)?$/;
+
 /**
- * A daemon status line that mentions nobody and pages nobody: in #general, the
- * board's activity feed (task moved, claimed, step completed, landing reports);
- * in any channel, a routine presence line (isRoutinePresenceLine). The IDE
- * shows it; agents' chat reads skip it (chat_read takes includeSystem to opt
- * back in) and it routes to no seat, so it counts as no unread and wakes no
- * chat_wait. Their tools already carry the same facts, and the feed was most of
- * what chat put into their context. A system line with an @mention still shows,
- * and so does every other line in a role or custom channel.
+ * The launchers' session-ended line for a session that ended cleanly. They
+ * post one after every task-holding session, under the seat's own id, and the
+ * landing it reports is already on the task (moe.record_commit). Total: any
+ * other input is simply false.
+ */
+export function isRoutineSessionEndedLine(content: string): boolean {
+  return typeof content === 'string' && ROUTINE_SESSION_ENDED_LINE.test(content);
+}
+
+/**
+ * A status line that mentions nobody and pages nobody: in #general, the
+ * board's activity feed (task moved, claimed, step completed, landing reports)
+ * and a seat's clean session-ended line (isRoutineSessionEndedLine, written by
+ * its launcher under the seat's own id); in any channel, a routine presence
+ * line (isRoutinePresenceLine). The IDE shows it; agents' chat reads skip it
+ * (chat_read takes includeSystem to opt back in) and it routes to no seat, so
+ * it counts as no unread and wakes no chat_wait. Their tools already carry the
+ * same facts, and the feed was most of what chat put into their context. A
+ * line with an @mention still shows, and so does every other line in a role or
+ * custom channel.
  */
 export function isSystemFeedMessage(channel: ChatChannel | null | undefined, message: ChatMessage): boolean {
-  return message.sender === 'system'
-    && (message.mentions ?? []).length === 0
-    && (channel?.type === 'general' || channel?.name === 'general' || isRoutinePresenceLine(message.content));
+  if ((message.mentions ?? []).length > 0) return false;
+  const general = channel?.type === 'general' || channel?.name === 'general';
+  if (message.sender === 'system') return general || isRoutinePresenceLine(message.content);
+  return general && isRoutineSessionEndedLine(message.content);
 }
 
 /**
