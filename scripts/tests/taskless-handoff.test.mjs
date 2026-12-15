@@ -200,6 +200,14 @@ for (const [engine, executable] of engines) {
     assert.doesNotMatch(governor, /'#governors','#general'/);
     assert.match(governor, /post no acknowledgement/);
   });
+  // Board and chat facts come from the tools, which answer with less text than the raw .moe files.
+  test(`${engine}: prompts point at the lookup tools, not at .moe files`, () => {
+    const lookup = /Do not read files under \.moe\/ for board or chat facts.*moe\.get_context with its taskId and sections.*moe\.search_tasks with scope 'record'.*moe\.chat_search/s;
+    for (const role of ['architect', 'worker', 'qa']) {
+      assert.match(render(engine, executable, { role, claimed: true, noTask: false }).context, lookup, role);
+    }
+    assert.match(render(engine, executable, { role: 'governor' }).combined, lookup);
+  });
   // One call per step boundary: complete_step starts the next step itself.
   test(`${engine}: a claimed worker completes each step with startNext`, () => {
     const { body } = render(engine, executable, { role: 'worker', claimed: true, noTask: false });

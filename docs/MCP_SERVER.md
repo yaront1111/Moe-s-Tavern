@@ -1411,6 +1411,7 @@ Search tasks by query and filters with relevance ranking.
 ```typescript
 {
   query?: string,           // Search query (searches title and description)
+  scope?: 'summary' | 'record', // default: 'summary'. 'record' also searches the rest of each task record
   filters?: {
     status?: string,        // Filter by task status
     epicId?: string,        // Filter by epic ID
@@ -1430,11 +1431,13 @@ Search tasks by query and filters with relevance ranking.
   totalMatches: number,     // Matching tasks before limit
   query: string | null,     // The search query used
   filters: object,          // Filters that were applied
-  detail: 'summary' | 'full'
+  detail: 'summary' | 'full',
+  scope: 'summary' | 'record'
 }
 ```
 
 **Notes:**
+- `scope: "record"` also searches the task id, `definitionOfDone`, `taskRails`, every plan step (description, amended description, note, affected, new and modified files), comments (id, author, text), `completionSummary`, `reviewSummary`, `reopenReason`, `blockedReason`, `dependsOn`, `blockedOnTaskIds`, `filesModified` and the verification command. In summary detail each hit then carries `matchedIn` (up to 3 places, for example `implementationPlan[1].affectedFiles` or `comments[comment-…]`) and one `snippet` of at most 162 characters around the first match. Use it for "which tasks touch this file" or "where is this comment" in place of reading `.moe/tasks` files; read one part of a hit with `moe.get_context { taskId, sections }`
 - Title matches are weighted 2x higher than description matches
 - Results are sorted by relevance score (highest first)
 - Filters are applied before search query
@@ -2965,6 +2968,42 @@ Clear chat cursors and return a bounded, token-budgeted message window — for a
 
 **Notes:**
 - Skips the system feed, like `moe.chat_read` without `includeSystem`
+
+### moe.chat_search
+
+Find messages in one channel by text. A lookup, not a catch-up: it is read-only, moves no cursor and clears no unread count.
+
+**Parameters:**
+```typescript
+{
+  channel: string,          // Required: channel id, or name as "general" or "#general"
+  query: string,            // Required: 2 to 200 characters, case ignored; matched against each message's id, sender and content
+  limit?: number,           // Newest matches to return (default 10, max 50)
+  maxContentChars?: number, // Max chars/message in response (default 1000, 0 = full)
+  includeSystem?: boolean,  // Also search the system feed (default false)
+  workerId?: string         // Accepted (the proxy injects it); nothing is read or written for it
+}
+```
+
+**Returns:**
+```typescript
+{
+  channel,                  // the resolved channel id
+  query,
+  totalMatches: number,     // all matches in the searched part (counted up to 1000)
+  messages,                 // the newest `limit` matches, oldest first
+  truncated: number,        // messages whose content was cut to maxContentChars
+  searched: { bytes: number, wholeChannel: boolean },
+  hint?: string,            // present when a message was cut
+  note?: string             // present when nothing matched and older messages were not searched
+}
+```
+
+**Notes:**
+- It reads the newest 8 MiB of the channel's log; `moe.chat_read` and `moe.chat_wait` page through the newest 1 MiB only. `searched.wholeChannel` is false when the channel is larger than that
+- Use it for one earlier line: whether a hold is still open, what a message id said, who mentioned a task. Seats used to read the raw `.moe/messages` file for this
+- Skips the system feed, like `moe.chat_read` without `includeSystem`
+- The reply is bounded like `moe.chat_resync`: when the matches do not fit, the newest are kept
 
 ## Cross-Session Memory
 

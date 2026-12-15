@@ -1,6 +1,6 @@
 import type { ToolDefinition } from './index.js';
 import type { StateManager } from '../state/StateManager.js';
-import type { TaskStatus } from '../types/schema.js';
+import type { Task, TaskStatus } from '../types/schema.js';
 import { invalidInput } from '../util/errors.js';
 import { servedPlan, servedPriorAttempt } from '../util/planAmendments.js';
 import {
@@ -17,6 +17,66 @@ const DEFAULT_SEARCH_LIMIT = 20;
 const MIN_SEARCH_LIMIT = 1;
 const MAX_SEARCH_LIMIT = 200;
 const MAX_QUERY_LENGTH = 500;
+/** Places named per task in a record search, and the width of its snippet. */
+const MAX_MATCHED_IN = 3;
+const SNIPPET_CHARS = 160;
+
+/**
+ * The text a scope:"record" search reads beyond title and description, as
+ * [where, text] pairs: what seats used to grep the raw .moe/tasks records for
+ * (a file a plan touches, a comment id, a step note, a task id).
+ */
+function* recordText(task: Task): Generator<[string, string]> {
+  const loose = task as unknown as Record<string, unknown>;
+  for (const [i, item] of (task.definitionOfDone ?? []).entries()) yield [`definitionOfDone[${i}]`, item];
+  for (const rail of task.taskRails ?? []) yield ['taskRails', rail];
+  for (const [i, step] of (task.implementationPlan ?? []).entries()) {
+    const fields = step as unknown as Record<string, unknown>;
+    yield [`implementationPlan[${i}].description`, step.description];
+    for (const key of ['note', 'amendedDescription']) {
+      if (typeof fields[key] === 'string' && fields[key]) yield [`implementationPlan[${i}].${key}`, fields[key] as string];
+    }
+    for (const key of ['affectedFiles', 'newFiles', 'modifiedFiles']) {
+      const files = fields[key];
+      if (Array.isArray(files) && files.length > 0) yield [`implementationPlan[${i}].${key}`, files.join(' ')];
+    }
+  }
+  for (const comment of task.comments ?? []) yield [`comments[${comment.id}]`, `${comment.id} ${comment.author}: ${comment.content}`];
+  for (const key of ['completionSummary', 'reviewSummary', 'reopenReason', 'blockedReason']) {
+    if (typeof loose[key] === 'string' && loose[key]) yield [key, loose[key] as string];
+  }
+  for (const key of ['dependsOn', 'blockedOnTaskIds', 'filesModified']) {
+    const list = loose[key];
+    if (Array.isArray(list) && list.length > 0) yield [key, list.join(' ')];
+  }
+  const command = (loose.verification as { command?: unknown } | undefined)?.command;
+  if (typeof command === 'string' && command) yield ['verification.command', command];
+}
+
+/** Where a task matches, best first, with one snippet around the first match. Score 0 means no match. */
+function matchTask(task: Task, query: string, record: boolean): { score: number; matchedIn: string[]; snippet?: string } {
+  const matchedIn: string[] = [];
+  let score = 0;
+  let snippet: string | undefined;
+  const check = (where: string, text: string, weight: number) => {
+    if (typeof text !== 'string') return;
+    const at = text.toLowerCase().indexOf(query);
+    if (at < 0) return;
+    score += weight;
+    if (matchedIn.length < MAX_MATCHED_IN && !matchedIn.includes(where)) matchedIn.push(where);
+    if (snippet === undefined) {
+      const from = Math.max(0, at - Math.floor((SNIPPET_CHARS - query.length) / 2));
+      snippet = `${from > 0 ? '…' : ''}${text.slice(from, from + SNIPPET_CHARS)}${from + SNIPPET_CHARS < text.length ? '…' : ''}`;
+    }
+  };
+  check('title', task.title, 4);
+  check('description', task.description, 2);
+  if (record) {
+    check('id', task.id, 1);
+    for (const [where, text] of recordText(task)) check(where, text, 1);
+  }
+  return { score, matchedIn, snippet };
+}
 
 export function searchTasksTool(_state: StateManager): ToolDefinition {
   return {
@@ -27,7 +87,13 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
       properties: {
         query: {
           type: 'string',
-          description: 'Search query (searches title and description)'
+          description: 'Search query (searches title and description; with scope "record", the rest of each record too)'
+        },
+        scope: {
+          type: 'string',
+          enum: ['summary', 'record'],
+          description: 'Where the query is searched. "summary" (default): title and description. "record": also the task id, definitionOfDone, rails, each plan step (description, note, affected, new and modified files), comments (id, author, text), summaries, dependencies and the verification command; each hit then names up to 3 places it matched (matchedIn) with one snippet. Use it in place of reading .moe/tasks files.',
+          default: 'summary'
         },
         filters: {
           type: 'object',
@@ -75,6 +141,7 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
     handler: async (args, state) => {
       const params = (args || {}) as {
         query?: string;
+        scope?: unknown;
         filters?: {
           status?: TaskStatus;
           epicId?: string;
@@ -89,6 +156,10 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
       if (params.query !== undefined && typeof params.query !== 'string') {
         throw invalidInput('query', 'must be a string');
       }
+      if (params.scope !== undefined && params.scope !== 'summary' && params.scope !== 'record') {
+        throw invalidInput('scope', 'must be one of: summary, record');
+      }
+      const record = params.scope === 'record';
 
       if (
         params.limit !== undefined &&
@@ -138,19 +209,18 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
         results = results.filter(t => t.assignedWorkerId === filters.assignedWorkerId);
       }
 
-      // Apply search query
+      // Apply search query. A title match outranks a description match, which
+      // outranks a match deeper in the record.
+      const matches = new Map<string, { matchedIn: string[]; snippet?: string }>();
       if (query) {
         results = results
-          .map(task => {
-            const titleMatch = task.title.toLowerCase().includes(query);
-            const descMatch = task.description.toLowerCase().includes(query);
-            const titleScore = titleMatch ? 2 : 0; // Title matches are more relevant
-            const descScore = descMatch ? 1 : 0;
-            return { task, score: titleScore + descScore };
-          })
+          .map(task => ({ task, ...matchTask(task, query, record) }))
           .filter(item => item.score > 0)
           .sort((a, b) => b.score - a.score)
-          .map(item => item.task);
+          .map(item => {
+            if (record) matches.set(item.task.id, { matchedIn: item.matchedIn, snippet: item.snippet });
+            return item.task;
+          });
       }
 
       // Capture total before limiting
@@ -166,13 +236,17 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
               implementationPlan: servedPlan(task.implementationPlan),
               ...(task.priorAttempt ? { priorAttempt: servedPriorAttempt(task.priorAttempt) } : {}),
             }))
-          : results.map(task => taskSummary(task, {
-              includeDescriptionPreview: true,
-              maxDescriptionChars,
-              dependsOnUnmet: unmetDependsOn(state, task).length,
+          : results.map(task => ({
+              ...taskSummary(task, {
+                includeDescriptionPreview: true,
+                maxDescriptionChars,
+                dependsOnUnmet: unmetDependsOn(state, task).length,
+              }),
+              ...(matches.get(task.id) ?? {}),
             })),
         totalMatches,
         query: queryValue,
+        scope: record ? 'record' : 'summary',
         filters,
         detail
       };

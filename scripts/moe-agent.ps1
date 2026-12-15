@@ -11055,6 +11055,8 @@ The wrapper has claimed your task and surfaced unread counts in <inbox> below. F
 
 Chat is for what another seat must act on: a question, an answer, a blocker, a hold or a decision. Post no acknowledgement and no status or progress line: the board already shows your steps and verdicts, and a note about the task goes on the task (moe.add_comment, or the note of moe.complete_step). When you do post, send it in the same turn as your next tool call, not as a turn of its own.
 
+Do not read files under .moe/ for board or chat facts: the tools answer with less text. One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan'] or ['task.comments']). Tasks by text (a file a plan touches, a comment id, a step note): moe.search_tasks with scope 'record'. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search.
+
 Do not repeat moe.chat_join or moe.claim_next_task at session start. The daemon-scoped moe.get_context payload is below; re-fetch it if it is missing or stale. Use view:"full" only if you need a section listed in omitted.
 
 Claimed task id: $preflightTaskId
@@ -11109,6 +11111,7 @@ The daemon reports no claimable task. For role governor that is the NORMAL state
 moe.enter_governance has already been called for you by the wrapper.
 Do NOT call moe.wait_for_task (it has no status filter for your role and will refuse) and do NOT call moe.claim_next_task.
 Your FIRST action is to read the backlog, then enter the moe.chat_wait loop with workerId=$WorkerId and a long timeout, exactly as the governance instructions below describe.
+Do not read files under .moe/ for board or chat facts: the tools answer with less text. One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan'] or ['task.comments']). Tasks by text (a file a plan touches, a comment id, a step note): moe.search_tasks with scope 'record'. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search.
 "@
     } elseif ($notificationPrompt) {
         $dynamicContext += $notificationPrompt
