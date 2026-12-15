@@ -89,6 +89,7 @@ The daemon writes `.moe/daemon.json` with `{ port, pid, startedAt, projectPath }
 - Tool results are returned as `content: [{ type: "text", text: "<json>" }]`.
 - A tool's `MoeError` keeps its own code: `-32602` INVALID_INPUT, `-32001` NOT_FOUND, `-32002` INVALID_STATE/STATE_CONFLICT, `-32003` NOT_ALLOWED/CONSTRAINT_VIOLATION, `-32000` INTERNAL_ERROR. Its `message` is `[<codeName>] <text>`, where `codeName` may be a specific name such as `TASK_NOT_CLAIMED`.
 - `error.data` is exactly `{ tool, codeName }`. Any other tool exception is `-32000` with its message and `data: { tool }`; an unknown tool is `-32601`. `MoeError.context` is logged in the daemon and never sent, so clients key on `data.codeName` and read details from the message.
+- **Short task ids.** A `taskId` argument of 8 to 31 hex characters, with or without `task-` (`task-1a2b3c4d`), names the one task whose id starts with it, in every tool: the daemon replaces it with the full id before the tool runs. An exact id always wins and is never touched. A short id that several tasks share is refused `INVALID_INPUT` and names them; one that matches no task reaches the tool unchanged, which answers `TASK_NOT_FOUND` as before. Seats hold short ids because chat and titles carry them; they used to list the raw `.moe/tasks` folder to find the full one. Only the top-level `taskId` is resolved (and `moe.list_tasks` `ids`): an id list that a tool stores, such as `dependsOn`, still needs full ids.
 - **Role-scoped `tools/list`.** `moe-proxy` adds the seat's `MOE_WORKER_ID` to every `tools/list` request. The daemon resolves the caller's role (team role, else the `architect-`/`worker-`/`qa-`/`governor-` id prefix) and lists only the tools that role uses, per `TOOL_AUDIENCE` in `packages/moe-daemon/src/tools/index.ts`. The governor sees every agent-facing tool; wrapper-only tools (`heartbeat`, `deregister_worker`, `get_commit_scope`, `record_candidate`, `record_delivery_receipt`, `reattach_attempt`, `lease_account`, `report_account_usage`) are listed to nobody. A request with no `workerId`, or whose role can't be resolved (IDE plugins, `moe-call.sh`, a human), gets the full list. This filters the listing only: `tools/call` still serves every registered tool. A new tool needs a `TOOL_AUDIENCE` entry (`toolAudience.test.ts` enforces it).
 
 ---
@@ -200,11 +201,12 @@ the contract declares `requiredChecks`.
   view?: "full" | "status",                // omit = the normal read (role-trimmed default); "full" = also the sections left out for the role, only when one is needed; status is only for progress/commit polling
   commentsLimit?: number,                  // default: 3 recent comments, max 50; 0 omits comments
   commentsMaxChars?: number,               // default: 1000 per comment; 0 returns full comment text
+  commentIds?: string[],                   // read these 1 to 20 comments in full, by id or the start of one; see **Sections** below
   sections?: string[]                      // a narrow re-read of 1 to 16 named sections; see **Sections** below
 }
 ```
 
-**Sections.** With `sections`, the reply holds only the named sections, on the packet's own paths, plus `sections` (the names asked for) and `sectionsMissing` (the names it could not serve). A name is a top-level section (`"allRails"`, `"chat"`, `"planningNotes"`) or one level under it (`"task.comments"`, `"task.implementationPlan"`, `"epic.architectureNotes"`); a nested pick also carries the section's `id`, and `"task.comments"` carries `commentSummary` and obeys `commentsLimit` and `commentsMaxChars`. It is for a seat that already made the full read and needs one section again, for example `{ sections: ["task.comments"], commentsMaxChars: 0 }` for the full comment thread without a second copy of the plan and rails. It is not the context read: it stamps no `contextFetchedBy`, records no receipt and carries no `packetManifest` or `servedContext`. The role trim still applies, so a section trimmed for the caller's role is listed in `sectionsMissing` unless the call also passes `view: "full"`. Anything but 1 to 16 names of that form, or `sections` together with `view: "status"`, is refused `INVALID_INPUT`.
+**Sections.** With `sections`, the reply holds only the named sections, on the packet's own paths, plus `sections` (the names asked for) and `sectionsMissing` (the names it could not serve). A name is a top-level section (`"allRails"`, `"chat"`, `"planningNotes"`) or one level under it (`"task.comments"`, `"task.implementationPlan"`, `"epic.architectureNotes"`); a nested pick also carries the section's `id`, and `"task.comments"` carries `commentSummary` and obeys `commentsLimit` and `commentsMaxChars`. It is for a seat that already made the full read and needs one section again, for example `{ sections: ["task.comments"], commentsMaxChars: 0 }` for the full comment thread without a second copy of the plan and rails. It is not the context read: it stamps no `contextFetchedBy`, records no receipt and carries no `packetManifest` or `servedContext`. The role trim still applies, so a section trimmed for the caller's role is listed in `sectionsMissing` unless the call also passes `view: "full"`. Anything but 1 to 16 names of that form, or `sections` together with `view: "status"`, is refused `INVALID_INPUT`. `commentIds` is the narrow read of single comments: `{ taskId, commentIds: ["comment-1a2b3c4d"] }` returns the comments whose id is, or starts with, one of the 1 to 20 names, of any age and in full (the text is cut only when the call also passes `commentsMaxChars`). It implies `sections: ["task.comments"]`, and other sections the call names are returned with it. `commentSummary.total` still counts every comment of the task, and `commentSummary.idsMissing` lists the names that matched none. Seats used to read the raw task record for one comment, because the default read serves the newest 3, each cut to 1000 characters.
 
 **Role trim.** Without `view`, the payload is trimmed by the caller's role (resolved from `workerId`: team role, else id prefix). A `qa` caller does not get `task.epicSiblings`, `planningNotes` or `routing` — no QA doc reads them, and together they are ~20% of an average payload. A `worker` caller does not get `routing`. The trimmed response carries `omitted` (e.g. `["task.epicSiblings", "planningNotes", "routing"]`) and an `omittedHint` saying the trimmed read is the complete one for the role. Architects, governors, and any caller whose role cannot be resolved get the full payload. Nothing the daemon returns asks for `view: "full"`: every `nextAction` that points at `get_context` carries no `view`, so a caller that follows it keeps its trim.
 
@@ -1371,6 +1373,7 @@ List tasks for an epic (optionally filtered by status).
 {
   epicId?: string,
   status?: string[],
+  ids?: string[],            // only these 1 to 50 tasks, by full or short id ("task-1a2b3c4d"); see note
   includeArchived?: boolean, // default: false — see note
   limit?: number,  // default: 100, max: 500
   offset?: number  // default: 0
@@ -1382,11 +1385,19 @@ context. They are returned only when `includeArchived: true` or when `ARCHIVED`
 is named in the `status` filter. `counts.archived` always reflects the true
 total regardless, so the existence of archived tickets is never hidden.
 
+**`ids`** returns the summaries of the named tasks in one call: the state, assignee,
+dependencies and step counts of a few rows, without one `moe.get_context` each and
+without reading `.moe/tasks` files. A named task is returned when it is ARCHIVED
+too. An id that names no task is listed in `idsMissing`; a short id that several
+tasks share, or anything but 1 to 50 strings, is refused `INVALID_INPUT`. `epicId`
+and `status` still filter the named tasks when given.
+
 **Returns:**
 ```typescript
 {
   epicId: string | null,
   epicTitle: string | null,
+  idsMissing?: string[],        // with `ids`: the names that matched no task
   tasks: Array<{
     id, epicId, title, status, priority, order,
     assignedWorkerId, hasWorker, reopenCount, hasPendingQuestion,
@@ -1414,10 +1425,11 @@ Search tasks by query and filters with relevance ranking.
   scope?: 'summary' | 'record', // default: 'summary'. 'record' also searches the rest of each task record
   filters?: {
     status?: string,        // Filter by task status
+    statuses?: string[],    // Filter by any of these statuses, e.g. the open rows: ["PLANNING", "AWAITING_APPROVAL", "WORKING", "REVIEW", "BLOCKED"]
     epicId?: string,        // Filter by epic ID
     assignedWorkerId?: string  // Filter by assigned worker ID
   },
-  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or filters.status === 'ARCHIVED'
+  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or a status filter names ARCHIVED
   limit?: number,           // Maximum results (default: 20, max: 200)
   detail?: 'summary' | 'full', // default: 'summary'
   maxDescriptionChars?: number // summary preview budget (default: 240, max: 2000)

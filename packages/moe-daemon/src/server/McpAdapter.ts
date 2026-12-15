@@ -8,6 +8,7 @@ import { resolveWorkerRole } from '../util/workerRole.js';
 import { logger } from '../util/logger.js';
 import { VERSION } from '../util/version.js';
 import { MoeError } from '../util/errors.js';
+import { withResolvedTaskId } from '../util/taskRef.js';
 import type { RunnerIdentity } from './runnerChannel.js';
 
 // Rate limiter configuration (configurable via environment variables)
@@ -318,7 +319,8 @@ export class McpAdapter {
           // outside their own exclusive section that a wrap here would make
           // every other tool wait on. The mutex is reentrant, so a wrapped
           // tool that also calls runExclusive internally does not deadlock.
-          const invoke = () => tool.handler(params.arguments, this.state, {
+          const toolArgs = withResolvedTaskId(this.state, params.arguments);
+          const invoke = () => tool.handler(toolArgs, this.state, {
             shouldContinue: options.shouldContinue,
             onWaiterRegistered: workerId => options.onWaiterRegistered?.(tool.name, workerId),
             ...(options.runner ? { runner: options.runner } : {}),

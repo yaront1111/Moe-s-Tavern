@@ -202,7 +202,7 @@ for (const [engine, executable] of engines) {
   });
   // Board and chat facts come from the tools, which answer with less text than the raw .moe files.
   test(`${engine}: prompts point at the lookup tools, not at .moe files`, () => {
-    const lookup = /Do not read files under \.moe\/ for board or chat facts.*moe\.get_context with its taskId and sections.*moe\.search_tasks with scope 'record'.*moe\.chat_search/s;
+    const lookup = /Do not read files under \.moe\/ for board or chat facts.*a short task id such as task-1a2b3c4d works as the taskId of every tool.*moe\.get_context with its taskId and sections.*commentIds \['comment-1a2b3c4d'\].*moe\.list_tasks with ids.*moe\.search_tasks with scope 'record'.*filters\.statuses.*moe\.chat_search/s;
     for (const role of ['architect', 'worker', 'qa']) {
       assert.match(render(engine, executable, { role, claimed: true, noTask: false }).context, lookup, role);
     }

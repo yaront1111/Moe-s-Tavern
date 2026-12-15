@@ -103,6 +103,11 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
               enum: ['BACKLOG', 'PLANNING', 'AWAITING_APPROVAL', 'WORKING', 'REVIEW', 'DONE', 'ARCHIVED', 'BLOCKED'],
               description: 'Filter by task status'
             },
+            statuses: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Filter by any of these statuses, so "the open rows" is one search: ["PLANNING", "AWAITING_APPROVAL", "WORKING", "REVIEW", "BLOCKED"]'
+            },
             epicId: {
               type: 'string',
               description: 'Filter by epic ID'
@@ -143,7 +148,8 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
         query?: string;
         scope?: unknown;
         filters?: {
-          status?: TaskStatus;
+          status?: unknown;
+          statuses?: unknown;
           epicId?: string;
           assignedWorkerId?: string;
         };
@@ -193,14 +199,20 @@ export function searchTasksTool(_state: StateManager): ToolDefinition {
       // Shelve ARCHIVED tasks out of search results unless the caller opts in
       // (includeArchived, or an explicit ARCHIVED status filter). Keeps archived
       // tickets out of agent context by default.
-      const showArchived = params.includeArchived === true || filters.status === 'ARCHIVED';
+      // One status (filters.status) or any of several (filters.statuses); both given means either.
+      const wanted = [filters.status, filters.statuses].filter((value) => value !== undefined && value !== null && value !== '');
+      const statuses = wanted.length === 0 ? null : wanted.flat();
+      if (statuses && (statuses.length < 1 || statuses.some((status) => typeof status !== 'string'))) {
+        throw invalidInput(filters.statuses !== undefined ? 'filters.statuses' : 'filters.status', 'must name at least one status');
+      }
+      const showArchived = params.includeArchived === true || (statuses?.includes('ARCHIVED') ?? false);
       if (!showArchived) {
         results = results.filter(t => t.status !== 'ARCHIVED');
       }
 
       // Apply filters
-      if (filters.status) {
-        results = results.filter(t => t.status === filters.status);
+      if (statuses) {
+        results = results.filter(t => statuses.includes(t.status));
       }
       if (filters.epicId) {
         results = results.filter(t => t.epicId === filters.epicId);
