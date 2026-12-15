@@ -63,9 +63,10 @@ describe('board lookups that replace raw .moe/tasks reads', () => {
     });
 
     // Seats send a short id with stand-in text to try a call, and count on the
-    // refusal: 16 such calls in three measured weeks carried "probe",
-    // "placeholder" or "x". A write that resolved the prefix would land that
-    // text on a real row, and a comment cannot be deleted.
+    // refusal: 15 such calls in three measured weeks carried "probe",
+    // "placeholder" or "x", and 12 of them named a real row. A write that
+    // resolved the prefix would land that text there, and a comment cannot be
+    // deleted.
     it.each([
       ['moe.add_comment', { content: 'probe', workerId: 'governor-1' }],
       ['moe.set_task_status', { status: 'PLANNING', reason: 'probe' }],
