@@ -199,9 +199,12 @@ the contract declares `requiredChecks`.
   sessionId?: string,                      // the receiving session's incarnation, e.g. MOE_SESSION_ID `<workerId>@<preflight-iso>`; see **Served context** below
   view?: "full" | "status",                // omit = the normal read (role-trimmed default); "full" = also the sections left out for the role, only when one is needed; status is only for progress/commit polling
   commentsLimit?: number,                  // default: 3 recent comments, max 50; 0 omits comments
-  commentsMaxChars?: number                // default: 1000 per comment; 0 returns full comment text
+  commentsMaxChars?: number,               // default: 1000 per comment; 0 returns full comment text
+  sections?: string[]                      // a narrow re-read of 1 to 16 named sections; see **Sections** below
 }
 ```
+
+**Sections.** With `sections`, the reply holds only the named sections, on the packet's own paths, plus `sections` (the names asked for) and `sectionsMissing` (the names it could not serve). A name is a top-level section (`"allRails"`, `"chat"`, `"planningNotes"`) or one level under it (`"task.comments"`, `"task.implementationPlan"`, `"epic.architectureNotes"`); a nested pick also carries the section's `id`, and `"task.comments"` carries `commentSummary` and obeys `commentsLimit` and `commentsMaxChars`. It is for a seat that already made the full read and needs one section again, for example `{ sections: ["task.comments"], commentsMaxChars: 0 }` for the full comment thread without a second copy of the plan and rails. It is not the context read: it stamps no `contextFetchedBy`, records no receipt and carries no `packetManifest` or `servedContext`. The role trim still applies, so a section trimmed for the caller's role is listed in `sectionsMissing` unless the call also passes `view: "full"`. Anything but 1 to 16 names of that form, or `sections` together with `view: "status"`, is refused `INVALID_INPUT`.
 
 **Role trim.** Without `view`, the payload is trimmed by the caller's role (resolved from `workerId`: team role, else id prefix). A `qa` caller does not get `task.epicSiblings`, `planningNotes` or `routing` — no QA doc reads them, and together they are ~20% of an average payload. A `worker` caller does not get `routing`. The trimmed response carries `omitted` (e.g. `["task.epicSiblings", "planningNotes", "routing"]`) and an `omittedHint` saying the trimmed read is the complete one for the role. Architects, governors, and any caller whose role cannot be resolved get the full payload. Nothing the daemon returns asks for `view: "full"`: every `nextAction` that points at `get_context` carries no `view`, so a caller that follows it keeps its trim.
 
@@ -232,7 +235,7 @@ A step hint's reason quotes the step's effective text: its active amendment when
 ```typescript
 {
   project: { id, name, globalRails, settings },
-  epic: { id, title, description, architectureNotes, epicRails, finalTaskId? } | null,
+  epic: { id, title, description, architectureNotes, finalTaskId? } | null, // the epic's rails are served once, as allRails.epic
   task: {
     id, title, description, definitionOfDone, taskRails, status, implementationPlan,
     planSizeWarnings?: string[],        // present when the latest submit_plan drew warn-zone size warnings

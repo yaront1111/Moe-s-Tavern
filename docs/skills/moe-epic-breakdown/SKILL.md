@@ -13,7 +13,7 @@ This is the layer **above** `moe-planning`. Breakdown decides *what the tasks ar
 
 ## Before you cut anything
 
-1. Read `epic.description`, `epic.architectureNotes`, and `epicRails`. The rails constrain the seams: a rail like "all auth endpoints under /api/auth/" is telling you where a boundary already exists.
+1. Read `epic.description`, `epic.architectureNotes`, and the epic's rails (`allRails.epic`). The rails constrain the seams: a rail like "all auth endpoints under /api/auth/" is telling you where a boundary already exists.
 2. `moe.list_tasks {epicId}` — the epic may already be partly sliced. Never duplicate an existing task; extend or re-order instead.
 3. Explore the actual code before naming a seam (`explore-before-assume`). A breakdown built on a module that doesn't exist produces N tasks that all get reopened.
 

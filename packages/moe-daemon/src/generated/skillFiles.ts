@@ -1153,7 +1153,7 @@ If you're an architect: bake the verified symbol names into the step \`descripti
 
 Trivial doc edits, comment changes, formatting-only steps. If you're not naming a symbol, you don't need to verify one.`,
   'moe-epic-breakdown/SKILL.md': `---
-# moe-generated: sha=2faf05c2f1ef
+# moe-generated: sha=ff2cd57142ea
 name: moe-epic-breakdown
 description: Use when an architect is turning an epic into a set of tasks (moe.create_task), before planning any single one. Covers where to cut the seams, how to size and order tasks, what each task's Definition of Done must carry, and the mandatory final integration-and-hardening task. Distinct from moe-planning, which plans the steps inside one task.
 when_to_use: Architect facing an epic with no tasks yet, or an epic whose remaining work needs re-slicing. Run this before moe.create_task; run moe-planning later, per task.
@@ -1168,7 +1168,7 @@ This is the layer **above** \`moe-planning\`. Breakdown decides *what the tasks 
 
 ## Before you cut anything
 
-1. Read \`epic.description\`, \`epic.architectureNotes\`, and \`epicRails\`. The rails constrain the seams: a rail like "all auth endpoints under /api/auth/" is telling you where a boundary already exists.
+1. Read \`epic.description\`, \`epic.architectureNotes\`, and the epic's rails (\`allRails.epic\`). The rails constrain the seams: a rail like "all auth endpoints under /api/auth/" is telling you where a boundary already exists.
 2. \`moe.list_tasks {epicId}\` — the epic may already be partly sliced. Never duplicate an existing task; extend or re-order instead.
 3. Explore the actual code before naming a seam (\`explore-before-assume\`). A breakdown built on a module that doesn't exist produces N tasks that all get reopened.
 
