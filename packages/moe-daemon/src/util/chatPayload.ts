@@ -53,10 +53,12 @@ export function isRoutinePresenceLine(content: string): boolean {
 
 // The launchers' post-flight line (scripts/moe-agent.{sh,ps1}) for a session
 // that needs nobody: a clean CLI exit whose landing committed or had nothing to
-// commit. A non-zero exit, a refused landing (" outcome=... code=..."), held
+// commit (the launcher names that no-op " outcome=nothing code=
+// MOE_COMMIT_NOTHING_TO_COMMIT", the usual end of a control seat in worktree
+// mode). A non-zero exit, any other outcome (a refused or failed landing), held
 // contested paths (" held=...") and unattributed paths (a count above 0) all
 // change the text, never match, and keep routing.
-const ROUTINE_SESSION_ENDED_LINE = /^(?:architect|worker|qa|governor) session ended: task=\S+ \(CLI exit=0\) commit=\S+ kind=\S+ paths=\d+ inferred=\d+ unattributed=0$/;
+const ROUTINE_SESSION_ENDED_LINE = /^(?:architect|worker|qa|governor) session ended: task=\S+ \(CLI exit=0\) commit=\S+ kind=\S+ paths=\d+ inferred=\d+ unattributed=0(?: outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT)?$/;
 
 /**
  * The launchers' session-ended line for a session that ended cleanly. They

@@ -78,6 +78,14 @@ describe('isRoutineSessionEndedLine', () => {
     }
     expect(isRoutineSessionEndedLine(clean.replace('commit=none kind=checkpoint paths=0', `commit=${'a'.repeat(40)} kind=completion paths=12`))).toBe(true);
   });
+  it('accepts the nothing-to-commit no-op, and no other outcome', () => {
+    expect(isRoutineSessionEndedLine(`${clean} outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT`)).toBe(true);
+    for (const suffix of [
+      ' outcome=nothing code=MOE_CHECKPOINT_SKIPPED_LAUNCH_FAILURE_BOARD_ONLY', ' outcome=refused code=MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE',
+      ' outcome=failed code=MOE_COMMIT_FAILED', ' outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT held=a.ts(task-1)',
+      ' outcome=nothing', ' outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT_X',
+    ]) expect(isRoutineSessionEndedLine(clean + suffix), suffix).toBe(false);
+  });
   it('refuses every line that carries more than that', () => {
     for (const line of [
       clean.replace('exit=0', 'exit=137'), `${clean} outcome=refused code=MOE_COMMIT_FAILED`, `${clean} held=a.ts(task-1)`,

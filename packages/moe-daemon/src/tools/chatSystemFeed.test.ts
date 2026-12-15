@@ -145,7 +145,7 @@ describe("the launchers' session-ended line", () => {
     ) as Promise<{ hasMessage: boolean; messages?: ChatMessage[] }>).then((result) => { settled = true; return result; });
     await new Promise((resolve) => setTimeout(resolve, 30));
     const landed = await post(general, 'worker-peer', clean);
-    const nothing = await post(general, 'qa-peer', 'qa session ended: task=task-1 (CLI exit=0) commit=none kind=none paths=0 inferred=0 unattributed=0');
+    const nothing = await post(general, 'qa-peer', 'qa session ended: task=task-1 (CLI exit=0) commit=none kind=checkpoint paths=0 inferred=0 unattributed=0 outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT');
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(settled).toBe(false);
 
