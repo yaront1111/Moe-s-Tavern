@@ -1141,8 +1141,8 @@ if ($projConfig -and $projConfig.settings.PSObject.Properties['enableAgentTeams'
 # Resolve the Claude model for this role.
 # Precedence: -Model flag → .moe/project.json settings.models.<role> → per-role default.
 # Every role defaults to Opus 5.5, launched
-# with --effort max below unless the claimed task carries a launch tier. Override
-# per role via project.json settings.models.{role}.
+# with --effort xhigh below (MOE_CLAUDE_DEFAULT_EFFORT) unless the claimed task
+# carries a launch tier. Override per role via project.json settings.models.{role}.
 $defaultModels = @{
     architect = "claude-opus-5-5"
     worker    = "claude-opus-5-5"
@@ -11272,18 +11272,24 @@ $mentionsJson
                 # only bytes are board records the landing commits anyway. A codex/
                 # gemini/grok TUI does not loop, so without this every planned row
                 # costs an operator exit plus a seat relaunch. Headless planners
-                # keep one task per CLI; MOE_ARCHITECT_TASKS_PER_SESSION=1 restores
-                # that for TUIs too. The sh twin resolves this identically.
+                # keep one task per CLI, and so does a claude TUI that the
+                # account-switch mod ends once it holds no task: this loop relaunches
+                # it, and a second plan in one session starts on the first plan's
+                # context (fleet audit 2026-12-15: a median 415K tokens carried into
+                # the next plan). MOE_ARCHITECT_TASKS_PER_SESSION sets the count for
+                # any TUI. The sh twin resolves this identically.
+                $architectSessionDefault = 10
+                if ($cliType -eq 'claude' -and $Interactive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and $script:MoeScriptRoot -and (Test-Path -LiteralPath (Join-Path $script:MoeScriptRoot 'mods\moe-account-switch') -PathType Container)) { $architectSessionDefault = 1 }
                 $architectSessionTasks = 0
-                if (-not ("$env:MOE_ARCHITECT_TASKS_PER_SESSION" -match '^\d+$' -and [int]::TryParse("$env:MOE_ARCHITECT_TASKS_PER_SESSION", [ref]$architectSessionTasks)) -or $architectSessionTasks -lt 1) { $architectSessionTasks = 10 }
+                if (-not ("$env:MOE_ARCHITECT_TASKS_PER_SESSION" -match '^\d+$' -and [int]::TryParse("$env:MOE_ARCHITECT_TASKS_PER_SESSION", [ref]$architectSessionTasks)) -or $architectSessionTasks -lt 1) { $architectSessionTasks = $architectSessionDefault }
                 if ((($cliType -eq 'claude' -and $Interactive) -or $codexInteractive -or $geminiInteractive -or $grokInteractive -or $copilotInteractive) -and $architectSessionTasks -gt 1) {
-                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. After each moe.submit_plan, use Serena write_memory to record a 'task-<taskId>-handoff' note (and any reusable 'decision-<area>' learnings). This interactive session may plan up to $architectSessionTasks tasks, this one included: after each plan and its handoff note, call moe.claim_next_task with statuses ['PLANNING'] and workerId '$WorkerId'; on hasNext:true call moe.get_context for the claimed task and plan it the same way. Stop claiming once you have planned $architectSessionTasks tasks or a claim returns hasNext:false. Then output a one-line text summary naming every task you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
+                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. After each moe.submit_plan, use Serena write_memory to record a 'task-<taskId>-handoff' note (and any reusable 'decision-<area>' learnings). This interactive session may plan up to $architectSessionTasks tasks, this one included: after each plan and its handoff note, call moe.claim_next_task with statuses ['PLANNING'] and workerId '$WorkerId'; on hasNext:true call moe.get_context for the claimed task and plan it the same way. Stop claiming once you have planned $architectSessionTasks tasks or a claim returns hasNext:false. Then output a one-line text summary naming every task you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
                 } else {
-                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any reusable 'decision-<area>' learnings). Then output a one-line text summary of what you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
+                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any reusable 'decision-<area>' learnings). Then output a one-line text summary of what you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
                 }
             }
-            "worker"    { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then execute the approved implementationPlan: call moe.start_step for step 0, implement it (write/edit code and run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing; a check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: finish everything else, keep calling moe.chat_wait until the hold closes, then run it, and call moe.report_blocked only if the hold names no end or ends more than 30 minutes from now), call moe.complete_step, and repeat through the final step. Then call moe.complete_task. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note plus any non-obvious 'gotcha-<area>' learnings. Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
-            "qa"        { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then verify the implementation against definitionOfDone and rails. Run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing. A check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: review the code first, and if your verdict still needs the check, keep calling moe.chat_wait until the hold closes. If it passes, call moe.qa_approve. If it fails, call moe.qa_reject with a detailed list of issues. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any 'gotcha-<area>' failure pattern). Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
+            "worker"    { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then execute the approved implementationPlan: call moe.start_step for step 0, implement it (write/edit code and run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing; a check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: finish everything else, keep calling moe.chat_wait until the hold closes, then run it, and call moe.report_blocked only if the hold names no end or ends more than 30 minutes from now), call moe.complete_step, and repeat through the final step. Then call moe.complete_task. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note plus any non-obvious 'gotcha-<area>' learnings. Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
+            "qa"        { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then verify the implementation against definitionOfDone and rails. Run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing. A check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: review the code first, and if your verdict still needs the check, keep calling moe.chat_wait until the hold closes. If it passes, call moe.qa_approve. If it fails, call moe.qa_reject with a detailed list of issues. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any 'gotcha-<area>' failure pattern). Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
         }
         if ($claimPromptBody -and $preflightIsResume) {
             # A previous CLI session died while holding this task (see the
@@ -12029,10 +12035,14 @@ $mentionsJson
         }
 
         # Per-task tier (launch hint) overrides the seat default model unless the
-        # operator pinned one (-Model / settings.models.<role>); effort defaults to max.
+        # operator pinned one (-Model / settings.models.<role>). With no tier (a
+        # planning or governance session, an untiered row) effort is xhigh, not
+        # max: every output token is paid again as cached context on each later
+        # turn. MOE_CLAUDE_DEFAULT_EFFORT overrides it; any other value keeps xhigh.
         $iterModel = $resolvedModel
         if (-not $explicitModel -and $taskLaunchModel) { $iterModel = $taskLaunchModel }
-        $iterEffort = if ($taskLaunchEffort) { $taskLaunchEffort } else { 'max' }
+        $moeDefaultEffort = if ("$env:MOE_CLAUDE_DEFAULT_EFFORT" -cin @('low', 'medium', 'high', 'xhigh', 'max')) { "$env:MOE_CLAUDE_DEFAULT_EFFORT" } else { 'xhigh' }
+        $iterEffort = if ($taskLaunchEffort) { $taskLaunchEffort } else { $moeDefaultEffort }
         if ($taskLaunchTier) {
             $iterModelLabel = if ($iterModel) { $iterModel } else { 'default' }
             Write-Host "[OK] Task tier: $taskLaunchTier (model $iterModelLabel, effort $iterEffort)" -ForegroundColor Green
@@ -12140,8 +12150,11 @@ $mentionsJson
             # 700-1300 turns at 500-950K). Per role, since a flat 300K made
             # architects compact every ~116 turns and QA mid-review (fleet
             # audit 2026-10-09): worker 300K (its state lives on the board), qa
-            # 500K, architect and governor 600K; compaction fires ~32K under the
-            # window. A reload pass inherits this process env, so
+            # 500K, architect 600K; compaction fires ~32K under the window. A
+            # governor is back at 300K: it wakes on every chat signal, and each
+            # wake re-read a context of 360K on average (fleet audit 2026-12-15;
+            # replayed at 300K, its turns cost a third less, and a smaller
+            # window buys no more). A reload pass inherits this process env, so
             # MOE_COMPACT_WINDOW_DEFAULT marks the value as the wrapper's own and
             # a reload re-derives it; an unmarked value is the operator's and
             # wins, except 300000, the flat default of the wrappers before this
@@ -12162,7 +12175,20 @@ $mentionsJson
             # operator /exit.
             if (-not $env:CLAUDE_CODE_PROMPT_CACHE_TTL) { $env:CLAUDE_CODE_PROMPT_CACHE_TTL = '1h' }
             if (-not $env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL) { $env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL = '1h' }
-            $moeCompactWindow = switch ($Role) { 'qa' { '500000' } 'architect' { '600000' } 'governor' { '600000' } default { '300000' } }
+            # Seat profile: a seat works from the moe and serena servers. The
+            # account's claude.ai connectors (their instructions and tool names)
+            # are startup context it never calls, written into every session and
+            # re-read on every turn: about 2.7K tokens on Claude Code 2.1.346.
+            # An operator value wins. Not CLAUDE_CODE_DISABLE_BUNDLED_SKILLS:
+            # measured on the same version, it moves the skills' text into the
+            # tool descriptions and the prompt grows by about 3.9K tokens.
+            if (-not $env:ENABLE_CLAUDEAI_MCP_SERVERS) { $env:ENABLE_CLAUDEAI_MCP_SERVERS = 'false' }
+            # Claude's auto memory lives in the config dir, so under account
+            # rotation it is a second store beside Serena, one copy per account.
+            # MOE_SEAT_AUTO_MEMORY=off keeps it out of the seat; move its notes
+            # to Serena first, since the seat then loads none of them.
+            if ($env:MOE_SEAT_AUTO_MEMORY -ceq 'off' -and -not $env:CLAUDE_CODE_DISABLE_AUTO_MEMORY) { $env:CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1' }
+            $moeCompactWindow = switch ($Role) { 'qa' { '500000' } 'architect' { '600000' } default { '300000' } }
             $moeOwnCompactWindow = if ($env:MOE_COMPACT_WINDOW_DEFAULT) { $env:MOE_COMPACT_WINDOW_DEFAULT } else { '300000' }
             if (-not $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -or $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -eq $moeOwnCompactWindow) {
                 $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW = $moeCompactWindow

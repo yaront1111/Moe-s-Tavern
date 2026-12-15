@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -33,7 +33,7 @@ const shPrompt = between(sh, '    DYNAMIC_CONTEXT=""', '    # -------- Pre-fligh
 const windows = process.platform === 'win32';
 // The planner budget is read from the environment; an operator's own value must
 // not leak into the default-budget assertions.
-const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, ...baseEnv } = process.env;
+const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, MOE_DISABLE_ACCOUNT_SWITCH_MOD: _operatorMod, ...baseEnv } = process.env;
 const engines = windows
   ? [['bash', 'C:/Program Files/Git/bin/bash.exe'], ['powershell', 'powershell.exe'], ['pwsh', 'pwsh.exe']]
   : [['bash', '/bin/bash']];
@@ -48,6 +48,7 @@ function render(engine, executable, options = {}) {
 CLAUDE_INTERACTIVE=${bool(o.interactive)}; GROK_INTERACTIVE=${bool(sessionInteractive)}
 CODEX_INTERACTIVE=${bool(sessionInteractive)}; GEMINI_INTERACTIVE=${bool(sessionInteractive)}
 LOOP_ENABLED=${bool(o.loop)}; AUTO_CLAIM=${bool(o.auto)}
+${o.scriptDir ? `SCRIPT_DIR='${o.scriptDir.replaceAll('\\', '/')}'` : ''}
 PREFLIGHT_OK=${bool(o.claimed)}; PREFLIGHT_NO_TASK=${bool(o.noTask)}
 PREFLIGHT_IS_RESUME=${bool(o.resume)}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}
 PREFLIGHT_CLAIM_FAILED=${bool(o.claimFailed)}
@@ -65,6 +66,7 @@ $Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='worker-fixture'
 $Interactive=$${bool(o.interactive)}; $grokInteractive=$${bool(sessionInteractive)}
 $codexInteractive=$${bool(sessionInteractive)}; $geminiInteractive=$${bool(sessionInteractive)}
 $loopEnabled=$${bool(o.loop)}; $AutoClaim=$${bool(o.auto)}
+${o.scriptDir ? `$script:MoeScriptRoot='${o.scriptDir}'` : ''}
 $preflightOk=$${bool(o.claimed)}; $preflightNoTask=$${bool(o.noTask)}
 $preflightIsResume=$${bool(o.resume)}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'
 $preflightClaimFailed=$${bool(o.claimFailed)}
@@ -227,6 +229,25 @@ for (const [engine, executable] of engines) {
       });
     }
   }
+  // A claude TUI whose loop relaunches it (the account-switch mod ends a taskless session)
+  // plans one task per session: a second plan would start on the first plan's context.
+  // Every other interactive planner keeps the in-session budget, because nothing relaunches it.
+  test(`${engine}: a claude TUI the loop relaunches plans one task per session`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe-mods-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(path.join(dir, 'mods', 'moe-account-switch'), { recursive: true });
+    const seat = { role: 'architect', interactive: true, claimed: true, noTask: false, scriptDir: dir };
+    const one = render(engine, executable, seat);
+    assert.doesNotMatch(one.body, /moe\.claim_next_task/);
+    assert.match(one.body, /record a 'task-task-fixture-handoff' note/);
+    for (const keep of [{ loop: false }, { env: { MOE_DISABLE_ACCOUNT_SWITCH_MOD: '1' } }, { scriptDir: path.join(dir, 'absent') }, { cli: 'codex' }]) {
+      assert.match(render(engine, executable, { ...seat, ...keep }).body, multiPlan, JSON.stringify(keep));
+    }
+    const three = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '3' } });
+    assert.match(three.body, /may plan up to 3 tasks, this one included/);
+    const junk = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '0' } });
+    assert.doesNotMatch(junk.body, /moe\.claim_next_task/, 'junk falls back to this seat\'s own default');
+  });
   test(`${engine}: MOE_ARCHITECT_TASKS_PER_SESSION=1 keeps an interactive planner to one task; junk falls back to 10`, () => {
     const one = render(engine, executable, { role: 'architect', interactive: true, claimed: true, noTask: false, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '1' } });
     assert.doesNotMatch(one.body, /moe\.claim_next_task/);
