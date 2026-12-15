@@ -111,6 +111,68 @@ describe('the #general system feed', () => {
   });
 });
 
+// The launchers end every task-holding session with a "<role> session ended"
+// line in #general, posted under the seat's own id. A clean one (exit 0, landed
+// or nothing to land, nothing held or unattributed) carries no decision for
+// anyone. It was three in four of those lines in a measured week, and each one
+// woke every seat waiting on #general. It is feed too; any other outcome routes.
+describe("the launchers' session-ended line", () => {
+  const h = new ToolTestHarness();
+  let general: string;
+  let governors: string;
+  beforeEach(async () => {
+    h.init();
+    h.setupMoeFolder();
+    h.createWorker({ id: 'worker-chat' });
+    h.createWorker({ id: 'worker-peer' });
+    await h.state.load();
+    general = h.state.getChannels().find((channel) => channel.name === 'general')!.id;
+    governors = h.state.getChannels().find((channel) => channel.name === 'governors')!.id;
+  });
+  afterEach(() => { vi.restoreAllMocks(); h.cleanup(); });
+
+  const clean = 'worker session ended: task=task-1 (CLI exit=0) commit=0123abc kind=completion paths=4 inferred=0 unattributed=0';
+  const post = async (channel: string, sender: string, content: string) =>
+    (await h.state.sendMessage({ channel, sender, content })).message;
+  const read = async (channel: string) => (await chatReadTool(h.state).handler({ workerId: 'worker-chat', channel }, h.state) as {
+    messages: ChatMessage[];
+  }).messages.map((m) => m.id);
+
+  it('a clean line is feed: it wakes no chat_wait, agent reads skip it, and the IDE still shows it', async () => {
+    let settled = false;
+    const pending = (chatWaitTool(h.state).handler(
+      { workerId: 'worker-chat', channels: [general], timeoutMs: 2000 }, h.state
+    ) as Promise<{ hasMessage: boolean; messages?: ChatMessage[] }>).then((result) => { settled = true; return result; });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const landed = await post(general, 'worker-peer', clean);
+    const nothing = await post(general, 'qa-peer', 'qa session ended: task=task-1 (CLI exit=0) commit=none kind=none paths=0 inferred=0 unattributed=0');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(settled).toBe(false);
+
+    const wake = await post(general, 'worker-peer', 'task-1 needs a second reviewer');
+    expect((await pending).messages?.map((m) => m.id)).toEqual([wake.id]);
+    expect(h.state.getUnreadSummary('worker-chat')).toBeNull();
+    expect((await h.state.getMessages(general)).map((m) => m.id)).toEqual([landed.id, nothing.id, wake.id]);
+  });
+
+  it.each([
+    ['a CLI that exited non-zero', clean.replace('exit=0', 'exit=1')],
+    ['a refused landing', `${clean} outcome=refused code=MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE`],
+    ['a landing that held contested paths', `${clean} held=src/a.ts(task-2)`],
+    ['unattributed paths', clean.replace('unattributed=0', 'unattributed=2')],
+    ['a line that mentions a seat', `${clean} @worker-chat`],
+    ['any other text from a seat', 'worker session ended early, I will pick task-1 up again'],
+  ])('%s keeps routing', async (_label, content) => {
+    const line = await post(general, 'worker-peer', content);
+    expect(await read('#general')).toEqual([line.id]);
+  });
+
+  it('is feed in #general only: a role channel shows the same line', async () => {
+    const line = await post(governors, 'worker-peer', clean);
+    expect(await read('#governors')).toEqual([line.id]);
+  });
+});
+
 // Wrapper restarts deregister a seat after almost every CLI session. The
 // "<id> left (<reason>)" line and a "(no tasks held)" banner it leaves in role
 // channels paged every busy seat and woke every chat_wait; they are feed too.

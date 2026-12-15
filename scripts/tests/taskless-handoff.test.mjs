@@ -182,6 +182,30 @@ for (const [engine, executable] of engines) {
       assert.match(rendered.combined, expected);
     });
   }
+  // Chat carries what another seat must act on. Every message wakes each seat that
+  // waits on its channel, and a wake re-sends that seat's whole context, so the
+  // prompts ask for a reply only where something is asked, forbid acknowledgements
+  // and status lines, and keep the governor off the seats' own channel.
+  test(`${engine}: prompts keep chat for what another seat must act on`, () => {
+    for (const role of ['architect', 'worker', 'qa']) {
+      const rendered = render(engine, executable, { role, claimed: true, noTask: false });
+      assert.match(rendered.body, /read it FIRST and reply via moe\.chat_send only to a message that asks you something or needs your action/, role);
+      assert.doesNotMatch(rendered.combined, /reply to each tagged message|MUST reply to each|Acknowledge once/, role);
+      assert.match(rendered.context, /Post no acknowledgement and no status or progress line/, role);
+      assert.match(rendered.context, /send it in the same turn as your next tool call/, role);
+    }
+    const governor = render(engine, executable, { role: 'governor' }).combined;
+    assert.match(governor, /moe\.chat_wait with channels=\['#governors'\] and timeoutMs=600000/);
+    assert.match(governor, /Do not wait on #general/);
+    assert.doesNotMatch(governor, /'#governors','#general'/);
+    assert.match(governor, /post no acknowledgement/);
+  });
+  // One call per step boundary: complete_step starts the next step itself.
+  test(`${engine}: a claimed worker completes each step with startNext`, () => {
+    const { body } = render(engine, executable, { role: 'worker', claimed: true, noTask: false });
+    assert.match(body, /call moe\.start_step for step 0/);
+    assert.match(body, /call moe\.complete_step with startNext: true \(it also starts the next step, so moe\.start_step is only for step 0\)/);
+  });
   // A claimed worker/qa session is one task per CLI: the wrapper lands the row
   // it launched and claims the next one only once the CLI exits. No claimed
   // prompt may chain into moe.wait_for_task (a session that hops rows strands

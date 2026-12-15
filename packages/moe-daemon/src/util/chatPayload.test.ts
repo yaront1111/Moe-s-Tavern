@@ -6,6 +6,7 @@ import {
   capChatMessagesToResponseBudget,
   chatMessageResponseCost,
   isRoutinePresenceLine,
+  isRoutineSessionEndedLine,
 } from './chatPayload.js';
 
 function msg(id: string, contentChars: number): ChatMessage {
@@ -66,6 +67,29 @@ describe('chat response budget', () => {
     const terse = capChatMessagesToResponseBudget(messages, 200).delivered.length;
 
     expect(terse).toBeGreaterThan(verbose);
+  });
+});
+
+describe('isRoutineSessionEndedLine', () => {
+  const clean = 'architect session ended: task=task-abc (CLI exit=0) commit=none kind=checkpoint paths=0 inferred=0 unattributed=0';
+  it('accepts the launchers\' line for a clean session, for every role', () => {
+    for (const role of ['architect', 'worker', 'qa', 'governor']) {
+      expect(isRoutineSessionEndedLine(clean.replace('architect', role))).toBe(true);
+    }
+    expect(isRoutineSessionEndedLine(clean.replace('commit=none kind=checkpoint paths=0', `commit=${'a'.repeat(40)} kind=completion paths=12`))).toBe(true);
+  });
+  it('refuses every line that carries more than that', () => {
+    for (const line of [
+      clean.replace('exit=0', 'exit=137'), `${clean} outcome=refused code=MOE_COMMIT_FAILED`, `${clean} held=a.ts(task-1)`,
+      clean.replace('unattributed=0', 'unattributed=1'), `${clean}\nsecond line`, ` ${clean}`, clean.replace('architect', 'human'),
+      clean.replace('task=task-abc', 'task='), 'worker session ended',
+    ]) expect(isRoutineSessionEndedLine(line), line).toBe(false);
+  });
+  it('is total: non-strings are false and a long non-matching line stays fast', () => {
+    expect(isRoutineSessionEndedLine(undefined as unknown as string)).toBe(false);
+    const startedAt = Date.now();
+    expect(isRoutineSessionEndedLine(`worker session ended: task=${'a '.repeat(20000)}`)).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThan(500);
   });
 });
 

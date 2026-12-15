@@ -488,7 +488,7 @@ Mark a step as `IN_PROGRESS` and set task status to `WORKING`.
 
 ### moe.complete_step
 
-Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated).
+Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated). With `startNext: true` it also starts the next pending step, so a step boundary is one call.
 
 **Parameters:**
 ```typescript
@@ -497,6 +497,7 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
   stepId: string,
   modifiedFiles?: string[],   // EVERY project-relative path this step created or modified, at most 50 — omitting it draws a `warning`
   note?: string,              // ≤10000 chars; longer is refused with INVALID_INPUT (never stored clipped)
+  startNext?: boolean,        // also start the next PENDING step, as moe.start_step would; a non-boolean is refused with INVALID_INPUT
   workerId?: string,
   attemptId?: string,         // as moe.start_step
   generation?: number,        // as moe.start_step
@@ -517,6 +518,8 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
     amendmentId, reason, amendedBy, amendedAt
   },
   nextStep: { stepId, description } | null,  // description is amendment-resolved too
+  started?: { stepId, stepNumber, totalSteps },  // startNext started this step: it is IN_PROGRESS, and nextAction is moe.complete_step for it
+  startNextSkipped?: string,          // startNext could not start a step; the completion still stands
   accountSwitch?: {                   // ABSENT unless the seat's Claude account is spent and a step remains
     from, to, fromPeakPercent, switchAtPercent,
     reason: 'usage' | 'limit' | 'signed_out' | 'removed',
@@ -526,6 +529,8 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
 ```
 
 **Notes:**
+- `startNext` exists because every tool call is a turn that sends the seat's whole context again. The next step is started by `moe.start_step`'s own rules (ownership, context read, execution identity), and a refusal never undoes the completion: the step stays `PENDING` and `startNextSkipped` carries the reason. It starts nothing when no step is left, when the remaining step is already `IN_PROGRESS`, or when the reply carries `accountSwitch`.
+- When every step is done, `chatHint` asks for the QA handoff in the `summary` of `moe.complete_task`, not in chat.
 - `effectiveDescription` is the amended text when the step has an active amendment (see `moe.amend_plan_step`), otherwise the step's planned `description`, cut to 200 characters (plus `…`) in the response — the full text is already in the worker's context, and an echoed multi-KB step would sit there for the rest of the session. The chat line posted for the completion uses the full text, so a worker following an amendment does not read as plan drift. The line records no mentions and routes to no seat, so a tag the step text spells (all-hands, a role group or a worker id) addresses nobody and pages nobody.
 - `amended` is omitted entirely (not `false`/`null`) on unamended steps, so existing consumers see an unchanged shape.
 - `nextStep.description` and the `nextAction` reason are amendment-resolved as well — the worker is pointed at the amended work, never the superseded work.
@@ -2741,7 +2746,7 @@ Read chat messages with cursor-based pagination. Auto-tracks read position per w
 - When no `channel` specified, reads up to `limit` messages per channel, merges them by timestamp, and returns the newest global `limit` messages
 - In all-channel mode, per-channel cursors and unread counts advance/clear only when doing so cannot skip fetched-but-omitted messages; any channel with omitted fetched messages stays unchanged so those messages remain readable on a later call
 - Long message content is truncated by default; pass `maxContentChars: 0` only when exact full text is needed
-- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
+- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. One line from a seat is feed too, in `#general` only: the launcher's `<role> session ended: task=<id> (CLI exit=0) commit=<sha|none> kind=<kind> paths=N inferred=N unattributed=0`, posted under the seat's own id after every clean session. A non-zero exit, an `outcome=… code=…` or `held=…` suffix, or unattributed paths change that text, and such a line routes as before. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
 - Feed lines also page nobody: they never raise an unread count, so a worker's unread total counts people, agents and mentions only
 
 ---
