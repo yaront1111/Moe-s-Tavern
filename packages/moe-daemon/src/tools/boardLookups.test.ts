@@ -48,7 +48,7 @@ describe('board lookups that replace raw .moe/tasks reads', () => {
     return response.error ? { error: response.error as { message: string; data?: { codeName?: string } } } : JSON.parse(response.result.content[0].text) as Reply;
   };
 
-  describe('a short task id in any tool call', () => {
+  describe('a short task id', () => {
     it('reads the one task whose id starts with it', async () => {
       for (const taskId of ['task-feedc0de', 'feedc0de', 'task-feedc0de0000']) {
         const reply = await call('moe.get_context', { taskId, sections: ['task.title'] });
@@ -56,13 +56,45 @@ describe('board lookups that replace raw .moe/tasks reads', () => {
       }
     });
 
-    it('reaches a write tool too, which then names the full id', async () => {
-      const reply = await call('moe.add_comment', { taskId: 'task-feedc0de', content: 'seen', workerId: 'governor-1' });
-      expect(reply.error).toBeUndefined();
-      expect(h.state.getTask(C)!.comments.map((c) => c.content)).toEqual(['seen']);
+    it.each(['moe.get_activity_log', 'moe.get_handoff_history', 'moe.get_commit_scope', 'moe.check_approval'])('is taken by the read tool %s', async (name) => {
+      const short = await call(name, { taskId: 'task-feedc0de' });
+      expect(short.error?.data?.codeName).not.toBe('TASK_NOT_FOUND');
+      expect(short).toEqual(await call(name, { taskId: C }));
     });
 
-    it('refuses a short id that two tasks share, and names them', async () => {
+    // Seats send a short id with stand-in text to try a call, and count on the
+    // refusal: 16 such calls in three measured weeks carried "probe",
+    // "placeholder" or "x". A write that resolved the prefix would land that
+    // text on a real row, and a comment cannot be deleted.
+    it.each([
+      ['moe.add_comment', { content: 'probe', workerId: 'governor-1' }],
+      ['moe.set_task_status', { status: 'PLANNING', reason: 'probe' }],
+      ['moe.archive_task', {}],
+      ['moe.delete_task', {}],
+    ])('is still refused by %s, which changes a task, and the refusal names the full id', async (name, args) => {
+      const before = JSON.stringify(h.state.getTask(C));
+      const reply = await call(name, { taskId: 'task-feedc0de', ...args });
+      expect(reply.error.data.codeName).toBe('TASK_NOT_FOUND');
+      expect(reply.error.message).toContain(`The full id is ${C}`);
+      expect(JSON.stringify(h.state.getTask(C))).toBe(before);
+    });
+
+    it('names every match when a write uses a short id that two tasks share', async () => {
+      const reply = await call('moe.add_comment', { taskId: 'task-1a2b3c4d', content: 'probe', workerId: 'governor-1' });
+      expect(reply.error.data.codeName).toBe('TASK_NOT_FOUND');
+      expect(reply.error.message).toContain(A);
+      expect(reply.error.message).toContain(B);
+      expect(h.state.getTask(B)!.comments).toEqual([]);
+    });
+
+    it('adds nothing to a refusal when no task starts with the id', async () => {
+      for (const taskId of ['task-00000000', 'task-feedc0de00000000000000000000000', 'task-not-hex']) {
+        const reply = await call('moe.add_comment', { taskId, content: 'probe', workerId: 'governor-1' });
+        expect(reply.error.message, taskId).toBe(`[TASK_NOT_FOUND] Task not found: ${taskId}`);
+      }
+    });
+
+    it('refuses a read by a short id that two tasks share, and names them', async () => {
       const reply = await call('moe.get_context', { taskId: 'task-1a2b3c4d', sections: ['task.title'] });
       expect(reply.error.message).toContain(A);
       expect(reply.error.message).toContain(B);
@@ -78,6 +110,8 @@ describe('board lookups that replace raw .moe/tasks reads', () => {
     it('never touches an exact id', async () => {
       expect((await call('moe.get_context', { taskId: 'task-9', sections: ['task.title'] })).task.title).toBe('Row nine');
       expect((await call('moe.get_context', { taskId: A, sections: ['task.title'] })).task.id).toBe(A);
+      expect((await call('moe.add_comment', { taskId: C, content: 'final text', workerId: 'governor-1' })).error).toBeUndefined();
+      expect(h.state.getTask(C)!.comments.map((c) => c.content)).toEqual(['final text']);
     });
   });
 

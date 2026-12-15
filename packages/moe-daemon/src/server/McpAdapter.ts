@@ -8,7 +8,7 @@ import { resolveWorkerRole } from '../util/workerRole.js';
 import { logger } from '../util/logger.js';
 import { VERSION } from '../util/version.js';
 import { MoeError } from '../util/errors.js';
-import { withResolvedTaskId } from '../util/taskRef.js';
+import { fullTaskIdHint, withResolvedTaskId } from '../util/taskRef.js';
 import type { RunnerIdentity } from './runnerChannel.js';
 
 // Rate limiter configuration (configurable via environment variables)
@@ -319,7 +319,7 @@ export class McpAdapter {
           // outside their own exclusive section that a wrap here would make
           // every other tool wait on. The mutex is reentrant, so a wrapped
           // tool that also calls runExclusive internally does not deadlock.
-          const toolArgs = withResolvedTaskId(this.state, params.arguments);
+          const toolArgs = withResolvedTaskId(this.state, tool.name, params.arguments);
           const invoke = () => tool.handler(toolArgs, this.state, {
             shouldContinue: options.shouldContinue,
             onWaiterRegistered: workerId => options.onWaiterRegistered?.(tool.name, workerId),
@@ -334,10 +334,12 @@ export class McpAdapter {
         } catch (toolError) {
           if (toolError instanceof MoeError) {
             logger.warn({ toolName: params.name, error: toolError.toLogObject() }, 'Tool rejected request');
+            // A refused short id still tells the seat the full one, so it does not go and look it up.
+            const hint = toolError.codeName === 'TASK_NOT_FOUND' ? fullTaskIdHint(this.state, params.arguments) : '';
             return this.errorResponse(
               id,
               toolError.code,
-              toolError.message,
+              toolError.message + hint,
               { tool: params.name, codeName: toolError.codeName }
             );
           }
