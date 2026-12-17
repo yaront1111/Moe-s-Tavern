@@ -226,6 +226,20 @@ cat .moe/daemon.json
 
 ---
 
+### PowerShell reports that MOE_DAEMON_PATH is not recognized
+
+The line beginning with `MOE_DAEMON_PATH=...` uses Bash syntax. For an immediate retry in that terminal,
+run `wsl.exe --exec /bin/bash -i` first, then paste the original line at the Bash prompt.
+Check the board before retrying to avoid starting a duplicate agent.
+
+With **Run Agents in WSL** enabled, updated JetBrains plugins use an existing WSL shell profile or open
+a dedicated WSL Bash tab for agents and account actions. Ordinary terminals keep their configured shell.
+Dedicated tabs use the Windows default distribution. To choose one for Moe, add
+`moe.wsl.distribution=Ubuntu-24.04` (using a name from `wsl.exe --list --verbose`) under **Help → Edit Custom Properties**
+and restart the IDE. Check `node --version` and your agent CLI inside that distribution.
+On older IDEs without per-tab shell selection, set the Terminal shell path to `wsl.exe -d Ubuntu-24.04`
+or update the IDE. Changing the Moe WSL toggle restarts the daemon and can interrupt active workers.
+
 ### WSL agents cannot reach the Windows daemon
 
 **Solution:** Start the Windows daemon with `--host wsl` (or `MOE_BIND_HOST=wsl`). This binds loopback plus the IPv4 addresses of its WSL adapters, not every interface. In NAT mode agents reach it through the WSL gateway, which is the Windows adapter address; mirrored networking uses loopback. Without a WSL adapter, only loopback is bound.
