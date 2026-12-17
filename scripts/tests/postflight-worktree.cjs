@@ -390,6 +390,12 @@ async function halfMade(){
   if(git(p.W,'ls-files')!=='')throw new Error('fixture: the half-made W has a non-empty index');
   provisioned(p,await launch(p,'half-made'),'reused',before,revOf(p.top,'refs/heads/main'));
 }
+// A completion on an epic branch (2026-12-17: a release head pushed to refs/heads/epic/<slug>, by
+// design no ancestor of the target) and a completion on the target, as task.commits rows at HH:MM.
+const epicRow=(p,at)=>({kind:'completion',sha:p.foreign,ref:'refs/heads/epic/x',pushed:true,recordedAt:`2026-12-17T${at}:00.000Z`});
+const landedRow=(p,at)=>({kind:'completion',sha:revOf(p.top,'refs/heads/main'),ref:'refs/heads/main',pushed:false,recordedAt:`2026-12-17T${at}:00.000Z`});
+const epicHead=p=>{p.foreign=commitOn(p,'refs/heads/epic/x',{'src/e.txt':'epic head\n'});
+  return (p,r)=>assert.ok(r.log.includes(`task commit ${p.foreign} on refs/heads/epic/x is not in main`),'the refusal does not name the epic head'+tail(r.log));};
 // [case, code, knobs(p), setup(p) returning an extra check(p,r), repo options].
 // Every refusal also leaves W unregistered and, but for dir-exists, absent.
 const refusals=[
@@ -404,6 +410,9 @@ const refusals=[
   ['mismatch','MOE_WORKTREE_MODE_MISMATCH',
     p=>({FAKE_CTX_COMMITS:JSON.stringify([{kind:'checkpoint',sha:p.foreign,ref:'moe/work-2026-10-24'}])}),
     p=>{p.foreign=commitOn(p,'refs/heads/moe/work-2026-10-24',{'src/w.txt':'shared-mode bytes\n'});}],
+  // Only a completion on the target recorded AFTER a foreign row supersedes it (the superseded case launches).
+  ['foreign-unlanded','MOE_WORKTREE_MODE_MISMATCH',p=>({FAKE_CTX_COMMITS:JSON.stringify([epicRow(p,'13:44')])}),epicHead],
+  ['foreign-after-landing','MOE_WORKTREE_MODE_MISMATCH',p=>({FAKE_CTX_COMMITS:JSON.stringify([landedRow(p,'13:40'),epicRow(p,'13:44')])}),epicHead],
   ['dir-exists','MOE_WORKTREE_CREATE_FAILED',()=>({}),p=>{
     write(path.join(p.W,'marker.txt'),'keep\n');
     return ()=>assert.deepEqual([present(p.W)&&fs.readdirSync(p.W),readOr(path.join(p.W,'marker.txt'))],[['marker.txt'],'keep\n'],
@@ -445,6 +454,15 @@ async function sharedLanded(){
   assert.ok(same(serenaOf(win?rec.mcpConfig.replace(/^﻿/,''):cfgText(path.join(p.dir,'.mcp.json'))),p.dir),'shared mode no longer roots Serena at the project');
   controlSame(p,before);
   assert.equal(r.code,0,`exit code ${r.code}`+tail(r.log));
+}
+// 2026-12-17: an epic head's completion, then the task's completion on the target. The delivery landed, so
+// the earlier foreign row is no stranded shared-mode bytes: no MOE_WORKTREE_MODE_MISMATCH, and W is created.
+async function superseded(){
+  const p=repo('superseded');epicHead(p);
+  const before=control(p.top),main=revOf(p.top,'refs/heads/main');
+  const r=await launch(p,'superseded',{FAKE_CTX_COMMITS:JSON.stringify([epicRow(p,'13:44'),landedRow(p,'13:46')])});
+  assert.ok(!r.log.includes('MOE_WORKTREE_MODE_MISMATCH'),'a superseded foreign row refused'+tail(r.log));
+  provisioned(p,r,'created',before,main);
 }
 // task-31187ec1, shape 1: a resume (no workspace on the claim) whose get_context read fails, answers {}
 // or answers for another task, on moe/control, refuses: no W, no task branch, the control untouched.
@@ -1945,7 +1963,7 @@ function codes(){
 }
 
 const cases={lifecycle,resume,'half-made':halfMade,
-  ...Object.fromEntries(refusals.map(c=>[c[0],()=>refusal(...c)])),'shared-landed':sharedLanded,
+  ...Object.fromEntries(refusals.map(c=>[c[0],()=>refusal(...c)])),'shared-landed':sharedLanded,superseded,
   'wt-config-lock':wtConfigLock,'wt-config-lock-exhausted':wtConfigLockExhausted,'wt-config-other':wtConfigOther,'wt-config-preset':wtConfigPreset};
 Object.assign(cases,{'resume-unread':resumeUnread,'resume-dirty':resumeDirty,'resume-shared-unread':resumeSharedUnread});
 Object.assign(cases,{'wt-hooks-sparse':wtHooksSparse,'wt-gate-interrupt':wtGateInterrupt,'wt-moe-post':wtMoePost});

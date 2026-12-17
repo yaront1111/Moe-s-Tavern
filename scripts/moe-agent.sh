@@ -3543,8 +3543,12 @@ mode = "worktree" if ws.get("mode") == "worktree" else "shared" if isinstance(cw
 t = ws.get("target").strip() if isinstance(ws.get("target"), str) else ""
 t = "?" if re.search(r"[\x00-\x1f\x7f]", t) else t
 own = {"moe/task/" + tid, "refs/heads/moe/task/" + tid, t, "refs/heads/" + t}
+rows = task.get("commits") if isinstance(task.get("commits"), list) else []
+# A row before the last completion on the target is not stranded: the delivery landed after it.
+landed = max([i for i, r in enumerate(rows) if isinstance(r, dict) and r.get("kind") == "completion"
+              and isinstance(r.get("ref"), str) and r.get("ref") in (t, "refs/heads/" + t)] or [-1])
 out = []
-for r in task.get("commits") if isinstance(task.get("commits"), list) else []:
+for r in rows[landed + 1:]:
     if not isinstance(r, dict) or r.get("kind") not in ("checkpoint", "completion"):
         continue
     sha, ref = r.get("sha"), r.get("ref") if isinstance(r.get("ref"), str) else ""

@@ -3351,7 +3351,9 @@ function Invoke-MoeVerifiedLocalGate {
 # claimed id): @{ Mode = worktree|shared|unknown; Read; Target; Foreign }. On
 # such a context no workspace is shared; with neither the mode is unknown.
 # Foreign lists the task's checkpoint/completion commits recorded on any ref but
-# its own branch and the target, the ref reduced to [A-Za-z0-9._/@-] for the
+# its own branch and the target, and after its last completion on the target (an
+# epic or PR head pushed before that landing is by design no ancestor of the
+# target, 2026-12-17), the ref reduced to [A-Za-z0-9._/@-] for the
 # refusal line. Twin: the python parse in provision_worktree, whose strip() also
 # drops \x1c-\x1f.
 function Get-MoeWorkspaceClaim($Claim, $Context, [string]$TaskId) {
@@ -3375,8 +3377,18 @@ function Get-MoeWorkspaceClaim($Claim, $Context, [string]$TaskId) {
     $foreign = @()
     $commits = if ($task -is [System.Management.Automation.PSCustomObject]) { $task.PSObject.Properties['commits'] } else { $null }
     if ($commits -and $commits.Value -is [array]) {
+        # A row before the last completion on the target is not stranded: the delivery landed after it.
+        $landed = -1; $i = -1
         foreach ($r in $commits.Value) {
+            $i++
             if ($r -isnot [System.Management.Automation.PSCustomObject]) { continue }
+            $kind = Get-MoeProp $r 'kind'; $ref = Get-MoeProp $r 'ref'
+            if ($kind -is [string] -and $kind -ceq 'completion' -and $ref -is [string] -and @($target, "refs/heads/$target") -ccontains $ref) { $landed = $i }
+        }
+        $i = -1
+        foreach ($r in $commits.Value) {
+            $i++
+            if ($i -le $landed -or $r -isnot [System.Management.Automation.PSCustomObject]) { continue }
             $kind = Get-MoeProp $r 'kind'; $sha = Get-MoeProp $r 'sha'; $ref = Get-MoeProp $r 'ref'
             if ($kind -isnot [string] -or @('checkpoint', 'completion') -cnotcontains $kind) { continue }
             if ($ref -isnot [string]) { $ref = '' }
