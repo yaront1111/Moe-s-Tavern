@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, realpathSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -117,7 +117,8 @@ for (const [ext, engine] of engines) {
     const source = read(ext);
     let script;
     if (ext === 'ps1') {
-      const block = between(source, '    $codexUsesFileContext = $false', '    } elseif ($cliType -eq "gemini")') + '\n}';
+      const block = '$promptCacheHelper=$env:PROMPT_CACHE_HELPER\n'
+        + between(source, '        $codexUsesFileContext = $false', '        if ($AutoClaim -and ($preflightOk -or $preflightNoTask))');
       script = `\ufeff$ErrorActionPreference='Stop'\n$projectPath=$env:MOE_TEST_DIR\n$cliRoot=$env:MOE_TEST_DIR\n$env:TEMP=$env:MOE_TEST_DIR\n$cliType='codex'\n$Role='worker'\n$systemAppend='stable role instructions'\n$dynamicContext='task-A "quoted" 漢字'\n${block}\n[Console]::Write([IO.File]::ReadAllText($script:CodexSeatInstructionsFile))`;
     } else {
       const block = between(source, '        AGENT_INSTRUCTIONS_PATH="${CLI_ROOT:-$PROJECT}/.codex/agent-instructions.md"', '        # Build role-aware short prompt');
@@ -125,10 +126,13 @@ for (const [ext, engine] of engines) {
     }
     const file = path.join(dir, `render.${ext}`);
     writeFileSync(file, script);
-    const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', file] : [file.replaceAll('\\', '/')], {
+    const render = () => spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', file] : [file.replaceAll('\\', '/')], {
       encoding: 'utf8', timeout: 20000,
-      env: { ...process.env, MOE_TEST_DIR: dir, MOE_SESSION_ID: 'sid-A@2026', MOE_ATTEMPT_ID: 'attempt-A', MOE_ATTEMPT_GENERATION: '7' },
+      env: { ...process.env, NODE_CMD: process.execPath.replaceAll('\\', '/'),
+        PROMPT_CACHE_HELPER: fileURLToPath(new URL('scripts/prompt-cache.mjs', root)).replaceAll('\\', '/'), MOE_TEST_DIR: dir,
+        MOE_SESSION_ID: 'sid-A@2026', MOE_ATTEMPT_ID: 'attempt-A', MOE_ATTEMPT_GENERATION: '7' },
     });
+    const result = render();
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const body = result.stdout.split(ext === 'sh' ? '\x1e' : 'shared role doc:').at(-1);
     assert.doesNotMatch(body, /task-A|sid-A|attempt-A/, 'task text and execution identity invalidate the system prefix');
@@ -136,8 +140,20 @@ for (const [ext, engine] of engines) {
     const contextName = readdirSync(dir).find(name => /^(moe-codex-context-|session-context)/.test(name));
     assert.ok(contextName, 'private context file must be delivered');
     assert.equal(readFileSync(path.join(dir, contextName), 'utf8'), 'task-A "quoted" 漢字');
-    assert.doesNotMatch(readFileSync(path.join(dir, '.codex/agent-instructions.md'), 'utf8'), /task-A|stable role instructions/,
+    const fallback = path.join(dir, '.codex/agent-instructions.md');
+    const neutral = readFileSync(fallback, 'utf8');
+    assert.doesNotMatch(neutral, /task-A|stable role instructions/,
       'shared fallback must not leak task or role text between seats');
+    const past = new Date('2020-01-01T00:00:00Z');
+    utimesSync(fallback, past, past);
+    const reader = render();
+    assert.equal(reader.status, 0, reader.stdout + reader.stderr);
+    assert.equal(statSync(fallback).mtimeMs, past.getTime(), 'another launch must not rewrite a correct shared file');
+    writeFileSync(fallback, 'stale instructions from a previous seat');
+    const repair = render();
+    assert.equal(repair.status, 0, repair.stdout + repair.stderr);
+    assert.equal(readFileSync(fallback, 'utf8'), neutral);
+    assert.deepEqual(readdirSync(path.dirname(fallback)), ['agent-instructions.md']);
   });
 }
 

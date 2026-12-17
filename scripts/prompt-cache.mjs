@@ -1,12 +1,52 @@
 import { createInterface } from 'node:readline';
+import { randomUUID } from 'node:crypto';
+import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { checkPolicy } from './prompt-cache-policy.mjs';
 import { formatUsage, renderCodexEvent } from './prompt-cache-usage.mjs';
 import { createWitnessWriter } from './prompt-cache-witness.mjs';
 import { createUsageReceiptWriter, finishInteractiveUsage } from './usage-receipt.mjs';
 
-const [command, provider, project, ...args] = process.argv.slice(2);
+// Codex seats share the project fallback. Never truncate it
+// under a reader or write task/role data to it, even during a first-launch race.
+async function ensureCodexFallback(root) {
+  if (!root) throw new Error('codex-fallback requires a CLI root');
+  const dir = join(root, '.codex');
+  const target = join(dir, 'agent-instructions.md');
+  const neutral = Buffer.from('Moe role instructions are supplied by the launcher. Follow the user message for this session context.');
+  await mkdir(dir, { recursive: true });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const current = await lstat(target).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      if (current?.isFile() && current.size === neutral.length && (await readFile(target)).equals(neutral)) return;
+      const temp = join(dir, `.moe-instructions-${randomUUID()}.tmp`);
+      const file = await open(temp, 'wx', 0o600);
+      try {
+        try { await file.writeFile(neutral); } finally { await file.close(); }
+        await rename(temp, target);
+        return;
+      } catch (error) {
+        await rm(temp, { force: true });
+        throw error;
+      }
+    } catch (error) {
+      // Recheck after a conflicting Windows handle or a peer publishing
+      // between lstat and read. Persistent failures still stop the launch.
+      if (attempt >= 10 || !['EBUSY', 'EPERM', 'EACCES', 'ENOENT', 'EEXIST'].includes(error.code)) throw error;
+      await delay(20 * (attempt + 1));
+    }
+  }
+}
+
+const [command, ...parameters] = process.argv.slice(2);
+const [provider, project, ...args] = parameters;
 try {
-  if (command === 'check') {
+  if (command === 'codex-fallback') {
+    await ensureCodexFallback(parameters[0]);
+  } else if (command === 'check') {
     const mode = checkPolicy({ provider, project, args });
     console.log(`[prompt-cache] provider=${provider} policy=${mode} caching=provider-managed; hits require provider usage evidence`);
   } else if (command === 'claude-interactive') {
@@ -43,7 +83,7 @@ try {
     receipts.finish();
     if (!reported) console.log(formatUsage(command === 'claude-stream' ? 'claude' : 'codex'));
   } else {
-    throw new Error('MOE_PROMPT_CACHE_COMMAND_INVALID: expected check, usage-start <provider>, claude-stream, or codex-stream.');
+    throw new Error('MOE_PROMPT_CACHE_COMMAND_INVALID: expected codex-fallback <root>, check, usage-start <provider>, claude-stream, or codex-stream.');
   }
 } catch (error) {
   console.error(error.message);
