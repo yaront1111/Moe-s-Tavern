@@ -279,7 +279,7 @@ object TerminalAgentLauncher {
     /**
      * WSL agent mode (Windows IDE only): launch agents via moe-agent.sh with
      * /mnt/<drive>/ paths so they run as genuine Linux processes inside the
-     * user's WSL terminal profile. Requires the daemon to listen beyond
+     * user's WSL terminal profile or a dedicated WSL tab. Requires the daemon to listen beyond
      * loopback (the daemon spawner passes --host wsl when this is on: loopback plus the WSL adapter, not every interface);
      * moe-agent.sh discovers the reachable host and exports MOE_DAEMON_HOST.
      */
@@ -386,10 +386,13 @@ object TerminalAgentLauncher {
      * The only way a seat reaches the terminal manager: a [VerifiedLocalLaunch.Decision.Refused] reports through
      * [refuse] and never touches [manager].
      */
-    internal fun openSeat(decision: VerifiedLocalLaunch.Decision, manager: Any, basePath: String, tabName: String, refuse: (String) -> Unit): Any? =
+    internal fun openSeat(
+        decision: VerifiedLocalLaunch.Decision, manager: Any, basePath: String, tabName: String,
+        shellCommand: List<String>? = null, refuse: (String) -> Unit
+    ): Any? =
         when (decision) {
             is VerifiedLocalLaunch.Decision.Refused -> null.also { refuse(decision.message) }
-            VerifiedLocalLaunch.Decision.Launch -> createTerminalWidget(manager, basePath, tabName)
+            VerifiedLocalLaunch.Decision.Launch -> createTerminalWidget(manager, basePath, tabName, shellCommand)
         }
 
     private fun launchRole(project: Project, ctx: AgentContext, role: String, codexExec: Boolean = false, decision: VerifiedLocalLaunch.Decision = VerifiedLocalLaunch.Decision.Launch) {
@@ -402,7 +405,8 @@ object TerminalAgentLauncher {
                 val workerId = newWorkerId(role)
                 workerId to buildCommand(ctx.basePath, role, ctx.script, ctx.envOverrides, ctx.agentCommand, teamName, codexExec, ctx.wslAgents, workerId, ctx.interpreter)
             }
-            val widget = openSeat(decision, ctx.manager, ctx.basePath, tabName) { Messages.showErrorDialog(project, it, "Moe") }
+            val shell = if (launch != null && ctx.wslAgents) WslTerminal.command(project, ctx.basePath) else null
+            val widget = openSeat(decision, ctx.manager, ctx.basePath, tabName, shell) { Messages.showErrorDialog(project, it, "Moe") }
             // A refusal has shown its one dialog: no command is built and no terminal exists.
             if (launch == null) return
             if (widget != null) {
@@ -636,9 +640,11 @@ object TerminalAgentLauncher {
     }
 
     /** The accounts CLI line for this project's agent shell, for a person to run when no terminal tab can. */
-    fun accountsCommandLine(project: Project, cli: AccountCli, registryFile: String, args: List<String>): String {
+    fun accountsCommandLine(project: Project, cli: AccountCli, registryFile: String, args: List<String>): String =
+        accountsLine(project, cli, registryFile, args, accountsShellFor(SystemInfo.isWindows, isWslAgentsEnabled(project)))
+
+    private fun accountsLine(project: Project, cli: AccountCli, registryFile: String, args: List<String>, shell: AccountsShell): String {
         val basePath = project.basePath ?: ""
-        val shell = accountsShellFor(SystemInfo.isWindows, isWslAgentsEnabled(project))
         return accountsCommandFor(RuntimeSelectionPolicy.profile(basePath), cli, registryFile, args, shell, basePath)
     }
 
@@ -650,10 +656,12 @@ object TerminalAgentLauncher {
      * protected profile has no trusted interpreter for the line.
      */
     fun runAccountsCommand(project: Project, cli: AccountCli, registryFile: String, args: List<String>, tabName: String): Boolean {
-        val line = accountsCommandLine(project, cli, registryFile, args)
+        val shell = accountsShellFor(SystemInfo.isWindows, isWslAgentsEnabled(project))
+        val line = accountsLine(project, cli, registryFile, args, shell)
         val manager = resolveTerminalManager(project) ?: return false
         val workingDir = project.basePath ?: System.getProperty("user.home")
-        val widget = runCatching { createTerminalWidget(manager, workingDir, tabName) }.getOrNull() ?: return false
+        val command = if (shell == AccountsShell.WSL_BASH) WslTerminal.command(project, workingDir) else null
+        val widget = createTerminalWidget(manager, workingDir, tabName, command) ?: return false
         return sendCommand(widget, line)
     }
 
@@ -672,7 +680,7 @@ object TerminalAgentLauncher {
         if (wslAgents) {
             return when (script.kind) {
                 // Genuine Linux run: bash script + /mnt/<drive>/ paths, typed into
-                // the user's WSL terminal profile.
+                // a WSL tab even when the IDE's normal shell is PowerShell.
                 ScriptKind.BASH -> buildWslBashCommand(
                     basePath, role, script.file.absolutePath, envOverrides, agentCommand, teamName, codexExec, workerId, interpreter
                 )
@@ -926,7 +934,8 @@ object TerminalAgentLauncher {
         }
     }
 
-    private fun createTerminalWidget(manager: Any, basePath: String, tabName: String): Any? {
+    private fun createTerminalWidget(manager: Any, basePath: String, tabName: String, shellCommand: List<String>?): Any? {
+        if (shellCommand != null) return WslTerminal.open(manager, basePath, tabName, shellCommand)
         val clazz = manager.javaClass
         val methods = shellWidgetMethodsCache.getOrPut(clazz) {
             clazz.methods.filter { it.name == "createLocalShellWidget" }
