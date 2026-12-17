@@ -272,7 +272,7 @@ Codes a worktree-mode wrapper prints (`[ERROR]` codes also park the task through
 | `MOE_WORKTREE_UNSUPPORTED_GIT` | Git is older than 2.38 (`git merge-tree --write-tree` is required). The seat stops. |
 | `MOE_WORKTREE_PROJECT_NOT_TOP` | The project is not the top level of its git work tree. The seat stops; also refuses a gate branch commit. |
 | `MOE_WORKTREE_CONTEXT_FAILED` | `get_context` gave no context for the task, so its commits cannot be checked against the target. The seat stops. |
-| `MOE_WORKTREE_MODE_MISMATCH` | A claim's mode disagrees with the bytes: a shared-mode claim whose `moe/task/<id>` holds worktree bytes, or task commits not yet in the target. Land or rescue them first. The seat stops. |
+| `MOE_WORKTREE_MODE_MISMATCH` | A claim's mode disagrees with the bytes: a shared-mode claim whose `moe/task/<id>` holds worktree bytes, or task commits on another ref that the target lacks, recorded after the task's last completion on the target (an epic or PR head recorded before that landing does not count). Land or rescue them first. The seat stops. |
 | `MOE_WORKTREE_CREATE_FAILED` | W could not be created or reused: the target is not a local branch, W is registered on another ref, `git worktree list` or `ls-tree` failed. The seat stops. |
 | `MOE_WORKTREE_PATH_TOO_LONG` | W plus its longest path exceeds 240 characters and `core.longpaths` is off. The seat stops. |
 | `MOE_WORKTREE_MOE_PRESENT` | W contains `.moe`. A human must inspect it; the seat stops, removal and the sweep refuse it. |
