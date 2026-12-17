@@ -6761,6 +6761,7 @@ receipt_replay() {
     for f in "$MOE_GITDIR"/moe/receipt/*.json; do
         [ -f "$f" ] || continue
         if ! fields=$(receipt_journal_fields "$f"); then
+            [ -f "$f" ] || continue
             echo -e "${YELLOW}[WARN]${NC} receipt journal $f kept: malformed journal"
             continue
         fi
@@ -6861,8 +6862,14 @@ receipt_replay() {
         fi
         # CQ-V08b: a strong journal (kept past its accepted receipt) goes only
         # once its attempt is closed.
-        if [ -n "$strong" ] && [ "$phase" != closed ] && [ -e "$f" ]; then
+        if [ -n "$strong" ] && [ "$phase" != closed ]; then
+            [ -e "$f" ] || continue
             echo -e "${YELLOW}[WARN]${NC} receipt journal $f kept: attempt $aid of task $tid is $phase, not closed; nothing finalized."
+            continue
+        fi
+        # A different attempt can reuse this task's journal name during the RPCs.
+        if [ -n "$wt" ] && [ "$(receipt_journal_fields "$f")" != "$fields" ]; then
+            [ ! -e "$f" ] || echo -e "${BLUE}[receipt]${NC} $f was rewritten or removed meanwhile; left to its lander."
             continue
         fi
         [ -z "$wt" ] && [ -z "$strong" ] || rm -f "$f"
