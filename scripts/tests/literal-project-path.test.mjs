@@ -205,7 +205,12 @@ function assertCli(f, cli, result, output) {
     assert.ok(fs.existsSync(path.join(f.project, '.codex/agent-instructions.md')));
   } else if (cli === 'gemini') {
     assert.equal(JSON.parse(read(path.join(f.project, '.gemini/settings.json'))).mcpServers.moe.env.MOE_PROJECT_PATH, result.projectEnv);
-    assert.match(read(path.join(f.project, '.gemini/GEMINI.md')), /ROLE-DOC-SENTINEL/);
+    assert.equal(read(path.join(f.project, '.gemini/GEMINI.md')), 'Project instructions');
+    const prompt = result.argv[result.argv.indexOf('--print') + 1];
+    const file = /^First read the private session context file at (.+?\.md)\. It contains/.exec(prompt)?.[1];
+    assert.ok(file && !fs.existsSync(file), 'a private Gemini prompt is removed after the CLI exits');
+    assert.doesNotMatch(prompt, /ROLE-DOC-SENTINEL|<claimed_task_context>/);
+    assert.match(result.context, /ROLE-DOC-SENTINEL[\s\S]*<claimed_task_context>[\s\S]*Task task-postflight is claimed/);
   } else {
     assert.ok(read(path.join(f.project, '.grok/config.toml')).includes(slashProject));
     assert.equal(result.argv[result.argv.indexOf('--cwd') + 1], result.projectEnv);
@@ -240,7 +245,9 @@ function windowsTests() {
   for (const [engine, cli] of cases) test(`${engine} ${cli}: literal project launch and completion`, {
     skip: !win ? 'needs Windows PowerShell' : engine === 'pwsh.exe' && !pwsh ? 'pwsh not on PATH' : false,
   }, t => {
-    const f = fixture(t, cli), launched = launch(f, cli, engine);
+    const f = fixture(t, cli);
+    if (cli === 'gemini') write(path.join(f.project, '.gemini/GEMINI.md'), 'Project instructions');
+    const launched = launch(f, cli, engine);
     const output = (launched.stdout || '') + (launched.stderr || '');
     assert.equal(launched.status, 0, `${launched.error || ''}\n${output}`);
     assert.doesNotMatch(output, /wildcard path|Project path not found|not initialized for Moe|Daemon failed to start/i);

@@ -1878,6 +1878,12 @@ grep -Eq ' worker-idle-unexpected unexpected_exit:1$' "$IDLE_PROJECT/.moe/deregi
   || idle_fail 'argv refusal did not deregister unexpected_exit:1'
 echo '[idle wait killed] ok'
 
+copy_reload_scripts() {
+  # The fake daemon never installs project guides. Bundle the worker fallback.
+  cp -R "$ROOT_DIR/scripts" "$1/"
+  mkdir -p "$1/docs/roles"
+  cp "$ROOT_DIR/docs/roles/worker.md" "$1/docs/roles/"
+}
 reload_git() {
   git -C "$RELOAD_DIR/scripts" -c user.name='Moe Test' -c user.email=moe@test.local \
     -c commit.gpgsign=false -c core.autocrlf=false "$@"
@@ -1910,7 +1916,7 @@ RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
 # The whole scripts/ dir: the restart deregisters through the sibling moe-call.sh.
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2009,8 +2015,8 @@ HOLD_ANSWERS="$RELOAD_PROJECT/.moe/claim-answers.jsonl"
 HOLD_LAUNCHES="$TMP_DIR/reload-hold-launches.txt"
 HOLD_CLI="$TMP_DIR/reload-hold-cli"
 mkdir -p "$RELOAD_PROJECT/.moe/messages" "$TMP_DIR/reload-hold-peer"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
-cp -R "$ROOT_DIR/scripts" "$TMP_DIR/reload-hold-peer/"
+copy_reload_scripts "$RELOAD_DIR"
+copy_reload_scripts "$TMP_DIR/reload-hold-peer"
 chmod +x "$RELOAD_WRAPPER" "$HOLD_PEER_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2138,7 +2144,7 @@ RELOAD_DIR="$TMP_DIR/reload-refused"
 RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2193,7 +2199,7 @@ for reload_mode in deferred unverifiable; do
   RELOAD_PROJECT="$RELOAD_DIR/project"
   RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
   mkdir -p "$RELOAD_PROJECT/.moe/messages"
-  cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+  copy_reload_scripts "$RELOAD_DIR"
   chmod +x "$RELOAD_WRAPPER"
   if [ "$reload_mode" = deferred ]; then reload_repo; fi
   printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2250,7 +2256,7 @@ RELOAD_DIR="$TMP_DIR/reload-follow"
 RELOAD_PROJECT="$RELOAD_DIR"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_DIR/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 printf '.moe/\n.mcp.json\nlogs/\n.claude/\n' > "$RELOAD_DIR/.gitignore"
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_DIR/.moe/project.json"
@@ -2304,7 +2310,7 @@ RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 RACE_TMP="$RELOAD_DIR/tmp"
 RACE_SRC="$RELOAD_DIR/race.src"
 mkdir -p "$RELOAD_PROJECT/.moe/messages" "$RACE_TMP"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2362,7 +2368,7 @@ RELOAD_DIR="$TMP_DIR/stale-offset"
 RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-stale-offset","name":"postflight-stale-offset","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"

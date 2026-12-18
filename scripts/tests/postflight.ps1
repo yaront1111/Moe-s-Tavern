@@ -1626,6 +1626,19 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         }
         Write-Host '[idle wait killed] ok'
 
+        function Copy-ReloadWrapper([string]$Destination) {
+            # The fake daemon never installs project guides. Give each copied
+            # launcher the same bundled fallback as the real installation.
+            $scripts = Split-Path $Destination
+            $guides = Join-Path (Split-Path $scripts) 'docs\roles'
+            New-Item -ItemType Directory -Force -Path $guides | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root 'docs\roles\worker.md') -Destination $guides
+            Copy-Item -LiteralPath $wrapper -Destination $Destination
+            # Copy all helpers, including transitive imports of prompt-cache.mjs.
+            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination $scripts
+            }
+        }
         function Initialize-ReloadRepo {
             $dir = Split-Path $reloadWrapper
             foreach ($gitArgs in @(@('init', '-q'), @('config', 'user.name', 'Moe Test'),
@@ -1655,15 +1668,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadWrapper = Join-Path $tempRoot 'reload\scripts\moe-agent.ps1'
         $reloadProject = Join-Path $tempRoot 'reload\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        # Every sibling .mjs helper, not just prompt-cache*.mjs: prompt-cache.mjs
-        # imports ./usage-receipt.mjs (58fff3c) and the wrapper runs
-        # usage-session.mjs, so the partial copy made the copied seat exit
-        # before its first claim ("no first claim ... RPC sequence ''").
-        # The sh twin copies the whole scripts/ dir.
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
@@ -1756,10 +1761,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $holdPeerWrapper = Join-Path $tempRoot 'reload-hold-peer\scripts\moe-agent.ps1'
         foreach ($holdCopy in @($reloadWrapper, $holdPeerWrapper)) {
             New-Item -ItemType Directory -Force -Path (Split-Path $holdCopy) | Out-Null
-            Copy-Item -LiteralPath $wrapper -Destination $holdCopy
-            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $holdCopy)
-            }
+            Copy-ReloadWrapper $holdCopy
         }
         New-Item -ItemType Directory -Force -Path @((Join-Path $reloadProject '.moe\messages'), (Join-Path $reloadProject '.moe\tasks')) | Out-Null
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
@@ -1898,10 +1900,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadWrapper = Join-Path $tempRoot 'reload-refused\scripts\moe-agent.ps1'
         $reloadProject = Join-Path $tempRoot 'reload-refused\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
@@ -1962,10 +1961,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             $reloadWrapper = Join-Path $reloadRoot 'scripts\moe-agent.ps1'
             $reloadProject = Join-Path $reloadRoot 'project'
             New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-            Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-            }
+            Copy-ReloadWrapper $reloadWrapper
             if ($reloadMode -eq 'deferred') { Initialize-ReloadRepo }
             Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
             Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
@@ -2028,10 +2024,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadProject = $reloadRoot
         $reloadWrapper = Join-Path $reloadRoot 'scripts\moe-agent.ps1'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadRoot '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         [IO.File]::WriteAllText((Join-Path $reloadRoot '.gitignore'), ".moe/`n.mcp.json`nlogs/`n.claude/`n")
         Set-Content -Path (Join-Path $reloadRoot '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadRoot '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
@@ -2108,10 +2101,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $raceTmp = Join-Path $reloadRoot 'tmp'
         $raceSrc = Join-Path $reloadRoot 'race.src'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages'), $raceTmp) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Initialize-ReloadRepo
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8

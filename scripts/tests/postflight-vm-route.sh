@@ -848,6 +848,8 @@ JS
 vmr_one_reason VR-outage vm-route
 echo '[seat job] VR-reload: taskless mentions never launch, both instances stopped'
 COPY="$TMP_DIR/reload"; mkdir -p "$COPY"; cp -R "$ROOT_DIR/scripts" "$COPY/"
+mkdir -p "$COPY/docs/roles"
+cp "$ROOT_DIR/docs/roles/worker.md" "$COPY/docs/roles/"
 git -C "$COPY" init -q -b main; git -C "$COPY" add scripts; git -C "$COPY" commit -qm wrapper
 VMR_ARGS=(--loop --poll-interval 1)
 WRAPPER="$COPY/scripts/moe-agent.sh" vmj_background VR-reload worker claude "$READY" on 0 FAKE_CLAIM_MODE=idle FAKE_MENTION=1
