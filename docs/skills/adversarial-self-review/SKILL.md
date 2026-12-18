@@ -46,6 +46,7 @@ Before `moe.complete_step` on the final step or `moe.complete_task`, walk every 
 ### What should not be there
 - Is every function, option, parameter and branch you added reached by a caller that exists today? If nothing reaches it, delete it.
 - Does the repo, the standard library or an installed dependency already do what a new helper does? Use that and delete the helper.
+- Did the change leave dead code or a legacy fallback? Trace indirect callers, registration, stored data and public contracts. Migrate the remaining callers, remove the superseded path and test the surviving behavior.
 - Do two tests fail for the same reason? Keep one.
 - Is there a change here that no plan step or DoD item asked for? Take it out, and file it with `moe.create_task` if it matters.
 

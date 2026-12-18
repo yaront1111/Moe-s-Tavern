@@ -226,6 +226,8 @@ When a `workerId` is supplied (or inherited from `MOE_WORKER_ID`), it is appende
 
 **PLANNING `nextAction`.** On a PLANNING task the hint is `moe.submit_plan`. When `project.globalRails.requiredPatterns` is non-empty, its reason names each entry, JSON-quoted, that the step text must contain, and says that one occurrence anywhere in the plan satisfies it (not one per step); `moe.submit_plan` refuses a plan that lacks one (see **Rail refusal**).
 
+**Code quality.** Planning, implementation, completion and QA hints include `nextAction.codeQuality` so agents starting from `moe.get_context` also receive the reuse and removal rules. QA checks every diff for duplicate implementations, dead code and unnecessary legacy paths. These instructions leave governance, status polls and approval authority unchanged.
+
 **WORKING `nextAction`.** On a WORKING task the hint follows the plan:
 - no plan → `moe.request_replan` with its `reason` filled in (every step tool and `moe.complete_task` refuse a plan-less row);
 - the first unfinished step `IN_PROGRESS` → `moe.complete_step` for it (`moe.start_step` accepts only `PENDING`, and `moe.complete_step`'s own hint does the same);

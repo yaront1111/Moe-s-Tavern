@@ -43,6 +43,7 @@ describe('get_context governance guidance', () => {
       tool: 'moe.chat_wait', args: { workerId: 'architect-oversight', timeoutMs: 300000 },
     });
     expect(result.nextAction.recommendedSkill).toBeUndefined();
+    expect(result.nextAction).not.toHaveProperty('codeQuality');
     expect(result.nextAction.args).not.toHaveProperty('taskId');
     const channelIds = result.nextAction.args.channels as string[];
     expect(channelIds).toHaveLength(5);
@@ -78,6 +79,7 @@ describe('get_context governance guidance', () => {
       taskId: 'task-1', workerId: 'governor-now-qa',
     }, h.state) as { nextAction: NextAction };
     expect(result.nextAction.tool).toBe('moe.qa_approve');
+    expect(result.nextAction).toMatchObject({ codeQuality: expect.stringMatching(/Reject.*dead code.*legacy/) });
     expect(result.nextAction.recommendedSkill).toMatchObject({ name: 'moe-qa-loop' });
   });
 
@@ -95,6 +97,7 @@ describe('get_context governance guidance', () => {
     await h.state.load();
     const result = await getContextTool(h.state).handler({ taskId: 'task-1', workerId }, h.state) as { nextAction: NextAction };
     expect(result.nextAction).toMatchObject({ tool, args: { taskId: 'task-1', workerId } });
+    expect(result.nextAction).toMatchObject({ codeQuality: expect.stringMatching(/Reuse.*dead code.*legacy/) });
     expect(result.nextAction.recommendedSkill).toBeDefined();
   });
 
