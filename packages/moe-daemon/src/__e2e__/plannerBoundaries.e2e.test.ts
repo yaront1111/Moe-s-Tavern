@@ -85,6 +85,7 @@ describe('C07 approved-plan reuse (DoD2)', () => {
     ['a changed assumption anchor', 'BACKLOG', () => commit({ 'src/lib/b.ts': 'changed\n' }), 'reassess', 'assumption-changed:src/lib/b.ts'],
     ['an explicit replan from WORKING', 'WORKING', () => undefined, 'replan', 'replan-requested-from-WORKING'],
     ['an explicit replan from REVIEW', 'REVIEW', () => undefined, 'replan', 'replan-requested-from-REVIEW'],
+    ['a blocked row moved to PLANNING', 'BLOCKED', () => undefined, 'replan', 'replan-requested-from-BLOCKED'],
     ['a DoD change', 'BACKLOG', () => h.state.updateTask('task-1', { definitionOfDone: ['A new criterion'] }), 'replan', 'approval-not-current'],
     ['a contract change', 'BACKLOG', () => h.state.updateTask('task-1', { executionContract: { sourceAssumptions: ['src/a.ts only'] } }), 'replan', 'approval-not-current'],
   ])('P1 %s reaches a planner with the reason, and the row stays unapproved', async (_label, from, arrange, decision, reason) => {
