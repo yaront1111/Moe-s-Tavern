@@ -770,7 +770,7 @@ for (const engine of ENGINES) {
       const r = await legacy(fx, command);
       assert.equal(r.code, 0, show(r));
       assert.equal(ranText(fx), 'path agy GEMINI\n', show(r));
-      assert.ok(existsSync(path.join(fx.project, '.gemini', 'GEMINI.md')), `no gemini-mode instructions\n${show(r)}`);
+      assert.ok(!existsSync(path.join(fx.project, '.gemini', 'GEMINI.md')), `shared gemini-mode instructions\n${show(r)}`);
     });
   }
   test(name('AG2 gemini mode: a non-blank MOE_AGY_COMMAND names the agy that runs; a blank one counts as unset'), opts, async (t) => {

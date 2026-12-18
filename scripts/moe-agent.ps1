@@ -1079,9 +1079,10 @@ Write-Host "Role: $Role"
 Write-Host "Project: $projectPath"
 Write-Host "WorkerId: $WorkerId"
 Write-Host "AutoClaim: $AutoClaim"
-Write-Host "Suggested first call:"
 $claimJson = ConvertTo-Json @{ statuses = $statuses; workerId = $WorkerId } -Compress
-Write-Host ("moe.claim_next_task " + $claimJson)
+if (-not $AutoClaim -and $Role -ne 'governor') {
+    Write-Host ("Suggested first call: moe.claim_next_task " + $claimJson)
+}
 Write-Host ""
 
 # Plugin/install root is always the parent of the scripts/ folder
@@ -1093,20 +1094,18 @@ $pluginRoot = Resolve-Path -LiteralPath (Join-Path $script:MoeScriptRoot "..") -
 # agent must pick up the latest guidance. Unchanged file -> identical bytes ->
 # the prompt-cache prefix stays stable.
 function Get-RoleDoc {
-    $p = Join-Path $moeDir "roles\$Role.md"
-    if (-not (Test-Path -LiteralPath $p) -and $pluginRoot) {
-        $p = Join-Path $pluginRoot "docs\roles\$Role.md"
+    $paths = @(Join-Path $moeDir "roles\$Role.md")
+    if ($pluginRoot) { $paths += Join-Path $pluginRoot "docs\roles\$Role.md" }
+    foreach ($p in $paths) {
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
+        # Windows PowerShell 5.1 defaults to ANSI for the daemon's BOM-less UTF-8.
+        $guide = Get-Content -Raw -Encoding UTF8 -LiteralPath $p -ErrorAction Stop
+        if (-not [string]::IsNullOrWhiteSpace($guide)) { return $guide }
     }
-    # The daemon writes role docs as BOM-less UTF-8; Windows PowerShell 5.1 decodes a BOM-less file as ANSI unless told. -Encoding UTF8 is right on 5.1 and 7, BOM or not.
-    if (Test-Path -LiteralPath $p) { return Get-Content -Raw -Encoding UTF8 -LiteralPath $p }
-    return ""
+    throw "Missing or blank role guide for $Role. Checked $($paths -join ', ')."
 }
 $roleDoc = Get-RoleDoc
-if ($roleDoc) {
-    Write-Host "Loaded role guide for $Role"
-} else {
-    Write-Host "WARNING: Role documentation not found: $Role.md" -ForegroundColor Yellow
-}
+Write-Host "Loaded role guide for $Role"
 
 # Agent context is no longer auto-injected; role doc + CLAUDE.md cover the same
 # ground without duplication. Per-task context comes from <claimed_task_context>.
@@ -9162,10 +9161,8 @@ $firstRun = $true
 # Build base system/role context (static across iterations; the role doc is
 # re-read each iteration inside the loop so daemon-side upgrades land on the
 # next task spawn; per-iteration pre-flight is appended inside the loop)
-$systemAppendPre = "Role: $Role. Always use Moe MCP tools. "
-if ($AutoClaim) {
-    $systemAppendPre += "Start by claiming the next task for your role."
-}
+# Only the per-launch directive knows if a task is bound or this is a notification.
+$systemAppendPre = "Role: $Role. Always use Moe MCP tools."
 # Tool-name mapping, stated once in the stable (cache-friendly) prefix: role
 # docs and prompts write moe.<name> as shorthand, but the wire-level MCP tool
 # is moe_<name> on the server named "moe" — without this line every fresh
@@ -10520,6 +10517,7 @@ do {
     $preflightSkillReason = $null
     $preflightSkillNextTool = $null
     $preflightOk = $false
+    $governanceEntryFailed = $false
     $preflightNoTask = $false
     $preflightIsResume = $false
     $preflightRoutedMentions = @()
@@ -10618,12 +10616,14 @@ do {
             try {
                 $govResult = Invoke-MoeRpc -Tool "enter_governance" -Args @{ workerId = $WorkerId }
                 if ($null -eq $govResult) {
+                    $governanceEntryFailed = $true
                     Write-Host "[WARN] enter_governance returned no result; continuing anyway." -ForegroundColor Yellow
                 } else {
                     Write-Host "[OK] Entered governance mode as $WorkerId." -ForegroundColor Green
                 }
             } catch {
-                Write-Host "[WARN] enter_governance failed: $_ — continuing; the agent can retry from inside the CLI." -ForegroundColor Yellow
+                $governanceEntryFailed = $true
+                Write-Host "[WARN] enter_governance failed: $_ — the agent will retry from inside the CLI." -ForegroundColor Yellow
             }
             # Synthesize the claim shape downstream code expects. Governor has
             # no task to claim, so hasNext=false routes through the no-task
@@ -11000,9 +11000,7 @@ do {
     # identical bytes while .moe/roles/ is unchanged, so the cache still hits.
     $roleDoc = Get-RoleDoc
     $systemAppend = $systemAppendPre
-    if ($roleDoc) {
-        $systemAppend += "`n`n$roleDoc"
-    }
+    $systemAppend += "`n`n$roleDoc"
     $dynamicContext = ""
     $dynamicContext += $systemAppendPost
     # A headless loop may launch without a claim solely to answer routed
@@ -11118,11 +11116,9 @@ If after loading you decide it truly does not apply here, say so explicitly in c
         # action failed, and it contradicted the governance $claimPromptBody
         # this same pre-flight sets. Point them at the governance loop instead.
         $dynamicContext += @"
-# Pre-flight Complete: governance mode
-The daemon reports no claimable task. For role governor that is the NORMAL state — you do not claim tasks, and there is nothing wrong with the board.
-moe.enter_governance has already been called for you by the wrapper.
+# Governance mode
+Governors monitor the board without claiming work. Follow the governance entry instructions below.
 Do NOT call moe.wait_for_task (it has no status filter for your role and will refuse) and do NOT call moe.claim_next_task.
-Your FIRST action is to read the backlog, then enter the moe.chat_wait loop with workerId=$WorkerId and a long timeout, exactly as the governance instructions below describe.
 Do not read files under .moe/ for board or chat facts: the tools answer from the live state with less text, and the read tools take a short task id such as task-1a2b3c4d (a tool that changes a task needs the full id; its refusal names it). One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan']); one comment in full: add commentIds ['comment-1a2b3c4d']. The state of several tasks: moe.list_tasks with ids. Tasks by text (a file a plan touches, a task or comment id, a step note): moe.search_tasks with scope 'record', and filters.statuses for the open rows only. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search.
 "@
     } elseif ($notificationPrompt) {
@@ -11227,32 +11223,6 @@ $mentionsJson
 "@
     }
 
-    # Write system prompt to CLI-specific instruction files (per iteration so pre-flight data is fresh).
-    # Grok is handled in its launch branch below: its prompt file must also carry the final role
-    # directive ($claimPromptBody, built after this block), so it is written right before the launch.
-    # Codex uses a separate private user-context file; Gemini folds context into its instructions.
-    # PowerShell 5.1's `&` operator doesn't escape embedded double quotes when
-    # forwarding native-command args on Windows. Task JSON serialized into $dynamicContext routinely
-    # contains "..." substrings (e.g. `\"audit.read\"`), which causes codex/gemini to word-split the
-    # prompt argv (e.g. "unexpected argument 'VERIFICATION' found"). Claude reads its system prompt
-    # from --append-system-prompt-file, so its bug surface is the (mostly quote-free) role directive.
-    if ($cliType -eq "gemini") {
-        $geminiInstructionsDir = Join-Path $script:cliRoot ".gemini"
-        if (-not (Test-Path -LiteralPath $geminiInstructionsDir)) {
-            New-Item -ItemType Directory -Force -Path $geminiInstructionsDir | Out-Null
-        }
-        $geminiInstructionsPath = Join-Path $geminiInstructionsDir "GEMINI.md"
-        $geminiFileBody = $systemAppend
-        if ($dynamicContext) {
-            $geminiFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext
-            $geminiUsesFileContext = $true
-        } else {
-            $geminiUsesFileContext = $false
-        }
-        $geminiFileBody | Set-Content -LiteralPath $geminiInstructionsPath -Encoding UTF8
-        Write-Host "Agent instructions written to: $geminiInstructionsPath"
-    }
-
     # Build the user message prompt — lean when pre-flight succeeded, legacy multi-step otherwise.
     # $dynamicContext (built above) is prepended for cache-friendly system prompt.
     #
@@ -11296,11 +11266,12 @@ $mentionsJson
             # session's in-flight state as untrusted and finish the job.
             $claimPromptBody = "RESUME: you are workerId $WorkerId and you already claimed task $preflightTaskId in a previous CLI session that ended before the task was finished. Anything that session left running (background builds, tests, jobs) is DEAD. Do not trust its in-flight claims: re-verify current state from the task context above, the files on disk, and git, then finish the remaining work in THIS session. " + $claimPromptBody
         }
-    } elseif ($AutoClaim -and $Role -eq 'governor') {
-        # Governor enters governance mode and lives in a chat_wait loop on
-        # #governors. They never claim tasks. The wrapper has already called
-        # moe.enter_governance; the agent now subscribes to channel signals.
+    } elseif ($Role -eq 'governor') {
+        # Manual sessions skip the wrapper's enter_governance call.
         $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 30 messages). After catching up, enter the loop: moe.chat_wait with channels=['#governors'] and timeoutMs=600000 while idle. That wakes you for #governors traffic (the daemon's alerts land there) and for any message that mentions you or @governors, in any channel. Do not wait on #general: seats talk to each other there, and what needs a governor is addressed to @governors. Read #general with moe.chat_read only when a wake needs its context. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send only when a seat or the human needs your answer, decision or action; post no acknowledgement. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+        if (-not $AutoClaim -or $governanceEntryFailed) {
+            $claimPromptBody = "First call moe.enter_governance with workerId=$WorkerId. $claimPromptBody"
+        }
     } elseif ($notificationPrompt) {
         $claimPromptBody = $notificationPrompt
     } elseif ($AutoClaim -and $preflightNoTask) {
@@ -11309,8 +11280,10 @@ $mentionsJson
         # $claimPromptBody stays $null → branch below skips the CLI invocation.
         $claimPromptBody = $null
     } elseif ($AutoClaim) {
-        # Pre-flight skipped or failed — legacy multi-step prompt
-        $claimPromptBody = "First call moe.chat_channels to find #general, then moe.chat_join and moe.chat_send to announce yourself as $Role. Then call moe.chat_read to catch up on any unread messages. Then call moe.claim_next_task $claimJson. After claiming a task and calling moe.get_context, use Serena list_memories / read_memory to pick up prior knowledge for this task/area. Before calling moe.wait_for_task, use Serena write_memory to record a 'task-<id>-handoff' note (and any gotcha-<area> learnings) so the next agent benefits. If hasNext is false, say: 'No tasks in $Role queue' and wait."
+        $claimPromptBody = "No task binding was established. Do not claim a task or edit files. End this session so the wrapper can retry."
+    } elseif ($cliType -in @('codex', 'gemini', 'grok', 'copilot')) {
+        # Manual seats use the workflow from the role guide on every transport.
+        $claimPromptBody = "Join #general via moe.chat_channels and moe.chat_join, then catch up with moe.chat_read. Use moe.claim_next_task with workerId=$WorkerId and statuses [$($statuses -join ', ')]. Follow your $Role guide for the claimed task."
     }
 
     # One-shot (--print) sessions exit the moment the model ends its turn,
@@ -11452,39 +11425,9 @@ $mentionsJson
         [IO.File]::WriteAllText($script:CodexSeatInstructionsFile, $systemAppend, [Text.UTF8Encoding]::new($false))
         Write-Host "Agent instructions written to: $($script:CodexSeatInstructionsFile) (shared role doc: $agentInstructionsPath)"
 
-        if ($AutoClaim -and ($preflightOk -or $preflightNoTask)) {
-            # Pre-flight wrote a private session-context file. When it includes
-            # $dynamicContext (see $codexUsesFileContext branch above), argv carries ONLY
-            # a short quote-free directive — PS < 7.3 forwards native args without escaping embedded
-            # double quotes, so any raw task JSON or chat text on argv word-splits the prompt
-            # (codex: "unrecognized subcommand"). This must hold even when $claimPromptBody is null
-            # (no-task-with-mentions pre-flight): never fall back to $claimPrompt here, because that
-            # IS the dynamic context (routed mention text = arbitrary quotes) that just crashed on argv.
-            if ($codexUsesFileContext) {
-                if ($claimPromptBody) {
-                    $shortPrompt = $claimPromptBody
-                } else {
-                    $shortPrompt = "If a routed_mentions block is present, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-                }
-            } else {
-                $shortPrompt = $claimPrompt
-            }
-        } else {
-            # Legacy fallback — pre-flight skipped or failed
-            $roleWorkflow = switch ($Role) {
-                "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-            }
-            if ($claimPrompt) {
-                # Quote-free claim args (NOT $claimJson): embedded JSON double quotes word-split
-                # native argv on PS < 7.3.
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task with statuses [$($statuses -join ', ')] and workerId $WorkerId. If hasNext is false, say 'No tasks' and stop."
-            } else {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
-        }
+        # Build role-aware short prompt for Codex CLI argument
+        # Keep arbitrary context (including quotes) out of native argv on PS 5.1.
+        $shortPrompt = if ($codexUsesFileContext) { $claimPromptBody } else { $claimPrompt }
 
         if ($codexUsesFileContext) {
             $shortPrompt = "First read the private session context file at $($script:CodexSessionContextFile). It contains your task binding, inbox and routed mentions. " + $shortPrompt
@@ -11709,39 +11652,14 @@ $mentionsJson
             exit 1
         }
 
-        if ($AutoClaim -and ($preflightOk -or $preflightNoTask)) {
-            # Pre-flight baked context into .gemini/GEMINI.md. When that file already includes
-            # $dynamicContext (see $geminiUsesFileContext branch above), argv carries ONLY a short
-            # quote-free directive — PS < 7.3 forwards native args without escaping embedded double
-            # quotes, so raw task JSON or chat text on argv word-splits the prompt. Never fall back
-            # to $claimPrompt when the file holds the context (even with a null $claimPromptBody —
-            # the no-task-with-mentions case): $claimPrompt IS that context.
-            if ($geminiUsesFileContext) {
-                if ($claimPromptBody) {
-                    $shortPrompt = $claimPromptBody
-                } else {
-                    $shortPrompt = "Session context (routed mentions, pre-flight data) is in .gemini/GEMINI.md - read it. If a routed_mentions block is present, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-                }
-            } else {
-                $shortPrompt = $claimPrompt
-            }
-        } else {
-            $roleWorkflow = switch ($Role) {
-                "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-            }
-            if ($claimPrompt) {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task $claimJson. If hasNext is false, say 'No tasks' and stop."
-            } else {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
-        }
-
-        # Heartbeat sidecar — same rationale as the codex branch above.
-        Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
+        # Antigravity shares the project with other seats. Keep the role, inbox
+        # and task together in a private file and arbitrary JSON off native argv.
+        $geminiPromptFile = Join-Path ([IO.Path]::GetTempPath()) ('moe-gemini-context-' + [guid]::NewGuid().ToString('N') + '.md')
         try {
+            $geminiPrompt = "$systemAppend`n`n# Session Context (per-iteration)`n$claimPrompt"
+            [IO.File]::WriteAllText($geminiPromptFile, $geminiPrompt, [Text.UTF8Encoding]::new($false))
+            $shortPrompt = "First read the private session context file at $geminiPromptFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+            Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             if (-not $moeLaunchInteractive) {
                 # Non-interactive headless mode
                 Write-Host "Command: $Command --print `"<prompt>`" --dangerously-skip-permissions"
@@ -11760,6 +11678,7 @@ $mentionsJson
                 } finally { Pop-Location }
             }
         } finally {
+            Remove-Item -LiteralPath $geminiPromptFile -Force -ErrorAction SilentlyContinue
             Stop-HeartbeatSidecar
         }
     } elseif ($cliType -eq "grok") {
@@ -11814,30 +11733,7 @@ $mentionsJson
             # Argv stays quote-free, which sidesteps the PS < 7.3 native-arg
             # word-split that bit codex/gemini. The path is script-scoped so the
             # outer finally removes the file on every exit path.
-            if ($claimPromptBody) {
-                # Claimed / resumed task, the governor loop, or the legacy
-                # multi-step prompt when the pre-flight claim RPC failed - the
-                # file route carries embedded quotes fine.
-                $grokDirective = $claimPromptBody
-            } elseif ($AutoClaim) {
-                # No task this iteration but something must be answered (routed
-                # mentions) or there is no next iteration (-NoLoop): the session
-                # context above already says wait_for_task first.
-                $grokDirective = "If a routed_mentions block is present in the session context above, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-            } else {
-                $roleWorkflow = switch ($Role) {
-                    "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-                }
-                $grokDirective = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
-            $grokFileBody = $systemAppend
-            if ($dynamicContext) {
-                $grokFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext
-            }
-            $grokFileBody += "`n`n" + $grokDirective
+            $grokFileBody = $systemAppend + "`n`n# Session Context (per-iteration)`n" + $claimPrompt
             $script:GrokPromptFile = Join-Path $env:TEMP "moe-grok-prompt-$Role-$myPid.md"
             [System.IO.File]::WriteAllText($script:GrokPromptFile, $grokFileBody, [System.Text.UTF8Encoding]::new($false))
             Write-Host "Agent prompt written to: $($script:GrokPromptFile)"
@@ -11904,20 +11800,7 @@ $mentionsJson
         $copilotOptions = @()
         if ($copilotModel) { $copilotOptions += @('--model', $copilotModel) }
         if ($copilotEffort) { $copilotOptions += @('--reasoning-effort', $copilotEffort) }
-        if ($claimPromptBody) { $copilotDirective = $claimPromptBody }
-        elseif ($AutoClaim) { $copilotDirective = "If a routed_mentions block is present in the session context above, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc." }
-        else {
-            $roleWorkflow = switch ($Role) {
-                'architect' { 'Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat' }
-                'worker' { 'Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat' }
-                'qa' { 'Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat' }
-                default { 'Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff' }
-            }
-            $copilotDirective = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-        }
-        $copilotFileBody = $systemAppend
-        if ($dynamicContext) { $copilotFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext }
-        $copilotFileBody += "`n`n" + $copilotDirective
+        $copilotFileBody = $systemAppend + "`n`n# Session Context (per-iteration)`n" + $claimPrompt
         $script:CopilotPromptFile = Join-Path $env:TEMP "moe-copilot-prompt-$Role-$myPid.md"
         $script:CopilotMcpFile = Join-Path $env:TEMP "moe-copilot-mcp-$Role-$myPid.json"
         $copilotWritePath = $script:CopilotPromptFile
