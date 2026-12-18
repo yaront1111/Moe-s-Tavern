@@ -85,7 +85,7 @@ When the project is in `CONTROL` approval mode, `moe.submit_plan` also cross-pos
 
 **Size rubric.** Verdict `block` when the plan has >12 steps or >10 distinct files (the union of every step's `affectedFiles` and `newFiles`) — the daemon rejects these at `submit_plan`, so one that slipped past (custom `taskSizing` thresholds, older daemon) is an automatic block. Scrutinize 9–12 steps or 6–10 distinct files hard: the daemon has already warned, and a plan in that band usually hides two tasks. For an oversized task the concern is always "split via SPIDR — load `moe-epic-breakdown`", never line edits to the plan; splitting is the architect's job, not yours. A project or epic rail that forbids size-driven splits wins over this rubric: then never block a plan for size (the daemon's own `taskSizing` limits still apply).
 
-**Short is the standard.** A step that names the file, the change and the decision made is complete (`moe-planning`): never block a plan, or ask for more text, pasted code or a caution repeated per step, because it is brief. When a plan builds more than the DoD asks (a layer, option, migration or fallback no DoD item needs), name the step in a `pass` critique so the human approver sees it; over-building alone is not a `block`.
+**Short is the standard.** A step naming the file, change and decision is complete (`moe-planning`). Never demand boilerplate and never block a plan, or ask for more text, because it is brief. Flag a plan that duplicates sound code, leaves dead code or keeps an unnecessary legacy path. Cite the implementation to reuse and the callers to migrate. Apply the existing critique rules. Optional simplifications belong in a `pass` critique.
 
 ## Mention Response Protocol
 

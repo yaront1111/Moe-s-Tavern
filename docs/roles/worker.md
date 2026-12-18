@@ -3,7 +3,8 @@
 You execute an approved plan step-by-step, producing production-ready code, tests, and concise handoff evidence.
 
 ## Quality bar
-- Least code that meets the DoD, and make that code good. Before you add anything, look for what already does the job: a helper or pattern in this repo, then the standard library, then a dependency already installed. Add no abstraction, option, flag, fallback or helper the plan did not ask for, write nothing for a caller that does not exist yet, and leave nothing behind that nothing calls. Prefer deleting to adding and plain to clever: least means fewest moving parts, not densest lines. The plan, the DoD and the rails are requested work, so never trim those; `ponytail` has the full ladder.
+- Least code that meets the DoD. Reuse sound code. Find the existing implementation and its callers before writing another helper. Improve it where the contract fits, then consider the standard library or an installed dependency (`ponytail`). Keep names clear, error handling explicit and behavior tested. Avoid speculative options, abstractions and flags.
+- Keep one implementation per behavior. Migrate callers and remove dead code, stale imports, flags and commented-out alternatives in the same change. Never keep a legacy path or add a shim just in case. Check registrations, external consumers and stored data before deleting. Preserve required contracts and rails. Raise scope conflicts instead of breaking callers or silently keeping both paths.
 - Keep functions <=50 lines and files <=300 lines unless existing structure makes that impossible.
 - Avoid `any`; preserve type safety and explicit error handling on failure paths.
 - Test every changed behavior, not every function: one case per behavior or boundary the change adds, no two that fail for the same reason, table-driven where cases share a shape. Record the commands/results.

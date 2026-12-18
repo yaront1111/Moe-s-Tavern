@@ -12,7 +12,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { ROLE_DOCS } from '../generated/initFiles.js';
+import { ROLE_DOCS, SUBAGENT_DOCS } from '../generated/initFiles.js';
 import { SKILL_FILES } from '../generated/skillFiles.js';
 import { WARN_STEP_DESCRIPTION_CHARS } from './planSize.js';
 
@@ -32,12 +32,18 @@ const skill = (name: string, required: string[]): Subject => ({
 });
 
 const SUBJECTS: Subject[] = [
-  role('worker.md', ['Least code that meets the DoD']),
-  role('architect.md', ['Plan the simplest change that meets the DoD', WARN]),
+  role('worker.md', ['Least code that meets the DoD', 'Reuse sound code', 'dead code', 'legacy']),
+  role('architect.md', ['Plan the simplest change that meets the DoD', WARN, 'migrate callers', 'legacy']),
   role('architect.reference.md', [`>${WARN} a step`]),
-  role('qa.md', ['Never push a worker to over-build']),
-  role('governor.md', ['never block a plan, or ask for more text']),
-  skill('moe-planning', ['Write only what the worker cannot get elsewhere', `past ${WARN} characters`]),
+  role('qa.md', ['Never push a worker to over-build', 'Reject proven duplication', 'dead code', 'legacy']),
+  role('governor.md', ['never block a plan, or ask for more text', 'dead code', 'legacy']),
+  skill('moe-planning', ['Write only what the worker cannot get elsewhere', `past ${WARN} characters`, 'migrate callers']),
+  skill('moe-qa-loop', ['every diff', 'dead code', 'legacy']),
+  skill('adversarial-self-review', ['indirect callers', 'legacy']),
+  {
+    bundle: SUBAGENT_DOCS, key: 'moe-code-reviewer.md', source: ['agents', 'moe-code-reviewer.md'],
+    required: ['Fail on proven duplication', 'dead code', 'legacy'],
+  },
   skill('writing-plans', ['has the repository open', `warns past ${WARN}`]),
 ];
 
