@@ -7369,6 +7369,8 @@ qa_gate_park() {
 # landed bytes. The task's recorded completion C (get_context
 # task.landing.lastCompletion.sha; never a checkpoint, rescue ref or task-branch
 # tip) must be a commit and an ancestor of the control HEAD, which may be later.
+# Exception: the daemon can name an explicit no-change review; that needs the
+# synced target itself and every listed checkpoint on it, not a substitute C.
 # A miss is MOE_CONTROL_CHECKOUT_BEHIND, one report_blocked and no CLI, split by
 # what it is a fact about:
 # - the row (qa_gate_park, then 1: the caller goes back to the loop top): this
@@ -7391,7 +7393,14 @@ try:
 except Exception:
     sys.exit(0)
 try:
-    s = t["landing"]["lastCompletion"]["sha"]
+    landing = t["landing"]
+    review = landing.get("noChangeReview")
+    if "lastCompletion" not in landing and isinstance(review, list) and all(
+        isinstance(c, str) and re.fullmatch(r"[0-9a-f]{40}", c) for c in review
+    ):
+        print("no-change:" + ",".join(review))
+        sys.exit(0)
+    s = landing["lastCompletion"]["sha"]
 except Exception:
     s = ""
 print(s if isinstance(s, str) and re.fullmatch(r"[0-9a-f]{40}", s) else "none")
@@ -7403,6 +7412,29 @@ print(s if isinstance(s, str) and re.fullmatch(r"[0-9a-f]{40}", s) else "none")
     fi
     { [ -n "${MOE_TOP:-}" ] || git_top; } && head=$(git -C "$MOE_TOP" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null) \
         || worktree_stop MOE_CONTROL_CHECKOUT_BEHIND "task $tid: cannot read the control HEAD to review completion $sha"
+    if [[ "$sha" == no-change:* ]]; then
+        [ "$head" = "${QA_LAND_B:-}" ] || worktree_stop MOE_CONTROL_CHECKOUT_BEHIND "task $tid: no-change review requires the synced target at control HEAD"
+        local checkpoints="${sha#no-change:}" c
+        local -a ids
+        IFS=, read -r -a ids <<< "$checkpoints"
+        for c in "${ids[@]}"; do
+            if ! git -C "$MOE_TOP" cat-file -e "$c^{commit}" 2>/dev/null; then
+                qa_gate_park "task $tid: checkpoint $c is not a commit in $MOE_TOP"
+                return 1
+            fi
+            git -C "$MOE_TOP" merge-base --is-ancestor "$c" "$head" 2>/dev/null || rc=$?
+            if [ "$rc" -ne 0 ]; then
+                why="task $tid: checkpoint $c is not in the synced target $head (git merge-base --is-ancestor exited $rc)"
+                [ "$rc" -eq 1 ] || worktree_stop MOE_CONTROL_CHECKOUT_BEHIND "$why"
+                qa_gate_park "$why"
+                return 1
+            fi
+        done
+        DYNAMIC_CONTEXT="$DYNAMIC_CONTEXT
+
+No-change review of task $tid at synced target $head. No new completion commit. Checkpoints: ${checkpoints:-none}. Verify the exact reported revision and every DoD item independently. Audit checkpoint diffs and path coverage, or confirm the plan permits verification alone. Never treat HEAD's diff, dirty files or the no-change result as delivery."
+        return 0
+    fi
     if ! git -C "$MOE_TOP" cat-file -e "$sha^{commit}" 2>/dev/null; then
         why="task $tid: completion $sha is not a commit in $MOE_TOP"
     else

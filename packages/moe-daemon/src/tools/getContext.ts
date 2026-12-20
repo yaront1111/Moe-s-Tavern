@@ -18,6 +18,7 @@ import { decodeStoredPlanRevision } from '../state/taskStore.js';
 import { resolveAttemptWorkspace } from '../state/validators.js';
 import { readRequiredCheckSnapshot } from '../delivery/requiredChecks.js';
 import { isEpicFinalTask } from '../delivery/policy.js';
+import { noChangeReview } from '../delivery/noChangeReview.js';
 import {
   buildPacketManifest, MAX_PACKET_BUDGET_CHARS, MIN_PACKET_BUDGET_CHARS, readPacketBudgetChars,
 } from '../context/contextPacket.js';
@@ -731,7 +732,7 @@ export function getContextTool(_state: StateManager): ToolDefinition {
               commits: commitProjection,
               commitCount: commits.length,
               lastCommitOutcome: task.lastCommitOutcome ?? null,
-              landing: buildLanding(commits),
+              landing: { ...buildLanding(commits), ...noChangeReview(state.project.settings, task) },
               // Set by finalize_attempt 'unlanded'; read by the next worker's pre-flight.
               ...(task.landingRetry ? { landingRetry: task.landingRetry } : {}),
               declaredPaths: collectAssertedPaths(task),

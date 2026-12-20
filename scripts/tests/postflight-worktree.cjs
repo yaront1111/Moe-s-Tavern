@@ -24,12 +24,13 @@ if(process.argv[2]==='cli'){
   if(process.argv.includes('--version')){console.log('0.0.0-fake');process.exit(0);}
   fs.appendFileSync(path.join(process.env.MOE_PROJECT_PATH,'.moe','wt-cli.log'),process.cwd()+'\n');
   // WT_CLI_RECORD: one JSON line per launch (cwd, argv, the four worktree env values, --mcp-config text,
-  // and the prompt: the last argv, or a private session context file named on argv).
+  // and the prompt: last argv, private session context file, or Windows --print stdin).
   const argv=process.argv.slice(3),at=argv.indexOf('--mcp-config'),last=argv[argv.length-1]||'',
     ctx=/private session context file at (.+?)\. It contains/.exec(argv.join(' '));
   if(process.env.WT_CLI_RECORD)fs.appendFileSync(process.env.WT_CLI_RECORD,JSON.stringify({cwd:process.cwd(),argv,
     env:Object.fromEntries(['MOE_PROJECT_PATH','MOE_WORKTREE_PATH','MOE_TASK_BRANCH','MOE_LAND_TARGET'].map(k=>[k,process.env[k]??null])),
-    mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):last})+'\n');
+    mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):
+      last==='--verbose'&&argv.includes('--print')&&!process.stdin.isTTY?fs.readFileSync(0,'utf8'):last})+'\n');
   // WT_CLI_WRITE: {path: bytes}; a relative path is under W (MOE_WORKTREE_PATH), else the cwd.
   for(const [f,b] of Object.entries(JSON.parse(process.env.WT_CLI_WRITE||'{}')))write(path.resolve(process.env.MOE_WORKTREE_PATH||process.cwd(),f),b);
   process.exit(0);
@@ -1794,11 +1795,35 @@ async function wtFollowLock(){
     }finally{if(name!=='other')fs.rmSync(lock,{force:true});}
   }
 }
-// WT-13 §6.4: a QA claim in the control checkout launches only once the task's recorded completion C
-// (get_context task.landing.lastCompletion, never its checkpoint) is in the control HEAD after the follow;
-// otherwise MOE_CONTROL_CHECKOUT_BEHIND, one report_blocked and no CLI: the row is parked and the seat goes on
-// (qaParked) when the miss is a fact about the row, and the seat stops (refused) when its control checkout did not
-// follow. The prompt names C's own diff, since HEAD may be later. A QA seat off moe/control (shared mode) has no gate.
+// The daemon distinguishes an explicit no-change completion from an empty
+// ledger. The wrapper must still check the synced target and every checkpoint.
+async function wtQaNoChange(){
+  const p=repo('wt-qa-no-change'), base=mainOf(p);
+  const tip=commitOn(p,'refs/heads/main',{'src/next.txt':'next\n'});
+  const run=(name,landing)=>qaRun(p,name,{FAKE_CLAIM_ONCE:'1',FAKE_CTX_LANDING:JSON.stringify(landing)});
+  for(const [name,shas] of [['verify',[]],['checkpoints',[base,tip]]]){
+    const r=await run('wt-qa-no-change-'+name,{noChangeReview:shas});
+    assert.ok(r.code===0&&r.cliRan&&r.blocked.length===0,name+tail(r.log));
+    assert.ok(r.prompt.includes('No-change review')&&r.prompt.includes(tip)&&!r.prompt.includes('Review commit '),r.prompt);
+    for(const sha of shas)assert.ok(r.prompt.includes(sha),'missing checkpoint '+sha);
+  }
+  for(const [name,landing] of [
+    ['bad-list',{noChangeReview:'no'}],['bad-sha',{noChangeReview:['oops']}],
+    ['bad-completion',{lastCompletion:{sha:'bad'},noChangeReview:[]}],
+    ['missing',{noChangeReview:['1'.repeat(40),tip]}],
+    ['off-target',{noChangeReview:[git(p.top,'commit-tree','HEAD^{tree}','-m','unrelated').trim(),tip]}],
+  ]){
+    const r=await run('wt-qa-no-change-'+name,landing);
+    qaParked(p,r,/no recorded completion commit|checkpoint/);
+    assert.ok(!r.cliRan,name+' must not launch');
+  }
+  write(path.join(p.top,'src','a.txt'),'local edit\n');
+  commitOn(p,'refs/heads/main',{'src/a.txt':'new target\n'});
+  refused(await run('wt-qa-no-change-behind',{noChangeReview:[]}),'MOE_CONTROL_CHECKOUT_BEHIND');
+}
+// WT-13 §6.4: without the explicit exception, the recorded completion C
+// must be in the control HEAD after the follow. A row miss parks that row;
+// a failed follow stops the seat. Shared mode has no gate.
 async function wtQaGate(){
   const run=qaRun;
   const reviewed=(r,c,head)=>{
@@ -2001,7 +2026,7 @@ Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link
   'wt-serena-yml':wtSerenaYml,'serena-ignore':serenaIgnore,'serena-ignore-off':serenaIgnoreOff,'serena-ignore-wt':serenaIgnoreWt,
   'wt-contention':wtContention,'lease-units':leaseUnits,'lease-retry':leaseRetry,'wt-gate':wtGate,'wt-lease-fails':wtLeaseFails,'wt-lease-signal':wtLeaseSignal,
   'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
-  'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-park':wtQaPark,codes});
+  'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-no-change':wtQaNoChange,'wt-qa-park':wtQaPark,codes});
 cases['wt-follow-lock']=wtFollowLock;
 cases['wt-settings']=wtSettings;
 cases['wt-recover-strong']=wtRecoverStrong;
