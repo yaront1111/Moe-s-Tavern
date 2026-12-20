@@ -30,6 +30,20 @@ const psStubs = `function Initialize-MoeWorktree([string]$TaskId, $Claim, $Conte
 function Test-MoeControlWorktreeMode { $false }
 `;
 const shPrompt = between(sh, '    DYNAMIC_CONTEXT=""', '    # -------- Pre-flight landing: recovery');
+// Codex has its own final directive selection after common prompt assembly.
+// Exercise it too, since the fallback can replace a correct chat-only body.
+const codexStart = '        # Build role-aware short prompt for Codex CLI argument';
+const psCodex = `$codexUsesFileContext=[bool]$dynamicContext
+$script:CodexSessionContextFile='fixture.md'
+${between(ps, codexStart, '        # Last-resort argv guard')}
+$claimPromptBody=$shortPrompt
+`;
+const shCodex = `CODEX_USES_FILE_CONTEXT=false; CODEX_SESSION_CONTEXT_FILE=fixture.md
+if [ -n "$DYNAMIC_CONTEXT" ]; then CODEX_USES_FILE_CONTEXT=true; fi
+${between(sh, '    # Compose final PROMPT', '    # -------- Single taskless launch decision')}
+${between(sh, codexStart, '        # Per-task model/effort (launch.codex hint).')}
+PROMPT_BODY="$SHORT_PROMPT"
+`;
 const windows = process.platform === 'win32';
 // The planner budget is read from the environment; an operator's own value must
 // not leak into the default-budget assertions.
@@ -39,7 +53,7 @@ const engines = windows
   : [['bash', '/bin/bash']];
 
 function render(engine, executable, options = {}) {
-  const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, ...options };
+  const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, entryFailed: false, ...options };
   const bool = value => String(value);
   const sessionInteractive = o.sessionInteractive ?? o.interactive;
   let script;
@@ -52,13 +66,15 @@ ${o.scriptDir ? `SCRIPT_DIR='${o.scriptDir.replaceAll('\\', '/')}'` : ''}
 PREFLIGHT_OK=${bool(o.claimed)}; PREFLIGHT_NO_TASK=${bool(o.noTask)}
 PREFLIGHT_IS_RESUME=${bool(o.resume)}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}
 PREFLIGHT_CLAIM_FAILED=${bool(o.claimFailed)}
+GOVERNANCE_ENTRY_FAILED=${bool(o.entryFailed)}
 PREFLIGHT_ROUTED_MENTIONS_COUNT=1; PREFLIGHT_ROUTED_MENTIONS_JSON='[{"content":"reply-fixture"}]'
 PYTHON_CMD=${windows ? 'python' : 'python3'}; PREFLIGHT_CONTEXT=''; PREFLIGHT_TASK_CHANNEL=''
 moe_rpc() { if [ "$1" = get_context ]; then printf '%s' "$MOE_FIXTURE_CONTEXT"; else return 1; fi; }
 plan_progress_mark() { :; }
 STATUSES='["WORKING"]'; PROJECT=/nonexistent-moe-prompt-fixture
 `;
-    script = setup + shContext + '\n' + shPrompt + '\nprintf "\\036%s\\036%s" "$DYNAMIC_CONTEXT" "$PROMPT_BODY"';
+    script = setup + shContext + '\n' + shPrompt + (o.cli === 'codex' ? shCodex : '')
+      + '\nprintf "\\036%s\\036%s" "$DYNAMIC_CONTEXT" "$PROMPT_BODY"';
   } else {
     const setup = `$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -70,11 +86,13 @@ ${o.scriptDir ? `$script:MoeScriptRoot='${o.scriptDir}'` : ''}
 $preflightOk=$${bool(o.claimed)}; $preflightNoTask=$${bool(o.noTask)}
 $preflightIsResume=$${bool(o.resume)}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'
 $preflightClaimFailed=$${bool(o.claimFailed)}
+$governanceEntryFailed=$${bool(o.entryFailed)}
 $preflightRoutedMentions=@([pscustomobject]@{content='reply-fixture'})
 $preflightContext=$env:MOE_FIXTURE_CONTEXT | ConvertFrom-Json
 $statuses=@('WORKING'); $serenaProject=[IO.Path]::GetTempPath()
 ${psStubs}`;
-    script = '\ufeff' + setup + psContext + psBody + '\n[Console]::Write(([char]30).ToString() + $dynamicContext + [char]30 + $claimPromptBody)';
+    script = '\ufeff' + setup + psContext + psBody + (o.cli === 'codex' ? psCodex : '')
+      + '\n[Console]::Write(([char]30).ToString() + $dynamicContext + [char]30 + $claimPromptBody)';
   }
   // Real scripts exceed Windows argv limits; a file also avoids bash -c quote
   // rewriting by native argument forwarding. Nothing is written in a project.
@@ -146,13 +164,14 @@ for (const [engine, executable] of engines) {
   // chat-only. The wrapper does the waiting and the claiming now, so a session
   // that may edit code is never launched without a task bound -- which is the
   // only way it can have the per-task baseline, the live-session marker and the
-  // post-flight landing, all of which key on the pre-flight task id. These four
+  // post-flight landing, all of which key on the pre-flight task id. These
   // shapes used to render the claim invitation and are the reproduction.
   for (const [name, options] of [
     ['interactive', { interactive: true }],
     ['no-loop', { loop: false }],
     ['other CLI', { cli: 'codex' }],
     ['claim RPC failure', { noTask: false, claimFailed: true }],
+    ['Codex claim RPC failure', { cli: 'codex', noTask: false, claimFailed: true }],
   ]) {
     test(`${engine}: taskless ${name} launch is chat-only and never claims`, () => {
       const rendered = render(engine, executable, options);
@@ -167,6 +186,21 @@ for (const [engine, executable] of engines) {
       assert.doesNotMatch(rendered.combined, /When it (?:returns|wakes) (?:with )?hasNext:true/);
     });
   }
+  for (const [name, options] of [
+    ['registered', {}],
+    ['manual', { auto: false, noTask: false }],
+    ['registration failed', { entryFailed: true }],
+  ]) {
+    test(`${engine}: Codex governor (${name}) enters governance once and waits for chat`, () => {
+      const { body } = render(engine, executable, { role: 'governor', cli: 'codex', ...options });
+      const enter = /First call moe\.enter_governance with workerId=worker-fixture\./;
+      if (options.entryFailed || options.auto === false) assert.match(body, enter);
+      else assert.doesNotMatch(body, enter);
+      assert.match(body, /moe\.chat_wait/);
+      assert.match(body, /Do NOT call moe\.claim_next_task/);
+      assert.doesNotMatch(body, /(?:Then call|Use) moe\.claim_next_task|Workflow: claim task/);
+    });
+  }
   for (const [name, options, expected] of [
     ['governor', { role: 'governor' }, /moe\.chat_wait/],
     ['claimed', { claimed: true, noTask: false }, /Task task-fixture is claimed/],
@@ -175,6 +209,8 @@ for (const [engine, executable] of engines) {
     // and landing altogether, so the in-CLI claim chain is still correct there
     // -- and it renders no PROMPT_BODY at all, only the dynamic context.
     ['manual launch', { auto: false }, /Start with moe\.wait_for_task/],
+    ['manual Codex worker', { auto: false, cli: 'codex', noTask: false },
+      /Use moe\.claim_next_task with workerId=worker-fixture and statuses \["?WORKING"?\]/],
   ]) {
     test(`${engine}: preserves ${name} prompt contract`, () => {
       const rendered = render(engine, executable, options);

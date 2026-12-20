@@ -237,16 +237,20 @@ create_secure_temp() {
 # cleanup_temp removes it on any other exit.
 PROMPT_ARGV_MAX_BYTES=100000
 PROMPT_OVERFLOW_FILE=""
-route_prompt_overflow() { # VAR: the variable holding the prompt, rewritten in place
-    local prompt="${!1}" bytes
-    bytes=$(printf '%s' "$prompt" | wc -c | tr -d ' ')
-    [ "$bytes" -gt "$PROMPT_ARGV_MAX_BYTES" ] || return 0
+route_private_prompt() { # VAR: the variable holding the prompt, rewritten in place
     if ! PROMPT_OVERFLOW_FILE=$(mktemp "$SECURE_TEMP_DIR/session-context.XXXXXX") \
-        || ! printf '%s' "$prompt" > "$PROMPT_OVERFLOW_FILE"; then
-        echo -e "${RED}[ERROR]${NC} [prompt-overflow] cannot write a private session context file in $SECURE_TEMP_DIR; refusing to pass a $bytes-byte prompt as one argv string." >&2
+        || ! printf '%s' "${!1}" > "$PROMPT_OVERFLOW_FILE"; then
+        echo -e "${RED}[ERROR]${NC} cannot write a private session context file in $SECURE_TEMP_DIR." >&2
         exit 1
     fi
     printf -v "$1" '%s' "First read the private session context file at $PROMPT_OVERFLOW_FILE. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+}
+
+route_prompt_overflow() {
+    local bytes
+    bytes=$(printf '%s' "${!1}" | wc -c | tr -d ' ')
+    [ "$bytes" -gt "$PROMPT_ARGV_MAX_BYTES" ] || return 0
+    route_private_prompt "$1"
     echo -e "${YELLOW}[prompt-overflow]${NC} prompt routed via private session context file: $bytes bytes > $PROMPT_ARGV_MAX_BYTES-byte argv limit."
 }
 
@@ -2325,23 +2329,17 @@ CLAIM_JSON="{\"statuses\":$STATUSES,\"workerId\":\"$WORKER_ID\"}"
 # wrapper runs, and a respawned agent must pick up the latest guidance.
 # Unchanged file -> identical bytes -> the prompt-cache prefix stays stable.
 load_role_doc() {
-    ROLE_DOC=""
-    ROLE_DOC_PATH="$MOE_DIR/roles/$ROLE.md"
-    if [ ! -f "$ROLE_DOC_PATH" ]; then
-        # Fall back to docs/roles/
-        ROLE_DOC_PATH="$ROOT_DIR/docs/roles/$ROLE.md"
-    fi
-    if [ -f "$ROLE_DOC_PATH" ]; then
-        ROLE_DOC=$(cat "$ROLE_DOC_PATH")
-    fi
+    for ROLE_DOC_PATH in "$MOE_DIR/roles/$ROLE.md" "$ROOT_DIR/docs/roles/$ROLE.md"; do
+        [ -f "$ROLE_DOC_PATH" ] || continue
+        ROLE_DOC=$(cat "$ROLE_DOC_PATH") || exit 1
+        if [[ "$ROLE_DOC" =~ [^[:space:]] ]]; then return 0; fi
+    done
+    echo "Missing or blank role guide for $ROLE in $MOE_DIR/roles or $ROOT_DIR/docs/roles." >&2
+    exit 1
 }
 
 load_role_doc
-if [ -n "$ROLE_DOC" ]; then
-    echo -e "${GREEN}[OK]${NC} Loaded role doc from: $ROLE_DOC_PATH"
-else
-    echo -e "${YELLOW}[WARN]${NC} Role documentation not found: $ROLE.md"
-fi
+echo -e "${GREEN}[OK]${NC} Loaded role doc from: $ROLE_DOC_PATH"
 
 # Agent context is no longer auto-injected; role doc + CLAUDE.md cover the same
 # ground without duplication. Per-task context comes from <claimed_task_context>.
@@ -10586,6 +10584,7 @@ while [ "$LOOP_RUNNING" = true ]; do
     PREFLIGHT_SKILL_NEXT_TOOL=""
     PREFLIGHT_NO_TASK=false
     PREFLIGHT_OK=false
+    GOVERNANCE_ENTRY_FAILED=false
     PREFLIGHT_IS_RESUME=false
     PREFLIGHT_ROUTED_MENTIONS_JSON=""
     # Per-task launch hint from claim_next_task (reset so a tier never leaks into the next task).
@@ -10704,7 +10703,8 @@ except Exception:
             if moe_rpc enter_governance "$GOV_ARGS" > /dev/null 2>&1; then
                 echo -e "${GREEN}[OK]${NC} Entered governance mode as $WORKER_ID."
             else
-                echo -e "${YELLOW}[WARN]${NC} enter_governance failed -- continuing; agent can retry from inside the CLI."
+                GOVERNANCE_ENTRY_FAILED=true
+                echo -e "${YELLOW}[WARN]${NC} enter_governance failed -- the agent will retry from inside the CLI."
             fi
             CLAIM_RESULT='{"hasNext":false}'
         else
@@ -11349,10 +11349,8 @@ PYEOF
             ROLE_STATUS_DESC="You govern in-flight work via moe.enter_governance + chat_wait. You do NOT claim tasks."
             ;;
     esac
+    # Only the per-launch directive knows if a task is bound or this is a notification.
     SYSTEM_APPEND="Role: $ROLE. $ROLE_STATUS_DESC Always use Moe MCP tools."
-    if [ "$AUTO_CLAIM" = true ]; then
-        SYSTEM_APPEND="$SYSTEM_APPEND Start by claiming the next task for your role."
-    fi
 
     # Tool-name mapping, stated once in the stable (cache-friendly) prefix:
     # role docs and prompts write moe.<name> as shorthand, but the wire-level
@@ -11379,11 +11377,9 @@ Approval mode: $APPROVAL_MODE"
 
     # Append role doc (re-read each iteration to pick up daemon-side upgrades)
     load_role_doc
-    if [ -n "$ROLE_DOC" ]; then
-        SYSTEM_APPEND="$SYSTEM_APPEND
+    SYSTEM_APPEND="$SYSTEM_APPEND
 
 $ROLE_DOC"
-    fi
 
     # The daemon surfaces a phase-recommended skill via nextAction.recommendedSkill
     # on every MCP response -- the agent invokes it via the host's Skill tool when
@@ -11543,11 +11539,9 @@ If after loading you decide it truly does not apply here, say so explicitly in c
         # the daemon requires a non-empty filter) -- so a governor's mandated
         # FIRST action failed, and it contradicted the governance PROMPT_BODY
         # this same pre-flight sets. Point them at the governance loop instead.
-        DYNAMIC_CONTEXT="# Pre-flight Complete: governance mode
-The daemon reports no claimable task. For role governor that is the NORMAL state -- you do not claim tasks, and there is nothing wrong with the board.
-moe.enter_governance has already been called for you by the wrapper.
+        DYNAMIC_CONTEXT="# Governance mode
+Governors monitor the board without claiming work. Follow the governance entry instructions below.
 Do NOT call moe.wait_for_task (it has no status filter for your role and will refuse) and do NOT call moe.claim_next_task.
-Your FIRST action is to read the backlog, then enter the moe.chat_wait loop with workerId=$WORKER_ID and a long timeout, exactly as the governance instructions below describe.
 Do not read files under .moe/ for board or chat facts: the tools answer from the live state with less text, and the read tools take a short task id such as task-1a2b3c4d (a tool that changes a task needs the full id; its refusal names it). One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan']); one comment in full: add commentIds ['comment-1a2b3c4d']. The state of several tasks: moe.list_tasks with ids. Tasks by text (a file a plan touches, a task or comment id, a step note): moe.search_tasks with scope 'record', and filters.statuses for the open rows only. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search."
     elif [ -n "$NOTIFICATION_PROMPT" ]; then
         DYNAMIC_CONTEXT="$NOTIFICATION_PROMPT"
@@ -11581,7 +11575,7 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
     fi
 
     PROMPT_BODY=""
-    if [ "$AUTO_CLAIM" = true ]; then
+    if [ "$AUTO_CLAIM" = true ] || [ "$ROLE" = governor ]; then
         if [ "$PREFLIGHT_OK" = true ]; then
             # Lean per-role prompt body -- DYNAMIC_CONTEXT (above) carries the
             # per-task content; system prompt stays stable for cache hits.
@@ -11627,20 +11621,19 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
                 PROMPT_BODY="RESUME: you are workerId $WORKER_ID and you already claimed task $PREFLIGHT_TASK_ID in a previous CLI session that ended before the task was finished. Anything that session left running (background builds, tests, jobs) is DEAD. Do not trust its in-flight claims: re-verify current state from the task context above, the files on disk, and git, then finish the remaining work in THIS session. $PROMPT_BODY"
             fi
         elif [ "$ROLE" = "governor" ]; then
-            # Governor: enter_governance was already invoked in the preflight
-            # short-circuit. Now subscribe to #governors and #general via
-            # chat_wait — never call claim_next_task.
+            # Manual sessions skip the wrapper's enter_governance call.
             PROMPT_BODY="You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 30 messages). After catching up, enter the loop: moe.chat_wait with channels=['#governors'] and timeoutMs=600000 while idle. That wakes you for #governors traffic (the daemon's alerts land there) and for any message that mentions you or @governors, in any channel. Do not wait on #general: seats talk to each other there, and what needs a governor is addressed to @governors. Read #general with moe.chat_read only when a wake needs its context. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send only when a seat or the human needs your answer, decision or action; post no acknowledgement. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+            if [ "$AUTO_CLAIM" != true ] || [ "${GOVERNANCE_ENTRY_FAILED:-false}" = true ]; then
+                PROMPT_BODY="First call moe.enter_governance with workerId=$WORKER_ID. $PROMPT_BODY"
+            fi
         elif [ -n "$NOTIFICATION_PROMPT" ]; then
             PROMPT_BODY="$NOTIFICATION_PROMPT"
         else
-            # Pre-flight was skipped or failed -- fall back to the legacy multi-step prompt
-            PROMPT_BODY="First call moe.chat_channels to find #general, then moe.chat_join and moe.chat_send to announce yourself as $ROLE. Then call moe.chat_read to catch up on any unread messages from other agents or human. Then call moe.get_pending_questions to check for unanswered questions. Answer any you find using moe.add_comment. Then use the MCP tool moe.claim_next_task with args $CLAIM_JSON. Do NOT read .moe/ files directly - only use moe.* MCP tools. If hasNext is false, call moe.wait_for_task with the same statuses and workerId. When it returns hasNext:true, call moe.claim_next_task again. If it returns hasChatMessage:true, call moe.chat_read to read and respond, then call moe.wait_for_task again. If it returns hasPendingQuestion:true, call moe.get_pending_questions, answer them with moe.add_comment, then call moe.wait_for_task again. If it returns timedOut:true, call moe.wait_for_task again. After claiming a task and calling moe.get_context, use Serena list_memories / read_memory to pick up prior knowledge for this task/area. Before calling moe.wait_for_task, use Serena write_memory to record a 'task-<id>-handoff' note (and any gotcha-<area> learnings) so the next agent benefits. Keep waiting until you get a task."
+            PROMPT_BODY="No task binding was established. Do not claim a task or edit files. End this session so the wrapper can retry."
         fi
-    else
-        echo "Suggested first call:"
-        echo "  moe.claim_next_task $CLAIM_JSON"
-        echo ""
+    elif [ "$CLI_TYPE" != claude ]; then
+        # Manual seats use the workflow from the role guide on every transport.
+        PROMPT_BODY="Join #general via moe.chat_channels and moe.chat_join, then catch up with moe.chat_read. Use moe.claim_next_task with workerId=$WORKER_ID and statuses $STATUSES. Follow your $ROLE guide for the claimed task."
     fi
 
     # One-shot (--print) sessions exit the moment the model ends its turn,
@@ -11840,25 +11833,7 @@ $PROMPT_BODY"
         # 2. model_instructions_file → private stable role instructions
         # 3. developer_instructions in config.toml → stable role-neutral Moe guidance
         # 4. SHORT_PROMPT below → the user message prompt (role-aware first action)
-        if [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_OK" = true ]; then
-            SHORT_PROMPT="$PROMPT"
-        elif [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_NO_TASK" = true ]; then
-            SHORT_PROMPT="$PROMPT"
-        else
-            # Legacy fallback -- pre-flight skipped or failed
-            ROLE_WORKFLOW=""
-            case $ROLE in
-                architect) ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → get_context → read Serena memory → explore codebase → submit_plan → write Serena memory (handoff + learnings) → announce in chat" ;;
-                worker)    ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → start_step → implement → complete_step → complete_task → write Serena memory (handoff + learnings) → announce in chat" ;;
-                qa)        ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → review code and tests → qa_approve or qa_reject → write Serena memory (handoff + learnings) → announce in chat" ;;
-                *)         ROLE_WORKFLOW="Workflow: claim task → get_context → read Serena memory → complete task → write Serena memory handoff" ;;
-            esac
-            if [ "$AUTO_CLAIM" = true ]; then
-                SHORT_PROMPT="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task $CLAIM_JSON. If hasNext is false, say 'No tasks' and stop."
-            else
-                SHORT_PROMPT="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            fi
-        fi
+        SHORT_PROMPT="$PROMPT"
 
         # When pre-flight produced per-task context, keep arbitrary task JSON
         # and routed-message text out of native argv. The private file is the
@@ -12029,38 +12004,13 @@ $PROMPT_BODY"
             exit 1
         fi
 
-        # Write system/role context to .gemini/GEMINI.md (Gemini's native context file)
-        # Gemini CLI auto-discovers and loads this file on every prompt
-        GEMINI_INSTRUCTIONS_PATH="${CLI_ROOT:-$PROJECT}/.gemini/GEMINI.md"
-        mkdir -p "$(dirname "$GEMINI_INSTRUCTIONS_PATH")"
-        printf '%s' "$SYSTEM_APPEND" > "$GEMINI_INSTRUCTIONS_PATH"
-        echo -e "${GREEN}[OK]${NC} Agent instructions written to: $GEMINI_INSTRUCTIONS_PATH"
+        # Antigravity shares the project with other seats. Never put a seat's
+        # role, inbox or task in the project's persistent .gemini/GEMINI.md.
+        SHORT_PROMPT="$SYSTEM_APPEND
 
-        # Build role-aware short prompt for Gemini CLI argument
-        # Gemini instruction delivery chain:
-        # 1. AGENTS.md → loaded via context settings (generic project context)
-        # 2. .gemini/GEMINI.md → loaded as project-level context (full role doc + agent context + pre-flight results)
-        # 3. SHORT_PROMPT below → the initial user message (role-aware first action)
-        if [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_OK" = true ]; then
-            SHORT_PROMPT="$PROMPT"
-        elif [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_NO_TASK" = true ]; then
-            SHORT_PROMPT="$PROMPT"
-        else
-            ROLE_WORKFLOW=""
-            case $ROLE in
-                architect) ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → get_context → read Serena memory → explore codebase → submit_plan → write Serena memory (handoff + learnings) → announce in chat" ;;
-                worker)    ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → start_step → implement → complete_step → complete_task → write Serena memory (handoff + learnings) → announce in chat" ;;
-                qa)        ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → review code and tests → qa_approve or qa_reject → write Serena memory (handoff + learnings) → announce in chat" ;;
-                *)         ROLE_WORKFLOW="Workflow: claim task → get_context → read Serena memory → complete task → write Serena memory handoff" ;;
-            esac
-            if [ "$AUTO_CLAIM" = true ]; then
-                SHORT_PROMPT="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task $CLAIM_JSON. If hasNext is false, say 'No tasks' and stop."
-            else
-                SHORT_PROMPT="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            fi
-        fi
-
-        route_prompt_overflow SHORT_PROMPT
+# Session Context (per-iteration)
+$PROMPT"
+        route_private_prompt SHORT_PROMPT
         if [ "$LAUNCH_INTERACTIVE" != true ]; then
             # Non-interactive headless mode
             echo -e "Starting Gemini (headless, --dangerously-skip-permissions)..."
@@ -12108,20 +12058,6 @@ $PROMPT_BODY"
         #    --prompt flag, so the per-iteration prompt travels through a file
         #    under the secure temp dir (removed with it at exit) -- never a
         #    file in the project root.
-        if [ "$AUTO_CLAIM" = true ]; then
-            # PROMPT already holds the pre-flight body, the legacy body when the
-            # claim RPC failed, and the one-shot CRITICAL suffix when headless.
-            GROK_PROMPT_BODY="$PROMPT"
-        else
-            ROLE_WORKFLOW=""
-            case $ROLE in
-                architect) ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → get_context → read Serena memory → explore codebase → submit_plan → write Serena memory (handoff + learnings) → announce in chat" ;;
-                worker)    ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → start_step → implement → complete_step → complete_task → write Serena memory (handoff + learnings) → announce in chat" ;;
-                qa)        ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → review code and tests → qa_approve or qa_reject → write Serena memory (handoff + learnings) → announce in chat" ;;
-                *)         ROLE_WORKFLOW="Workflow: claim task → get_context → read Serena memory → complete task → write Serena memory handoff" ;;
-            esac
-            GROK_PROMPT_BODY="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-        fi
         # -m ONLY for an explicit model (--model, settings.models.<role>, else
         # MOE_GROK_MODEL) -- never the wrapper's claude-opus-5-5 fallback.
         # --effort only when MOE_GROK_EFFORT is set.
@@ -12155,7 +12091,7 @@ $PROMPT_BODY"
         # Written only when a CLI actually launches this iteration.
         GROK_PROMPT_FILE="$(create_secure_temp)/grok-prompt.md"
         if [ "$LAUNCH_SKIPPED" = false ]; then
-            printf '%s\n\n# Session Context (per-iteration)\n%s' "$SYSTEM_APPEND" "$GROK_PROMPT_BODY" > "$GROK_PROMPT_FILE"
+            printf '%s\n\n# Session Context (per-iteration)\n%s' "$SYSTEM_APPEND" "$PROMPT" > "$GROK_PROMPT_FILE"
             echo -e "${GREEN}[OK]${NC} Grok prompt file written to: $GROK_PROMPT_FILE"
         fi
 
@@ -12200,22 +12136,12 @@ $PROMPT_BODY"
         COPILOT_OPTIONS=()
         [ -z "$COPILOT_MODEL" ] || COPILOT_OPTIONS+=(--model "$COPILOT_MODEL")
         [ -z "$COPILOT_EFFORT" ] || COPILOT_OPTIONS+=(--reasoning-effort "$COPILOT_EFFORT")
-        COPILOT_PROMPT_BODY="$PROMPT"
-        if [ "$AUTO_CLAIM" != true ]; then
-            case $ROLE in
-                architect) ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → get_context → read Serena memory → explore codebase → submit_plan → write Serena memory (handoff + learnings) → announce in chat" ;;
-                worker)    ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → start_step → implement → complete_step → complete_task → write Serena memory (handoff + learnings) → announce in chat" ;;
-                qa)        ROLE_WORKFLOW="Workflow: join chat → read messages → claim task → read task chat → get_context → read Serena memory → review code and tests → qa_approve or qa_reject → write Serena memory (handoff + learnings) → announce in chat" ;;
-                *)         ROLE_WORKFLOW="Workflow: claim task → get_context → read Serena memory → complete task → write Serena memory handoff" ;;
-            esac
-            COPILOT_PROMPT_BODY="You are a $ROLE agent. Use ONLY Moe MCP tools (moe.*). $ROLE_WORKFLOW. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-        fi
         COPILOT_PROMPT_FILE="$(create_secure_temp)/copilot-prompt.md"
         COPILOT_MCP_FILE="$(create_secure_temp)/copilot-mcp.json"
         COPILOT_FAILED_FILE=""
         if [ -z "$PROXY_CMD" ]; then
             COPILOT_FAILED_FILE=moe-proxy
-        elif ! printf '%s\n\n# Session Context (per-iteration)\n%s' "$SYSTEM_APPEND" "$COPILOT_PROMPT_BODY" > "$COPILOT_PROMPT_FILE"; then
+        elif ! printf '%s\n\n# Session Context (per-iteration)\n%s' "$SYSTEM_APPEND" "$PROMPT" > "$COPILOT_PROMPT_FILE"; then
             COPILOT_FAILED_FILE="$COPILOT_PROMPT_FILE"
         elif ! write_copilot_mcp_config "$COPILOT_MCP_FILE" "$COPILOT_SERENA_ROOT"; then
             COPILOT_FAILED_FILE="$COPILOT_MCP_FILE"

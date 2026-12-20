@@ -24,9 +24,9 @@ if(process.argv[2]==='cli'){
   if(process.argv.includes('--version')){console.log('0.0.0-fake');process.exit(0);}
   fs.appendFileSync(path.join(process.env.MOE_PROJECT_PATH,'.moe','wt-cli.log'),process.cwd()+'\n');
   // WT_CLI_RECORD: one JSON line per launch (cwd, argv, the four worktree env values, --mcp-config text,
-  // and the prompt: the last argv, or the private session context file it points at).
+  // and the prompt: the last argv, or a private session context file named on argv).
   const argv=process.argv.slice(3),at=argv.indexOf('--mcp-config'),last=argv[argv.length-1]||'',
-    ctx=/private session context file at (.+?)\. It contains/.exec(last);
+    ctx=/private session context file at (.+?)\. It contains/.exec(argv.join(' '));
   if(process.env.WT_CLI_RECORD)fs.appendFileSync(process.env.WT_CLI_RECORD,JSON.stringify({cwd:process.cwd(),argv,
     env:Object.fromEntries(['MOE_PROJECT_PATH','MOE_WORKTREE_PATH','MOE_TASK_BRANCH','MOE_LAND_TARGET'].map(k=>[k,process.env[k]??null])),
     mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):last})+'\n');
@@ -588,7 +588,9 @@ function wtCase(name,type){
     MOE_SERENA_PATH:process.execPath,...k},{type,args:type==='claude'?[]:[execFlag(type)]})};
 }
 async function launchAs(type){
-  const c=wtCase('launch-'+type,type),{p}=c,r=await c.run();
+  const c=wtCase('launch-'+type,type),{p}=c;
+  if(type==='gemini')write(path.join(p.dir,'.moe','roles','worker.md'),'Worker role sentinel');
+  const r=await c.run();
   assert.equal(r.code,0,`exit code ${r.code}`+tail(r.log));
   const recs=rows(c.record),rec=recs[0];
   assert.equal(recs.length,1,`${recs.length} CLI launches recorded, expected 1`+tail(r.log));
@@ -609,7 +611,14 @@ async function launchAs(type){
     assert.ok(same(serenaOf(t,toml),p.W),`${what} roots Serena at ${serenaOf(t,toml)}, not W`);
   }
   for(const f of ctl)assert.ok(same(serenaOf(cfgText(path.join(p.dir,f)),f.endsWith('.toml')),p.dir),`the control's ${f} no longer roots Serena at the control`);
-  for(const f of {codex:['.codex/agent-instructions.md'],gemini:['.gemini/GEMINI.md']}[type]||[])assert.ok(present(inW(f)),`W/${f} is missing`);
+  if(type==='codex')assert.ok(present(inW('.codex/agent-instructions.md')),'W/.codex/agent-instructions.md is missing');
+  if(type==='gemini'){
+    assert.ok(!present(inW('.gemini/GEMINI.md')),'Gemini launch wrote shared instructions');
+    const prompt=rec.argv[rec.argv.indexOf('--print')+1];
+    const file=/^First read the private session context file at (.+?)\. It contains/.exec(prompt)?.[1];
+    assert.ok(file&&!present(file),'expected a private Gemini prompt removed after CLI exit');
+    assert.match(rec.context,/Worker role sentinel[\s\S]*<claimed_task_context>[\s\S]*Task task-postflight is claimed/);
+  }
   // Each writer wrote the control once (the pre-flight) and W once: never the control twice.
   for(const [b,rel] of (win?[]:[['Wrote project MCP config:','.mcp.json']]).concat(BANNERS[type]?[BANNERS[type]]:[])){
     const n=!win&&type==='gemini'&&rel==='.gemini/settings.json'?2:1,count={W:0,control:0,other:0};
@@ -1623,6 +1632,7 @@ async function wtBoard(){
 // lets the registered-W copy launch; 'true', ' 1' and '0' keep the refusal.
 async function wtGuard(){
   const p=repo('wt-guard'),g=p.top+'/.worktrees/task-guard',src=path.dirname(wrapper),alias=path.join(root,'wt-guard alias');
+  write(path.join(p.dir,'.moe','roles','worker.md'),'Worker role sentinel');
   const copy=d=>{
     fs.mkdirSync(d,{recursive:true});
     for(const f of fs.readdirSync(src,{withFileTypes:true}))if(f.isFile())fs.copyFileSync(path.join(src,f.name),path.join(d,f.name));

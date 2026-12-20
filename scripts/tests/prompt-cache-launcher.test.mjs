@@ -110,6 +110,8 @@ for (const [ext, engine] of engines) {
   }
 }
 
+const codexStart = '        # Build role-aware short prompt for Codex CLI argument';
+
 for (const [ext, engine] of engines) {
   test(`${engine}: Codex task text never enters stable model instructions`, t => {
     const dir = mkdtempSync(path.join(tmpdir(), 'moe cache '));
@@ -118,10 +120,10 @@ for (const [ext, engine] of engines) {
     let script;
     if (ext === 'ps1') {
       const block = '$promptCacheHelper=$env:PROMPT_CACHE_HELPER\n'
-        + between(source, '        $codexUsesFileContext = $false', '        if ($AutoClaim -and ($preflightOk -or $preflightNoTask))');
+        + between(source, '        $codexUsesFileContext = $false', codexStart);
       script = `\ufeff$ErrorActionPreference='Stop'\n$projectPath=$env:MOE_TEST_DIR\n$cliRoot=$env:MOE_TEST_DIR\n$env:TEMP=$env:MOE_TEST_DIR\n$cliType='codex'\n$Role='worker'\n$systemAppend='stable role instructions'\n$dynamicContext='task-A "quoted" 漢字'\n${block}\n[Console]::Write([IO.File]::ReadAllText($script:CodexSeatInstructionsFile))`;
     } else {
-      const block = between(source, '        AGENT_INSTRUCTIONS_PATH="${CLI_ROOT:-$PROJECT}/.codex/agent-instructions.md"', '        # Build role-aware short prompt');
+      const block = between(source, '        AGENT_INSTRUCTIONS_PATH="${CLI_ROOT:-$PROJECT}/.codex/agent-instructions.md"', codexStart);
       script = `set -e\nPROJECT=${quote(dir.replaceAll('\\', '/'))}\nROLE=worker\nSYSTEM_APPEND='stable role instructions'\nDYNAMIC_CONTEXT='task-A "quoted" 漢字'\ncreate_secure_temp() { printf '%s' "$PROJECT"; }\ncodex_moe_server_override() { :; }\n${block}\nprintf '\\036'\ncat "$CODEX_SEAT_INSTRUCTIONS_FILE"`;
     }
     const file = path.join(dir, `render.${ext}`);
@@ -324,10 +326,7 @@ for (const [ext, engine] of engines) {
   test(`${engine}: Codex manual launches still receive private context`, t => {
     const dir = mkdtempSync(path.join(tmpdir(), 'moe manual cache '));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const source = read('ps1');
-    const at = source.indexOf('# Pre-flight wrote a private session-context file.');
-    const from = source.lastIndexOf('        if ($AutoClaim', at);
-    const block = source.slice(from, source.indexOf('        # Last-resort argv guard', at));
+    const block = between(read(ext), codexStart, '        # Last-resort argv guard');
     const script = `\ufeff$AutoClaim=$false\n$preflightOk=$false\n$preflightNoTask=$false\n$Role='worker'\n$WorkerId='fixture'\n$codexUsesFileContext=$true\n$script:CodexSessionContextFile='private-context-fixture.md'\n${block}\n[Console]::Write($shortPrompt)`;
     const file = path.join(dir, 'manual.ps1');
     writeFileSync(file, script);
@@ -644,6 +643,88 @@ const claimedPacket = (role, label) => {
 };
 const trimLf = s => s.replaceAll('\r\n', '\n').replace(/\n+$/, '');
 
+// Exercise the actual lookup and prefix assembly in both launchers. A governor
+// has no claimed packet, and a claiming seat can already have one at launch.
+function rolePrefix(ext, src) {
+  if (ext === 'ps1') {
+    return between(src, '$systemAppendPre = "Role: $Role. Always use Moe MCP tools.', '# The daemon surfaces a phase-recommended skill via nextAction.recommendedSkill')
+      + between(src, 'function Get-RoleDoc {', '\n$roleDoc = Get-RoleDoc') + '\n'
+      + between(src, '    $roleDoc = Get-RoleDoc\n    $systemAppend = $systemAppendPre', '    $dynamicContext = ""');
+  }
+  return between(src, 'load_role_doc() {', '\nload_role_doc\n') + '\n'
+    + between(src, '    ROLE_STATUS_DESC=""', '    # Team identity and live issue context are not part of the reusable prefix.');
+}
+
+for (const [ext, engine] of engines) {
+  test(`${engine}: each seat gets only its own project role, or its bundled fallback, without a blanket claim instruction`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe seat roles '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const roles = ['architect', 'worker', 'qa', 'governor'];
+    const projects = ['.moe', 'missing', 'empty', 'whitespace'];
+    for (const source of ['.moe', 'docs', 'empty', 'whitespace']) {
+      mkdirSync(path.join(dir, source, 'roles'), { recursive: true });
+      for (const role of roles) {
+        const content = { empty: '', whitespace: ' \t\r\n' }[source] ?? `[[${source}/${role}]]`;
+        writeFileSync(path.join(dir, source, 'roles', `${role}.md`), content);
+      }
+    }
+    const expected = projects.flatMap(p => roles.map(role => [`[[${p === '.moe' ? p : 'docs'}/${role}]]`]));
+    const prefix = rolePrefix(ext, read(ext));
+    const env = { MOE_TEST_DIR: dir.replaceAll('\\', '/') };
+    const result = ext === 'ps1'
+      ? runPs(engine, dir, 'roles.ps1', `
+$pluginRoot=$env:MOE_TEST_DIR; $cliType='claude'
+foreach ($AutoClaim in $true,$false) {
+  foreach ($project in '${projects.join("','")}') {
+    $moeDir=Join-Path $pluginRoot $project
+    foreach ($Role in '${roles.join("','")}') {
+      ${prefix}
+      [Console]::Write($systemAppend + [char]0x1e)
+    }
+  }
+}`, env)
+      : runSh(engine, dir, 'roles.sh', `
+ROOT_DIR="$MOE_TEST_DIR"; CLI_TYPE=claude; APPROVAL_MODE=''
+for AUTO_CLAIM in true false; do
+  for project in ${projects.join(' ')}; do
+    MOE_DIR="$ROOT_DIR/$project"
+    for ROLE in ${roles.join(' ')}; do
+      ${prefix}
+      printf '%s\\036' "$SYSTEM_APPEND"
+    done
+  done
+done`, env);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const prefixes = result.stdout.split('\x1e');
+    assert.equal(prefixes.pop(), '');
+    assert.deepEqual(prefixes.map(p => p.match(/\[\[.*?\]\]/g)), [...expected, ...expected]);
+    for (const prefix of prefixes) assert.doesNotMatch(prefix, /Start by claiming the next task for your role/);
+  });
+
+  test(`${engine}: no seat launches with a blank project guide and missing bundled guide`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe no role '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(path.join(dir, 'roles'));
+    writeFileSync(path.join(dir, 'roles', 'qa.md'), ' \t\r\n');
+    const prefix = rolePrefix(ext, read(ext));
+    const env = { MOE_TEST_DIR: dir.replaceAll('\\', '/') };
+    const result = ext === 'ps1'
+      ? runPs(engine, dir, 'missing.ps1', `
+$moeDir=$pluginRoot=$env:MOE_TEST_DIR; $Role='qa'; $cliType='claude'
+${prefix}
+[Console]::Write($systemAppend)`, env)
+      : runSh(engine, dir, 'missing.sh', `
+MOE_DIR="$MOE_TEST_DIR"; ROOT_DIR="$MOE_TEST_DIR"; ROLE=qa; CLI_TYPE=claude; APPROVAL_MODE=''
+${prefix}
+printf '%s' "$SYSTEM_APPEND"`, env);
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /Missing or blank role guide/);
+    assert.equal(result.stdout, '');
+  });
+}
+
 function renderPrefixAndPacket(ext, engine, dir, role, packet) {
   const fixture = path.join(dir, `packet-${packet.nonce}.json`);
   const out = path.join(dir, `out-${packet.nonce}.txt`);
@@ -656,19 +737,16 @@ function renderPrefixAndPacket(ext, engine, dir, role, packet) {
       + `$approvalMode='TURBO'\n$WorkerId='worker-prefix'\n$preflightTaskId='${packet.task.id}'\n$generalCount=0\n$taskCount=0\n`
       + `$mentionsCount=0\n$memTotal=0\n$memTaskLine='none'\n$memRecentLine='none'\n$pendingJson='{}'\n`
       + `$ctxJson=[IO.File]::ReadAllText($env:MOE_TEST_FIXTURE)\n`
-      + `${between(src, '$systemAppendPre = "Role: $Role. Always use Moe MCP tools. "', '# The daemon surfaces a phase-recommended skill via nextAction.recommendedSkill')}\n`
-      + `${between(src, 'function Get-RoleDoc {', '\n$roleDoc = Get-RoleDoc')}\n`
-      + `${between(src, '    $roleDoc = Get-RoleDoc\n    $systemAppend = $systemAppendPre', '    $dynamicContext = ""')}\n$dynamicContext = ""\n`
+      + `${rolePrefix(ext, src)}\n$dynamicContext = ""\n`
       + `${between(src, '        $dynamicContext += @"\n# Pre-flight Complete', '        # JIT reminder:')}\n`
       + '[IO.File]::WriteAllText($env:MOE_TEST_OUT, $systemAppend + [char]0x1e + $dynamicContext, (New-Object Text.UTF8Encoding $false))';
     result = runPs(engine, dir, `prefix-${packet.nonce}.ps1`, script, env);
   } else {
     const script = `MOE_DIR=${quote(env.MOE_TEST_DIR + '/.moe')}\nROOT_DIR=${quote(env.MOE_TEST_DIR)}\nROLE=${role}\n`
-      + `ROLE_STATUS_DESC='You handle tasks.'\nAUTO_CLAIM=true\nCLI_TYPE=claude\nAPPROVAL_MODE=TURBO\nWORKER_ID=worker-prefix\n`
+      + `AUTO_CLAIM=true\nCLI_TYPE=claude\nAPPROVAL_MODE=TURBO\nWORKER_ID=worker-prefix\n`
       + `PREFLIGHT_TASK_ID=${packet.task.id}\nPREFLIGHT_CONTEXT=$(cat "$MOE_TEST_FIXTURE")\nPREFLIGHT_GENERAL_COUNT=0\n`
       + `PREFLIGHT_TASK_COUNT=0\nPREFLIGHT_ROUTED_MENTIONS_COUNT=0\nMEM_TOTAL=0\nMEM_TASK_NAMES=none\nMEM_RECENT_NAMES=none\nPREFLIGHT_PENDING='{}'\n`
-      + `${between(src, 'load_role_doc() {', '\nload_role_doc\n')}\n`
-      + `${between(src, '    SYSTEM_APPEND="Role: $ROLE. $ROLE_STATUS_DESC Always use Moe MCP tools."', '    # Team identity and live issue context are not part of the reusable prefix.')}\n`
+      + `${rolePrefix(ext, src)}\n`
       + `${between(src, '        DYNAMIC_CONTEXT="# Pre-flight Complete', '        # JIT reminder:')}\n`
       + `printf '%s\\036%s' "$SYSTEM_APPEND" "$DYNAMIC_CONTEXT" > "$MOE_TEST_OUT"`;
     result = runSh(engine, dir, `prefix-${packet.nonce}.sh`, script, env);

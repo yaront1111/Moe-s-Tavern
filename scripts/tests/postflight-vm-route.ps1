@@ -725,6 +725,8 @@ function Invoke-VmeRows {
     # ps1 only: the in-process hot reload stops the VM before its wrapper_restart deregister.
     $copy = "$tempRoot\reload"; New-Item -ItemType Directory -Force $copy | Out-Null
     Copy-Item -Path "$root\scripts\moe-agent.ps1", "$root\scripts\*.mjs" -Destination $copy
+    New-Item -ItemType Directory -Force "$tempRoot\docs\roles" | Out-Null
+    Copy-Item -LiteralPath "$root\docs\roles\worker.md" -Destination "$tempRoot\docs\roles"
     foreach ($g in @(@('init', '-q'), @('add', '-A'), @('commit', '-qm', 'base'))) { Invoke-VmcGit $copy $g | Out-Null }
     Remove-Item -LiteralPath "$project\.moe\evidence-rpcs.jsonl" -ErrorAction SilentlyContinue
     $job = Start-Job -ArgumentList "$project\.moe\evidence-rpcs.jsonl", $copy -ScriptBlock {
