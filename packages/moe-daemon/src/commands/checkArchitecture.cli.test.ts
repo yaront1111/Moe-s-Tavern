@@ -82,10 +82,10 @@ describe('check-architecture CLI dispatch (index.ts main)', () => {
     // tsx needs a valid cwd while loading the entry's dependencies. Static imports link the graph
     // first, then evaluate the removal before the CLI. Node reuses that same entry module at startup.
     const gone = fs.mkdtempSync(path.join(scratch, 'gone-'));
-    const remove = path.join(scratch, 'remove-cwd.mjs');
+    const remove = path.join(scratch, 'remove-cwd.mts');
     fs.writeFileSync(remove, "import fs from 'node:fs';\nprocess.chdir(process.env.CHECK_ARCH_GONE);\nfs.rmdirSync(process.env.CHECK_ARCH_GONE);\n");
     const preload = path.join(scratch, 'preload.mjs');
-    fs.writeFileSync(preload, `import './remove-cwd.mjs';\nimport ${JSON.stringify(pathToFileURL(entry).href)};\n`);
+    fs.writeFileSync(preload, `import './remove-cwd.mts';\nimport ${JSON.stringify(pathToFileURL(entry).href)};\n`);
     const { status, report } = outcome(cli(['--rules', 'arch.json'], 'production',
       { imports: [pathToFileURL(preload).href], env: { CHECK_ARCH_GONE: gone } }));
     expect(fs.existsSync(gone)).toBe(false);
