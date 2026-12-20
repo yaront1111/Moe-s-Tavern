@@ -1879,10 +1879,10 @@ grep -Eq ' worker-idle-unexpected unexpected_exit:1$' "$IDLE_PROJECT/.moe/deregi
 echo '[idle wait killed] ok'
 
 copy_reload_scripts() {
-  # The fake daemon never installs project guides. Bundle the worker fallback.
+  # The fake daemon installs no guides. Reload tests use workers and the stale-offset test uses QA.
   cp -R "$ROOT_DIR/scripts" "$1/"
   mkdir -p "$1/docs/roles"
-  cp "$ROOT_DIR/docs/roles/worker.md" "$1/docs/roles/"
+  cp "$ROOT_DIR/docs/roles/worker.md" "$ROOT_DIR/docs/roles/qa.md" "$1/docs/roles/"
 }
 reload_git() {
   git -C "$RELOAD_DIR/scripts" -c user.name='Moe Test' -c user.email=moe@test.local \
