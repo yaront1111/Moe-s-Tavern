@@ -2488,7 +2488,9 @@ function Invoke-MoeReceiptReplay {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File)) {
             try {
                 $j = $null
-                try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop } catch { }
+                try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop }
+                catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { continue }
+                catch { }
                 if (-not (Test-MoeReceiptJournal $git.GitDir $f.Name $j)) {
                     Write-Host "[WARN] receipt journal $($f.FullName) kept: malformed journal" -ForegroundColor Yellow
                     continue
@@ -2591,12 +2593,27 @@ function Invoke-MoeReceiptReplay {
                 # CQ-V08b: a strong journal (kept past its accepted receipt) goes only
                 # once its attempt is closed. Twin: receipt_replay.
                 $strong = $j.profile -ceq 'verified-local'
-                if ($strong -and $phase -cne 'closed' -and (Test-Path -LiteralPath $f.FullName)) {
+                if ($strong -and $phase -cne 'closed') {
+                    if (-not (Test-Path -LiteralPath $f.FullName)) { continue }
                     Write-Host "[WARN] receipt journal $($f.FullName) kept: attempt $($j.attemptId) of task $($j.taskId) is $phase, not closed; nothing finalized." -ForegroundColor Yellow
                     continue
                 }
-                if ($wt) { Remove-Item -LiteralPath $f.FullName -Force }
-                elseif ($strong) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue }
+                # Seats share this task path. While the RPCs ran a peer may have
+                # finished cleanup or a new attempt may have reused the name.
+                if ($wt) {
+                    try { $now = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop }
+                    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { continue }
+                    $same = Test-MoeReceiptJournal $git.GitDir $f.Name $now
+                    foreach ($key in 'attemptId','generation','workerId','target','targetBefore','targetAfter','workspaceMode','publicationMode','profile','candidateId','treeSha') {
+                        if ($now.$key -cne $j.$key) { $same = $false; break }
+                    }
+                    if (-not $same) {
+                        Write-Host "[receipt] $($f.FullName) was rewritten or removed meanwhile; left to its lander." -ForegroundColor Cyan
+                        continue
+                    }
+                }
+                # File.Delete tolerates a missing file. Other errors reach the per-journal catch.
+                if ($wt -or $strong) { [IO.File]::Delete($f.FullName) }
             } catch {
                 Write-Host "[WARN] receipt journal $($f.FullName) kept: $_" -ForegroundColor Yellow
             }

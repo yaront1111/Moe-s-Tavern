@@ -53,6 +53,8 @@ Verification is a real cost. Paying it on every step of every task is how a 12-t
 
 "Lean" does **not** mean sloppy. A mid-epic task still writes real tests for its own behavior, still handles its errors and still goes through QA. Its tests are scoped to what *it* changed, and its verification command is the targeted suite, not the whole system.
 
+QA reruns verification after landing. Make diff-based scripts accept `--base` and `--revision` arguments so QA can verify the recorded change from a clean checkout.
+
 ### Verification depth by epic position
 
 | Task position | Tests to plan | Verification step to plan |

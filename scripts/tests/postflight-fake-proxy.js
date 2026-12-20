@@ -194,6 +194,17 @@ function finalizeReply() {
     count:(fs.existsSync(retry) ? JSON.parse(fs.readFileSync(retry,'utf8')).count : 0) + 1,at:new Date().toISOString()}));
   else if (a.phase === 'finalizing' && ['landed','nothing-to-commit'].includes(args.outcome)) fs.rmSync(retry,{force:true});
   a.phase = 'closed'; fs.writeFileSync(file,JSON.stringify(a));
+  // A peer finishes the same replay while this wrapper is waiting for its reply.
+  if (args.outcome === 'landed' && ['finalize-peer-cleanup','finalize-peer-replace'].includes(mode)) {
+    const journal = path.join(project,'.git','moe','receipt','task-postflight.json');
+    fs.renameSync(journal,journal+'.peer');
+    if (mode === 'finalize-peer-replace') {
+      const next = JSON.parse(fs.readFileSync(journal+'.peer','utf8'));
+      next.attemptId = 'attempt-next';
+      next.generation++;
+      fs.writeFileSync(journal,JSON.stringify(next));
+    }
+  }
   payload = {success:true,taskId:a.taskId,attemptId:a.id,generation:a.generation,phase:'closed',
     outcome:args.outcome,landedRevision:args.landedRevision || null};
   if (mode === 'finalize-loss' || (mode === 'finalize-loss-once'

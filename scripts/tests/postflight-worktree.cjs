@@ -934,6 +934,22 @@ async function wtReplay(){
   assert.deepEqual([mainOf(p),parents(p.top,c),present(journal(p)),done(p),finals(p)],[c,[main],false,row,[['landed',c]]],
     'main moved again, the journal stayed, the replayed row differs, or no landed finalize'+tail(r.log));
 }
+// Another seat can finish replaying this journal before finalize_attempt returns.
+async function wtReplayPeer(action){
+  const p=repo('wt-replay-peer-'+action,{settings:LANDS}),main=mainOf(p);
+  await landRun(p,'wt-peer-seed',{'src/a.txt':'done\n'},{...REVIEW,FAKE_EVIDENCE_MODE:'finalize_attempt-refuse'});
+  const c=mainOf(p),row=done(p),file=journal(p),saved=read(file);
+  const r=await landRun(p,'wt-peer-'+action,{},{FAKE_ATTEMPT_PHASE:'finalizing',FAKE_EVIDENCE_MODE:'finalize-peer-'+action});
+  assert.deepEqual([mainOf(p),parents(p.top,c),done(p),finals(p),readOr(file+'.peer')],
+    [c,[main],row,[['landed',c]],saved],'peer cleanup changed the landing or did not run'+tail(r.log));
+  if(action==='replace'){
+    const next=JSON.parse(saved);
+    assert.deepEqual(JSON.parse(readOr(file)||'null'),{...next,attemptId:'attempt-next',generation:next.generation+1},
+      'replay removed the next attempt journal'+tail(r.log));
+  }else assert.equal(present(file),false);
+  assert.doesNotMatch(r.log,/PathNotFound|ItemNotFoundException|Cannot find path|receipt journal .* kept:/i,
+    'a peer already removed the replayed journal'+tail(r.log));
+}
 // WT-09 (§2.6): a replay drops a remote journal whose C can never apply (origin moved past B without it), but never
 // one rewritten while its reconcile ran (a live lander's next round; WT_GIT_SWAP rewrites it at that fetch).
 async function wtReplayRemote(){
@@ -1971,6 +1987,7 @@ for(const t of ['claude','codex','gemini','grok'])cases['launch-'+t]=()=>launchA
 Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link-partial':linkPartial,'project-yml':projectYml,'serena-outside':serenaOutside,
   'wt-checkpoint':wtCheckpoint,'wt-deny':wtDeny,'wt-recover':wtRecover,'wt-recover-moe':wtRecoverMoe,'wt-control-seats':wtControlSeats,
   'wt-stray':wtStray,'wt-push':wtPush,'wt-completion':wtCompletion,'wt-hooks':wtHooks,'wt-replay':wtReplay,'wt-replay-remote':wtReplayRemote,'wt-sync':wtSync,'wt-fails':wtFails,
+  'wt-replay-peer':()=>wtReplayPeer('cleanup'),'wt-replay-replace':()=>wtReplayPeer('replace'),
   'wt-serena-yml':wtSerenaYml,'serena-ignore':serenaIgnore,'serena-ignore-off':serenaIgnoreOff,'serena-ignore-wt':serenaIgnoreWt,
   'wt-contention':wtContention,'lease-units':leaseUnits,'lease-retry':leaseRetry,'wt-gate':wtGate,'wt-lease-fails':wtLeaseFails,'wt-lease-signal':wtLeaseSignal,
   'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
