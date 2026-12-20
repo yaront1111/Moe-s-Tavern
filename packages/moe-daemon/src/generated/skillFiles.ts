@@ -14,7 +14,7 @@ import { atomicWriteText } from '../util/atomicWrite.js';
  */
 export const SKILL_FILES: Record<string, string> = {
   'adversarial-self-review/SKILL.md': `---
-# moe-generated: sha=0292cf2c73ff
+# moe-generated: sha=ae0256117dff
 name: adversarial-self-review
 description: Use once per task, before moe.complete_step on the final step (or moe.complete_task). Forces you to read your own diff as an attacker, not an author. Catches concurrency bugs, null-deref, embarrassing assumptions and code nothing needs before QA does.
 when_to_use: Worker, on the final step of a task, before complete_step or complete_task.
@@ -62,6 +62,7 @@ Before \`moe.complete_step\` on the final step or \`moe.complete_task\`, walk ev
 ### What should not be there
 - Is every function, option, parameter and branch you added reached by a caller that exists today? If nothing reaches it, delete it.
 - Does the repo, the standard library or an installed dependency already do what a new helper does? Use that and delete the helper.
+- Did the change leave dead code or a legacy fallback? Trace indirect callers, registration, stored data and public contracts. Migrate the remaining callers, remove the superseded path and test the surviving behavior.
 - Do two tests fail for the same reason? Keep one.
 - Is there a change here that no plan step or DoD item asked for? Take it out, and file it with \`moe.create_task\` if it matters.
 
@@ -1275,7 +1276,7 @@ If the epic touched shared types, schema, wire protocol, or migrations, say so i
 
 Create the tasks, then stop. Each one gets planned separately — when it reaches \`PLANNING\` and you claim it, that's when \`moe-planning\` runs, with the task's epic position already decided here.`,
   'moe-planning/SKILL.md': `---
-# moe-generated: sha=443eb9551cc7
+# moe-generated: sha=4d19c7dd2574
 name: moe-planning
 description: Use when an architect is turning a Moe task into an implementation plan via moe.submit_plan. Covers planning the simplest change that meets the Definition of Done, writing short steps that say only what the worker cannot read in the code, the planning checklist (read, explore, tests, implementation, verification, docs, self-review), the plan shape per task type, and where the verification gate belongs — once at the end of a task, and at full scope only on the epic's final task.
 when_to_use: After moe.get_context returns a PLANNING task, before drafting implementationPlan.steps for moe.submit_plan.
@@ -1385,13 +1386,13 @@ Check the change against each of these. Write one into a step only where this ch
 - Cross-platform: paths, scripts, line endings (this repo ships on Win/Mac/Linux)
 - Security: no command injection, no path traversal, no secrets in logs
 - Performance: no obvious O(n²) on growing lists, no synchronous IO in hot loops
-- Backwards-compat or a migration, only when existing data or callers would otherwise break
+- For a replacement, identify the sound implementation to reuse, migrate callers and delete the superseded code together. Check indirect uses, persisted data and public contracts. Never plan speculative legacy support. If removal conflicts with a required contract or the task scope, surface the conflict before implementation.
 
 ## When to bail
 
 If the task conflicts with an existing rail, requires missing prerequisites, or is ambiguous in a way only a human can resolve — call \`moe.report_blocked\` instead of submitting a bad plan.`,
   'moe-qa-loop/SKILL.md': `---
-# moe-generated: sha=86e5d57a346d
+# moe-generated: sha=f82921e39988
 name: moe-qa-loop
 description: Use when reviewing a task in REVIEW status as the QA agent. Provides the structured decision flow for moe.qa_approve vs moe.qa_reject, with rejectionDetails that drive a clean fix on the worker side.
 when_to_use: QA agent claims a task in REVIEW status; replaces ad-hoc "looks fine to me" reviews.
@@ -1418,7 +1419,7 @@ For each task in \`REVIEW\`:
 **Before the empty-ledger reject, check isolated-clone delivery.** Verify the reported SHA's containment and owned diff against a fresh remote fetch of the intended branch, then repair missing \`moe.record_commit\` metadata (actual sha/treeId/ref/paths, completion/committed, role, truthful sessionId provenance; pushed=true only with remote evidence). Preserve known original session trailers; disclose a recording-session repair when original provenance is unknown. Never self-land clone-delivered bytes in the shared tree. With no existing delivery, step 3's empty-ledger rule applies. A wrapper's failed branch sync or nothing-to-commit is not proof separately delivered bytes are missing.
 
 3. **Read the diff — the recorded one.** \`git show <sha>\` for each \`task.commits[]\` entry of kind \`completion\` (plus the same session's \`checkpoint\` entries when the completion is a follow-up), or \`git diff <base>..HEAD -- <filesModified>\`; \`git branch --contains <sha>\` confirms it is on the branch the entry's \`ref\` names: in shared mode the shared branch; in worktree mode the target (a literal \`consolidationBranch\`, else \`main\`, recorded as \`refs/heads/<target>\`), where the wrapper squash-lands the task branch \`moe/task/<taskId>\`. Do not review the dirty shared working tree — other sessions' edits live there too. A \`task.commits\` with no \`completion\` entry for this round at REVIEW is a bounded wait, not a blocker. Step 2 already re-ran \`task.verification\` and the tests, and that re-run normally outlasts the wrapper's landing window on its own — so re-poll \`moe.get_context\` straight after it rather than idling, up to ~2 minutes total. Never sleep-loop, and re-poll and decide before you act. If a completion commit arrives, review that. No self-landing, in either mode (worktree mode: \`git rev-parse --symbolic-full-name HEAD\` prints exactly \`refs/heads/moe/control\`; otherwise shared mode): never commit in the control checkout — the agent Git-write guard refuses it with \`MOE_AGENT_GIT_REFUSED\`, and the wrapper lands the work. A \`task.lastCommitOutcome\` of \`nothing\` is a checkpoint-only delivery, not a gap, when the task's own \`checkpoint\` commits carry every path its steps reported and none of those paths is dirty: review those checkpoints instead. Otherwise, with no completion and no isolated delivery after the bounded wait, the landing did not happen: call \`moe.qa_reject\` citing \`task.lastCommitOutcome\`, with one \`other\` issue that starts \`Landing gap:\` (see "Reject when" and \`.moe/roles/qa.reference.md\`). A landing-gap reject counts toward the reopen cap like any other, and a re-plan cannot fix a landing gap. Read it adversarially — see the \`adversarial-self-review\` skill for the checklist. Count the size: **>400 net changed LOC is itself grounds to reject** (see "Oversized diffs" below, including its rail exception).
-4. **Verify each Definition-of-Done item.** Map every item to evidence in the diff. Missing evidence is a reject.
+4. **Verify each Definition-of-Done item.** Map every item to evidence in the diff. Missing evidence is a reject. Check reuse and removal on every diff. Trace the changed entry points, registrations, external consumers and stored data. A text search alone cannot prove a symbol unused.
 5. **Spot-check the tests.** Did the worker add tests for the new behavior? Are they mutation-resistant (\`assertEquals('expected', actual)\`, not \`assert(actual)\`)? Are edge cases covered or only the happy path? Judge coverage by behavior, not by count: each behavior and boundary the change adds needs one case that fails without it, and a behavior that is already pinned needs no further cases. Any **deleted or weakened test** in the diff (loosened assertion, skipped case, removed file) that the plan didn't call for is a reject on sight.
 6. **Run the regression suite if you can.** If the worker's \`complete_step\` notes don't include test counts, run the suite yourself — the one the plan named, at the width the plan named (see below).
 
@@ -1454,6 +1455,7 @@ Call \`moe.qa_approve\` with a \`summary\` naming what you verified — the comm
 - \`verification\` evidence is missing, its exit code isn't 0, or it doesn't reproduce when you re-run the command.
 - In either mode: no isolated delivery can be verified, step 3's checkpoint-only delivery does not apply, and \`task.commits\` has no \`completion\` entry for this round after the bounded wait. The landing did not happen. Reject with one issue of type \`other\` whose description starts \`Landing gap:\` and cites \`task.lastCommitOutcome\` (outcome and code; null means nothing was recorded), \`task.landingRetry\` when present, the rescue entries (\`rescueRefsHint\`), and the row's still-dirty paths with their held-path code (\`MOE_CONTESTED_HELD\`). \`moe.qa_reject\` refuses an issue description over 500 characters, so keep that issue to codes, refs and paths and put the printed remedy text in \`reason\` (max 2000) or a task comment. Name \`failedDodItems\` only for items you verified failing, never for the gap alone. Never self-land, and never commit in the control checkout: the reopened row's worker session lands the bytes. Never use a dirty shared-tree observation alone to deny isolated delivery. **A second landing gap is not rejected again:** if \`rejectionHistory\` (the last 5 entries, with their issues) already holds a \`Landing gap:\` reject for this row, leave the row in REVIEW with no verdict and no \`moe.report_blocked\`, and post in #governors the row id, the earlier reject's \`rejectedAt\`, \`task.lastCommitOutcome\`, the rescue entries, the still-dirty paths and your verification re-run. Post once per review round (skip it when your escalation for this round is already there and no completion has landed since), then end the session; the governor or a human sets the next status.
 - A DoD item has no corresponding code change.
+- The change duplicates a suitable implementation, leaves dead code or retains an unnecessary legacy path. Cite the file, symbol, caller evidence and safe replacement. Preserve required contracts and keep unrelated cleanup out of the review.
 - Tests are missing or only check the happy path (for *this* task's behavior — see the depth section above before demanding system-wide coverage from a mid-epic task).
 - The diff deletes or weakens existing tests without the plan calling for it.
 - The diff exceeds ~400 net changed LOC — reject as oversized, route to a split (not when a rail waives size-based rejection; see "Oversized diffs").
@@ -1471,7 +1473,7 @@ A good reject:
 - Says what's missing or wrong.
 - Says what would make it pass — specific enough that the worker doesn't have to guess.
 
-Every reject cites a **failed DoD item, a failing command, or a specific out-of-scope hunk**. Style-only preference is never grounds for rejection.
+Every reject cites a **failed DoD item, a failing command, a proven defect or a specific out-of-scope hunk**. Style-only preference is never grounds for rejection.
 
 Bad rejects produce ping-pong. Good rejects produce one round-trip.
 

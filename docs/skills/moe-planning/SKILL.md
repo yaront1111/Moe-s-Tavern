@@ -108,7 +108,7 @@ Check the change against each of these. Write one into a step only where this ch
 - Cross-platform: paths, scripts, line endings (this repo ships on Win/Mac/Linux)
 - Security: no command injection, no path traversal, no secrets in logs
 - Performance: no obvious O(n²) on growing lists, no synchronous IO in hot loops
-- Backwards-compat or a migration, only when existing data or callers would otherwise break
+- For a replacement, identify the sound implementation to reuse, migrate callers and delete the superseded code together. Check indirect uses, persisted data and public contracts. Never plan speculative legacy support. If removal conflicts with a required contract or the task scope, surface the conflict before implementation.
 
 ## When to bail
 
