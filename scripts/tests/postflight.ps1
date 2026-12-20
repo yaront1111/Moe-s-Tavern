@@ -5567,13 +5567,14 @@ exit 0
     # .ps1, so the prompt reaches it verbatim (no cmd.exe parsing of the marker characters), and it
     # also copies the private session context file a quoted or long Windows prompt is routed through. ---
     Write-Host '[landing resume] LANDING-RETRY and LANDING-CONFLICT prompts carry the merged-tree verification rule'
-    $lrRule = 'The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files and git rev-parse, never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD).'
+    $lrRule = 'The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files, git rev-parse and git grep on tracked worktree files (no tree argument, --cached, --untracked, --no-index or --open-files-in-pager/-O), never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD).'
     $lrDir = Join-Path $tempRoot 'lr-project'
     $lrW = Join-Path $lrDir '.worktrees\task-postflight'
     $lrPrompt = Join-Path $tempRoot 'lr-prompt.txt'
     $lrCli = Join-Path $tempRoot 'landing-cli.ps1'
     [IO.File]::WriteAllText($lrCli, @'
 $t = @($args | ForEach-Object { [string]$_ }) -join "`n"
+if ($MyInvocation.ExpectingInput) { $t += "`n" + ($input | Out-String) }
 if ($t -match 'session context file at (.+?\.md)\. ') { $t += "`n" + [IO.File]::ReadAllText($Matches[1]) }
 [IO.File]::WriteAllText($env:FAKE_LR_PROMPT, $t)
 exit 0
