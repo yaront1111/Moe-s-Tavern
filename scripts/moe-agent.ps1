@@ -4913,6 +4913,48 @@ function Get-MoeOwnPaths([hashtable]$S, [hashtable]$Tool, $Evidence, [string]$Re
     }
 }
 
+# $true when the file at $FullPath has a line starting '<<<<<<< ' or '>>>>>>> '.
+# A bare '=======' is no marker: setext headings use it. Bytes read 1:1 so a
+# line starts at offset 0 or after LF, as the sh twin's binary line split.
+# A symlink or a missing path holds none; an unreadable file counts as holding one.
+function Test-MoeConflictMarkers([string]$FullPath) {
+    if ((Test-MoeSymlink $FullPath) -or -not (Test-Path -LiteralPath $FullPath -PathType Leaf)) { return $false }
+    try {
+        $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($FullPath))
+        return [regex]::IsMatch($text, '(?m)^(<<<<<<<|>>>>>>>) ')
+    } catch { return $true }
+}
+
+# MERGE GUARD (sh twin: resolve_attribution's MERGE GUARD). A candidate unmerged
+# in the shared index, or whose bytes hold a conflict-marker line while a merge,
+# rebase, cherry-pick or revert is in progress, is held as
+# MOE_ATTR_MERGE_IN_PROGRESS: it stays out of the commit and its bytes stay in
+# the working tree for whoever concludes the operation (2026-12-13: a
+# checkpoint landed five files mid-merge with their markers, and the branch
+# stopped compiling). Returns @{ <pathKey> = $true }. Every landing's $Git names
+# its git dir (Get-MoeGitTop); with none (a unit drill's hand-built $Git) there
+# is no merge state to read, and with one an unreadable index throws.
+function Get-MoeMergeHeldPaths([hashtable]$Git, [array]$Candidates) {
+    $held = @{}
+    if (@($Candidates).Count -eq 0 -or -not $Git.GitDir) { return $held }
+    $ls = Invoke-MoeGit -Top $Git.Top -GitArgs @('ls-files', '-u', '-z')
+    if ($ls.Rc -ne 0) { throw 'MOE_MERGE_STATE_UNREADABLE' }
+    $unmerged = @{}
+    foreach ($rec in @(($ls.Out -join "`n").Split([char]0))) {
+        $tab = $rec.IndexOf("`t")
+        if ($tab -ge 0) { $unmerged[(Get-MoePathKey $rec.Substring($tab + 1))] = $true }
+    }
+    $inProgress = $false
+    foreach ($n in @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply')) {
+        if (Test-Path -LiteralPath (Join-Path $Git.GitDir $n)) { $inProgress = $true }
+    }
+    foreach ($c in @($Candidates)) {
+        $k = Get-MoePathKey $c.Path
+        if ($unmerged.ContainsKey($k) -or ($inProgress -and (Test-MoeConflictMarkers (Join-Path $Git.Top $c.Path)))) { $held[$k] = $true }
+    }
+    return $held
+}
+
 function Resolve-MoeAttribution {
     param(
         [Parameter(Mandatory = $true)][hashtable]$Git,
@@ -5114,6 +5156,16 @@ function Resolve-MoeAttribution {
         $unattributed += @{ Path = $p; Blob = $blob }
     }
 
+    # MERGE GUARD (Get-MoeMergeHeldPaths), before the importee guard so an
+    # importer of a held path is held too.
+    $mergeHeld = Get-MoeMergeHeldPaths -Git $Git -Candidates $candidates
+    if ($mergeHeld.Count -gt 0) {
+        foreach ($c in @($candidates)) {
+            if ($mergeHeld.ContainsKey((Get-MoePathKey $c.Path))) { $skipped += @{ Path = $c.Path; Code = 'MOE_ATTR_MERGE_IN_PROGRESS' } }
+        }
+        $candidates = @($candidates | Where-Object { -not $mergeHeld.ContainsKey((Get-MoePathKey $_.Path)) })
+    }
+
     # IMPORTEE GUARD: never land a source file whose relative imports HEAD
     # cannot resolve after this commit (see Get-MoeMissingImportees). The
     # path stays dirty, is reported as unattributed so the governors see it,
@@ -5153,17 +5205,25 @@ function Resolve-MoeAttribution {
     }
 }
 
-# The own contested paths a landing held back, as `<path>(<peer>)` joined by
-# ',', at most 5 then `,+<N> more`, then one MOE_CONTESTED_HELD remedy: the
-# strict sentence, else one clause per held kind (untouched, then editing),
-# then which sessions leave a TOOL witness, before the closing sentence (sh
-# twin: attr_held_list). Feeds the session-ended line's held= suffix; a
-# missing Skipped/Contested gives ''.
+# What concludes a merge hold (twins: MOE_MERGE_HELD_REMEDY, and recordCommit.ts
+# MERGE_HELD_REMEDY). A function, so an AST-only import still has it.
+function Get-MoeMergeHeldRemedy {
+    return "a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task's next landing re-checks them. Never hand-land a path that still holds conflict markers."
+}
+
+# The own paths a landing held back, as `<path>(<peer>)` joined by ',' (a merge
+# hold reads `<path>(merge)`), at most 5 then `,+<N> more`, then one
+# MOE_CONTESTED_HELD remedy: the strict sentence, else one clause per held kind
+# (untouched, then editing), then which sessions leave a TOOL witness, before
+# the closing sentence; then the MOE_MERGE_IN_PROGRESS_HELD remedy (sh twin:
+# attr_held_list). Feeds the session-ended line's held= suffix; a missing
+# Skipped/Contested gives ''.
 function Get-MoeHeldList($Attr) {
     $held = @()
     $strict = $false
     $untouched = $false
     $editing = $false
+    $merge = $false
     foreach ($sk in @($Attr.Skipped)) {
         if ($null -eq $sk) { continue }
         if ($sk.Code -match '^MOE_ATTR_CONTESTED_UNTOUCHED\((.*)\)$') {
@@ -5176,6 +5236,9 @@ function Get-MoeHeldList($Attr) {
             $strict = $true
             $c = @($Attr.Contested) | Where-Object { $null -ne $_ -and $_.Path -ceq $sk.Path } | Select-Object -First 1
             $held += "$($sk.Path)($(if ($c) { $c.TaskId } else { '' }))"
+        } elseif ($sk.Code -eq 'MOE_ATTR_MERGE_IN_PROGRESS') {
+            $merge = $true
+            $held += "$($sk.Path)(merge)"
         }
     }
     $out = ($held | Select-Object -First 5) -join ','
@@ -5185,7 +5248,7 @@ function Get-MoeHeldList($Attr) {
     # releases MOE_ATTR_CONTESTED.
     if ($strict) {
         $out += " MOE_CONTESTED_HELD remedy: attribution.contested=skip holds these paths whatever this session edits; only resolving, completing or archiving the peer task releases them. declare_files, unblocking or a shell touch alone does not release a hold."
-    } elseif ($held.Count -gt 0) {
+    } elseif ($untouched -or $editing) {
         $out += " MOE_CONTESTED_HELD remedy:"
         if ($untouched) { $out += " verify the bytes are this task's and coordinate any live peer; a held path then lands once a one-shot Claude or codex exec session of this task edits it, once a later session of this task that found it clean at pre-flight edits it while every contesting peer stays idle, or once the stale peer task is completed or archived." }
         if ($editing) { $out += " the named peer was mid-step on each MOE_ATTR_CONTESTED_EDITING path with a live session, so this session's edit did not release it (the file can carry that peer's unfinished hunks); coordinate that peer and let its step finish, then have a one-shot Claude or codex exec session of this task re-edit the path, or let the peer's own landing carry the bytes." }
@@ -5193,6 +5256,7 @@ function Get-MoeHeldList($Attr) {
         $out += " Only a one-shot Claude (claude -p) or codex exec session's editing call (Claude Edit/Write, Codex apply_patch, or a Serena editor) leaves a TOOL witness; a Codex TUI, Gemini, Grok or interactive Claude session's edits, Serena's included, leave none."
         $out += " declare_files, unblocking or a shell touch alone does not release a hold."
     }
+    if ($merge) { $out += " MOE_MERGE_IN_PROGRESS_HELD remedy: $(Get-MoeMergeHeldRemedy)" }
     return $out
 }
 
@@ -6136,6 +6200,11 @@ function Invoke-MoeLanding {
             Write-Host "[skip] $($sk.Path) $($sk.Code)" -ForegroundColor Yellow
         }
         if ($nPre -gt 20) { Write-Host "[skip] ... $($nPre - 20) more MOE_ATTR_PREEXISTING path(s)" -ForegroundColor Yellow }
+        $mergeHeldPaths = @(@($attr.Skipped) | Where-Object { $null -ne $_ -and $_.Code -eq 'MOE_ATTR_MERGE_IN_PROGRESS' } | ForEach-Object { $_.Path })
+        if ($mergeHeldPaths.Count -gt 0) {
+            Write-Host "[attribution] MOE_MERGE_IN_PROGRESS_HELD task=${TaskId}: $($mergeHeldPaths -join ' ')" -ForegroundColor Yellow
+            Write-Host "[attribution] $(Get-MoeMergeHeldRemedy)" -ForegroundColor Yellow
+        }
         $res.SkippedCount = $attr.Skipped.Count
         $res.UnattributedCount = $attr.Unattributed.Count
         $unattrPaths = @(ConvertTo-MoeRecordPaths $attr.Unattributed 500)

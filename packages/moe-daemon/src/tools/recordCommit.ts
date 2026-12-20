@@ -28,6 +28,10 @@ const HELD_REMEDY_EDITING = 'MOE_ATTR_CONTESTED_EDITING: a contesting peer task 
 const HELD_REMEDY_WITNESS = 'Only a one-shot Claude (claude -p) or codex exec session\'s editing call (Claude Edit/Write, Codex apply_patch, or a Serena editor) leaves a TOOL witness; a Codex TUI, Gemini, Grok or interactive Claude session\'s edits, Serena\'s included, leave none.';
 const HELD_REMEDY_STRICT = 'MOE_ATTR_CONTESTED (attribution.contested=skip) holds the path whatever the session\'s tools did: only resolving or legitimately completing or archiving the peer task releases it.';
 const HELD_REMEDY_NEVER = 'declare_files, unblocking or a shell touch alone does not release a hold; never change the policy as the fix.';
+/** The wrappers' merge guard: a path unmerged in the shared index, or holding conflict markers while a merge, rebase, cherry-pick or revert is in progress, stayed out of the landing. */
+const MERGE_HELD_CODE = 'MOE_ATTR_MERGE_IN_PROGRESS';
+/** The agent wrappers print this remedy byte for byte (sh MOE_MERGE_HELD_REMEDY, ps1 Get-MoeMergeHeldRemedy). */
+const MERGE_HELD_REMEDY = 'a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task\'s next landing re-checks them. Never hand-land a path that still holds conflict markers.';
 /** #governors gets at most one commit alert per task per window; the task channel gets every line. */
 const GOVERNOR_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** The wrappers' owner guard (scripts/CLAUDE.md): a session that is not the task's assignee landed nothing. Another seat's non-event, so it changes no task field and pages nobody. */
@@ -168,6 +172,15 @@ function heldContestedLine(taskId: string, held: readonly HeldPath[]): string {
   return `MOE_CONTESTED_HELD task=${taskId}: ${shown.join(', ')}${more} — ${remedy}`;
 }
 
+/** `MOE_MERGE_IN_PROGRESS_HELD task=<id>: <paths> — <remedy>` for the merge-held skips, or null when there are none. */
+function mergeHeldLine(taskId: string, skipped: readonly { path: string; code: string }[]): string | null {
+  const held = new PathSet().addAll(skipped.filter((s) => s.code === MERGE_HELD_CODE).map((s) => s.path)).values();
+  if (held.length === 0) return null;
+  const shown = held.slice(0, HELD_PATHS_SHOWN);
+  const more = held.length > shown.length ? ` … (+${held.length - shown.length} more)` : '';
+  return `MOE_MERGE_IN_PROGRESS_HELD task=${taskId}: ${shown.join(', ')}${more} — ${MERGE_HELD_REMEDY}`;
+}
+
 const PARTIAL_PATHS_SHOWN = 10;
 /** Skip codes that can never land a reported path: tooling dirt, or a path gone from disk and HEAD. */
 const PARTIAL_IGNORED_CODES: ReadonlySet<string> = new Set(['MOE_ATTR_EXCLUDED', 'MOE_ATTR_MISSING']);
@@ -241,7 +254,7 @@ function sameSha(a: string, b: string): boolean {
 export function recordCommitTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.record_commit',
-    description: 'Record the outcome of the agent wrapper\'s git landing for a task — a completion commit (feat|fix on the shared branch), a wip checkpoint, or a rescue ref (refs/moe/rescue/<taskId>/<ts>) — including refused/failed/nothing outcomes. On committed: appends task.commits (idempotent by sha and kind, capped, newest kept), unions the non-inferred paths into task.filesModified, and keeps task.inferredPaths / touchedFiles / unattributedPaths current; every outcome stamps task.lastCommitOutcome except an owner-guard refusal (MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE / MOE_COMMIT_REFUSED_OWNER_UNKNOWN: a non-assignee session landed nothing), which changes no task field. Guard-exempt (runs after complete_task when QA may already own the REVIEW task, and on unassigned BLOCKED tasks) and allowed in every status. Posts one line to the task channel and a rate-limited #governors alert on unattributed paths, held contested paths (MOE_CONTESTED_HELD, from the skipped codes), a completion that left a path the task itself reported uncommitted (MOE_PARTIAL_LANDING), rescue refs, or refused/failed outcomes other than an owner-guard refusal.',
+    description: 'Record the outcome of the agent wrapper\'s git landing for a task — a completion commit (feat|fix on the shared branch), a wip checkpoint, or a rescue ref (refs/moe/rescue/<taskId>/<ts>) — including refused/failed/nothing outcomes. On committed: appends task.commits (idempotent by sha and kind, capped, newest kept), unions the non-inferred paths into task.filesModified, and keeps task.inferredPaths / touchedFiles / unattributedPaths current; every outcome stamps task.lastCommitOutcome except an owner-guard refusal (MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE / MOE_COMMIT_REFUSED_OWNER_UNKNOWN: a non-assignee session landed nothing), which changes no task field. Guard-exempt (runs after complete_task when QA may already own the REVIEW task, and on unassigned BLOCKED tasks) and allowed in every status. Posts one line to the task channel and a rate-limited #governors alert on unattributed paths, held contested paths (MOE_CONTESTED_HELD, from the skipped codes), paths held while a merge, rebase, cherry-pick or revert was in progress (MOE_MERGE_IN_PROGRESS_HELD, from the MOE_ATTR_MERGE_IN_PROGRESS skips), a completion that left a path the task itself reported uncommitted (MOE_PARTIAL_LANDING), rescue refs, or refused/failed outcomes other than an owner-guard refusal.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -488,6 +501,8 @@ export function recordCommitTool(_state: StateManager): ToolDefinition {
       }
       const held = heldContestedPaths(skipped, contested);
       if (held.length > 0) lines.push(heldContestedLine(task.id, held));
+      const mergeHeld = mergeHeldLine(task.id, skipped);
+      if (mergeHeld !== null) lines.push(mergeHeld);
       const partial = !ownerGuardRefusal && outcome === 'committed' && kind === 'completion'
         ? partialLandingPaths(task, pathsRead.paths, unattributed, skipped, held)
         : [];
@@ -498,7 +513,7 @@ export function recordCommitTool(_state: StateManager): ToolDefinition {
       try { await state.postSystemMessage(task.id, lines.join('\n')); } catch { /* never block tool */ }
 
       const alertGovernors = !ownerGuardRefusal
-        && (unattributed.length > 0 || rescueLanded || held.length > 0 || partial.length > 0
+        && (unattributed.length > 0 || rescueLanded || held.length > 0 || mergeHeld !== null || partial.length > 0
           || (outcome !== 'committed' && outcome !== 'nothing'));
       if (alertGovernors) {
         const nowMs = Date.now();

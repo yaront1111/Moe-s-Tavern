@@ -4640,7 +4640,7 @@ resolve_attribution() {
     MOE_PY_BOARD_STATE="$CS_COMMIT_BOARD_STATE" MOE_PY_POLICY_OVERRIDE="$override" \
     MOE_PY_BASE="${10:-}" MOE_PY_INDEX="${11:-}" MOE_PY_EVIDENCE="${LAND_EVIDENCE_FILE:-}" \
     MOE_PY_PREFLIGHT_DIRTY="${LAND_PREFLIGHT_DIRTY:-}" \
-    MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" \
+    MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_GIT_DIR="$MOE_GITDIR" \
     $PYTHON_CMD - "$mode" "$tid" "$snap" "$bfile" "$ufile" "$toolfile" "$scopefile" "$outdir" 2>"$outdir/attr.err" <<'PYEOF'
 import json, os, re, subprocess, sys
 mode, task_id, snap_f, b_f, u_f, tool_f, scope_f, out_dir = sys.argv[1:9]
@@ -4984,6 +4984,36 @@ if mode == 'index':
         cands = [tuple(row.split('\t', 2)) for row in fh.read().split('\0') if row]
     if any(len(c) != 3 for c in cands) or not env.get('MOE_PY_INDEX'):
         raise ValueError('MOE_IMPORTEE_INDEX_INPUT_INVALID')
+# MERGE GUARD (ps1 twin: Get-MoeMergeHeldPaths). A candidate unmerged in the
+# shared index, or whose bytes hold a line starting '<<<<<<< ' or '>>>>>>> '
+# while a merge, rebase, cherry-pick or revert is in progress, is held as
+# MOE_ATTR_MERGE_IN_PROGRESS: it stays out of the commit and its bytes stay in
+# the working tree for whoever concludes the operation (2026-12-13: a
+# checkpoint landed five files mid-merge with their markers, and the branch
+# stopped compiling). A bare '=======' is no marker: setext headings use it.
+# Before the importee guard, so an importer of a held path is held too. Every
+# landing passes the git dir (git_top); with none there is no merge state to
+# read, and with one an unreadable index fails the landing.
+git_dir = env.get('MOE_GIT_DIR') or ''
+if mode != 'index' and cands and git_dir:
+    r = subprocess.run(['git', '-C', top, 'ls-files', '-u', '-z'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if r.returncode != 0:
+        raise ValueError('MOE_MERGE_STATE_UNREADABLE')
+    unmerged = set(key(rec.split('\t', 1)[1]) for rec in r.stdout.decode('utf-8', 'surrogateescape').split('\0') if '\t' in rec)
+    in_progress = any(os.path.exists(os.path.join(git_dir, n))
+                      for n in ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'))
+    def has_markers(p):
+        full = (top + '/' + p) if top else p
+        if os.path.islink(full) or not os.path.isfile(full):
+            return False
+        try:
+            with open(full, 'rb') as fh:
+                return any(line.startswith((b'<<<<<<< ', b'>>>>>>> ')) for line in fh)
+        except OSError:
+            return True
+    merge_held = set(key(c[2]) for c in cands if key(c[2]) in unmerged or (in_progress and has_markers(c[2])))
+    skipped += [('MOE_ATTR_MERGE_IN_PROGRESS', c[2]) for c in cands if key(c[2]) in merge_held]
+    cands = [c for c in cands if key(c[2]) not in merge_held]
 # IMPORTEE GUARD (ps1 twin: Get-MoeMissingImportees). A landing source file
 # must not import a relative module that is neither in HEAD nor landing in
 # this same commit; such a path stays dirty, is reported as unattributed and
@@ -5397,14 +5427,19 @@ attr_print_skips() {
     return 0
 }
 
-# attr_held_list ATTR_DIR -- the own contested paths a landing held back, as
-# `<path>(<peer>)` joined by ',', at most 5 then `,+<N> more`, then one
-# MOE_CONTESTED_HELD remedy: the strict sentence, else one clause per held kind
-# (untouched, then editing), then which sessions leave a TOOL witness, before
-# the closing sentence (ps1 twin: Get-MoeHeldList). Feeds the session-ended
-# line's held= suffix; an unreadable file gives ''.
+# What concludes a merge hold (twins: Get-MoeMergeHeldRemedy, and
+# recordCommit.ts MERGE_HELD_REMEDY).
+MOE_MERGE_HELD_REMEDY="a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task's next landing re-checks them. Never hand-land a path that still holds conflict markers."
+
+# attr_held_list ATTR_DIR -- the own paths a landing held back, as
+# `<path>(<peer>)` joined by ',' (a merge hold reads `<path>(merge)`), at most
+# 5 then `,+<N> more`, then one MOE_CONTESTED_HELD remedy: the strict sentence,
+# else one clause per held kind (untouched, then editing), then which sessions
+# leave a TOOL witness, before the closing sentence; then the
+# MOE_MERGE_IN_PROGRESS_HELD remedy (ps1 twin: Get-MoeHeldList). Feeds the
+# session-ended line's held= suffix; an unreadable file gives ''.
 attr_held_list() {
-    local rec code p peer crec out="" n=0 strict="" untouched="" editing=""
+    local rec code p peer crec out="" n=0 strict="" untouched="" editing="" merge=""
     [ -r "$1/skipped" ] || return 0
     while IFS= read -r -d '' rec; do
         code="${rec%%"$MOE_TAB"*}"
@@ -5419,6 +5454,7 @@ attr_held_list() {
                     [ "${crec#*"$MOE_TAB"}" = "$p" ] && { peer="${crec%%"$MOE_TAB"*}"; break; }
                 done 2>/dev/null < "$1/contested"
                 ;;
+            MOE_ATTR_MERGE_IN_PROGRESS) merge=1; peer=merge ;;
             *) continue ;;
         esac
         n=$((n + 1))
@@ -5430,7 +5466,7 @@ attr_held_list() {
     # releases MOE_ATTR_CONTESTED.
     if [ -n "$strict" ]; then
         out="$out MOE_CONTESTED_HELD remedy: attribution.contested=skip holds these paths whatever this session edits; only resolving, completing or archiving the peer task releases them. declare_files, unblocking or a shell touch alone does not release a hold."
-    elif [ "$n" -gt 0 ]; then
+    elif [ -n "$untouched$editing" ]; then
         out="$out MOE_CONTESTED_HELD remedy:"
         [ -z "$untouched" ] || out="$out verify the bytes are this task's and coordinate any live peer; a held path then lands once a one-shot Claude or codex exec session of this task edits it, once a later session of this task that found it clean at pre-flight edits it while every contesting peer stays idle, or once the stale peer task is completed or archived."
         [ -z "$editing" ] || out="$out the named peer was mid-step on each MOE_ATTR_CONTESTED_EDITING path with a live session, so this session's edit did not release it (the file can carry that peer's unfinished hunks); coordinate that peer and let its step finish, then have a one-shot Claude or codex exec session of this task re-edit the path, or let the peer's own landing carry the bytes."
@@ -5438,6 +5474,7 @@ attr_held_list() {
         out="$out Only a one-shot Claude (claude -p) or codex exec session's editing call (Claude Edit/Write, Codex apply_patch, or a Serena editor) leaves a TOOL witness; a Codex TUI, Gemini, Grok or interactive Claude session's edits, Serena's included, leave none."
         out="$out declare_files, unblocking or a shell touch alone does not release a hold."
     fi
+    [ -z "$merge" ] || out="$out MOE_MERGE_IN_PROGRESS_HELD remedy: $MOE_MERGE_HELD_REMEDY"
     printf '%s' "$out"
 }
 
@@ -6993,6 +7030,14 @@ run_landing() {
     fi
     if [ "${ATTR_N_ASSERTED_FOREIGN:-0}" -gt 0 ]; then
         echo -e "${YELLOW}[attribution]${NC} $ATTR_N_ASSERTED_FOREIGN path(s) this task asserted earlier were already dirty when the session started and are untouched since -- held as MOE_ATTR_ASSERTED_FOREIGN; moe.declare_files them only if those bytes are this task's."
+    fi
+    local merge_list="" mrec
+    while IFS= read -r -d '' mrec; do
+        case "$mrec" in "MOE_ATTR_MERGE_IN_PROGRESS$MOE_TAB"*) merge_list="$merge_list ${mrec#*"$MOE_TAB"}" ;; esac
+    done < "$ATTR_DIR/skipped"
+    if [ -n "$merge_list" ]; then
+        echo -e "${YELLOW}[attribution]${NC} MOE_MERGE_IN_PROGRESS_HELD task=$LAND_TASK_ID:$merge_list"
+        echo -e "${YELLOW}[attribution]${NC} $MOE_MERGE_HELD_REMEDY"
     fi
 
     if [ "${LAND_GATE_FAILED:-false}" = "true" ]; then

@@ -5995,14 +5995,108 @@ try {
   SCOPE_SCENARIOS_RUN=$((SCOPE_SCENARIOS_RUN + 1))
   echo "[scenario AM] ok"
 
+  # Scenario AN -- a merge in progress in the shared checkout. 2026-12-13: an
+  # operator's `git merge` stopped on conflicts, and a seat's checkpoint landed
+  # five files with their <<<<<<< / >>>>>>> markers. Twin: scenario AN in
+  # postflight.ps1. Every path is the task's own (filesModified); the branch is
+  # a moe/work-* one, so the landing needs no peel.
+  #   AN1  open merge: cleaned.txt (unmerged, its markers removed by hand),
+  #        conflict.txt (unmerged, markers in the tree) and resolved.txt (staged
+  #        with its markers) stay out with their bytes, and the shared index
+  #        keeps its unmerged entries and MERGE_HEAD; owned-a.txt and setext.md
+  #        (a bare ======= line) land; the hold reaches the console, the
+  #        session-ended line and record_commit.
+  #   AN2  no merge: the same marker-shaped lines land, nothing is held.
+  echo "[scenario AN] a path unmerged or holding conflict markers mid-merge is held; the rest lands"
+  scope_an_check='
+const [f,paths,skipped]=process.argv.slice(1),assert=require("assert");
+const rows=require("fs").readFileSync(f,"utf8").trim().split("\n").map(JSON.parse),r=rows[rows.length-1];
+try {
+  assert.deepStrictEqual([r.outcome,r.kind],["committed","checkpoint"],"last row");
+  assert.deepStrictEqual([...r.paths].sort(),JSON.parse(paths),"paths");
+  assert.deepStrictEqual((r.skipped||[]).filter(s=>s.code==="MOE_ATTR_MERGE_IN_PROGRESS").map(s=>s.path).sort(),JSON.parse(skipped),"skipped");
+} catch (e) { console.error(e.message+"\nrow: "+JSON.stringify(r)); process.exit(1); }'
+  for scope_an_run in 1 2; do
+    SCOPE_AN_DIR="$TMP_DIR/scope-an$scope_an_run"
+    scope_an_out="$TMP_DIR/scope-an$scope_an_run.out"
+    make_scope_project "$SCOPE_AN_DIR" '["owned-a.txt","cleaned.txt","conflict.txt","resolved.txt","setext.md"]' WORKING
+    git -C "$SCOPE_AN_DIR" checkout -qb moe/work-merge
+    printf 'base\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+    git -C "$SCOPE_AN_DIR" add cleaned.txt conflict.txt resolved.txt >/dev/null
+    git -C "$SCOPE_AN_DIR" commit -qm an-base >/dev/null
+    if [ "$scope_an_run" = 1 ]; then
+      git -C "$SCOPE_AN_DIR" checkout -qb an-theirs
+      printf 'theirs\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      git -C "$SCOPE_AN_DIR" commit -qam an-theirs >/dev/null
+      git -C "$SCOPE_AN_DIR" checkout -q moe/work-merge
+      printf 'ours\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      git -C "$SCOPE_AN_DIR" commit -qam an-ours >/dev/null
+      git -C "$SCOPE_AN_DIR" merge -q --no-edit an-theirs >/dev/null 2>&1 || true
+      git -C "$SCOPE_AN_DIR" add resolved.txt
+      printf 'ours and theirs\n' > "$SCOPE_AN_DIR/cleaned.txt"
+      [ -f "$SCOPE_AN_DIR/.git/MERGE_HEAD" ] && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- conflict.txt)" ] \
+        && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- cleaned.txt)" ] && grep -q '^<<<<<<< ' "$SCOPE_AN_DIR/resolved.txt" \
+        || scope_fail AN1 "fixture: expected an open merge, cleaned.txt and conflict.txt unmerged and resolved.txt staged with markers" /dev/null
+    else
+      printf '<<<<<<< a line that only looks like a marker\nbody\n>>>>>>> end\n' | tee "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      printf 'ours and theirs\n' > "$SCOPE_AN_DIR/cleaned.txt"
+    fi
+    echo owned-a > "$SCOPE_AN_DIR/owned-a.txt"
+    printf 'Title\n=======\n\nbody\n' > "$SCOPE_AN_DIR/setext.md"
+    for scope_an_f in cleaned conflict resolved; do cp "$SCOPE_AN_DIR/$scope_an_f.txt" "$TMP_DIR/scope-an$scope_an_run.$scope_an_f"; done
+    set +e
+    FAKE_TASK_STATUS=BLOCKED run_scope_wrapper "$SCOPE_AN_DIR" "$scope_an_out"
+    scope_an_rc=$?
+    set -e
+    [ "$scope_an_rc" -eq 0 ] || scope_fail "AN$scope_an_run" "wrapper exited with $scope_an_rc" "$scope_an_out"
+    [ "$(git -C "$SCOPE_AN_DIR" log -1 --pretty=%s)" = 'wip(task-postflight): Postflight smoke [status=BLOCKED role=worker cli-exit=0]' ] \
+      || scope_fail "AN$scope_an_run" "expected a checkpoint on top" "$scope_an_out"
+    scope_an_files="$(committed_paths "$SCOPE_AN_DIR")"
+    scope_an_line="$(scope_af_ended "$SCOPE_AN_DIR")"
+    if [ "$scope_an_run" = 1 ]; then
+      [ "$scope_an_files" = "owned-a.txt setext.md " ] \
+        || scope_fail AN1 "the checkpoint must carry only owned-a.txt and setext.md; got [$scope_an_files]" "$scope_an_out"
+      for scope_an_f in cleaned conflict resolved; do
+        cmp -s "$SCOPE_AN_DIR/$scope_an_f.txt" "$TMP_DIR/scope-an1.$scope_an_f" \
+          || scope_fail AN1 "the bytes of held $scope_an_f.txt must stay as they were" "$scope_an_out"
+        grep -Fq "[skip] $scope_an_f.txt MOE_ATTR_MERGE_IN_PROGRESS" "$scope_an_out" \
+          || scope_fail AN1 "expected '[skip] $scope_an_f.txt MOE_ATTR_MERGE_IN_PROGRESS'" "$scope_an_out"
+      done
+      [ -f "$SCOPE_AN_DIR/.git/MERGE_HEAD" ] && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- conflict.txt)" ] \
+        && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- cleaned.txt)" ] \
+        || scope_fail AN1 "MERGE_HEAD and the unmerged index entries must survive the landing" "$scope_an_out"
+      grep -Fq 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt' "$scope_an_out" \
+        || scope_fail AN1 "expected 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt'" "$scope_an_out"
+      "$NODE_FOR_TEST" -e "$scope_an_check" "$SCOPE_AN_DIR/.moe/record_commit.jsonl" '["owned-a.txt","setext.md"]' '["cleaned.txt","conflict.txt","resolved.txt"]' \
+        || scope_fail AN1 "record_commit must carry the landed paths and the three MOE_ATTR_MERGE_IN_PROGRESS skips" "$scope_an_out"
+      case "$scope_an_line" in
+        *' held=cleaned.txt(merge),conflict.txt(merge),resolved.txt(merge) MOE_MERGE_IN_PROGRESS_HELD remedy: a merge, rebase, cherry-pick or revert is in progress'*) : ;;
+        *) scope_fail AN1 "the session-ended line must name the three merge-held paths and the remedy; got [$scope_an_line]" "$scope_an_out" ;;
+      esac
+    else
+      [ "$scope_an_files" = "cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md " ] \
+        || scope_fail AN2 "with no merge in progress every owned path lands; got [$scope_an_files]" "$scope_an_out"
+      if grep -Fq 'MERGE_IN_PROGRESS' "$scope_an_out"; then
+        scope_fail AN2 "nothing may be held with no merge in progress" "$scope_an_out"
+      fi
+      "$NODE_FOR_TEST" -e "$scope_an_check" "$SCOPE_AN_DIR/.moe/record_commit.jsonl" '["cleaned.txt","conflict.txt","owned-a.txt","resolved.txt","setext.md"]' '[]' \
+        || scope_fail AN2 "record_commit must carry all five paths and no merge skip" "$scope_an_out"
+      case "$scope_an_line" in
+        ''|*' held='*) scope_fail AN2 "nothing was held, so no held= suffix; got [$scope_an_line]" "$scope_an_out" ;;
+      esac
+    fi
+  done
+  SCOPE_SCENARIOS_RUN=$((SCOPE_SCENARIOS_RUN + 1))
+  echo "[scenario AN] ok"
+
   # A harness that silently generated zero scenarios exits 0 and reads as green.
   # (Scenarios Q and V run inside the quality-gate cases above and are guarded
   # by those cases' own fail-fast assertions, not this counter.)
   echo "commit-scope scenarios run: $SCOPE_SCENARIOS_RUN"
-  scope_expected_runs=46
-  [ "$scope_symlinks_ok" = 1 ] || scope_expected_runs=45
+  scope_expected_runs=47
+  [ "$scope_symlinks_ok" = 1 ] || scope_expected_runs=46
   if [ "$SCOPE_SCENARIOS_RUN" -ne "$scope_expected_runs" ]; then
-    echo "Expected $scope_expected_runs commit-scope scenarios (A-P, K2, L2, M2, M3, M4, P2, R-U, W-Z, Z2, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM); ran $SCOPE_SCENARIOS_RUN" >&2
+    echo "Expected $scope_expected_runs commit-scope scenarios (A-P, K2, L2, M2, M3, M4, P2, R-U, W-Z, Z2, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM, AN); ran $SCOPE_SCENARIOS_RUN" >&2
     exit 1
   fi
 else

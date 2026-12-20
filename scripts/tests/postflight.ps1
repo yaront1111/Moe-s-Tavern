@@ -5256,13 +5256,102 @@ exit 0
                 $scopeScenariosRun++
                 Write-Host '[scenario AM] ok'
 
+                # Scenario AN - a merge in progress in the shared checkout.
+                # 2026-12-13: an operator's `git merge` stopped on conflicts, and
+                # a seat's checkpoint landed five files with their <<<<<<< /
+                # >>>>>>> markers. Twin: scenario AN in postflight.sh. Every path
+                # is the task's own (filesModified); the branch is a moe/work-*
+                # one, so the landing needs no peel.
+                #   AN1  open merge: cleaned.txt (unmerged, its markers removed by
+                #        hand), conflict.txt (unmerged, markers in the tree) and
+                #        resolved.txt (staged with its markers) stay out with
+                #        their bytes, and the shared index keeps its unmerged
+                #        entries and MERGE_HEAD; owned-a.txt and setext.md (a bare
+                #        ======= line) land; the hold reaches the console, the
+                #        session-ended line and record_commit.
+                #   AN2  no merge: the same marker-shaped lines land, nothing is held.
+                Write-Host '[scenario AN] a path unmerged or holding conflict markers mid-merge is held; the rest lands'
+                foreach ($anRun in 1, 2) {
+                    $anName = "AN$anRun"
+                    $anDir = Join-Path $tempRoot "scope-an$anRun"
+                    $anOut = Join-Path $tempRoot "scope-an$anRun.out"
+                    New-ScopeProject $anDir @('owned-a.txt', 'cleaned.txt', 'conflict.txt', 'resolved.txt', 'setext.md') -Status 'BLOCKED'
+                    $anHeld = @('cleaned.txt', 'conflict.txt', 'resolved.txt')
+                    $anFile = { param([string]$name, [string]$text) [IO.File]::WriteAllText((Join-Path $anDir $name), $text) }
+                    & git -C $anDir checkout -qb moe/work-merge 2>$null | Out-Null
+                    foreach ($f in $anHeld) { & $anFile $f "base`n" }
+                    & git -C $anDir add @anHeld 2>$null | Out-Null
+                    & git -C $anDir commit -qm an-base 2>$null | Out-Null
+                    if ($anRun -eq 1) {
+                        & git -C $anDir checkout -qb an-theirs 2>$null | Out-Null
+                        foreach ($f in $anHeld) { & $anFile $f "theirs`n" }
+                        & git -C $anDir commit -qam an-theirs 2>$null | Out-Null
+                        & git -C $anDir checkout -q moe/work-merge 2>$null | Out-Null
+                        foreach ($f in $anHeld) { & $anFile $f "ours`n" }
+                        & git -C $anDir commit -qam an-ours 2>$null | Out-Null
+                        & git -C $anDir merge -q --no-edit an-theirs 2>$null | Out-Null
+                        & git -C $anDir add resolved.txt 2>$null | Out-Null
+                        & $anFile 'cleaned.txt' "ours and theirs`n"
+                        if (-not (Test-Path (Join-Path $anDir '.git\MERGE_HEAD')) -or -not (& git -C $anDir ls-files -u -- conflict.txt 2>$null) -or
+                            -not (& git -C $anDir ls-files -u -- cleaned.txt 2>$null) -or -not ((Get-Content -Raw (Join-Path $anDir 'resolved.txt')) -match '(?m)^<<<<<<< ')) {
+                            throw 'SCENARIO AN1 FAILED: fixture: expected an open merge, cleaned.txt and conflict.txt unmerged and resolved.txt staged with markers'
+                        }
+                    } else {
+                        $anLooksLike = "<<<<<<< a line that only looks like a marker`nbody`n>>>>>>> end`n"
+                        & $anFile 'conflict.txt' $anLooksLike; & $anFile 'resolved.txt' $anLooksLike
+                        & $anFile 'cleaned.txt' "ours and theirs`n"
+                    }
+                    & $anFile 'owned-a.txt' "owned-a`n"
+                    & $anFile 'setext.md' "Title`n=======`n`nbody`n"
+                    $anBefore = @{}
+                    foreach ($f in $anHeld) { $anBefore[$f] = Get-Sha256Hex (Join-Path $anDir $f) }
+                    Assert-ScopeRun $anName (Invoke-GateWrapper $anDir $anOut -Status 'BLOCKED') $anOut
+                    $anText = Get-Content -Raw -Path $anOut
+                    if ((Get-HeadSubject $anDir) -ne 'wip(task-postflight): Postflight smoke [status=BLOCKED role=worker cli-exit=0]') { Write-Host $anText; throw "SCENARIO $anName FAILED: expected a checkpoint on top" }
+                    $anPaths = Get-CommittedPaths $anDir
+                    $anRow = Get-Content -Encoding UTF8 -Path (Join-Path $anDir '.moe\record_commit.jsonl') | Where-Object { $_ } | Select-Object -Last 1 | ConvertFrom-Json
+                    $anRowPaths = (@($anRow.paths) | Sort-Object) -join ' '
+                    $anSkips = (@($anRow.skipped) | Where-Object { $_ -and $_.code -eq 'MOE_ATTR_MERGE_IN_PROGRESS' } | ForEach-Object { $_.path } | Sort-Object) -join ' '
+                    $anLine = [string](Get-Content -Encoding UTF8 -Path (Join-Path $anDir '.moe\messages\chan-general.jsonl') |
+                        Where-Object { $_ -like '*worker session ended: task=task-postflight*' } | Select-Object -Last 1 | ConvertFrom-Json).content
+                    if ($anRow.outcome -ne 'committed' -or $anRow.kind -ne 'checkpoint') { Write-Host $anText; throw "SCENARIO $anName FAILED: the last record_commit row must be a committed checkpoint" }
+                    if ($anRun -eq 1) {
+                        if ($anPaths -ne 'owned-a.txt setext.md') { Write-Host $anText; throw "SCENARIO AN1 FAILED: the checkpoint must carry only owned-a.txt and setext.md; got [$anPaths]" }
+                        foreach ($f in $anHeld) {
+                            if ((Get-Sha256Hex (Join-Path $anDir $f)) -ne $anBefore[$f]) { Write-Host $anText; throw "SCENARIO AN1 FAILED: the bytes of held $f must stay as they were" }
+                            if (-not $anText.Contains("[skip] $f MOE_ATTR_MERGE_IN_PROGRESS")) { Write-Host $anText; throw "SCENARIO AN1 FAILED: expected '[skip] $f MOE_ATTR_MERGE_IN_PROGRESS'" }
+                        }
+                        if (-not (Test-Path (Join-Path $anDir '.git\MERGE_HEAD')) -or -not (& git -C $anDir ls-files -u -- conflict.txt 2>$null) -or -not (& git -C $anDir ls-files -u -- cleaned.txt 2>$null)) {
+                            Write-Host $anText; throw 'SCENARIO AN1 FAILED: MERGE_HEAD and the unmerged index entries must survive the landing'
+                        }
+                        if (-not $anText.Contains('MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt')) {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: expected 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt'"
+                        }
+                        if ($anRowPaths -ne 'owned-a.txt setext.md' -or $anSkips -ne 'cleaned.txt conflict.txt resolved.txt') {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: record_commit must carry the landed paths and the three MOE_ATTR_MERGE_IN_PROGRESS skips; got [$anRowPaths], skipped [$anSkips]"
+                        }
+                        if (-not $anLine.Contains(' held=cleaned.txt(merge),conflict.txt(merge),resolved.txt(merge) MOE_MERGE_IN_PROGRESS_HELD remedy: a merge, rebase, cherry-pick or revert is in progress')) {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: the session-ended line must name the three merge-held paths and the remedy; got [$anLine]"
+                        }
+                    } else {
+                        if ($anPaths -ne 'cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md') { Write-Host $anText; throw "SCENARIO AN2 FAILED: with no merge in progress every owned path lands; got [$anPaths]" }
+                        if ($anText.Contains('MERGE_IN_PROGRESS')) { Write-Host $anText; throw 'SCENARIO AN2 FAILED: nothing may be held with no merge in progress' }
+                        if ($anRowPaths -ne 'cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md' -or $anSkips) {
+                            Write-Host $anText; throw "SCENARIO AN2 FAILED: record_commit must carry all five paths and no merge skip; got [$anRowPaths], skipped [$anSkips]"
+                        }
+                        if (-not $anLine -or $anLine -like '* held=*') { Write-Host $anText; throw "SCENARIO AN2 FAILED: nothing was held, so no held= suffix; got [$anLine]" }
+                    }
+                }
+                $scopeScenariosRun++
+                Write-Host '[scenario AN] ok'
+
                 # A harness that silently generated zero scenarios exits 0 and
                 # reads as green.
                 Write-Host "commit-scope scenarios run: $scopeScenariosRun"
-                $scopeExpectedRuns = 45
-                if ($symlinksOk) { $scopeExpectedRuns = 46 }
+                $scopeExpectedRuns = 46
+                if ($symlinksOk) { $scopeExpectedRuns = 47 }
                 if ($scopeScenariosRun -ne $scopeExpectedRuns) {
-                    throw "Expected $scopeExpectedRuns commit-scope scenarios (A-V, K2, L2, M2, M3, M4, P2, X-Z, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM); ran $scopeScenariosRun"
+                    throw "Expected $scopeExpectedRuns commit-scope scenarios (A-V, K2, L2, M2, M3, M4, P2, X-Z, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM, AN); ran $scopeScenariosRun"
                 }
 
                 $gateFailCommits = [int](& git -C $gateFailDir rev-list --count HEAD 2>$null)

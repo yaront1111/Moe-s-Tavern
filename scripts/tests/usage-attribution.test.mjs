@@ -83,9 +83,10 @@ function attribute(engine, f, rel, declared) {
     MOE_PY_BOARD_STATE: 'false', MOE_PY_EXCLUDE: '', MOE_PY_POLICY_OVERRIDE: '',
   };
   if (engine.startsWith('python')) {
-    const result = spawnSync(engine, ['-c', algorithm, 'completion', 'task-usage',
+    // On stdin, as the wrapper runs it: a `-c` copy outgrows a Windows command line.
+    const result = spawnSync(engine, ['-', 'completion', 'task-usage',
       ...['snapshot', 'baseline', 'unattributed', 'tools', 'scope.json'].map(name => path.join(f.scratch, name)), f.scratch],
-    { encoding: 'utf8', windowsHide: true, timeout: 30000, env });
+    { input: algorithm, encoding: 'utf8', windowsHide: true, timeout: 30000, env });
     assert.equal(result.status, 0, result.stderr);
     const rows = name => readFileSync(path.join(f.scratch, name), 'utf8').split('\0').filter(Boolean).map(row => row.split('\t'));
     return { candidates: rows('candidates').map(([reason, , path]) => ({ path, reason })),
