@@ -11253,25 +11253,7 @@ $mentionsJson
     # contains "..." substrings (e.g. `\"audit.read\"`), which causes codex/gemini to word-split the
     # prompt argv (e.g. "unexpected argument 'VERIFICATION' found"). Claude reads its system prompt
     # from --append-system-prompt-file, so its bug surface is the (mostly quote-free) role directive.
-    $codexUsesFileContext = $false
-    if ($cliType -eq "codex") {
-        # Shared fallback stays role-neutral; otherwise a sibling role can change
-        # the prefix. Private stable instructions and private task context remain
-        # separate: task text must never enter model_instructions_file.
-        $agentInstructionsPath = Join-Path (Join-Path $script:cliRoot ".codex") "agent-instructions.md"
-        $codexDir = Split-Path $agentInstructionsPath -Parent
-        if (-not (Test-Path -LiteralPath $codexDir)) { New-Item -ItemType Directory -Force -Path $codexDir | Out-Null }
-        [System.IO.File]::WriteAllText($agentInstructionsPath, 'Moe role instructions are supplied by the launcher. Follow the user message for this session context.', [System.Text.UTF8Encoding]::new($false))
-        $script:CodexSeatInstructionsFile = Join-Path $env:TEMP "moe-codex-instructions-$Role-$PID.md"
-        $fileBody = $systemAppend
-        $script:CodexSessionContextFile = Join-Path $env:TEMP ("moe-codex-context-" + [guid]::NewGuid().ToString('N') + '.md')
-        if ($dynamicContext) {
-            [System.IO.File]::WriteAllText($script:CodexSessionContextFile, $dynamicContext, [System.Text.UTF8Encoding]::new($false))
-            $codexUsesFileContext = $true
-        }
-        [System.IO.File]::WriteAllText($script:CodexSeatInstructionsFile, $fileBody, [System.Text.UTF8Encoding]::new($false))
-        Write-Host "Agent instructions written to: $($script:CodexSeatInstructionsFile) (shared role doc: $agentInstructionsPath)"
-    } elseif ($cliType -eq "gemini") {
+    if ($cliType -eq "gemini") {
         $geminiInstructionsDir = Join-Path $script:cliRoot ".gemini"
         if (-not (Test-Path -LiteralPath $geminiInstructionsDir)) {
             New-Item -ItemType Directory -Force -Path $geminiInstructionsDir | Out-Null
@@ -11460,9 +11442,6 @@ $mentionsJson
         } else {
             Write-Host "MOE_TASKLESS_NO_LAUNCH reason=idle role=$Role worker=$WorkerId - no claimable task and nothing to answer." -ForegroundColor DarkGray
         }
-        if ($cliType -eq 'codex' -and $script:CodexSessionContextFile) {
-            Remove-Item -LiteralPath $script:CodexSessionContextFile -Force -ErrorAction SilentlyContinue
-        }
         $script:CliExitCode = 0
     } elseif ($script:MoeVmRoute) {
         Invoke-MoeVmJob
@@ -11474,6 +11453,21 @@ $mentionsJson
             $script:MoeExitStatus = 1
             exit 1
         }
+
+        # Only a real host launch needs files. An idle poll or a VM job must
+        # never touch the shared fallback or allocate private prompt files.
+        $codexUsesFileContext = $false
+        $agentInstructionsPath = Join-Path (Join-Path $script:cliRoot ".codex") "agent-instructions.md"
+        & node $promptCacheHelper codex-fallback $script:cliRoot
+        if ($LASTEXITCODE -ne 0) { throw "Failed to prepare Codex fallback at $agentInstructionsPath" }
+        $script:CodexSeatInstructionsFile = Join-Path $env:TEMP "moe-codex-instructions-$Role-$PID.md"
+        $script:CodexSessionContextFile = Join-Path $env:TEMP ("moe-codex-context-" + [guid]::NewGuid().ToString('N') + '.md')
+        if ($dynamicContext) {
+            [IO.File]::WriteAllText($script:CodexSessionContextFile, $dynamicContext, [Text.UTF8Encoding]::new($false))
+            $codexUsesFileContext = $true
+        }
+        [IO.File]::WriteAllText($script:CodexSeatInstructionsFile, $systemAppend, [Text.UTF8Encoding]::new($false))
+        Write-Host "Agent instructions written to: $($script:CodexSeatInstructionsFile) (shared role doc: $agentInstructionsPath)"
 
         if ($AutoClaim -and ($preflightOk -or $preflightNoTask)) {
             # Pre-flight wrote a private session-context file. When it includes

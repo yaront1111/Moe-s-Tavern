@@ -11821,8 +11821,7 @@ $PROMPT_BODY"
         # this seat's prefix. Role instructions and task context are private,
         # separate files; only stable instructions become model_instructions_file.
         AGENT_INSTRUCTIONS_PATH="${CLI_ROOT:-$PROJECT}/.codex/agent-instructions.md"
-        mkdir -p "$(dirname "$AGENT_INSTRUCTIONS_PATH")"
-        printf '%s' 'Moe role instructions are supplied by the launcher. Follow the user message for this session context.' > "$AGENT_INSTRUCTIONS_PATH"
+        "$NODE_CMD" "$PROMPT_CACHE_HELPER" codex-fallback "${CLI_ROOT:-$PROJECT}" || exit 1
         CODEX_SEAT_INSTRUCTIONS_FILE="$(create_secure_temp)/moe-codex-instructions-${ROLE}-$$.md"
         CODEX_FILE_BODY="$SYSTEM_APPEND"
         CODEX_USES_FILE_CONTEXT=false

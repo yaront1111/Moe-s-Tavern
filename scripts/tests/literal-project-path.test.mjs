@@ -176,7 +176,7 @@ function fixture(t, cli) {
   write(f.cli, `\ufeff${pipePrompt}& ${psquote(process.execPath)} ${psquote(source)} cli @args\nexit $LASTEXITCODE\n`);
   return f;
 }
-function launch(f, cli, engine) {
+function launch(f, cli, engine, fallbackShare) {
   const args = [path.join(scripts, 'moe-agent.ps1'), '-Project', f.project, '-WorkerId', 'worker-literal',
     '-Role', 'worker', '-Team', 'Literal', '-NoLoop', '-Command', f.cli];
   if (cli !== 'claude') args.push('-NoStartDaemon');
@@ -185,7 +185,10 @@ function launch(f, cli, engine) {
   const driver = path.join(f.root, 'driver.ps1');
   // PS 5.1 itself starts in $PSHOME when its inherited cwd contains brackets.
   // Establish the promised FileSystem location before exercising the wrapper.
-  write(driver, `\ufeffSet-Location -LiteralPath ${psquote(f.project)}\n$global:MoeWrapperSupervised=$true; & ` + args.map(arg => arg.startsWith('-') ? arg : psquote(arg)).join(' '));
+  const hold = fallbackShare
+    ? `$guard=[IO.File]::Open(${psquote(path.join(f.project, '.codex/agent-instructions.md'))}, 'Open', 'Read', '${fallbackShare}')\nif (!$guard) {throw 'lock failed'}\n`
+    : '';
+  write(driver, `\ufeffSet-Location -LiteralPath ${psquote(f.project)}\n${hold}$global:MoeWrapperSupervised=$true; & ` + args.map(arg => arg.startsWith('-') ? arg : psquote(arg)).join(' '));
   return run(engine, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', driver], f.project, f.env);
 }
 function assertCli(f, cli, result, output) {
@@ -211,6 +214,28 @@ function assertCli(f, cli, result, output) {
 function windowsTests() {
   const win = process.platform === 'win32';
   const pwsh = win && spawnSync('where.exe', ['pwsh'], { encoding: 'utf8', timeout: 10000 }).status === 0;
+  for (const engine of ['powershell.exe', 'pwsh.exe']) {
+    for (const idle of [true, false]) test(`${engine} Codex shared fallback: ${idle ? 'idle under exclusive lock' : 'launch with concurrent reader'}`, {
+      skip: !win || (engine === 'pwsh.exe' && !pwsh),
+    }, t => {
+      const f = fixture(t, 'codex');
+      const file = path.join(f.project, '.codex/agent-instructions.md');
+      const neutral = 'Moe role instructions are supplied by the launcher. Follow the user message for this session context.';
+      write(file, neutral);
+      f.env.TEMP = f.root;
+      if (idle) Object.assign(f.env, { FAKE_CLAIM_MODE: 'idle', MOE_TASKLESS_WAIT_SEC: '5' });
+      const result = launch(f, 'codex', engine, idle ? 'None' : 'Read');
+      const output = result.stdout + result.stderr;
+      assert.equal(result.status, 0, output);
+      assert.equal(read(file), neutral);
+      assert.equal(fs.existsSync(f.result), !idle, output);
+      if (idle) {
+        assert.match(output, /MOE_TASKLESS_NO_LAUNCH reason=idle/);
+        assert.doesNotMatch(output, /Agent instructions written to/);
+        assert.deepEqual(fs.readdirSync(f.root).filter(name => /^moe-codex-(context|instructions)-/.test(name)), []);
+      }
+    });
+  }
   const cases = ['claude', 'codex', 'gemini', 'grok'].map(cli => ['powershell.exe', cli]).concat([['pwsh.exe', 'claude']]);
   for (const [engine, cli] of cases) test(`${engine} ${cli}: literal project launch and completion`, {
     skip: !win ? 'needs Windows PowerShell' : engine === 'pwsh.exe' && !pwsh ? 'pwsh not on PATH' : false,
