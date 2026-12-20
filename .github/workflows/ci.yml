@@ -208,15 +208,31 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
+      # Restoring a setup-java Gradle cache first makes setup-gradle skip its dependency cache.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build plugin
+        shell: bash
         run: |
           chmod +x ./gradlew
-          ./gradlew buildPlugin
+          log=$(mktemp)
+          trap 'rm -f -- "$log"' EXIT
+          for delay in 30 90 0; do
+            if ./gradlew buildPlugin 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            # Only retry a Maven Central request followed by Gradle's HTTP 429 diagnostic.
+            if (( delay == 0 )) || ! grep -EA1 "Could not (GET|HEAD) 'https://repo[.]maven[.]apache[.]org/maven2/" "$log" |
+                grep -F 'Received status code 429 from server:' >/dev/null; then
+              exit "$status"
+            fi
+            echo "::warning::Maven Central rate limited the plugin build. Retrying in $delay seconds."
+            sleep "$delay"
+          done
         working-directory: moe-jetbrains
 
       - name: Run plugin tests
