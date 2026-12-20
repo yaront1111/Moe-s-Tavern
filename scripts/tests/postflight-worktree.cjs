@@ -1049,7 +1049,8 @@ const rpcs=p=>rows(path.join(p.dir,'.moe','evidence-rpcs.jsonl')),leases=p=>rpcs
 function gateCmd(){
   const f=path.join(root,'gate.cjs'),fwd=s=>win?s:s.replace(/\\/g,'/');
   if(!present(f))write(f,"const fs=require('fs'),cp=require('child_process'),e=process.env,rd=f=>fs.existsSync(f)?fs.readFileSync(f,'utf8'):null,\n"+
-    "  g=a=>cp.execFileSync('git',a,{encoding:'utf8'}).trim();\nfs.appendFileSync(e.WT_GATE_LOG,JSON.stringify({tree:g(['rev-parse','HEAD^{tree}']),"+
+    "  g=a=>cp.execFileSync('git',a,{encoding:'utf8'}).trim();\n"+
+    "fs.writeSync(1,'gate started\\n');\nfs.appendFileSync(e.WT_GATE_LOG,JSON.stringify({tree:g(['rev-parse','HEAD^{tree}']),"+
     "parent:g(['rev-parse','HEAD^']),a:rd('src/a.txt'),peer:rd('src/peer.txt'),moe:fs.existsSync('.moe')})+'\\n');\n"+
     "if(e.WT_GATE_MOE){fs.mkdirSync('.moe');fs.writeFileSync('.moe/x','x\\n');}\n"+
     "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,Number(e.WT_GATE_SLEEP_MS||0));process.exit(Number(e.WT_GATE_EXIT||0));\n");
@@ -1186,6 +1187,7 @@ async function wtGateInterrupt(){
   assert.equal(rows(log).length,1,'the gate runs'+tail(r.log));
   assert.equal(cand.length,1,'the frozen candidates'+tail(r.log));
   assert.deepEqual(runs.map(x=>[x.args.outcome,x.args.candidateId,x.args.treeSha]),[['infra-failure',cand[0].args.id,m]],'the interrupted gate check run'+tail(r.log));
+  assert.match(runs[0].args.outputTail,/gate started/,'the interrupted gate lost its log');
   assert.deepEqual([mainOf(p),git(p.top,'show',t+':src/a.txt'),present(journal(p))],[main,'done\n',false],'main, T bytes or journal'+tail(r.log));
   assert.deepEqual([finals(p),phase(p)],[[['failed',undefined]],'closed'],'the one failed finalize'+tail(r.log));
   assert.equal(rpcs(p).filter(x=>x.tool==='deregister_worker').length,1,'the seat deregister'+tail(r.log));

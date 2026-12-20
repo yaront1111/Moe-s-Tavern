@@ -2239,11 +2239,15 @@ function Send-MoeCandidate([string]$TaskId, [hashtable]$Frozen, [string]$Branch,
     if (-not (Read-MoeAttempt $TaskId $script:MoeAttemptId $script:MoeAttemptGeneration)) { $script:MoeEvidenceUnavailable = $script:MoeAttemptReadError }
     return $false
 }
-function Read-MoeGateTail([string]$Path) {
-    $stream = [IO.File]::OpenRead($Path)
+function Read-MoeGateTail([string]$Path, [switch]$Interrupted) {
+    # On Ctrl+C the job can report zero active processes before Windows releases
+    # the inherited write handle. Only an interrupted run may read that snapshot.
+    $share = if ($Interrupted) { [IO.FileShare]::ReadWrite } else { [IO.FileShare]::Read }
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
     try {
-        $count = [int][Math]::Min(16384, $stream.Length)
-        $null = $stream.Seek(-$count, [IO.SeekOrigin]::End)
+        $length = $stream.Length
+        $count = [int][Math]::Min(16384, $length)
+        $null = $stream.Seek($length-$count, [IO.SeekOrigin]::Begin)
         $buffer = New-Object byte[] $count
         $offset = 0
         while ($offset -lt $count) {
@@ -2263,7 +2267,7 @@ function Read-MoeGateTail([string]$Path) {
 }
 function Send-MoeCheckRun([hashtable]$Frozen, [hashtable]$Gate) {
     $payload = @{ id=$Gate.CheckId; candidateId=$Frozen.CandidateId; treeSha=$Frozen.Tree
-        command=$Gate.Command; exitCode=$Gate.ExitCode; outputTail=(Read-MoeGateTail $Gate.Log)
+        command=$Gate.Command; exitCode=$Gate.ExitCode; outputTail=(Read-MoeGateTail $Gate.Log -Interrupted:($Gate.Outcome -eq 'infra-failure'))
         runnerId=$script:MoeRunnerId; source='runner-observed'; workerId=$WorkerId }
     if ($Gate.Outcome) { $payload.outcome = [string]$Gate.Outcome }
     return (Send-MoeEvidence 'record_check_run' $payload)
