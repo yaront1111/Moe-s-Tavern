@@ -4678,6 +4678,8 @@ if (mode === 'link') fs.symlinkSync('crlf-copy.txt', f, 'file');
                 # fake daemon's RPC log, so its order against the claim, landing
                 # and release calls is on record.
                 Set-Content -Path (Join-Path $outageBin 'codex-impl.ps1') -Encoding ASCII -Value @'
+# The first headless launch checks argv with --help. It does not start a session.
+if ($args.Count -gt 0 -and $args[-1] -in '--help','--version') { exit 0 }
 $moe = Join-Path $env:MOE_PROJECT_PATH '.moe'
 $countFile = Join-Path $moe 'outage-launches'
 $n = 1

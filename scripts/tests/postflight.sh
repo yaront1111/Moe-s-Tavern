@@ -5458,6 +5458,8 @@ if(JSON.stringify(got)!==JSON.stringify(want.sort())){console.error("skipped "+c
 # any other launch exits 0 at once. Each launch is logged into the fake daemon's
 # RPC log, so its order against the claim, landing and release calls is on
 # record.
+# The first headless launch checks argv with --help. It does not start a session.
+case "${*: -1}" in --help|--version) exit 0 ;; esac
 moe="$MOE_PROJECT_PATH/.moe"
 n=$(( $(cat "$moe/outage-launches" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$moe/outage-launches"
