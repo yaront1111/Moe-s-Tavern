@@ -23,9 +23,9 @@
 // (ACCEPTS_ACCOUNT_SWITCH) and exits claude when the turn ends, so the
 // wrapper's loop relaunches it. Everyone else moves at their next launch.
 //
-// The daemon never launches either CLI or opens a file inside an account's config
-// directory: it reads the registry and the usage files, and hands the wrapper
-// a directory path.
+// The daemon never runs claude and never opens a file inside a Claude config
+// directory. The same applies to codex and CODEX_HOME. The daemon passes
+// directory paths to the wrapper and reads only registry and usage data.
 
 import fs from 'fs';
 import { fileURLToPath } from 'url';
