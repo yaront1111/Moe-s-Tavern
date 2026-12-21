@@ -1007,6 +1007,8 @@ with no completion commit from anyone is still a merge with no reviewed diff.
 
 ### Agent Git-write refusal
 
+For an agent that fills the system drive while its project is on a larger disk, enable [project-local agent temp](CONFIGURATION.md#agent-scripts). If you see `MOE_AGENT_SCRATCH_FAILED`, check the named project's drive, access permissions, ignore rules and any links at `.scratch` or the seat directory. A launch with `MOE_REPO_SCRATCH=0` inherits the caller's temp settings.
+
 If `MOE_AGENT_GIT_GUARD_FAILED` includes `ENOSPC` or `EDQUOT`, check free space and your quota on the temporary drive. The guard writes private hooks there even if the task worktree is on another drive. Free up space or point the launcher's `TEMP` and `TMP` on Windows, or `TMPDIR` on macOS and Linux, at a private directory outside the repository. Relaunch the seat with the guard enabled. Verify the task's checkpoint and any separate landing retry before resuming work.
 
 `MOE_AGENT_GIT_REFUSED: the wrapper lands the work` means an ordinary commit/push came from an agent CLI (or descendant shell) in the shared control checkout. Report the task's paths with `moe.complete_step`; let the wrapper land them. Do not repair this by bypassing the guard or committing peers' staged files. Scratch commands must use `cd /absolute/scratch && git ...` or `git -C /absolute/scratch ...`.

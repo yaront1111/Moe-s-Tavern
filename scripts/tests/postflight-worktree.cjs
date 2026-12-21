@@ -1050,6 +1050,7 @@ function gateCmd(){
   const f=path.join(root,'gate.cjs'),fwd=s=>win?s:s.replace(/\\/g,'/');
   if(!present(f))write(f,"const fs=require('fs'),cp=require('child_process'),e=process.env,rd=f=>fs.existsSync(f)?fs.readFileSync(f,'utf8'):null,\n"+
     "  g=a=>cp.execFileSync('git',a,{encoding:'utf8'}).trim();\n"+
+    "if (e.WT_GATE_TEMP_LOG) fs.appendFileSync(e.WT_GATE_TEMP_LOG,JSON.stringify({cwd:process.cwd(),temp:require('os').tmpdir()})+'\\n');\n"+
     "fs.writeSync(1,'gate started\\n');\nfs.appendFileSync(e.WT_GATE_LOG,JSON.stringify({tree:g(['rev-parse','HEAD^{tree}']),"+
     "parent:g(['rev-parse','HEAD^']),a:rd('src/a.txt'),peer:rd('src/peer.txt'),moe:fs.existsSync('.moe')})+'\\n');\n"+
     "if(e.WT_GATE_MOE){fs.mkdirSync('.moe');fs.writeFileSync('.moe/x','x\\n');}\n"+
@@ -1072,9 +1073,16 @@ async function wtGate(){
   // Queued past the old proxy's 2s cutoff, then one race: the first CAS loses to a peer, so the second
   // round re-gates the new merge (non-overlapping peer and task hunks) and lands exactly that.
   const t=revOf(p.top,p.branch),peer=commitOn(p,'refs/wt-gate/peer',{'src/peer.txt':'peer\n'});
-  r=await landRun(p,'wt-gate-race',{},{...k,FAKE_LEASE_MODE:'queued',MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF:`git update-ref refs/heads/main ${peer}`});
+  const tempLog=path.join(root,'wt-gate-temp.jsonl');
+  r=await landRun(p,'wt-gate-race',{},{...k,MOE_REPO_SCRATCH:'1',WT_GATE_TEMP_LOG:tempLog,FAKE_LEASE_MODE:'queued',MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF:`git update-ref refs/heads/main ${peer}`});
   const c=mainOf(p),m=[b,peer].map(x=>git(p.top,'merge-tree','--write-tree',x,t).trim());
   assert.deepEqual(runs().map(x=>[x.tree,x.parent,x.a,x.peer,x.moe]),[[m[0],b,'task\n',null,false],[m[1],peer,'task\n','peer\n',false]],'the gate runs'+tail(r.log));
+  assert.equal(rows(tempLog).length,2,'both checks used a private temp');
+  for (const {cwd,temp} of rows(tempLog)) {
+    assert.equal(path.dirname(temp),path.join(fs.realpathSync.native(p.dir),'.scratch',WID));
+    assert.ok(cwd.startsWith(temp+path.sep),'gate worktree escaped the selected temp directory');
+    assert.equal(present(cwd),false,'completed gate worktree was left behind');
+  }
   assert.deepEqual([parents(p.top,c),git(p.top,'rev-parse',c+'^{tree}').trim(),done(p).map(x=>[x.outcome,x.sha])],[[peer],m[1],[['committed',c]]],'C is not the gated M on B');
   leased(p,r,1,'{2}');
   // A failing gate and a gate writing .moe/x (MOE_WORKTREE_GATE_INTEGRITY) land nothing; a refused

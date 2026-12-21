@@ -497,7 +497,13 @@ fi
 # runs, or each subshell makes its own dir that cleanup_temp never sees. Kept
 # below the option parser on purpose: --help and bad options exit without one,
 # which a minimal GUI-launch PATH with no mktemp relies on (agent-runtime.test.mjs).
-create_secure_temp >/dev/null
+USE_REPO_SCRATCH=false
+if [ "${MOE_REPO_SCRATCH:-}" = 1 ] || { [ -z "${MOE_REPO_SCRATCH:-}" ] && [ -f "$HOME/.moe/use-repo-scratch" ]; }; then
+    # Wait for project resolution, the worker id and protected interpreter lookup.
+    USE_REPO_SCRATCH=true
+else
+    create_secure_temp >/dev/null
+fi
 
 # Validate role
 if [[ ! "$ROLE" =~ ^(architect|worker|qa|governor)$ ]]; then
@@ -956,6 +962,19 @@ if [ "$RUNTIME_PROTECTED" = 1 ]; then
     require_protected_runtime_file MOE_DAEMON_PATH "$DAEMON_PATH_OVERRIDE"
     # Gemini mode runs Antigravity only: the trusted lookup takes agy, never the Gemini CLI.
     if [ "$CLI_TYPE" = "gemini" ]; then protected_resolve_cli agy; else protected_resolve_cli "$COMMAND"; fi
+fi
+
+# Twin of moe-agent.ps1. Scratch stays with the control project when the CLI
+# changes to a task worktree. Only the nested wrapper directory is ephemeral.
+if [ "$USE_REPO_SCRATCH" = true ]; then
+    seat_temp=$("$NODE_CMD" "$SCRIPT_DIR/moe-agent-scratch.mjs" "$PROJECT" "$WORKER_ID") || { WORKER_ID=""; exit 1; }
+    case "$OSTYPE" in msys*|cygwin*) seat_temp=$(cygpath -u "$seat_temp") || { WORKER_ID=""; exit 1; } ;; esac
+    if [ -z "$seat_temp" ] || [ ! -d "$seat_temp" ] || ! SECURE_TEMP_DIR=$(mktemp -d "$seat_temp/moe-agent.XXXXXX"); then
+        echo 'MOE_AGENT_SCRATCH_FAILED: cannot create the selected project temp directory' >&2
+        WORKER_ID=""; exit 1
+    fi
+    export TEMP="$seat_temp" TMP="$seat_temp" TMPDIR="$seat_temp"
+    printf '[OK] Moe agent temp: %s\n' "$seat_temp"
 fi
 
 # serena_ignore_override ROOT -- hand Serena git's own ignore sources (docs/MEMORY.md,
@@ -5914,7 +5933,11 @@ run_frozen_gate() {
     fi
     cleanup_gate_workspace || true
     # Assignment runs in the parent; never create_secure_temp in a subshell.
-    GATE_ROOT=$(mktemp -d -t moe-gate.XXXXXXXX) || return 1
+    if [ "${USE_REPO_SCRATCH:-false}" = true ]; then
+        GATE_ROOT=$(mktemp -d "$TMPDIR/moe-gate.XXXXXXXX") || return 1
+    else
+        GATE_ROOT=$(mktemp -d -t moe-gate.XXXXXXXX) || return 1
+    fi
     GATE_WORKSPACE="$GATE_ROOT/tree"; GATE_LOG="$GATE_ROOT/output.log"
     GATE_STARTED=false; GATE_FINISHED=false; GATE_RECORDED=false
     [ "${2:-}" != noevidence ] || GATE_RECORDED=true

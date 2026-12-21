@@ -93,6 +93,7 @@ if (-not $global:MoeWrapperSupervised -and $PSCommandPath) {
     } catch {} }
     $moePass = $PSCommandPath
     $moeReloaded = $false
+    $moeOriginalTemp = @($env:TEMP, $env:TMP, $env:TMPDIR)
     try {
         do {
             $global:MoeWrapperReload = $false; $global:MoeWrapperReloadPin = $null; $global:LASTEXITCODE = 0
@@ -111,6 +112,7 @@ if (-not $global:MoeWrapperSupervised -and $PSCommandPath) {
         throw
     } finally {
         & $moeDropPin $moePass; & $moeDropPin $global:MoeWrapperReloadPin
+        $env:TEMP, $env:TMP, $env:TMPDIR = $moeOriginalTemp
         $global:MoeWrapperSupervised = $false; $global:MoeWrapperSourcePath = $null; $global:MoeWrapperReloadPin = $null
     }
     exit $moeRc
@@ -656,6 +658,25 @@ if ($script:MoeRuntimeProtected) {
     # Gemini mode runs Antigravity only: the trusted lookup takes agy, never the Gemini CLI.
     $Command = Resolve-MoeProtectedCli $(if ($Command -ceq 'gemini') { 'agy' } else { $Command })
     $script:MoeProtectedCli = $Command
+}
+
+# Operator preference, outside project settings. Set all three before MCP,
+# preflight and landing so native CLIs and .NET use the same private folder.
+# Keep the control project as the anchor when a task changes the working dir.
+$moeScratchProfile = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+if ($env:MOE_REPO_SCRATCH -ceq '1' -or (-not $env:MOE_REPO_SCRATCH -and $moeScratchProfile -and
+    (Test-Path -LiteralPath (Join-Path $moeScratchProfile '.moe/use-repo-scratch') -PathType Leaf))) {
+    $moeTempHelper = Join-Path $script:MoeScriptRoot 'moe-agent-scratch.mjs'
+    $moeEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+        $moeSeatTemp = & node $moeTempHelper $projectPath.ProviderPath $WorkerId
+        if ($LASTEXITCODE -ne 0 -or -not $moeSeatTemp -or -not (Test-Path -LiteralPath $moeSeatTemp -PathType Container)) {
+            throw 'MOE_AGENT_SCRATCH_FAILED: refusing to start without the selected project temp directory'
+        }
+    } finally { [Console]::OutputEncoding = $moeEncoding }
+    $env:TEMP = $env:TMP = $env:TMPDIR = $moeSeatTemp
+    Write-Host "[OK] Moe agent temp: $moeSeatTemp"
 }
 
 # Graceful deregister, fired from multiple exit paths. The top-level `finally`

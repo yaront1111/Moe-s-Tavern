@@ -29,6 +29,12 @@ function snapshot(f, env) {
 function agent() {
   const f = JSON.parse(process.env.GUARD_FIXTURE), env = process.env;
   if (process.argv.includes('--help') || process.argv.includes('--version')) return;
+  if (f.mode === 'repo-temp') {
+    const hooks = git(f.repo, ['config', '--get', 'core.hooksPath'], env);
+    write(f.result, JSON.stringify({ hooks, dirs: [env.TEMP, env.TMP, env.TMPDIR, os.tmpdir()] }));
+    write(path.join(os.tmpdir(), 'candidate.tar'), 'retain on exit');
+    return;
+  }
   if (f.mode === 'non-git') { write(f.result, JSON.stringify({ count: env.GIT_CONFIG_COUNT, stdin: fs.readFileSync(0, 'utf8') })); return; }
   if (f.mode === 'lowercase-count') { write(f.result, JSON.stringify({ count: env.GIT_CONFIG_COUNT, caller: run('git', ['-C', f.repo, 'config', '--get', 'guard.caller'], f.repo, env).stdout.trim() })); return; }
   if (f.mode === 'hold') {
@@ -154,6 +160,24 @@ else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'clau
 }
 
 if (process.argv[2] !== 'cli') {
+  for (const engine of win ? ['powershell.exe', 'pwsh.exe'] : ['bash']) {
+    test(engine + ' routes agent temp and protected hooks into the project scratch directory', { skip: engine === 'pwsh.exe' && !pwsh }, t => {
+      const f = fixture(t, 'codex', false, 'WORKING', 'repo-temp');
+      f.engine = engine;
+      f.env.TEMP = f.env.TMP = f.env.TMPDIR = f.home;
+      write(path.join(f.home, '.moe', 'use-repo-scratch'), '');
+      const r = launch(f, 'codex', false);
+      assert.equal(r.status, 0, r.stderr);
+      const observed = JSON.parse(fs.readFileSync(f.result, 'utf8'));
+      const dir = path.resolve(observed.dirs[0]);
+      assert.equal(path.dirname(dir), path.join(fs.realpathSync.native(f.repo), '.scratch', 'worker-guard'));
+      for (const p of observed.dirs) assert.equal(path.resolve(p), dir);
+      assert.ok(path.resolve(observed.hooks).startsWith(dir + path.sep));
+      assert.equal(fs.existsSync(observed.hooks), false);
+      assert.equal(fs.readFileSync(path.join(dir, 'candidate.tar'), 'utf8'), 'retain on exit');
+      assert.equal(git(f.repo, ['ls-files', '--others', '--exclude-standard', '--', '.scratch']), '');
+    });
+  }
   const cut = (file, open, close) => { const s = fs.readFileSync(path.join(scripts, file), 'utf8'), a = s.indexOf(open); assert.ok(a >= 0 && s.indexOf(open, a + 1) < 0, file); return s.slice(a + open.length, s.indexOf(close, a)); };
   const program = cut('moe-agent.sh', "<<'MOE_GIT_GUARD_JS'\n", '\nMOE_GIT_GUARD_JS\n');
   test('both wrappers embed one guard program, and it keeps PSModulePath from its powershell.exe child', () => {

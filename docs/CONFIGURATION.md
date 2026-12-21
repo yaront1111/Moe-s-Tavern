@@ -47,8 +47,26 @@ This document covers all configuration options for Moe's Tavern.
 
 ### Agent Scripts
 
+To keep agent temporary files on the same drive as each project, create an empty
+`~/.moe/use-repo-scratch` file in your user profile. Windows and WSL use their
+respective home directories. The next launch sets `TEMP`, `TMP` and `TMPDIR` to
+`<project>/.scratch/<worker-id>/tmp-<random>` for that process and its children.
+Task worktrees keep using the original project's directory. The CLI, Git guard
+and landing check share that location. The launcher prints the chosen path.
+
+The launcher checks that Git ignores the seat's folder and creates a self-ignoring
+`.scratch/.gitignore` containing `*` if needed. It preserves existing ignore rules.
+It stops before claiming a task if it cannot create a private directory. Commands
+that explicitly specify their own output paths keep using those paths.
+
+After the seat and its children exit, inspect the individual `tmp-*` folder for
+exports and evidence before deleting it. Keep other seats' files and recovery
+worktrees intact. Remove the profile marker to resume inheriting the system temp
+directory on future launches.
+
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
+| `MOE_REPO_SCRATCH` | Use `1` for project-local temp or `0` to inherit the caller's temp settings for this launch | Follow the user profile marker | `1` |
 | `MOE_WORKER_ID` | Worker identifier | Generated per launch | `worker-1` |
 | `MOE_SESSION_ID` | Set by the launchers on every launch as `<workerId>@<preflight-iso>` (the sessionId for `moe.record_commit`, and the one `moe-proxy` stamps onto the execution tools). Wrapper-only RPCs (post-flight and adoption `get_context` reads) blank it for that one call so they mint no receipt | Set per launch | `worker-1@2026-10-26T09:50:41Z` |
 | `MOE_ATTEMPT_ID` / `MOE_ATTEMPT_GENERATION` | Set after a claim (or the held task of a resume) only once the attempt record verifies against the store; both blank otherwise, and reset at the top of each loop so no CLI inherits a previous task's attempt | Set per verified claim | `attempt-0a1b…` / `3` |
