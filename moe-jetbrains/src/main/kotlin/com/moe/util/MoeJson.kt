@@ -765,6 +765,7 @@ object MoeJson {
             switchAtPercent = switchAtPercent,
             error = obj.getStrictStringOrNull("error")?.takeIf { it.isNotBlank() },
             cli = cli,
+            supportsCodex = getStrictBooleanOrDefault(obj, "supportsCodex", false),
             accounts = accounts
         )
     }
@@ -785,6 +786,7 @@ object MoeJson {
             ?.toMap()
             ?: emptyMap()
         return ClaudeAccount(
+            provider = if (obj.getStrictStringOrNull("provider") == "codex") "codex" else "claude",
             id = id,
             label = obj.getStrictStringOrNull("label")?.takeIf { it.isNotBlank() } ?: id,
             // An unknown state reads as signed out: the tab then asks for a sign-in

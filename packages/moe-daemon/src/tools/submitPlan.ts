@@ -277,11 +277,11 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
         },
         model: {
           type: 'string',
-          description: 'Claude model id for the worker and QA sessions, from get_context routing.models.claude (each entry says what it is for and which tiers it may run). Omit for the default. Rejected when the id is not in that catalog or not allowed for the task tier.'
+          description: 'Claude model id. Start with get_context routing.tierDefaults[tier].model. For a different choice, check routing.models.claude and the final tier allowlist. Keep the stronger choice on QA retries.'
         },
         codexModel: {
           type: 'string',
-          description: 'Codex model id for the same sessions when a codex seat claims the task, from get_context routing.models.codex. You do not know which CLI will claim the task, so you may set both model and codexModel. Same validation as model.'
+          description: 'Choose both providers because either may claim the task. Use routing.tierDefaults[tier].codexModel or another allowed id from routing.models.codex. Omit to use the final tier default on a new task. A QA replan keeps the strongest eligible model.'
         },
         planningNotes: {
           type: 'object',
@@ -547,6 +547,9 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
           if (requested !== undefined && (typeof requested !== 'string' || !allowed.includes(requested))) {
             throw invalidInput(field, `${JSON.stringify(requested)} is not allowed for a ${tier} task; allowed ${provider} models: ${allowed.join(', ')} (catalog: settings.routing.models)`);
           }
+          // Replanning a QA failure must not undo the escalation. Catalogs
+          // list the strongest model first, within the final tier's allowlist.
+          if (task.reopenCount > 0) return allowed[0];
           const prior = task[field];
           return (requested as string | undefined) ?? (prior && allowed.includes(prior) ? prior : undefined);
         };

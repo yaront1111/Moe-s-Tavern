@@ -203,29 +203,114 @@ process.exitCode=23;`;
       assert.equal(r.receipts[0].launchId, r.receipts[1].launchId);
       assert.equal(r.receipts[0].requestedEffort, 'xhigh');
     });
-    test(`${engine}: Codex launch ${withResult ? 'applies the per-task model/effort hint' : 'without a hint keeps the default argv'}`, t => {
+    for (const pin of (withResult ? [true, false] : [false])) test(`${engine}: Codex ${pin ? 'operator pins override hints' : withResult ? 'applies task model and effort' : 'pins default effort without hints'}`, t => {
       const text = source(ext);
       const hint = withResult;
+      const pinned = hint && pin;
       const fakeSource = `import assert from 'node:assert/strict';
 const a=process.argv.slice(2);
-${hint ? `assert.equal(a[a.indexOf('-m')+1], 'gpt-6.1-sol'); assert.ok(a.includes('model_reasoning_effort=medium'));`
-    : `assert.ok(!a.includes('-m')); assert.ok(!a.some(x => /^model_reasoning_effort=/.test(x)));`}
+${pinned ? `assert.equal(a[a.indexOf('-m')+1], 'gpt-6.3-astra'); assert.ok(a.includes('model_reasoning_effort=ultra'));`
+    : hint ? `assert.equal(a[a.indexOf('-m')+1], 'gpt-6.1-sol'); assert.ok(a.includes('model_reasoning_effort=medium'));`
+    : `assert.ok(!a.includes('-m')); assert.ok(a.includes('model_reasoning_effort=xhigh'));`}
 process.exitCode=23;`;
       let body;
       if (ext === 'ps1') {
         const hintBlock = between(text, '            # Per-task model/effort (launch.codex hint).', '            if (-not $moeLaunchInteractive) {');
         const pipeline = between(text, "                Start-MoeUsageReceipt 'codex' 'headless'", '            } else {');
-        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n$explicitModel=''\n$taskLaunchTier='${hint ? 'light' : ''}'\n$taskLaunchCodexModel='${hint ? 'gpt-6.1-sol' : ''}'\n$taskLaunchCodexEffort='${hint ? 'medium' : ''}'\n${hintBlock}\n${exitGuard(text)}${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
+        body = `$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$shortPrompt='pointer'\n$explicitModel='${pinned ? 'gpt-6.3-astra' : ''}'\n$taskLaunchTier='${hint ? 'light' : ''}'\n$taskLaunchCodexModel='${hint ? 'gpt-6.1-sol' : ''}'\n$taskLaunchCodexEffort='${hint ? 'medium' : ''}'\n${hintBlock}\n${exitGuard(text)}${pipeline}\nWrite-Output "CHILD_EXIT=$script:CliExitCode"`;
       } else {
         const hintBlock = between(text, '        # Per-task model/effort (launch.codex hint).', '        if [ "$LAUNCH_INTERACTIVE" != true ]; then');
         const pipeline = between(text, '            start_moe_usage_receipt codex headless', '            set -e');
-        body = `COMMAND_BIN="$MOE_TEST_NODE"\nCOMMAND_ARGV=("$MOE_TEST_FAKE")\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT=pointer\nEXPLICIT_MODEL=\nTASK_LAUNCH_TIER=${hint ? 'light' : ''}\nTASK_LAUNCH_CODEX_MODEL=${hint ? 'gpt-6.1-sol' : ''}\nTASK_LAUNCH_CODEX_EFFORT=${hint ? 'medium' : ''}\n${hintBlock}\n${pipeline}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
+        body = `COMMAND_BIN="$MOE_TEST_NODE"\nCOMMAND_ARGV=("$MOE_TEST_FAKE")\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT=pointer\nEXPLICIT_MODEL=${pinned ? 'gpt-6.3-astra' : ''}\nTASK_LAUNCH_TIER=${hint ? 'light' : ''}\nTASK_LAUNCH_CODEX_MODEL=${hint ? 'gpt-6.1-sol' : ''}\nTASK_LAUNCH_CODEX_EFFORT=${hint ? 'medium' : ''}\n${hintBlock}\n${pipeline}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
       }
-      const r = run(t, ext, engine, body, { fakeSource });
+      const r = run(t, ext, engine, body, { fakeSource, env: { MOE_CODEX_REASONING_EFFORT: pinned ? 'ultra' : '' } });
       assert.match(r.stdout, /CHILD_EXIT=23/);
-      if (hint) assert.match(r.stdout, /Task tier: light \(model gpt-6\.1-sol, effort medium\)/);
-      assert.equal(r.receipts[0].requestedModel ?? null, hint ? 'gpt-6.1-sol' : null);
-      assert.equal(r.receipts[0].requestedEffort, hint ? 'medium' : 'xhigh');
+      if (hint && !pinned) assert.match(r.stdout, /Task tier: light \(model gpt-6\.1-sol, effort medium\)/);
+      assert.equal(r.receipts[0].requestedModel ?? null, pinned ? 'gpt-6.3-astra' : hint ? 'gpt-6.1-sol' : null);
+      assert.equal(r.receipts[0].requestedEffort, pinned ? 'ultra' : hint ? 'medium' : 'xhigh');
     });
   }
+}
+
+// Exercise the real CLI invocation and the wrapper's environment boundary in both modes.
+for (const [ext, engine] of engines) for (const mode of ['interactive', 'headless']) {
+  test(`${engine}: leased Codex ${mode} isolates its login and pins maximum task effort`, t => {
+    const text = source(ext);
+    const fakeSource = `import assert from 'node:assert/strict';
+import path from 'node:path';
+const args = process.argv.slice(2);
+assert.equal(path.resolve(process.env.CODEX_HOME), path.join(process.env.MOE_TEST_DIR, 'seat'));
+for (const key of ['CODEX_API_KEY','OPENAI_API_KEY','CODEX_ACCESS_TOKEN','OPENAI_BASE_URL','CODEX_SQLITE_HOME','CODEX_THREAD_ID']) assert.equal(process.env[key], undefined, key);
+assert.equal(args.includes('exec'), ${mode === 'headless'});
+assert.ok(args.includes('cli_auth_credentials_store=file'));
+assert.ok(args.includes('--no-daemon'));
+assert.equal(args[args.indexOf('-m')+1], 'gpt-6.3-astra');
+assert.deepEqual(args.filter(x => x.startsWith('model_reasoning_effort=')), ['model_reasoning_effort=max']);
+console.log(JSON.stringify({ type: 'turn.failed', error: { code: 'usage_limit_reached', message: 'usage limit reached' } }));
+process.exitCode=23;`;
+    let body;
+    if (ext === 'ps1') {
+      const account = between(text, 'function Set-MoeAccountEnv {', '# Sends the latest usage sample');
+      const args = between(text, '            # Per-task model/effort (launch.codex hint).', '            if (-not $moeLaunchInteractive) {');
+      const pipeline = mode === 'interactive'
+        ? between(text, "                Start-MoeUsageReceipt 'codex' 'interactive'", '\n            }')
+        : between(text, "                Start-MoeUsageReceipt 'codex' 'headless'", '\n            } else {');
+      body = `${account}\n${exitGuard(text)}
+$Command=$env:MOE_TEST_NODE
+$CommandArgs=@($env:MOE_TEST_FAKE)
+$cliType='codex'
+$script:AccountLeasedId='codex.1'
+$script:AccountLeasedDir=Join-Path $projectPath 'seat'
+$script:AccountSampleFile=Join-Path $projectPath 'sample.json'
+$codexSeatArgs=@(); $codexExecOverrides=@(); $codexSandboxArgs=@()
+$shortPrompt='pointer'; $taskLaunchTier='heavy'; $taskLaunchCodexModel='gpt-6.3-astra'; $taskLaunchCodexEffort='max'
+Set-MoeAccountEnv
+try {
+${args}
+${pipeline}
+} finally { Restore-MoeAccountEnv }
+Write-Output "CHILD_EXIT=$script:CliExitCode PARENT=$env:CODEX_HOME/$env:OPENAI_API_KEY"`;
+    } else {
+      const args = between(text, '        # Per-task model/effort (launch.codex hint).', '        if [ "$LAUNCH_INTERACTIVE" != true ]; then');
+      const pipeline = between(text, '            start_moe_usage_receipt codex ' + mode, '            set -e');
+      body = `COMMAND_BIN="$MOE_TEST_NODE"
+COMMAND_ARGV=("$MOE_TEST_FAKE")
+CLI_TYPE=codex ACCOUNT_LEASED_ID=codex.1 ACCOUNT_LEASED_DIR="$PROJECT/seat" ACCOUNT_SAMPLE_FILE="$PROJECT/sample.json"
+CODEX_SEAT_INSTRUCTIONS_FILE=stable; CODEX_EXEC_OVERRIDES=(); CODEX_SANDBOX_ARGS=(); SHORT_PROMPT=pointer
+TASK_LAUNCH_TIER=heavy TASK_LAUNCH_CODEX_MODEL=gpt-6.3-astra TASK_LAUNCH_CODEX_EFFORT=max
+${args}
+${pipeline}
+printf 'CHILD_EXIT=%s PARENT=%s/%s' "$CLI_EXIT_CODE" "$CODEX_HOME" "$OPENAI_API_KEY"`;
+    }
+    const result = run(t, ext, engine, body, { fakeSource, env: { CODEX_HOME: 'original', CODEX_API_KEY: 'x',
+      OPENAI_API_KEY: 'parent', CODEX_ACCESS_TOKEN: 't', OPENAI_BASE_URL: 'url', CODEX_SQLITE_HOME: 'db', CODEX_THREAD_ID: 'thread' } });
+    assert.match(result.stdout, /CHILD_EXIT=23 PARENT=original\/parent/, result.stderr);
+    assert.equal(result.receipts[0].requestedEffort, 'max');
+    if (mode === 'headless') assert.deepEqual(JSON.parse(readFileSync(path.join(result.dir, 'sample.json'), 'utf8')),
+      { accountId: 'codex.1', windows: {}, refused: true });
+  });
+}
+
+for (const [ext, engine] of engines) if (ext === 'ps1') {
+  test(`${engine}: shared account setup restores Claude credentials and leaves Codex alone`, t => {
+    const text = source(ext);
+    const body = `${between(text, '$moeAccountChildEnvDrop = @(', '# One line from moe-account-lease')}
+${between(text, 'function Set-MoeAccountEnv {', '# Sends the latest usage sample')}
+$cliType='claude'
+$script:AccountLeasedId='acct-1'
+$script:AccountLeasedDir='lease'
+$script:AccountSampleFile='sample'
+foreach ($name in $moeAccountChildEnvDrop) { [Environment]::SetEnvironmentVariable($name, 'previous') }
+Set-MoeAccountEnv
+try {
+    foreach ($name in $moeAccountChildEnvDrop) { if ($null -ne [Environment]::GetEnvironmentVariable($name)) { throw $name } }
+    if ($env:CLAUDE_CONFIG_DIR -ne 'lease' -or $env:MOE_ACCOUNT_ID -ne 'acct-1' -or $env:MOE_ACCOUNT_SAMPLE_FILE -ne 'sample') { throw 'Claude binding' }
+    if ($env:CODEX_HOME -ne 'codex-home' -or $env:OPENAI_API_KEY -ne 'codex-key') { throw 'Codex changed' }
+} finally { Restore-MoeAccountEnv }
+foreach ($name in $moeAccountChildEnvDrop) { if ([Environment]::GetEnvironmentVariable($name) -ne 'previous') { throw $name } }
+if ($env:CLAUDE_CONFIG_DIR -ne 'personal' -or $env:MOE_ACCOUNT_ID -ne 'original' -or $env:MOE_ACCOUNT_SAMPLE_FILE -ne 'before') { throw 'Claude restore' }
+`;
+    run(t, ext, engine, body, { env: { CLAUDE_CONFIG_DIR: 'personal', MOE_ACCOUNT_ID: 'original',
+      MOE_ACCOUNT_SAMPLE_FILE: 'before', CODEX_HOME: 'codex-home', OPENAI_API_KEY: 'codex-key' } });
+  });
 }

@@ -634,7 +634,7 @@ class MoeProjectService @JvmOverloads constructor(
 
     fun rejectProposal(proposalId: String) = commandSender.rejectProposal(proposalId)
 
-    fun addAccount(label: String?) = commandSender.addAccount(label)
+    fun addAccount(label: String?, codex: Boolean = false) = commandSender.addAccount(label, codex)
 
     fun removeAccount(accountId: String) = commandSender.removeAccount(accountId)
 

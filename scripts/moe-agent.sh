@@ -464,10 +464,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --loop                   Explicitly enable polling loop mode"
             echo "  --no-loop                Run once and exit (no polling)"
             echo "  -t, --team NAME          Team name for parallel same-role agents"
-            echo "  --codex-exec             Use codex exec mode (non-interactive, headless)"
+            echo "  --codex-exec             Force codex exec (default for architect, worker and QA)"
             echo "  --gemini-exec            Use gemini headless mode (non-interactive, --dangerously-skip-permissions)"
             echo "  --grok-exec              Use grok headless mode (non-interactive, --prompt-file --yolo)"
-            echo "  --interactive            Force Claude into interactive TUI (default: on for architect/governor)"
+            echo "  --interactive            Force a TUI (Codex defaults to it only for governor)"
             echo "  --no-interactive         Force one-shot --print mode (default for worker/qa; fresh CLI per task)"
             echo "  --model MODEL            Claude model override (default: all roles = claude-opus-5-5)"
             echo "  --land-branch BRANCH     Land BRANCH on main as one qualityGate-gated merge commit, then exit"
@@ -654,26 +654,11 @@ fi
 case "$CLI_TYPE" in codex) MOE_WORKER_TYPE=CODEX ;; gemini) MOE_WORKER_TYPE=GEMINI ;; grok) MOE_WORKER_TYPE=GROK ;; copilot) MOE_WORKER_TYPE=COPILOT ;; *) MOE_WORKER_TYPE=CLAUDE ;; esac
 export MOE_WORKER_TYPE
 
-# Codex is interactive (TUI) for every role unless --codex-exec opts the seat
-# into one-shot `codex exec`. 8b632b5 (2026-09-06) had made worker/qa seats
-# default to exec because the codex TUI never exits on its own, so an
-# interactive worker reaches the post-flight (checkpoint/completion commit,
-# record_commit) only when the operator closes the TUI. Reverted 2026-09-07 at
-# the operator's request; pass --codex-exec when per-task landing matters.
-# The ps1 twin resolves -CodexExec the same way.
-# Worker/qa codex seats default to one-shot `codex exec` (restores 8b632b5,
-# reverted 2026-09-07; re-requested by the operator 2026-09-24 as "make sure
-# codex not stopping between tasks"). The codex TUI never exits on its own, so
-# an interactive worker/qa seat both misses the post-flight AND has LOOP_ENABLED
-# forced false below -- it lands one row and then sits idle forever. Exec mode
-# exits per row, so the post-flight lands it and the relaunch loop takes the
-# next one. Architect/governor keep the TUI: planning and governance are
-# conversations, and neither is a byte-landing path. --interactive still forces
-# the TUI back for a worker/qa seat. The ps1 twin resolves this identically.
-if [ "$CLI_TYPE" = "codex" ] && [ "$CODEX_EXEC" = false ] && [ "$INTERACTIVE_REQUESTED" != true ]; then
-    case "$ROLE" in
-        worker|qa) CODEX_EXEC=true ;;
-    esac
+# Codex is interactive (TUI) by default only for governors. The TUI stays
+# open and disables polling. Run each task in a fresh process, including
+# plans, unless the operator explicitly requests --interactive.
+if [ "$CLI_TYPE" = codex ] && [ "$ROLE" != governor ] && [ "$INTERACTIVE_REQUESTED" != true ]; then
+    CODEX_EXEC=true
 fi
 CODEX_INTERACTIVE=false
 if [ "$CLI_TYPE" = "codex" ] && [ "$CODEX_EXEC" = false ]; then
@@ -1524,7 +1509,7 @@ COPILOTEOF
 # The writer above emits every value as one-line TOML, so values are reused
 # verbatim. Falls back to the dotted form when the tables are missing.
 codex_moe_server_override() {
-    $PYTHON_CMD - "$1" "$2" << 'PYEOF' 2>/dev/null || printf 'mcp_servers.moe.env.MOE_WORKER_ID=%s' "$2"
+    $PYTHON_CMD - "$1" "$2" "${3:-false}" << 'PYEOF' 2>/dev/null || printf 'mcp_servers.moe.env.MOE_WORKER_ID=%s' "$2"
 import sys, json, os
 config_file, worker_id = sys.argv[1], sys.argv[2]
 seat_keys = ("MOE_WORKER_ID", "MOE_RUNNER_PROCESS_STARTED_AT", "MOE_RUNNER_HOST")
@@ -1547,6 +1532,9 @@ with open(config_file, "r", encoding="utf-8-sig") as f:
             env.append(key + "=" + value)
 if not any(p.startswith("command=") for p in server):
     sys.exit(1)
+# submit_plan can suggest these tools, but only the wrapper claims the next plan.
+if sys.argv[3] == "true":
+    server.append('disabled_tools=["moe.claim_next_task","moe.wait_for_task"]')
 for key in identity_keys:
     if os.environ.get(key):
         env.append(key + "=" + json.dumps(os.environ[key]))
@@ -2387,6 +2375,18 @@ fi
 # default is applied: grok is launched with -m ONLY when one of these exists,
 # never with the claude-opus-5-5 fallback below.
 EXPLICIT_MODEL="$RESOLVED_MODEL"
+if [ "$CLI_TYPE" = claude ] && [ -z "$MODEL" ]; then
+    case "$EXPLICIT_MODEL" in gpt-*|codex-*) RESOLVED_MODEL=""; EXPLICIT_MODEL="" ;; esac
+fi
+if [ "$CLI_TYPE" = codex ]; then
+    if [ -z "$MODEL" ]; then
+        case "$EXPLICIT_MODEL" in claude-*|opus|sonnet|haiku|fable) EXPLICIT_MODEL="" ;; esac
+    fi
+    case "${MOE_CODEX_REASONING_EFFORT:-}" in
+        ''|low|medium|high|xhigh|max|ultra|persistent) ;;
+        *) echo 'Invalid MOE_CODEX_REASONING_EFFORT. Use low, medium, high, xhigh, max, ultra or persistent.' >&2; exit 1 ;;
+    esac
+fi
 if [ -z "$RESOLVED_MODEL" ]; then
     # Every role defaults to Opus 5.5 -- matches moe-agent.ps1. Launched with
     # --effort xhigh below (MOE_CLAUDE_DEFAULT_EFFORT) unless the claimed task
@@ -2399,7 +2399,7 @@ if [ -z "$RESOLVED_MODEL" ]; then
         governor)  RESOLVED_MODEL="claude-opus-5-5" ;;
     esac
 fi
-if [ -n "$RESOLVED_MODEL" ]; then
+if [ "$CLI_TYPE" = claude ] && [ -n "$RESOLVED_MODEL" ]; then
     echo -e "${GREEN}[OK]${NC} Model: $RESOLVED_MODEL"
 fi
 
@@ -9741,19 +9741,24 @@ get_account_lease() {
     local gate reply pick kind f1 f2 f3 rest why trust trust_sec trust_why escalated=" "
     ACCOUNT_LEASE_WAITED=false
     if [ ! -f "$ACCOUNT_HELPER" ]; then
+        if [ "$CLI_TYPE" = codex ]; then account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper missing, refusing to guess the Codex login."; exit 1; fi
         account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE (moe-account-lease.mjs is missing next to this wrapper) - launching without rotation."
         return 0
     fi
-    gate=$("$NODE_CMD" "$ACCOUNT_HELPER" gate 2>/dev/null) || gate=""
+    gate=$("$NODE_CMD" "$ACCOUNT_HELPER" gate "$CLI_TYPE" 2>/dev/null) || gate=""
     case "$gate" in
         go) ;;
         off) return 0 ;;
         skip$'\t'*) account_say "${gate#*$'\t'}"; return 0 ;;
-        *) account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE (the account helper failed) - launching without rotation."; return 0 ;;
+        *)
+            if [ "$CLI_TYPE" = codex ]; then account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper failed, refusing to guess the Codex login."; exit 1; fi
+            account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE (the account helper failed) - launching without rotation."; return 0 ;;
     esac
     while true; do
-        reply=$(moe_rpc lease_account "{\"workerId\":\"$WORKER_ID\"}" 2>/dev/null) || reply=""
-        pick=$(printf '%s' "$reply" | "$NODE_CMD" "$ACCOUNT_HELPER" pick 2>/dev/null) || pick=""
+        local lease_args="{\"workerId\":\"$WORKER_ID\"}"
+        if [ "$CLI_TYPE" = codex ]; then lease_args="{\"workerId\":\"$WORKER_ID\",\"provider\":\"codex\"}"; fi
+        reply=$(moe_rpc lease_account "$lease_args" 2>/dev/null) || reply=""
+        pick=$(printf '%s' "$reply" | "$NODE_CMD" "$ACCOUNT_HELPER" pick "$CLI_TYPE" 2>/dev/null) || pick=""
         IFS=$'\t' read -r kind f1 f2 f3 <<< "$pick" || true
         rest=""
         case "$pick" in *$'\t'*) rest="${pick#*$'\t'}" ;; esac
@@ -9770,7 +9775,7 @@ get_account_lease() {
             account_say "MOE_ACCOUNT_LEASED account=$f1 usage=$f2" "$GREEN"
             # Only the TUI asks "Do you trust the files in this folder?"; claude
             # runs after `cd "${CLI_ROOT:-$PROJECT}"`, the launch directory (W is passed as launchDir).
-            [ "$CLAUDE_INTERACTIVE" = true ] || return 0
+            [ "$CLI_TYPE" = claude ] && [ "$CLAUDE_INTERACTIVE" = true ] || return 0
             trust=$("$NODE_CMD" "$ACCOUNT_HELPER" trust "$f3" "$PROJECT" ${CLI_ROOT:+"$CLI_ROOT"} 2>/dev/null) || trust=""
             case "$trust" in
                 trusted) return 0 ;;
@@ -9802,7 +9807,11 @@ get_account_lease() {
                 account_say "MOE_ACCOUNT_WAIT next_reset=$f2 - no task claimed; checking on the next task poll."
                 return 0
             fi
-            account_say "MOE_ACCOUNT_WAIT retry_in=${f1}s next_reset=$f2 - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)"
+            if [ "$f2" = check-Codex-sign-in ]; then
+                account_say "MOE_ACCOUNT_WAIT - check Codex sign-in in Accounts. Retrying in ${f1}s."
+            else
+                account_say "MOE_ACCOUNT_WAIT retry_in=${f1}s next_reset=$f2 - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)"
+            fi
             ACCOUNT_LEASE_WAITED=true
             idle_wait "$f1"
             continue
@@ -9813,6 +9822,10 @@ get_account_lease() {
         fi
         why="the account helper failed"
         if [ "$kind" = unavailable ] && [ -n "$rest" ]; then why="$rest"; fi
+        if [ "$CLI_TYPE" = codex ]; then
+            account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why). Check the daemon version or set MOE_ACCOUNT_ROTATION=off for personal Codex."
+            exit 1
+        fi
         account_say "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation."
         return 0
     done
@@ -9936,6 +9949,10 @@ prepare_agent_git_guard() {
     [ ${#AGENT_GIT_GUARD_ENV[@]} -eq 3 ]
 }
 agent_git_exec() (
+    if [ "${CLI_TYPE:-}" = codex ] && [ -n "${ACCOUNT_LEASED_ID:-}" ]; then
+        export CODEX_HOME="$ACCOUNT_LEASED_DIR"
+        unset CODEX_API_KEY OPENAI_API_KEY CODEX_ACCESS_TOKEN CODEX_AUTH_TOKEN OPENAI_BASE_URL CODEX_SQLITE_HOME CODEX_THREAD_ID
+    fi
     if [ ${#AGENT_GIT_GUARD_ENV[@]} -gt 0 ]; then export "${AGENT_GIT_GUARD_ENV[@]}"; fi
     exec "$@"
 )
@@ -9994,10 +10011,14 @@ if any(isinstance(v, dict) and v.get("status") == "rejected" for v in w.values()
 # again (a daemon that hands it back would otherwise relaunch with no backoff
 # forever), falls through to the launch-failure classes.
 account_after_exit() {
-    local reported=true state
+    local reported=true state=""
     [ -n "$ACCOUNT_LEASED_ID" ] || return 0
+    if [ "$CLI_TYPE" = codex ]; then
+        state=$("$NODE_CMD" "$ACCOUNT_HELPER" codex-sample "$ACCOUNT_LEASED_ID" "$ACCOUNT_LEASED_DIR" "$ACCOUNT_SAMPLE_FILE" "$COMMAND_BIN" "${COMMAND_ARGV[@]}" 2>/dev/null) || state=""
+    fi
     report_account_sample || reported=false
-    if [ "$1" = 0 ] && [ "$ACCOUNT_LIMIT_HIT" != true ]; then
+    if [ "$CLI_TYPE" = codex ] && [ "$ACCOUNT_SAMPLE_REFUSED" = true ]; then ACCOUNT_LIMIT_HIT=true; fi
+    if [ "$1" = 0 ] && [ "$ACCOUNT_LIMIT_HIT" != true ] && [ "$state" != signed_out ] && [ "$state" != other ]; then
         ACCOUNT_LAST_FAILED=""
         return 0
     fi
@@ -10007,8 +10028,10 @@ account_after_exit() {
         ACCOUNT_RELAUNCH=true
         return 0
     fi
-    [ "$1" != 0 ] || return 0
-    state=$("$NODE_CMD" "$ACCOUNT_HELPER" signin-state "$ACCOUNT_LEASED_DIR" "$COMMAND_BIN" "${COMMAND_ARGV[@]}" 2>/dev/null) || state=""
+    if [ "$CLI_TYPE" = claude ]; then
+        [ "$1" != 0 ] || return 0
+        state=$("$NODE_CMD" "$ACCOUNT_HELPER" signin-state "$ACCOUNT_LEASED_DIR" "$COMMAND_BIN" "${COMMAND_ARGV[@]}" 2>/dev/null) || state=""
+    fi
     case "$state" in signed_out|other) ;; *) return 0 ;; esac
     moe_rpc report_account_usage "{\"workerId\":\"$WORKER_ID\",\"accountId\":\"$ACCOUNT_LEASED_ID\",\"signIn\":\"$state\"}" >/dev/null 2>&1 || return 0
     account_say "MOE_ACCOUNT_SIGNED_OUT account=$ACCOUNT_LEASED_ID state=$state - relaunching on the next account; the held task stays held."
@@ -10520,6 +10543,8 @@ sys.stdout.write("\x1f".join([p, "true" if r else "false", ", ".join(clean(x) fo
 
 if [ "$CLI_TYPE" = claude ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate 2>/dev/null)" = go ]; then
     CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresClaudeAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
+elif [ "$CLI_TYPE" = codex ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate codex 2>/dev/null)" = go ]; then
+    CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresCodexAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
 fi
 
 # Bash reads scripts incrementally from a saved file offset. An in-place save
@@ -11102,7 +11127,7 @@ try:
     m = l.get('model') if isinstance(l.get('model'), str) and re.fullmatch(r'[A-Za-z0-9._:/@-]{1,128}', l.get('model')) else ''
     c = l.get('codex') if isinstance(l.get('codex'), dict) else {}
     cm = c.get('model') if isinstance(c.get('model'), str) and re.fullmatch(r'[A-Za-z0-9._:/@-]{1,128}', c.get('model')) else ''
-    ce = c.get('effort') if c.get('effort') in ('low', 'medium', 'high', 'xhigh', 'max') else ''
+    ce = c.get('effort') if c.get('effort') in ('low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent') else ''
     if t:
         sys.stdout.write(t + '\x1f' + m + '\x1f' + e + '\x1f' + cm + '\x1f' + ce)
 except Exception:
@@ -11720,7 +11745,8 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
     # Governor is excluded: its prompt is a chat_wait loop, not a finish-and-
     # stop task (and governors default to interactive anyway). Headless grok
     # (--prompt-file --yolo) is the same one-shot shape and gets it too.
-    if { { [ "$CLI_TYPE" = "claude" ] && [ "$CLAUDE_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = copilot ] && [ "$COPILOT_INTERACTIVE" = false ]; }; } && [ "$ROLE" != "governor" ] && [ -n "$PROMPT_BODY" ] && [ -z "$NOTIFICATION_PROMPT" ]; then
+    if { { [ "$CLI_TYPE" = codex ] && [ "$CODEX_INTERACTIVE" = false ]; } ||
+         { [ "$CLI_TYPE" = "claude" ] && [ "$CLAUDE_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = copilot ] && [ "$COPILOT_INTERACTIVE" = false ]; }; } && [ "$ROLE" != "governor" ] && [ -n "$PROMPT_BODY" ] && [ -z "$NOTIFICATION_PROMPT" ]; then
         PROMPT_BODY="$PROMPT_BODY One-shot session: this CLI process exits when you end your turn, and any background jobs/builds/tests die with it, so a completion notification cannot arrive after you stop. Run verification in the foreground or poll it to completion. Do not call moe.wait_for_task at the end of the task: end your turn once your terminal moe.* call for this task (submit_plan / complete_task / qa_approve / qa_reject / report_blocked) has succeeded — the wrapper respawns a fresh session for the next task."
     elif { { [ "$CLI_TYPE" = claude ] && [ "$CLAUDE_INTERACTIVE" = true ]; } ||
            { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = true ]; } ||
@@ -11852,7 +11878,7 @@ $PROMPT_BODY"
     # sets it). A wait for a free or trusted account is not launch time, so the
     # launch timestamp is taken after the lease.
     clear_account_lease
-    if [ "$MOE_SKIP_LAUNCH" != true ] && [ "$CLI_TYPE" = claude ]; then
+    if [ "$MOE_SKIP_LAUNCH" != true ] && { [ "$CLI_TYPE" = claude ] || { [ "$CLI_TYPE" = codex ] && [ "$VM_ROUTE" != true ]; }; }; then
         get_account_lease
         account_wait_recheck || continue
         if [ "$VM_ROUTE" = true ]; then seat_wait_credential || continue; fi
@@ -11902,7 +11928,11 @@ $PROMPT_BODY"
         fi
         printf '%s' "$CODEX_FILE_BODY" > "$CODEX_SEAT_INSTRUCTIONS_FILE"
         echo -e "${GREEN}[OK]${NC} Agent instructions written to: $CODEX_SEAT_INSTRUCTIONS_FILE (shared role doc: $AGENT_INSTRUCTIONS_PATH)"
-        CODEX_MOE_OVERRIDE="$(codex_moe_server_override "${CLI_ROOT:-$PROJECT}/.codex/config.toml" "$WORKER_ID")"
+        CODEX_SINGLE_PLAN=false
+        if [ "$ROLE" = architect ] && [ "$LAUNCH_INTERACTIVE" = false ] && [ -n "$PREFLIGHT_TASK_ID" ]; then
+            CODEX_SINGLE_PLAN=true
+        fi
+        CODEX_MOE_OVERRIDE="$(codex_moe_server_override "${CLI_ROOT:-$PROJECT}/.codex/config.toml" "$WORKER_ID" "$CODEX_SINGLE_PLAN")"
 
         # Build role-aware short prompt for Codex CLI argument
         # Codex instruction delivery chain:
@@ -11924,76 +11954,36 @@ $PROMPT_BODY"
             fi
         fi
 
-        # Per-task model/effort (launch.codex hint). An operator pin wins:
-        # --model / settings.models.<role> keeps the model, MOE_CODEX_REASONING_EFFORT
-        # keeps the effort; with no hint, config.toml's model_reasoning_effort applies.
-        ITER_CODEX_MODEL=""; ITER_CODEX_EFFORT=""; CODEX_TASK_ARGS=()
-        if [ -z "$EXPLICIT_MODEL" ] && [ -n "$TASK_LAUNCH_CODEX_MODEL" ]; then
-            ITER_CODEX_MODEL="$TASK_LAUNCH_CODEX_MODEL"; CODEX_TASK_ARGS+=(-m "$ITER_CODEX_MODEL")
-        fi
-        if [ -z "${MOE_CODEX_REASONING_EFFORT:-}" ] && [ -n "$TASK_LAUNCH_CODEX_EFFORT" ]; then
-            ITER_CODEX_EFFORT="$TASK_LAUNCH_CODEX_EFFORT"; CODEX_TASK_ARGS+=(-c "model_reasoning_effort=$ITER_CODEX_EFFORT")
-        fi
-        if [ -n "$TASK_LAUNCH_TIER" ]; then
-            echo -e "${GREEN}[OK]${NC} Task tier: $TASK_LAUNCH_TIER (model ${ITER_CODEX_MODEL:-default}, effort ${ITER_CODEX_EFFORT:-${MOE_CODEX_REASONING_EFFORT:-xhigh}})"
-        fi
-        CODEX_TASK_BANNER=""
-        if [ "${#CODEX_TASK_ARGS[@]}" -gt 0 ]; then CODEX_TASK_BANNER=" ${CODEX_TASK_ARGS[*]}"; fi
+        # Per-task model/effort (launch.codex hint). Pin both on argv for exec and TUI.
+        ITER_CODEX_MODEL="${EXPLICIT_MODEL:-${TASK_LAUNCH_CODEX_MODEL:-}}"
+        ITER_CODEX_EFFORT="${MOE_CODEX_REASONING_EFFORT:-${TASK_LAUNCH_CODEX_EFFORT:-xhigh}}"
+        CODEX_TASK_ARGS=(-c "model_reasoning_effort=$ITER_CODEX_EFFORT")
+        if [ -n "$ITER_CODEX_MODEL" ]; then CODEX_TASK_ARGS+=(-m "$ITER_CODEX_MODEL"); fi
+        if [ -n "${ACCOUNT_LEASED_ID:-}" ]; then CODEX_TASK_ARGS+=(--no-daemon -c cli_auth_credentials_store=file); fi
+        echo -e "${GREEN}[OK]${NC} Task tier: ${TASK_LAUNCH_TIER:-default} (model ${ITER_CODEX_MODEL:-default}, effort $ITER_CODEX_EFFORT)"
 
-        if [ "$LAUNCH_INTERACTIVE" != true ]; then
-            # Non-interactive exec mode: codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> [--sandbox <mode>] "<prompt>"
-            # Never pass --full-auto here: codex-cli 0.147+ rejects it (`error: unexpected
-            # argument '--full-auto' found`, exit 2 before any work -- a relaunch loop the
-            # launch-failure backoff misreads as a provider/credential problem). openai/codex
-            # #20133 (2026-04-29) deprecated it in `exec` and dropped it from the TUI; #36054
-            # hard-removed it in 0.147.0 (0.130-0.146 accepted it with a warning), and the
-            # standalone codex installer auto-updates. The fleet only hit it on 2026-09-07
-            # because 8b632b5 (2026-09-06) made worker/qa seats default to `codex exec`; before
-            # that this branch never ran. `codex exec` already runs with approval_policy = never
-            # in headless mode (kept by the reviewer pin below), so the sandbox flag alone carries
-            # what --full-auto meant. MOE_CODEX_SANDBOX picks the sandbox (read-only |
-            # workspace-write | danger-full-access; default danger-full-access); `inherit` omits
-            # the flag so the merged ~/.codex + <project>/.codex config decides -- read-only when
-            # neither sets sandbox_mode. The default is full access, not workspace-write, because
-            # of two codex behaviors measured 2026-09-07 on 0.153.4 (both absent under full
-            # access, which codex treats as bypass-everything): (1) since 0.148 `approval_policy =
-            # never` plus any sandbox makes codex refuse every MCP tool it deems approval-worthy
-            # -- every moe.* tool, none carry a readOnlyHint -- with `MCP tool call requires
-            # approval, but approval policy is never`, so a headless worker cannot even
-            # start_step (the config writer also pins default_tools_approval_mode = "approve" on
-            # the moe and serena servers, so an explicit workspace-write keeps MCP working);
-            # (2) on Windows the unelevated sandbox (`[windows] sandbox = "unelevated"` in
-            # ~/.codex/config.toml) spawns commands under a restricted token that cannot execute
-            # a Microsoft Store pwsh.exe (the WindowsApps alias codex picks from PATH): every
-            # command fails `CreateProcessAsUserW failed: 5 (Access is denied.)`. `codex sandbox
-            # -- pwsh -NoProfile -Command exit` reproduces that offline; an MSI PowerShell 7 or
-            # MOE_CODEX_SANDBOX=danger-full-access avoids it. Without `[windows] sandbox` at all,
-            # workspace-write silently runs read-only on Windows.
-            # The ps1 twin resolves the same env the same way; parity-check pins the vocabulary.
-            CODEX_SANDBOX_MODE="$(printf '%s' "${MOE_CODEX_SANDBOX:-danger-full-access}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
-            CODEX_SANDBOX_ARGS=()
-            case "$CODEX_SANDBOX_MODE" in
-                inherit) CODEX_SANDBOX_ARGS=() ;;
-                read-only|workspace-write|danger-full-access) CODEX_SANDBOX_ARGS=(--sandbox "$CODEX_SANDBOX_MODE") ;;
-                *)
-                    echo -e "${YELLOW}[WARN]${NC} MOE_CODEX_SANDBOX='${MOE_CODEX_SANDBOX:-}' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access."
-                    CODEX_SANDBOX_ARGS=(--sandbox danger-full-access) ;;
+        # --yolo disables Codex approvals and sandboxing. Never combine it
+        # with --sandbox. Apply the same operator override to exec and TUI.
+        CODEX_SANDBOX_MODE="$(printf '%s' "${MOE_CODEX_SANDBOX:-yolo}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+        # A custom command may already supply the option. Codex rejects duplicates.
+        for codex_arg in "${COMMAND_ARGV[@]}"; do
+            case "$codex_arg" in
+                --yolo|--dangerously-bypass-approvals-and-sandbox|--sandbox|--sandbox=*|-s|-s=*) CODEX_SANDBOX_MODE=inherit ;;
             esac
-            # codex exec refuses a non-git project ("Not inside a trusted directory and
-            # --skip-git-repo-check was not specified", exit 1 before any work). Moe supports
-            # non-git projects, so always pass it; it rides the sandbox array so the banner and
-            # the launch both carry it.
+        done
+        case "$CODEX_SANDBOX_MODE" in
+            inherit) CODEX_SANDBOX_ARGS=() ;;
+            read-only|workspace-write) CODEX_SANDBOX_ARGS=(--sandbox "$CODEX_SANDBOX_MODE") ;;
+            yolo|danger-full-access) CODEX_SANDBOX_ARGS=(--yolo) ;;
+            *)
+                echo -e "${YELLOW}[WARN]${NC} MOE_CODEX_SANDBOX='${MOE_CODEX_SANDBOX:-}' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo."
+                CODEX_SANDBOX_ARGS=(--yolo) ;;
+        esac
+        if [ "$LAUNCH_INTERACTIVE" != true ]; then
+            # Put exec options after the subcommand for both probe and launch.
             CODEX_SANDBOX_ARGS+=(--skip-git-repo-check)
-            CODEX_SANDBOX_BANNER=""
-            if [ "${#CODEX_SANDBOX_ARGS[@]}" -gt 0 ]; then CODEX_SANDBOX_BANNER=" ${CODEX_SANDBOX_ARGS[*]}"; fi
-            # --full-auto also kept approval_policy = never when the operator's config resolves
-            # approvals_reviewer = "auto_review" (codex 0.130-0.146 set
-            # preserve_headless_approval_policy for it; 0.147+ does so only for
-            # --dangerously-bypass-approvals-and-sandbox). Pin the reviewer to `user` for the
-            # headless seat so exec keeps its never override: under auto_review escalations go
-            # to the guardian reviewer, approved commands run outside the sandbox, and any
-            # approval that reaches the exec client is rejected (exit 1). `user` is not valid
-            # TOML, so codex keeps the literal string; pre-0.130 ignores the unknown key.
+            CODEX_SANDBOX_BANNER=" ${CODEX_SANDBOX_ARGS[*]}"
+            # Keep approval_policy=never under auto_review for sandbox overrides.
             CODEX_EXEC_OVERRIDES=(-c approvals_reviewer=user)
             # Argv pre-flight, once per wrapper process. The standalone codex installer
             # auto-updates, and a flag it stops accepting fails at parse with exit 2 before
@@ -12025,7 +12015,7 @@ $PROMPT_BODY"
             echo ""
             # The banner is the line the launch-failure hint tells the operator to re-run by
             # hand, so it carries every argv token the real launch does (ps1 twin parity).
-            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE'${CODEX_TASK_BANNER} ${CODEX_EXEC_OVERRIDES[*]} exec --json -C \"${CLI_ROOT:-$PROJECT}\"${CODEX_SANDBOX_BANNER} \"<prompt>\""
+            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' ${CODEX_TASK_ARGS[*]} ${CODEX_EXEC_OVERRIDES[*]} exec --json -C \"${CLI_ROOT:-$PROJECT}\"${CODEX_SANDBOX_BANNER} \"<prompt>\""
             start_moe_usage_receipt codex headless
             set +e
 
@@ -12038,16 +12028,16 @@ $PROMPT_BODY"
             agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" \
                 -c "model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE" \
                 -c "$CODEX_MOE_OVERRIDE" \
-                "${CODEX_TASK_ARGS[@]}" "${CODEX_EXEC_OVERRIDES[@]}" exec --json -C "${CLI_ROOT:-$PROJECT}" "${CODEX_SANDBOX_ARGS[@]}" "$SHORT_PROMPT" | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" codex-stream
+                "${CODEX_TASK_ARGS[@]}" "${CODEX_EXEC_OVERRIDES[@]}" exec --json -C "${CLI_ROOT:-$PROJECT}" "${CODEX_SANDBOX_ARGS[@]}" "$SHORT_PROMPT" | MOE_TOOL_WRITES_FILE="$MOE_TOOL_WRITES_FILE" MOE_GIT_TOP="$MOE_TOP" MOE_GIT_REL="$MOE_REL" MOE_SERENA_PROJECT_ROOT="${SERENA_PROJECT:-$PROJECT}" MOE_USAGE_RECEIPT_FILE="${USAGE_RECEIPT_FILE:-}" MOE_USAGE_CONTEXT_JSON="${USAGE_RECEIPT_CONTEXT:-}" MOE_ACCOUNT_ID="${ACCOUNT_LEASED_ID:-}" MOE_ACCOUNT_SAMPLE_FILE="${ACCOUNT_SAMPLE_FILE:-}" "$NODE_CMD" "$PROMPT_CACHE_HELPER" codex-stream
 
             CLI_EXIT_CODE=${PIPESTATUS[0]}
 
             set -e
         else
-            # Interactive TUI mode
+            CODEX_TASK_ARGS+=("${CODEX_SANDBOX_ARGS[@]}")
             echo "Starting Codex (interactive TUI)..."
             echo ""
-            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE'${CODEX_TASK_BANNER} -C \"${CLI_ROOT:-$PROJECT}\" \"<prompt>\""
+            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' ${CODEX_TASK_ARGS[*]} -C \"${CLI_ROOT:-$PROJECT}\" \"<prompt>\""
             start_moe_usage_receipt codex interactive
             set +e
 

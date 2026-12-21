@@ -78,7 +78,7 @@ function shScript(fx) {
     '    if [ "$PASS" = 1 ]; then PREFLIGHT_TASK_ID=task-wait; CLAIM_RESULT=\'{"attemptId":"attempt-a","generation":6}\'',
     '    else PREFLIGHT_TASK_ID=task-next; CLAIM_RESULT=\'{"attemptId":"attempt-c","generation":1}\'; cp "$NEXT" "$PROJECT/.moe/attempts/"; fi',
     '    pin_attempt_identity || echo "PIN FAILED"',
-    between(src, '    clear_account_lease\n    if [ "$MOE_SKIP_LAUNCH" != true ] && [ "$CLI_TYPE" = claude ]; then', '    CLI_LAUNCHED_AT=$(date +%s)'),
+    between(src, '    clear_account_lease\n    if [ "$MOE_SKIP_LAUNCH" != true ] &&', '    CLI_LAUNCHED_AT=$(date +%s)'),
     '    printf \'LAUNCH task=%s attempt=%s generation=%s resume=%s\\n\' "$PREFLIGHT_TASK_ID" "$MOE_ATTEMPT_ID" "$MOE_ATTEMPT_GENERATION" "$RESUME_ATTEMPTS"',
     '    break',
     'done',
@@ -128,7 +128,7 @@ function ps1Script(fx) {
     "    if ($pass -eq 1) { $preflightTaskId = 'task-wait'; $claim = '{\"attemptId\":\"attempt-a\",\"generation\":6}' | ConvertFrom-Json }",
     "    else { $preflightTaskId = 'task-next'; $claim = '{\"attemptId\":\"attempt-c\",\"generation\":1}' | ConvertFrom-Json; Copy-Item -LiteralPath $env:NEXT -Destination (Join-Path $projectPath '.moe/attempts') -Force }",
     '    Set-MoeAttemptIdentity $claim $preflightTaskId',
-    between(src, "    Clear-MoeAccountLease\n    if (-not $moeSkipLaunch -and $cliType -eq 'claude') {", '    if ($moeSkipLaunch) {'),
+    between(src, "    Clear-MoeAccountLease\n    if (-not $moeSkipLaunch -and", '    if ($moeSkipLaunch) {'),
     '    Write-Output "LAUNCH task=$preflightTaskId attempt=$($script:MoeAttemptId) generation=$($script:MoeAttemptGeneration) resume=$($script:ResumeAttempts)"',
     // The main loop's -NoLoop condition: only an account relaunch runs another pass.
     '} while ($script:AccountRelaunch)',

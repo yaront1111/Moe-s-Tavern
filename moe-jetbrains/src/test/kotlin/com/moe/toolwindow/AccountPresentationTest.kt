@@ -85,6 +85,29 @@ class AccountPresentationTest {
         peakPercent = 12.0, active = true, seats = listOf("worker-b", "qa-c")
     )
 
+    @Test
+    fun `Codex accounts show the provider and cannot move across providers or mint Claude tokens`() {
+        val accounts = rotation(listOf(account("acct-1"), account("codex.1", "Office", vmToken = false).copy(provider = "codex")))
+        assertEquals("Codex · Office", AccountPresentation.rows(accounts, now, zone).last().label)
+        val actions = AccountPresentation.actions(accounts, "codex.1", true)
+        assertFalse(actions.moveUp)
+        assertFalse(actions.setVmToken)
+        assertTrue(actions.signIn)
+    }
+
+    @Test
+    fun `adding an account respects each provider limit and current connectivity`() {
+        val claudeFull = rotation((1..32).map { account("acct-$it") }).copy(supportsCodex = true)
+        val codexFull = rotation((1..32).map { account("codex.$it").copy(provider = "codex") }).copy(supportsCodex = true)
+        assertFalse(AccountPresentation.actions(claudeFull, null, true).add)
+        assertTrue(AccountPresentation.canAddCodex(claudeFull, true))
+        assertTrue(AccountPresentation.actions(codexFull, null, true).add)
+        assertFalse(AccountPresentation.canAddCodex(codexFull, true))
+        assertFalse(AccountPresentation.canAddCodex(claudeFull, false))
+        assertFalse(AccountPresentation.canAddCodex(claudeFull.copy(supportsCodex = false), true))
+        assertFalse(AccountPresentation.canAddCodex(claudeFull.copy(error = "unavailable"), true))
+    }
+
     // ------------------------------------------------------------- table rows
 
     @Test
@@ -388,7 +411,7 @@ class AccountPresentationTest {
             .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.get(null) as String }
         assertEquals("AccountKeys must not repeat a key", keys.size, keys.toSet().size)
-        assertEquals(72, keys.size)
+        assertEquals(74, keys.size)
         assertEquals(AccountKeys.COLUMNS.size, AccountKeys.COLUMNS.toSet().size)
         assertTrue(keys.containsAll(AccountKeys.COLUMNS))
 
@@ -434,7 +457,7 @@ class AccountPresentationTest {
 
         assertEquals("92% (resets 14:05)", MessageFormat(bundle.getProperty(USAGE_RESETS), Locale.ROOT).format(arrayOf<Any>(92, "14:05")))
         assertEquals(
-            "Add an account, then sign in with your Claude subscription in the terminal tab that opens.",
+            "Add an account, then sign in with Claude or ChatGPT in the terminal tab that opens.",
             bundle.getProperty(AccountKeys.EMPTY)
         )
     }

@@ -353,7 +353,8 @@ data class AccountRotation(
     val error: String?,
     val cli: AccountCli?,
     /** In the order Moe uses them. */
-    val accounts: List<ClaudeAccount>
+    val accounts: List<ClaudeAccount>,
+    val supportsCodex: Boolean = false
 )
 
 /** The daemon's `accounts` CLI: the node binary that runs the daemon, and `dist/accounts/cli.js`. */
@@ -384,7 +385,8 @@ data class ClaudeAccount(
      * it (an older daemon); the tab shows that as unknown, never as set. It is
      * never a token.
      */
-    val vmToken: Boolean? = null
+    val vmToken: Boolean? = null,
+    val provider: String = "claude"
 )
 
 data class UsageWindow(

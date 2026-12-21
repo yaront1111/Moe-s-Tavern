@@ -245,6 +245,24 @@ describe('SPEED mode timeout cancellation', () => {
     expect(state.getTask('task-t3')?.tier).toBe('heavy');
   });
 
+  it('routes omitted Codex picks by final size and keeps QA escalations on a replan', async () => {
+    setupMoeFolder();
+    createEpic();
+    createTask({ id: 'task-sized' });
+    createTask({ id: 'task-retry', tier: 'standard', reopenCount: 1, effort: 'xhigh',
+      model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra', order: 2 });
+    await state.load();
+    const tool = submitPlanTool(state);
+    const steps = Array.from({ length: 4 }, (_, i) => ({ description: 'Step ' + i }));
+    const first = await tool.handler({ taskId: 'task-sized', tier: 'light', steps }, state);
+    expect(first).toMatchObject({ launch: { tier: 'standard', codex: { model: 'gpt-6.2-sol', effort: 'xhigh' } } });
+    const retry = await tool.handler({ taskId: 'task-retry', steps, model: 'claude-sonnet-5-5',
+      codexModel: 'gpt-6.2-sol', effort: 'high' }, state);
+    expect(retry).toMatchObject({ launch: { tier: 'standard', model: 'claude-opus-5-5',
+      codex: { model: 'gpt-6.3-astra', effort: 'xhigh' } } });
+    expect(state.getTask('task-retry')).toMatchObject({ model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra' });
+  });
+
   it('stores the planner effort and models: validated per provider and tier, effort raised to the allowed minimum', async () => {
     setupMoeFolder();
     createEpic();
@@ -270,7 +288,7 @@ describe('SPEED mode timeout cancellation', () => {
     await expect(tool.handler({ taskId: 'task-m3', steps: step, tier: 'heavy', model: 'claude-sonnet-5-5' }, state))
       .rejects.toThrow(/heavy task; allowed claude models: claude-opus-5-5\b/);
     await expect(tool.handler({ taskId: 'task-m4', steps: step, tier: 'standard', codexModel: 'gpt-6-luna' }, state))
-      .rejects.toThrow(/allowed codex models: gpt-6-astra, gpt-6.1-sol/);
+      .rejects.toThrow(/allowed codex models: gpt-6.3-astra, gpt-6.2-astra/);
 
     // A disallowed effort is raised to the lowest allowed level, and to the tier minimum.
     const low = await tool.handler({ taskId: 'task-m5', steps: step, effort: 'low' }, state) as { effortRaised: { to: string } };

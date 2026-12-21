@@ -31,7 +31,7 @@
     # Team name to auto-create/join (enables parallel same-role workers)
     [string]$Team,
 
-    # Use codex exec mode (non-interactive, headless) instead of interactive TUI
+    # Force codex exec (already the default for architect, worker and QA)
     [switch]$CodexExec,
 
     # Use gemini headless mode (non-interactive, --dangerously-skip-permissions) instead of interactive
@@ -44,7 +44,7 @@
     # of that to headless (JetBrains passes it for hands-off fleet launches).
     [switch]$GrokExec,
 
-    # Force claude into interactive TUI mode (no --print, no stream-json parser).
+    # Force a TUI, including Codex (unless -CodexExec is set). For Claude:
     # Use when you want to drive the agent yourself — typing into the REPL after
     # the pre-flight has claimed a task and loaded the role/MCP context.
     # The polling loop is unaffected: each loop iteration spawns a fresh CLI
@@ -56,8 +56,8 @@
 
     # Explicit model override (e.g. "claude-sonnet-5", "claude-opus-4-8").
     # When empty, the launcher picks a per-role default — all roles → Opus 5.5.
-    # Per-project overrides via .moe/project.json settings.models.{role}. Only
-    # applies to the `claude` CLI; codex/gemini pick their own model. Grok gets
+    # Per-project overrides via .moe/project.json settings.models.{role}.
+    # Claude and Codex receive the model directly. Grok gets
     # `-m <model>` only when one is explicit (-Model, settings.models.<role>,
     # MOE_GROK_MODEL) - the per-role default below is never passed to grok.
     [string]$Model = "",
@@ -296,7 +296,7 @@ function Grant-GrokFolderTrust {
 # The writer emits one-line values with forward-slashed paths and no escapes, so
 # basic strings become TOML literal strings ('...'): no double quote reaches the
 # native argv, which PS < 7.3 would mangle. Falls back to the dotted form.
-function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId) {
+function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId, [bool]$SinglePlan = $false) {
     $fallback = "mcp_servers.moe.env.MOE_WORKER_ID=$WorkerId"
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $fallback }
     $server = @(); $envPairs = @(); $section = ''
@@ -311,6 +311,9 @@ function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId) {
         elseif ($section -eq '[mcp_servers.moe.env]') { $envPairs += "$key=$value" }
     }
     if (-not ($server | Where-Object { $_.StartsWith('command=') })) { return $fallback }
+    # Only the wrapper claims the next plan. Keep these tools off this CLI's
+    # menu even when submit_plan suggests them in nextAction.
+    if ($SinglePlan) { $server += "disabled_tools=['moe.claim_next_task','moe.wait_for_task']" }
     $sid = $env:MOE_SESSION_ID; $aid = $env:MOE_ATTEMPT_ID; $gen = $env:MOE_ATTEMPT_GENERATION
     if ($sid -and -not $sid.Contains("'")) { $envPairs += "MOE_SESSION_ID='$sid'" }
     if ($aid -and $gen -and -not "$aid$gen".Contains("'")) { $envPairs += "MOE_ATTEMPT_ID='$aid'", "MOE_ATTEMPT_GENERATION='$gen'" }
@@ -1160,9 +1163,7 @@ $explicitModel = $resolvedModel
 if ([string]::IsNullOrWhiteSpace($resolvedModel)) {
     $resolvedModel = $defaultModels[$Role]
 }
-if ($resolvedModel) {
-    Write-Host "Model: $resolvedModel"
-}
+
 
 # Load known issues if present
 $knownIssues = ""
@@ -1233,6 +1234,17 @@ if ($cmdBase -eq "codex") { $cliType = "codex" }
 elseif ($cmdBase -eq "gemini" -or $cmdBase -eq "agy") { $cliType = "gemini" }
 elseif ($cmdBase -eq "grok") { $cliType = "grok" }
 elseif ($cmdBase -eq "copilot") { $cliType = "copilot" }
+if ($cliType -eq 'claude' -and -not $Model -and $explicitModel -match '^(gpt-|codex-)') {
+    $explicitModel = ''
+    $resolvedModel = $defaultModels[$Role]
+}
+if ($cliType -eq 'codex') {
+    # Legacy role pins often name a Claude model. Never send those to Codex.
+    if (-not $Model -and $explicitModel -match '^(claude-|opus$|sonnet$|haiku$|fable$)') { $explicitModel = '' }
+    if ($env:MOE_CODEX_REASONING_EFFORT -and $env:MOE_CODEX_REASONING_EFFORT -cnotin @('low','medium','high','xhigh','max','ultra','persistent')) {
+        throw 'Invalid MOE_CODEX_REASONING_EFFORT. Use low, medium, high, xhigh, max, ultra or persistent.'
+    }
+} elseif ($cliType -eq 'claude' -and $resolvedModel) { Write-Host "Model: $resolvedModel" }
 # The seat's worker.type: moe-proxy forwards it on claim_next_task/join_team.
 # Replaces an inherited value (the in-process hot reload keeps env).
 $env:MOE_WORKER_TYPE = $cliType.ToUpperInvariant()
@@ -1297,25 +1309,11 @@ if ($cliType -in @('claude', 'codex')) {
     $global:OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     [Console]::OutputEncoding = $global:OutputEncoding
 }
-# Codex is interactive (TUI) for every role unless -CodexExec opts the seat
-# into one-shot `codex exec`. 8b632b5 (2026-09-06) had made worker/qa seats
-# default to exec because the codex TUI never exits on its own and this wrapper
-# blocks inside the CLI call for its whole lifetime, so an interactive worker
-# reaches the post-flight (checkpoint/completion commit, record_commit,
-# session-end line) only when the operator closes the TUI. Reverted 2026-09-07
-# at the operator's request; pass -CodexExec when per-task landing matters.
-# The sh twin resolves --codex-exec the same way.
-# Worker/qa codex seats default to one-shot `codex exec` (restores 8b632b5,
-# reverted 2026-09-07; re-requested by the operator 2026-09-24 as "make sure
-# codex not stopping between tasks"). The codex TUI never exits on its own, so
-# an interactive worker/qa seat both misses the post-flight AND has its loop
-# forced off below -- it lands one row and then sits idle forever. Exec mode
-# exits per row, so the post-flight lands it and the relaunch loop takes the
-# next one. Architect/governor keep the TUI: planning and governance are
-# conversations, and neither is a byte-landing path. -Interactive still forces
-# the TUI back for a worker/qa seat. The sh twin resolves this identically.
-if (($cliType -eq "codex") -and (-not $CodexExec) -and (-not $Interactive) -and
-    (($Role -eq "worker") -or ($Role -eq "qa"))) {
+# Codex is interactive (TUI) by default only for governors. The TUI stays
+# open and disables polling. Run each task in a fresh process, including
+# plans, unless the operator explicitly requests -Interactive.
+if ($cliType -eq 'codex' -and $Role -ne 'governor' -and
+    -not ($PSBoundParameters.ContainsKey('Interactive') -and $Interactive)) {
     $CodexExec = $true
 }
 $codexInteractive = ($cliType -eq "codex") -and (-not $CodexExec)
@@ -1323,7 +1321,7 @@ $codexInteractive = ($cliType -eq "codex") -and (-not $CodexExec)
 $geminiInteractive = ($cliType -eq "gemini") -and (-not $GeminiExec)
 # Claude defaults to --print (one-shot stream); -Interactive flips it to TUI.
 $claudeInteractive = ($cliType -eq "claude") -and $Interactive
-# Grok follows claude's role polarity, not codex/gemini's always-interactive
+# Grok follows claude's role polarity, not gemini's always-interactive
 # default: $Interactive is already resolved above (architect/governor true,
 # worker/qa false, an explicit switch wins), and -GrokExec forces headless.
 $grokInteractive = ($cliType -eq "grok") -and $Interactive -and (-not $GrokExec)
@@ -9532,22 +9530,26 @@ function Get-MoeAccountLease {
     param([switch]$BeforeClaim)
     $script:AccountLeaseWaited = $false
     if (-not (Test-Path -LiteralPath $accountHelper)) {
+        if ($cliType -eq 'codex') { throw 'MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper missing, refusing to guess the Codex login.' }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (moe-account-lease.mjs is missing next to this wrapper) - launching without rotation." -ForegroundColor Yellow
         return
     }
-    $gate = @("$(Invoke-MoeAccountHelper -HelperArgs @('gate'))" -split "`t")
+    $gate = @("$(Invoke-MoeAccountHelper -HelperArgs @('gate', $cliType))" -split "`t")
     if ($gate[0] -ceq 'off') { return }
     if ($gate[0] -ceq 'skip') { Write-Host "[account] $($gate[1])" -ForegroundColor Yellow; return }
     if ($gate[0] -cne 'go') {
+        if ($cliType -eq 'codex') { throw 'MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper failed, refusing to guess the Codex login.' }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (the account helper failed) - launching without rotation." -ForegroundColor Yellow
         return
     }
     # One #general line per account per call.
     $escalated = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     while ($true) {
-        $reply = Invoke-MoeRpc -Tool 'lease_account' -Args @{ workerId = $WorkerId }
+        $leaseArgs = @{ workerId = $WorkerId }
+        if ($cliType -eq 'codex') { $leaseArgs.provider = 'codex' }
+        $reply = Invoke-MoeRpc -Tool 'lease_account' -Args $leaseArgs
         $replyJson = if ($null -ne $reply) { $reply | ConvertTo-Json -Depth 5 -Compress } else { '' }
-        $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick') -InputText $replyJson)" -split "`t")
+        $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick', $cliType) -InputText $replyJson)" -split "`t")
         if ($f[0] -ceq 'leased' -and $f.Count -ge 4) {
             # The real launch leases again with its task's launch directory.
             if ($BeforeClaim) { return }
@@ -9561,7 +9563,7 @@ function Get-MoeAccountLease {
             Write-Host "[account] MOE_ACCOUNT_LEASED account=$($f[1]) usage=$usage" -ForegroundColor Green
             # Only the TUI asks "Do you trust the files in this folder?"; a ps1
             # claude runs in this launcher's cwd, so that is the launch directory.
-            if (-not $claudeInteractive) { return }
+            if ($cliType -eq 'codex' -or -not $claudeInteractive) { return }
             $trust = Invoke-MoeAccountHelper -HelperArgs @('trust', $f[3], $projectPath, (Get-Location).ProviderPath)
             if ($trust -ceq 'trusted') { return }
             if ($trust -ceq 'granted') {
@@ -9593,7 +9595,11 @@ function Get-MoeAccountLease {
                 Write-Host "[account] MOE_ACCOUNT_WAIT next_reset=$($f[2]) - no task claimed; checking on the next task poll." -ForegroundColor Yellow
                 return
             }
-            Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
+            if ($f[2] -ceq 'check-Codex-sign-in') {
+                Write-Host "[account] MOE_ACCOUNT_WAIT - check Codex sign-in in Accounts. Retrying in ${waitSec}s." -ForegroundColor Yellow
+            } else {
+                Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
+            }
             $script:AccountLeaseWaited = $true
             Start-Sleep -Seconds $waitSec
             continue
@@ -9603,6 +9609,7 @@ function Get-MoeAccountLease {
             return
         }
         $why = if ($f[0] -ceq 'unavailable' -and $f.Count -gt 1 -and $f[1]) { $f[1] } else { 'the account helper failed' }
+        if ($cliType -eq 'codex') { throw "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why). Check the daemon version or set MOE_ACCOUNT_ROTATION=off for personal Codex." }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation." -ForegroundColor Yellow
         return
     }
@@ -9969,19 +9976,28 @@ function Set-MoeAccountEnv {
     $script:AccountSavedEnv = $null
     if (-not $script:AccountLeasedId) { return }
     $saved = @{}
-    foreach ($name in @('CLAUDE_CONFIG_DIR', 'MOE_ACCOUNT_ID', 'MOE_ACCOUNT_SAMPLE_FILE') + $moeAccountChildEnvDrop) {
-        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+    if ($cliType -eq 'codex') {
+        $drop = @('CODEX_API_KEY','OPENAI_API_KEY','CODEX_ACCESS_TOKEN','CODEX_AUTH_TOKEN','OPENAI_BASE_URL','CODEX_SQLITE_HOME','CODEX_THREAD_ID')
+        $bind = @{ CODEX_HOME = $script:AccountLeasedDir }
+    } else {
+        $drop = $moeAccountChildEnvDrop
+        $bind = @{ CLAUDE_CONFIG_DIR = $script:AccountLeasedDir; MOE_ACCOUNT_ID = $script:AccountLeasedId; MOE_ACCOUNT_SAMPLE_FILE = $script:AccountSampleFile }
     }
+    foreach ($name in @($bind.Keys) + $drop) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
     $script:AccountSavedEnv = $saved
-    $env:CLAUDE_CONFIG_DIR = $script:AccountLeasedDir
-    $env:MOE_ACCOUNT_ID = $script:AccountLeasedId
-    $env:MOE_ACCOUNT_SAMPLE_FILE = $script:AccountSampleFile
-    foreach ($name in $moeAccountChildEnvDrop) { [Environment]::SetEnvironmentVariable($name, $null) }
+    foreach ($name in $bind.Keys) { [Environment]::SetEnvironmentVariable($name, $bind[$name]) }
+    # PowerShell 7.5+ binds $null to an empty string for a .NET string parameter.
+    # A provider can distinguish an empty credential from an absent credential.
+    foreach ($name in $drop) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
 }
 
 function Restore-MoeAccountEnv {
     if (-not $script:AccountSavedEnv) { return }
-    foreach ($name in @($script:AccountSavedEnv.Keys)) { [Environment]::SetEnvironmentVariable($name, $script:AccountSavedEnv[$name]) }
+    foreach ($name in $script:AccountSavedEnv.Keys) {
+        $value = $script:AccountSavedEnv[$name]
+        if ($null -eq $value) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
+        else { [Environment]::SetEnvironmentVariable($name, $value) }
+    }
     $script:AccountSavedEnv = $null
 }
 
@@ -9996,7 +10012,10 @@ function Send-MoeAccountSample {
     if (-not $body) { return $true }
     $sample = try { $body | ConvertFrom-Json -ErrorAction Stop } catch { $null }
     if (-not $sample -or [string]$sample.accountId -cne $script:AccountLeasedId) { return $true }
-    if ($sample.refused -eq $true) { $script:AccountSampleRefused = $true }
+    if ($sample.refused -eq $true) {
+        $script:AccountSampleRefused = $true
+        if ($cliType -eq 'codex') { $script:AccountLimitHit = $true }
+    }
     if ($sample.windows) {
         foreach ($window in $sample.windows.PSObject.Properties) {
             if ($window.Value -and $window.Value.PSObject.Properties['status'] -and [string]$window.Value.status -ceq 'rejected') { $script:AccountLimitHit = $true }
@@ -10260,7 +10279,7 @@ function Send-MoeVmCredentialAnnounce([string]$Detail) {
 # The claude words the signin-state probe passes after a failed run ("$COMMAND_BIN"
 # "${COMMAND_ARGV[@]}" in the sh twin). A protected CLI probes extensionless, so
 # the helper resolves PATHEXT in the trusted dir only.
-function Get-MoeClaudeProbeWords {
+function Get-MoeAccountProbeWords {
     if ($script:MoeProtectedCli) { return @([IO.Path]::Combine([IO.Path]::GetDirectoryName($Command), [IO.Path]::GetFileNameWithoutExtension($Command))) }
     return @($Command) + @($CommandArgs | Where-Object { $null -ne $_ })
 }
@@ -10280,7 +10299,7 @@ function Wait-MoeVmCredential {
     while ($true) {
         $reason = 'no-lease'
         if ($script:AccountLeasedId) {
-            $state = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential-state', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeClaudeProbeWords))
+            $state = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential-state', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
             if ($state -ceq 'minted') { Write-Host "[seat] VM credential account=$($script:AccountLeasedId) source=minted"; return $true }
             if ($state -cmatch '^signin\t(.*)\z') {
                 $iso = $Matches[1]; $reason = 'unknown'; $t = [datetime]::MinValue
@@ -10337,7 +10356,7 @@ function Invoke-MoeVmJob {
             $name = if ($env:OPENAI_API_KEY) { 'OPENAI_API_KEY' } else { 'CODEX_API_KEY' }
             $token = [Environment]::GetEnvironmentVariable($name)
         } elseif ($script:AccountLeasedId) {
-            $token = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeClaudeProbeWords))
+            $token = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
         }
         if (-not $token) {
             $id = if ($script:AccountLeasedId) { $script:AccountLeasedId } else { 'none' }
@@ -10492,6 +10511,8 @@ if ($PSCommandPath -ne $script:MoeWrapperPath) { $global:MoeWrapperReloadPin = $
 
 if ($cliType -eq 'claude' -and (Invoke-MoeAccountHelper -HelperArgs @('gate')) -ceq 'go') {
     $claimRpcArgs | Add-Member -NotePropertyName requiresClaudeAccount -NotePropertyValue $true
+} elseif ($cliType -eq 'codex' -and (Invoke-MoeAccountHelper -HelperArgs @('gate', 'codex')) -ceq 'go') {
+    $claimRpcArgs | Add-Member -NotePropertyName requiresCodexAccount -NotePropertyValue $true
 }
 
 # PowerShell parses this whole file before running it: an in-place save cannot
@@ -10987,7 +11008,7 @@ do {
                         if ($launch.PSObject.Properties['codex'] -and $launch.codex) {
                             $codexLaunch = $launch.codex
                             if ($codexLaunch.PSObject.Properties['model'] -and [string]$codexLaunch.model -match '^[A-Za-z0-9._:/@-]{1,128}$') { $taskLaunchCodexModel = [string]$codexLaunch.model }
-                            if ($codexLaunch.PSObject.Properties['effort'] -and [string]$codexLaunch.effort -in @('low', 'medium', 'high', 'xhigh', 'max')) { $taskLaunchCodexEffort = [string]$codexLaunch.effort }
+                            if ($codexLaunch.PSObject.Properties['effort'] -and [string]$codexLaunch.effort -cin @('low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent')) { $taskLaunchCodexEffort = [string]$codexLaunch.effort }
                         }
                     }
                 }
@@ -11496,7 +11517,7 @@ $mentionsJson
     # sets it).
     if ($script:MoeWtMode -eq 'worktree') { Push-Location -LiteralPath $script:cliRoot; $script:cliRootPushed = $true }
     Clear-MoeAccountLease
-    if (-not $moeSkipLaunch -and $cliType -eq 'claude') {
+    if (-not $moeSkipLaunch -and ($cliType -eq 'claude' -or ($cliType -eq 'codex' -and -not $script:MoeVmRoute))) {
         Get-MoeAccountLease
         if (-not (Test-MoeAccountWaitAttempt)) { continue }
         if ($script:MoeVmRoute -and -not (Wait-MoeVmCredential)) { continue }
@@ -11574,76 +11595,45 @@ $mentionsJson
             # MCP servers). The instructions path is not valid TOML, so codex
             # keeps it as a string; forward slashes keep it free of TOML escapes.
             # The workerId rides a complete moe server table (Get-CodexMoeServerOverride).
+            if ($script:AccountLeasedId) { Set-MoeAccountEnv }
             $codexSeatArgs = @()
             if ($script:CodexSeatInstructionsFile) {
                 $codexSeatArgs += @('-c', "model_instructions_file=$($script:CodexSeatInstructionsFile.Replace('\', '/'))")
             }
-            $codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId))
-            # Per-task model/effort (launch.codex hint). An operator pin wins:
-            # --model / settings.models.<role> keeps the model, MOE_CODEX_REASONING_EFFORT
-            # keeps the effort; with no hint, config.toml's model_reasoning_effort applies.
-            $iterCodexModel = ""; $iterCodexEffort = ""
-            if (-not $explicitModel -and $taskLaunchCodexModel) { $iterCodexModel = $taskLaunchCodexModel; $codexSeatArgs += @('-m', $iterCodexModel) }
-            if (-not $env:MOE_CODEX_REASONING_EFFORT -and $taskLaunchCodexEffort) { $iterCodexEffort = $taskLaunchCodexEffort; $codexSeatArgs += @('-c', "model_reasoning_effort=$iterCodexEffort") }
-            if ($taskLaunchTier) {
-                $codexModelLabel = if ($iterCodexModel) { $iterCodexModel } else { 'default' }
-                $codexEffortLabel = if ($iterCodexEffort) { $iterCodexEffort } elseif ($env:MOE_CODEX_REASONING_EFFORT) { $env:MOE_CODEX_REASONING_EFFORT } else { 'xhigh' }
-                Write-Host "[OK] Task tier: $taskLaunchTier (model $codexModelLabel, effort $codexEffortLabel)" -ForegroundColor Green
+            $singlePlan = $Role -eq 'architect' -and -not $moeLaunchInteractive -and $preflightTaskId
+            $codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId $singlePlan))
+            # Per-task model/effort (launch.codex hint). Pin both on argv for exec and TUI.
+            # The project config can be ignored by Codex or rewritten by a sibling seat.
+            $iterCodexModel = if ($explicitModel) { $explicitModel } else { $taskLaunchCodexModel }
+            $iterCodexEffort = if ($env:MOE_CODEX_REASONING_EFFORT) { $env:MOE_CODEX_REASONING_EFFORT } elseif ($taskLaunchCodexEffort) { $taskLaunchCodexEffort } else { 'xhigh' }
+            if ($iterCodexModel) { $codexSeatArgs += @('-m', $iterCodexModel) }
+            $codexSeatArgs += @('-c', "model_reasoning_effort=$iterCodexEffort")
+            if ($script:AccountLeasedId) { $codexSeatArgs += @('--no-daemon', '-c', 'cli_auth_credentials_store=file') }
+            $codexModelLabel = if ($iterCodexModel) { $iterCodexModel } else { 'default' }
+            $tierLabel = if ($taskLaunchTier) { $taskLaunchTier } else { 'default' }
+            Write-Host "[OK] Task tier: $tierLabel (model $codexModelLabel, effort $iterCodexEffort)" -ForegroundColor Green
+
+            # --yolo disables Codex approvals and sandboxing. Never combine it
+            # with --sandbox. Apply the same operator override to exec and TUI.
+            $codexSandboxMode = if ($env:MOE_CODEX_SANDBOX) { $env:MOE_CODEX_SANDBOX.Trim().ToLowerInvariant() } else { 'yolo' }
+            # A custom command may already supply the option. Codex rejects duplicates.
+            if ($CommandArgs -cmatch '^(--yolo|--dangerously-bypass-approvals-and-sandbox|(--sandbox|-s)(=.*)?)$') {
+                $codexSandboxMode = 'inherit'
+            }
+            $codexSandboxArgs = @()
+            if ($codexSandboxMode -in @('read-only', 'workspace-write')) {
+                $codexSandboxArgs = @('--sandbox', $codexSandboxMode)
+            } elseif ($codexSandboxMode -ne 'inherit') {
+                if ($codexSandboxMode -notin @('yolo', 'danger-full-access')) {
+                    Write-Host "[WARN] MOE_CODEX_SANDBOX='$($env:MOE_CODEX_SANDBOX)' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo." -ForegroundColor Yellow
+                }
+                $codexSandboxArgs = @('--yolo')
             }
             if (-not $moeLaunchInteractive) {
-                # Non-interactive exec mode: codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> [--sandbox <mode>] "<prompt>"
-                # Never pass --full-auto here: codex-cli 0.147+ rejects it (`error: unexpected
-                # argument '--full-auto' found`, exit 2 before any work -- a relaunch loop the
-                # launch-failure backoff misreads as a provider/credential problem). openai/codex
-                # #20133 (2026-04-29) deprecated it in `exec` and dropped it from the TUI; #36054
-                # hard-removed it in 0.147.0 (0.130-0.146 accepted it with a warning), and the
-                # standalone codex installer auto-updates. The fleet only hit it on 2026-09-07
-                # because 8b632b5 (2026-09-06) made worker/qa seats default to `codex exec`; before
-                # that this branch never ran. `codex exec` already runs with approval_policy = never
-                # in headless mode (kept by the reviewer pin below), so the sandbox flag alone carries
-                # what --full-auto meant. MOE_CODEX_SANDBOX picks the sandbox (read-only |
-                # workspace-write | danger-full-access; default danger-full-access); `inherit` omits
-                # the flag so the merged ~/.codex + <project>/.codex config decides -- read-only when
-                # neither sets sandbox_mode. The default is full access, not workspace-write, because
-                # of two codex behaviors measured 2026-09-07 on 0.153.4 (both absent under full
-                # access, which codex treats as bypass-everything): (1) since 0.148 `approval_policy =
-                # never` plus any sandbox makes codex refuse every MCP tool it deems approval-worthy
-                # -- every moe.* tool, none carry a readOnlyHint -- with `MCP tool call requires
-                # approval, but approval policy is never`, so a headless worker cannot even
-                # start_step (the config writer also pins default_tools_approval_mode = "approve" on
-                # the moe and serena servers, so an explicit workspace-write keeps MCP working);
-                # (2) on Windows the unelevated sandbox (`[windows] sandbox = "unelevated"` in
-                # ~/.codex/config.toml) spawns commands under a restricted token that cannot execute
-                # a Microsoft Store pwsh.exe (the WindowsApps alias codex picks from PATH): every
-                # command fails `CreateProcessAsUserW failed: 5 (Access is denied.)`. `codex sandbox
-                # -- pwsh -NoProfile -Command exit` reproduces that offline; an MSI PowerShell 7 or
-                # MOE_CODEX_SANDBOX=danger-full-access avoids it. Without `[windows] sandbox` at all,
-                # workspace-write silently runs read-only on Windows.
-                # The sh twin resolves the same env the same way; parity-check pins the vocabulary.
-                $codexSandboxMode = if ($env:MOE_CODEX_SANDBOX) { $env:MOE_CODEX_SANDBOX.Trim().ToLowerInvariant() } else { 'danger-full-access' }
-                $codexSandboxArgs = @()
-                if ($codexSandboxMode -eq 'inherit') {
-                    $codexSandboxArgs = @()
-                } elseif (@('read-only', 'workspace-write', 'danger-full-access') -contains $codexSandboxMode) {
-                    $codexSandboxArgs = @('--sandbox', $codexSandboxMode)
-                } else {
-                    Write-Host "[WARN] MOE_CODEX_SANDBOX='$($env:MOE_CODEX_SANDBOX)' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access." -ForegroundColor Yellow
-                    $codexSandboxArgs = @('--sandbox', 'danger-full-access')
-                }
-                # codex exec refuses a non-git project ("Not inside a trusted directory and
-                # --skip-git-repo-check was not specified", exit 1 before any work). Moe supports
-                # non-git projects, so always pass it; it rides the sandbox array so the banner and
-                # the launch both carry it.
+                # Put exec options after the subcommand for both probe and launch.
                 $codexSandboxArgs += '--skip-git-repo-check'
-                $codexSandboxBanner = if ($codexSandboxArgs.Count -gt 0) { ' ' + ($codexSandboxArgs -join ' ') } else { '' }
-                # --full-auto also kept approval_policy = never when the operator's config resolves
-                # approvals_reviewer = "auto_review" (codex 0.130-0.146 set
-                # preserve_headless_approval_policy for it; 0.147+ does so only for
-                # --dangerously-bypass-approvals-and-sandbox). Pin the reviewer to `user` for the
-                # headless seat so exec keeps its never override: under auto_review escalations go
-                # to the guardian reviewer, approved commands run outside the sandbox, and any
-                # approval that reaches the exec client is rejected (exit 1). `user` is not valid
-                # TOML, so codex keeps the literal string; pre-0.130 ignores the unknown key.
+                $codexSandboxBanner = ' ' + ($codexSandboxArgs -join ' ')
+                # Keep approval_policy=never under auto_review for sandbox overrides.
                 $codexExecOverrides = @('-c', 'approvals_reviewer=user')
                 # Argv pre-flight, once per wrapper process. The standalone codex installer
                 # auto-updates, and a flag it stops accepting fails at parse with exit 2 before
@@ -11699,6 +11689,12 @@ $mentionsJson
                     # No `else` here: the launcher test cuts this block at the first one.
                     $script:CodexToolWritesFile = $null
                     $psi.EnvironmentVariables.Remove('MOE_TOOL_WRITES_FILE')
+                    $psi.EnvironmentVariables.Remove('MOE_ACCOUNT_ID')
+                    $psi.EnvironmentVariables.Remove('MOE_ACCOUNT_SAMPLE_FILE')
+                    if ($script:AccountLeasedId) {
+                        $psi.EnvironmentVariables['MOE_ACCOUNT_ID'] = $script:AccountLeasedId
+                        $psi.EnvironmentVariables['MOE_ACCOUNT_SAMPLE_FILE'] = $script:AccountSampleFile
+                    }
                     if ($null -ne $moeGit) {
                         $script:CodexToolWritesFile = Join-Path ([IO.Path]::GetTempPath()) ('moe-codex-tool-writes-' + [guid]::NewGuid().ToString('N') + '.txt')
                         $psi.EnvironmentVariables['MOE_TOOL_WRITES_FILE'] = $script:CodexToolWritesFile
@@ -11740,13 +11736,14 @@ $mentionsJson
                     }
                 }
             } else {
-                # Interactive TUI mode: codex -c <seat overrides> -C <project> "<prompt>"
+                $codexSeatArgs += $codexSandboxArgs
                 Write-Host "Command: $Command $($codexSeatArgs -join ' ') -C `"$script:cliRoot`" `"<prompt>`""
                 Start-MoeUsageReceipt 'codex' 'interactive'
                 Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs -C "$script:cliRoot" "$shortPrompt"
                 $script:CliExitCode = $LASTEXITCODE
             }
         } finally {
+            if ($script:AccountLeasedId) { Restore-MoeAccountEnv }
             Stop-MoeCliExitGuard 'codex'
             Stop-HeartbeatSidecar
             foreach ($cacheFile in @($script:CodexSeatInstructionsFile, $script:CodexSessionContextFile, $script:CodexToolWritesFile)) {
@@ -12448,19 +12445,21 @@ $mentionsJson
     # otherwise relaunch with no backoff forever), falls through to the
     # launch-failure classes below.
     if ($script:AccountLeasedId -and -not $script:MoeVmRoute) {
+        if ($cliType -eq 'codex') {
+            $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('codex-sample', $script:AccountLeasedId, $script:AccountLeasedDir, $script:AccountSampleFile) + (Get-MoeAccountProbeWords))
+        }
         $moeAccountReported = Send-MoeAccountSample
-        if ($cliExitForLaunch -eq 0 -and -not $script:AccountLimitHit) {
+        $codexSignedOut = $cliType -eq 'codex' -and $moeSignIn -cin @('signed_out', 'other')
+        if ($cliExitForLaunch -eq 0 -and -not $script:AccountLimitHit -and -not $codexSignedOut) {
             $script:AccountLastFailed = ''
         } elseif ($script:AccountLeasedId -cne $script:AccountLastFailed) {
             if ($script:AccountSampleRefused -and $moeAccountReported) {
                 Write-Host "[account] MOE_ACCOUNT_REFUSED account=$($script:AccountLeasedId) exit=$cliExitForLaunch - relaunching on the next account; the held task stays held." -ForegroundColor Yellow
                 $script:AccountRelaunch = $true
-            } elseif ($cliExitForLaunch -ne 0) {
-                $moeProbeWords = @($Command) + @($CommandArgs | Where-Object { $null -ne $_ })
-                # A protected CLI probes extensionless, so the helper resolves PATHEXT in the
-                # trusted dir only: a .ps1 handed to cmd would open by its file association.
-                if ($script:MoeProtectedCli) { $moeProbeWords = @([IO.Path]::Combine([IO.Path]::GetDirectoryName($Command), [IO.Path]::GetFileNameWithoutExtension($Command))) }
-                $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('signin-state', $script:AccountLeasedDir) + $moeProbeWords)
+            } elseif ($cliExitForLaunch -ne 0 -or $codexSignedOut) {
+                if ($cliType -eq 'claude') {
+                    $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('signin-state', $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
+                }
                 if (($moeSignIn -ceq 'signed_out' -or $moeSignIn -ceq 'other') -and
                     $null -ne (Invoke-MoeRpc -Tool 'report_account_usage' -Args @{ workerId = $WorkerId; accountId = $script:AccountLeasedId; signIn = $moeSignIn })) {
                     Write-Host "[account] MOE_ACCOUNT_SIGNED_OUT account=$($script:AccountLeasedId) state=$moeSignIn - relaunching on the next account; the held task stays held." -ForegroundColor Yellow

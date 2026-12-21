@@ -152,7 +152,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\moe-agent.ps1 -Rol
 
 These examples use Claude Code. For Codex, add `-Command codex` on Windows or `--command codex` on macOS/Linux. The launchers configure the agent's Moe connection and start the daemon if needed.
 
-A codex seat runs the interactive terminal UI for every role, and it commits nothing while that UI is open — the launcher records the commit after the CLI exits, so the task can reach **Done** on the board while Git still shows no commit for it. Close the terminal UI and the commit appears; to run a codex seat unattended so it lands a commit per task, add `-CodexExec` on Windows or `--codex-exec` on macOS/Linux (that headless launch has its own sandbox and approval settings — see [`MOE_CODEX_SANDBOX`](docs/CONFIGURATION.md#agent-scripts)).
+Moe starts Codex with `--yolo` by default. This skips Codex approval prompts and disables its sandbox. For a restricted launch, set [`MOE_CODEX_SANDBOX`](docs/CONFIGURATION.md#agent-scripts) to `workspace-write` or `read-only`.
+
+The architect, worker and QA each run `codex exec` once per task. After the architect submits a plan and finishes its handoff, Moe starts a fresh Codex process for the next task. Governors stay interactive. Use `-Interactive` or `--interactive` for a hands-on session and close it to let Moe finish the task.
 
 </details>
 
@@ -193,13 +195,34 @@ Set the approval mode in **Project Settings**:
 
 Agent review and project rules support your workflow. Inspect the results and keep your normal repository checks and merge protections.
 
+## Run Codex with ChatGPT accounts
+
+Moe uses the models available to the Codex CLI. For new plans the built-in defaults are GPT-6 Luna for light tasks, GPT-6.2 Sol for standard tasks and GPT-6.3 Astra for heavy tasks. QA retries use the strongest eligible model. Run `codex debug models` to check what your login can use. For a particular seat, `-Model` in PowerShell or `--model` in Bash overrides the task model. A project role pin also takes precedence over the task.
+
+Both `codex exec` and the interactive CLI receive `-c model_reasoning_effort=<level>`. Moe uses `MOE_CODEX_REASONING_EFFORT` first, then the task's Codex effort, then `xhigh`. The launch banner and usage receipts show the requested values.
+
+With no Codex accounts registered, Moe keeps your usual Codex login. For multiple logins, open **Accounts → Add Codex (ChatGPT)** in JetBrains or **Accounts → Add → Codex (ChatGPT)** in VS Code. Finish each sign-in in the terminal. The CLI offers the same controls.
+
+```bash
+moe-daemon accounts add --provider codex --label Work
+moe-daemon accounts login codex.1
+moe-daemon accounts add --provider codex --label Personal
+moe-daemon accounts login codex.2
+moe-daemon accounts check
+moe-daemon accounts use codex.2
+```
+
+Use the IDs printed by `add`. **Move up** or `accounts use` puts the preferred account earlier in the list for future launches. Each account has an independent `CODEX_HOME` under `~/.moe/codex-accounts/`. Codex manages the login. User settings, project trust, skills and history are specific to that home.
+
+Moe checks the Codex usage windows after each run. It skips an account that reaches the switch point (90% by default) and retries a headless task on another eligible account after a confirmed usage refusal. An open interactive session keeps its login until it exits. If all configured accounts are signed out or spent, the seat waits. Use `MOE_ACCOUNT_ROTATION=off` to launch with your normal environment. The VM runner keeps its API-key authentication.
+
 ## Run Claude agents across several accounts
 
 > **New on `main`**, not in v0.8.0. [Build from source](#1-build-from-source) to use it before the next release.
 
 Have more than one Claude subscription account? Sign each one in once, and Moe picks the account each Claude Code session starts on. It fills the accounts in your order and moves to the next one once any usage window of the active account (5-hour or weekly) reaches the switch point, 90% by default.
 
-**In JetBrains:** in the Moe tool window, open **Accounts** and click **Add...**. Name the account, and a terminal tab opens with Claude's own sign-in (`claude auth login --claudeai`); finish it in your browser. Repeat for each account, put them in order with **Move up** and **Move down**, and change **Switch to the next account at** if 90% doesn't suit you. Then launch agents as usual.
+**In JetBrains:** in the Moe tool window, open **Accounts** and click **Add Claude...**. Name the account, and a terminal tab opens with Claude's own sign-in (`claude auth login --claudeai`); finish it in your browser. Repeat for each account, put them in order with **Move up** and **Move down**, and change **Switch to the next account at** if 90% doesn't suit you. Then launch agents as usual.
 
 **From a terminal**, after a [source install](#1-build-from-source):
 
@@ -214,7 +237,7 @@ moe-daemon accounts refresh                  # re-measure usage, e.g. after you 
 - **Limits are handled for you.** If Claude refuses a launch at its limit, the launcher retries on the next account at once. When every account is spent, agents keep their tasks and resume at the earliest reset.
 - **You always know which account is in use.** The **Accounts** tab shows each account's sign-in, 5-hour and weekly usage, and status. The tool-window header shows the active account, worker cards name theirs, and `#governors` gets a 🔁 post on every switch.
 - **Credentials stay with Claude.** Each account is its own Claude config folder under `~/.moe/claude-accounts/`. Moe creates the folder and hands its path to Claude; it never reads, copies, or stores a login.
-- **Off until you sign an account in.** Until then, or whenever Bedrock, Vertex, or Foundry is configured, Claude launches exactly as before. `MOE_ACCOUNT_ROTATION=off` turns rotation off. Codex, Antigravity (agy), Grok Build, and GitHub Copilot CLI seats are unaffected.
+- **Off until you sign an account in.** Until then, or whenever Bedrock, Vertex, or Foundry is configured, Claude launches exactly as before. `MOE_ACCOUNT_ROTATION=off` turns rotation off. Codex has its own account list. Antigravity, Grok Build, and GitHub Copilot use their own login mechanisms.
 
 One account list serves every project on the machine. Each account folder takes the place of `~/.claude` for its sessions, so add any user-level settings, `CLAUDE.md`, agents, skills, or plugins your agents rely on to each folder.
 

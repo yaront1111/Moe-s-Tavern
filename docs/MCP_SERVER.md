@@ -217,7 +217,7 @@ the contract declares `requiredChecks`.
 
 **Workspace (WT-01).** `workspace: { mode, path, branch, target }` is the top-level projection of the task's current attempt (`AttemptWorkspace`, [`docs/SCHEMA.md`](SCHEMA.md); how a claim records it is under `moe.claim_next_task`). It is present on the default and `view: "full"` reads of a task that has a current attempt, and omitted when there is none or the record does not decode; `view: "status"` does not carry it. It is part of the served packet, so `servedContext.packetId` covers it, and it is never role-trimmed. `mode` and `path` come from the attempt, where the claim pinned them. `target` is recomputed on each read from the live `settings.consolidationBranch`, so it can differ from the value the claim returned.
 
-**`routing`** is what the architect picks from at `moe.submit_plan`: `models: { claude: [...], codex: [...] }` (each `{ id, use?, tiers? }`, strongest first, first = default), `efforts` (the allowed levels), `lowEffort: { files, efforts, note }` (the docs/tests-only globs and the levels such a plan may also use when the architect picks one) and `tierDefaults.<tier>: { effort, effortFloor, models: { claude, codex } }` (ids the tier allows). `view: "full"` returns the complete, untrimmed payload for any role. Both the trimmed default and `"full"` count as having read the context.
+**`routing`** is what the architect picks from at `moe.submit_plan`: `models: { claude: [...], codex: [...] }` (each `{ id, use?, tiers? }`, custom entries ordered by preference), `efforts` (the allowed levels), `lowEffort: { files, efforts, note }` (the docs/tests-only globs and the levels such a plan may also use when the architect picks one) and `tierDefaults.<tier>: { model, codexModel, effort, effortFloor, models: { claude, codex } }` (defaults and allowed IDs). `enabled` indicates whether Moe will supply launch hints. For a sized task, `current` includes stored choices and `escalated` indicates a QA retry. `view: "full"` returns the complete, untrimmed payload for any role. Both the trimmed default and `"full"` count as having read the context.
 
 **Resolution order:**
 1. `taskId` param
@@ -413,7 +413,7 @@ If the workspace checkout lacks an existing feature file, keep it in `affectedFi
 - **Execution policy snapshot:** the submission records `task.executionPolicySnapshot` (the live `executionProfile` and `deliveryPolicy` at the committed `planRevision`; a stored `verified-local` snapshot is kept whole and only its revision advances) in the same write as `planRevision`. A caller-supplied `executionPolicySnapshot` or `planRevision` is ignored. A task whose effective profile is `verified-local` is refused `-32003` / `EXECUTION_PROFILE_NOT_READY` before any write, and a malformed stored snapshot or setting `INVALID_INPUT`. See [`docs/SCHEMA.md`](SCHEMA.md).
 - **Protected required checks (CQ-V01).** When the contract declares `requiredChecks`, the daemon measures them before taking the state mutex: it resolves `requiredCheckRevision` (default `HEAD`) to a tree and lists, with `git ls-tree`, every blob under the definitions' `configs`, `scripts` and `assertionRoots` paths. The plan write stores the result as `task.requiredCheckSnapshot` `{ version: 1, revision, definitionDigest, entries }` (docs/SCHEMA.md), valid only while `definitionDigest` matches the current definitions; a contract without `requiredChecks` clears it, and nothing else writes it. A `configs` or `scripts` path with no blob at the revision, a revision that does not resolve, any Git failure, more than 2000 entries, and a `requiredCheckRevision` that is not 40 hex or comes without `requiredChecks` are refused `INVALID_INPUT` before any write. The snapshot is approval material, never evidence: a candidate's runner-reported `protectedEntries` must equal it before the checks count (`protected-check-changed:` / `protected-checks-unmeasured` in `moe.qa_approve`).
 - **Launch tier:** stores `task.tier` = the requested `tier`, never below the plan-size floor (`light` ≤3 steps and ≤2 distinct files, `standard` within the `taskSizing` warn thresholds, `heavy` past them) and never below the task's existing tier (a re-plan keeps a `qa_reject` escalation). `moe.claim_next_task` turns it into the `launch` hint; see `settings.routing` in `docs/CONFIGURATION.md`.
-- **Launch effort and models:** `effort` is raised to the lowest allowed level (`settings.routing.efforts`, default `high`/`xhigh`/`max`) and to the tier minimum (light/standard `high`, heavy `xhigh`), and never below the task's existing effort. An omitted `effort` on a re-plan keeps the stored effort, still raised to the tier minimum of the tier the re-plan lands in, and `moe.claim_next_task`'s `launch` hint applies the same minimum to a stored effort (an older row never launches below its tier minimum); the response then carries `effortRaised: { from, to, reason }`. **Docs/tests-only exception:** when every plan file (`affectedFiles` + `newFiles`) matches `settings.routing.lowEffortFiles`, the task is stored with `lowEffortEligible: true` and the response says `lowEffort: "docs/tests-only: low effort allowed"`; such a task may also use `settings.routing.lowEfforts` (default `low`/`medium`) when the planner picks one explicitly, and has no tier minimum; an omitted `effort` still gets the tier default. The daemon decides this from the files on every submit, never from the planner. `model` and `codexModel` must be ids in their provider's catalog that the tier allows (the built-in Sonnet 5.5 runs light/standard only), else `INVALID_INPUT` naming the allowed ids. An omitted model keeps a prior pick while the tier still allows it, else the default. The response carries `launch` — the same hint a worker claim will get.
+- **Launch effort and models:** `effort` is raised to the lowest allowed level (`settings.routing.efforts`, default `high`/`xhigh`/`max`) and to the tier minimum (light/standard `high`, heavy `xhigh`), and never below the task's existing effort. An omitted `effort` on a re-plan keeps the stored effort, still raised to the tier minimum of the tier the re-plan lands in, and `moe.claim_next_task`'s `launch` hint applies the same minimum to a stored effort (an older row never launches below its tier minimum); the response then carries `effortRaised: { from, to, reason }`. **Docs/tests-only exception:** when every plan file (`affectedFiles` + `newFiles`) matches `settings.routing.lowEffortFiles`, the task is stored with `lowEffortEligible: true` and the response says `lowEffort: "docs/tests-only: low effort allowed"`; such a task may also use `settings.routing.lowEfforts` (default `low`/`medium`) when the planner picks one explicitly, and has no tier minimum; an omitted `effort` still gets the tier default. The daemon decides this from the files on every submit, never from the planner. `model` and `codexModel` must be ids in their provider's catalog that the tier allows (the built-in Sonnet 5.5 runs light/standard only), else `INVALID_INPUT` naming the allowed ids. An omitted model keeps an eligible prior pick, then uses the tier default. On a QA replan both models stay at the first eligible entry for the new tier. The response carries `launch` — the same hint a worker claim will get.
 - **CONTROL mode side effect:** the daemon posts `📋 Plan ready for critique — <title> (<id>)` to `#governors` with the step count, distinct-file count, any size warnings, a size rubric line, and a DoD preview. If at least one governor is online, `task.pendingPlanCritique` is set to record who is expected to weigh in. Online means a member of a team with role `governor` that is present by `moe.chat_who`'s rule: not `DEAD` and active within the 120s presence window, or parked in `moe.chat_wait` or `moe.wait_for_task` (which refresh activity only on entry and timeout, up to 10 minutes apart). A registered governor that is `DEAD` or silent does not count. Critique is informational; humans still own approval.
 - **Seat hand-off:** the plan write clears the task's assignee. The seat that planned it (the assignee, else the caller) goes `IDLE` with no `currentTaskId` only when its `currentTaskId` is this task or empty; a seat that planned an unassigned row while it holds another task keeps that task and its status.
 - **Warn-zone persistence + unsupervised size critique:** warn-zone warnings are persisted as `task.planSizeWarnings` (cleared by a compliant resubmit). With `settings.taskSizing.autoCritique: true`, CONTROL mode, and NO governor online (by the rule above), the daemon auto-blocks a warn-zone plan back to `PLANNING` (verdict recorded as `planCritiqueResult` by `moe-daemon-size-critic`, bounded by the same `critiqueBlockCount` cap as governor blocks; at the cap the task rests in `AWAITING_APPROVAL` with a `🛑 HUMAN DECISION REQUIRED` post). The response's `status` is then `"PLANNING"` and `nextAction` routes to a re-plan via `moe-epic-breakdown`.
@@ -1572,7 +1572,7 @@ Candidates rank by priority first, the same order `wait_for_task` uses, so a hig
     tier: 'light' | 'standard' | 'heavy',  // also on the alreadyAssigned answer (resume relaunch)
     effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max',  // always an allowed level; a qa seat gets at least settings.routing.qa.effort (default xhigh)
     model: string,                  // claude seats: task.model, else settings.routing.<tier>.model, else the default; a qa seat: settings.routing.qa.model when set and allowed for the tier
-    codex: { model: string, effort } // codex seats: task.codexModel, else the codex default; same effort
+    codex: { model: string, effort } // Codex uses task.codexModel or the tier default. QA may override with qa.codexModel
   },
   alreadyAssigned?: {               // hasNext: false — you already hold an active task
     taskId: string,
@@ -2346,6 +2346,8 @@ Non-governor callers are rejected with `NOT_ALLOWED`. Architects on an empty PLA
 }
 ```
 
+The top-level `channels` list supports targeted reads. The recommended wait watches only `#governors` for up to 600,000 ms. Direct and role mentions from other channels still wake it. If the governor channel is missing, the wait uses `channels: []` for routed messages only.
+
 **Side effects:**
 - `worker.status = "GOVERNING"`, `worker.currentTaskId = null`.
 - System message in `#general`: `🧭 {workerId} is now governing — @mention them on stuck workers, rejections, or escalations.`
@@ -2485,7 +2487,7 @@ QA rejects a task in REVIEW status, moving it back to WORKING for fixes — or t
   - the **same DoD item has failed ≥2 times** in `failedDodItems[]`. This flip does not stamp `capReplanAt`.
 - **Hard-cap park:** a rejection that takes `reopenCount` past the cap (`≥ maxReopens + 1`) on a task whose cap re-plan is recorded (`capReplanAt` set) keeps the task in `REVIEW`, unassigned, with `needsHumanReview: true` and `parkedForHuman: true` in the reply. It is out of the QA claim pool (`claim_next_task`, `wait_for_task`) until a human clears it (a workerId-less `qa_approve`, `release_task` or `set_task_status`, or a board move). While parked, `qa_approve`, `qa_reject`, `release_task` and `set_task_status` refuse any supplied `workerId` `NOT_ALLOWED`, and `get_context` offers no `moe.qa_approve` `nextAction`.
 - On auto-flip, posts a heads-up to `#architects`; on every rejection, cross-posts `❌ QA rejected ...` to `#governors`.
-- **Launch escalation:** resets `task.model` and `task.codexModel` to their provider defaults (a failed cheap-model attempt is retried on the strongest model), bumps `task.tier` one step (`light` → `standard` → `heavy`, capped) and `task.effort` one allowed level (`high` → `xhigh` → `max`) for the next attempt, whether it returns to WORKING or PLANNING; an unset tier starts from the plan-size floor and an unset effort from the tier default. A hard-cap park keeps its routing.
+- **Launch escalation:** resets `task.model` and `task.codexModel` to each provider's first model allowed for the raised tier (a failed cheap-model attempt is retried on the strongest model), bumps `task.tier` one step (`light` → `standard` → `heavy`, capped) and `task.effort` one allowed level (`high` → `xhigh` → `max`) for the next attempt, whether it returns to WORKING or PLANNING; an unset tier starts from the plan-size floor and an unset effort from the tier default. A hard-cap park keeps its routing.
 - **Closes the QA seat's attempt:** the flip clears `assignedWorkerId` (the hard-cap park writes `null` explicitly), and that write closes the task's `running`/`reconciling` attempts (see **Close on hand-back** under Ownership & Ordering). A daemon restart after the rejection therefore has nothing of the QA seat's to park, and an explicit `moe.claim_next_task` of the returned row succeeds with the next generation.
 - **Session hand-off — identical to `qa_approve`'s.** No `nextAction`; `sessionHandoff` `END_SESSION` is addressed, and omitted, by the same rule, the hard-cap park included.
 
@@ -3459,6 +3461,14 @@ Anything else is `INVALID_INPUT` naming `workerId`. When the caller omits it, mo
 - **A seat is gone only when `(!registered || status === 'DEAD') && openAttempts === 0`.** `vm-control.mjs` maps a registered, non-`DEAD` seat to `registered`, else `openAttempts > 0` to `attempt-open`, else `gone`. A malformed reply is `unknown` and keeps the VM.
 - A match never proves a process is alive or dead; the runner's own liveness is the `vm-control.mjs` runner probe.
 
+## Codex account rotation
+
+Host launchers request `moe.lease_account` with `provider: "codex"`. Older callers default to Claude. Codex seats use `requiresCodexAccount: true` at preflight and receive `accountWait` before claiming new work when a configured pool is unavailable. The wrapper requires a Codex response even when the pool is empty. Restart older daemons before starting a Codex seat. It sets `CODEX_HOME` in the child and removes competing API credentials. Claude keeps `CLAUDE_CONFIG_DIR` and its existing sign-in commands.
+
+The default Codex registry is `~/.moe/codex-accounts.json`. A custom `MOE_ACCOUNTS_FILE` with a name other than `claude-accounts.json` gets a sibling with `.codex.json` appended. Codex IDs use `codex.1`, `codex.2` and so on. The IDE receives `supportsCodex: true` and `provider: "codex"` on Codex rows. `ADD_ACCOUNT` accepts an optional `provider`. Both lists share the switch percentage, with separate usage files, available accounts and exhaustion alerts.
+
+The launcher checks `account/read` and `account/rateLimits/read` through the local Codex app server after exit. It reports only sign-in classifications and usage windows through `moe.report_account_usage`. A confirmed usage refusal on the exec stream can also trigger a retry. A generic HTTP 429 alone does not identify a spent account. A running TUI changes accounts on a new launch.
+
 ## Claude Account Rotation
 
 Moe can spread claude seats across several Claude subscription accounts on one machine. Once the active account reaches a set share of its usage limit (90% by default), launches move to the next account.
@@ -3496,14 +3506,14 @@ Moe can spread claude seats across several Claude subscription accounts on one m
 
 ### moe.lease_account
 
-Wrapper-only, so no role sees it in `tools/list`. Picks the account for the calling seat's next claude launch, and records it as `Worker.accountId`.
+Wrapper-only. The daemon picks the account for the seat's next launch and records it as `Worker.accountId`. Claude is the default for older launchers.
 
 **Parameters:**
 ```typescript
-{ workerId: string }
+{ workerId: string, provider?: 'claude' | 'codex' }
 ```
 
-**Returns** one of:
+Each reply has one of the following shapes. Codex replies also include `provider: 'codex'`. If a configured Codex registry is unreadable or needs a subscription login, the wait reply includes `needsSignIn: true`.
 ```typescript
 { rotation: false, reason: null }       // no list, or no accounts: launch as before
 { rotation: false, reason: string }     // accounts exist but none is signed in with a subscription, or the list is invalid
@@ -3659,19 +3669,19 @@ Clients get the token from the `planRevision` returned by `moe.submit_plan` (see
 
 End-to-end behaviour across both IDEs — a human reproduction checklist, the recovery paths, and what this deliberately does *not* fence — is in [`docs/PLAN_APPROVAL_FRESHNESS.md`](PLAN_APPROVAL_FRESHNESS.md).
 
-### Claude accounts — `ADD_ACCOUNT`, `REMOVE_ACCOUNT`, `MOVE_ACCOUNT`, `RENAME_ACCOUNT`, `SET_ACCOUNT_SWITCH_PERCENT`
+### Account edits for Claude and Codex
 
-The JetBrains Accounts tab edits the machine's account list (see **Claude Account Rotation**) with these messages. Each one writes `claude-accounts.json` and broadcasts `ACCOUNTS_UPDATED`. A failure comes back as the usual `ERROR` frame.
+JetBrains and VS Code use these messages to edit the machine's account lists. The daemon chooses the list by provider on add and by account ID on subsequent edits. Both lists use the same switch percentage. The daemon broadcasts `ACCOUNTS_UPDATED` after an edit and returns `ERROR` on failure.
 
 ```typescript
-{ type: 'ADD_ACCOUNT', payload?: { label?: string } }                       // the sender also gets { type: 'ACCOUNT_ADDED', payload: { accountId } }
+{ type: 'ADD_ACCOUNT', payload?: { label?: string, provider?: 'claude' | 'codex' } }                       // the sender also gets { type: 'ACCOUNT_ADDED', payload: { accountId } }
 { type: 'REMOVE_ACCOUNT', payload: { accountId: string } }                  // unregisters only; the folder and its login stay
 { type: 'MOVE_ACCOUNT', payload: { accountId: string, offset: -1 | 1 } }
 { type: 'RENAME_ACCOUNT', payload: { accountId: string, label: string } }
 { type: 'SET_ACCOUNT_SWITCH_PERCENT', payload: { switchAtPercent: number } } // whole number, 1–100
 ```
 
-Sign-in, check and sign-out have no message, because the daemon never runs claude. The IDE runs the `accounts` CLI in a terminal tab, using the node and script paths in `accountRotation.cli`.
+The IDE runs sign-in, check and sign-out through the `accounts` CLI in a terminal tab using the node and script paths in `accountRotation.cli`.
 
 `ACCOUNTS_UPDATED { payload: AccountRotationView }` is broadcast whenever the view changes. That covers a lease or report, an edit, a sign-in through the CLI, another daemon writing usage, and a window resetting with time (a 2-second watch). `STATE_SNAPSHOT` carries the same view as `accountRotation`. The shape is in `docs/SCHEMA.md`.
 

@@ -808,7 +808,7 @@ export function getContextTool(_state: StateManager): ToolDefinition {
             }
           : {}),
         ...(trimForQa ? {} : { planningNotes }),
-        ...(omitted.includes('routing') ? {} : { routing: routingInfo(state.project.settings) }),
+        ...(omitted.includes('routing') ? {} : { routing: routingInfo(state.project.settings, task) }),
         ...(nextAction ? { nextAction } : {}),
         ...(omitted.length > 0
           ? { omitted, omittedHint: `Left out for the ${callerRole} role, whose work does not read them; this is the complete read for the role. Pass view:"full" only if you need one of these sections.` }

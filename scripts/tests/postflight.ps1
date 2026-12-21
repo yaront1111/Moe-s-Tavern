@@ -3913,22 +3913,9 @@ else {
                 $scopeScenariosRun++
                 Write-Host '[scenario Y] ok'
 
-                # Scenario Z — codex CLI headless launch. A fake codex.ps1
-                # records its argv. codex-cli 0.147+ rejects `--full-auto`
-                # (`error: unexpected argument '--full-auto' found`, exit 2
-                # before any work — which the launch-failure backoff then
-                # relaunches forever); `codex exec` already runs with
-                # approval_policy = never, so the wrapper passes only
-                # `--sandbox <MOE_CODEX_SANDBOX|danger-full-access>`. Pins:
-                # -CodexExec launches headless `exec -C <project>` with the
-                # per-seat -c overrides and never --full-auto; an architect
-                # without the switch gets the TUI, a worker defaults to exec
-                # (b7f9570) unless -Interactive; --sandbox
-                # follows `exec`; MOE_CODEX_SANDBOX reaches argv verbatim;
-                # `inherit` drops the flag; an unknown value warns and falls
-                # back; a fast non-zero exit propagates and prints the argv
-                # hint; .codex/config.toml never lands (DENY tier); an
-                # architect gets the TUI (no exec) unless -CodexExec.
+                # Scenario Z exercises real wrapper argv against a recording CLI.
+                # Default exec and interactive launches use --yolo. An explicit
+                # sandbox overrides it. Check probe, banner, exit and config too.
                 Write-Host '[scenario Z] codex: headless exec argv without --full-auto, MOE_CODEX_SANDBOX, exit propagated, config never landed, polarity'
                 $scopeZDir = Join-Path $tempRoot 'scope-z'
                 New-ScopeProject $scopeZDir @('owned-a.txt') -Status 'WORKING'
@@ -3967,17 +3954,18 @@ else {
                     # The workerId rides a complete moe server table: codex 0.163's TUI rejects a
                     # partial dotted `mcp_servers.moe.env.MOE_WORKER_ID=` override at bootstrap.
                     $scopeZMoe = @($scopeZArgs | Where-Object { $_ -clike "mcp_servers.moe={command=*MOE_WORKER_ID='worker-scope-z'}}" })
+                    if ($scopeZMoe -match 'disabled_tools=') { throw 'SCENARIO Z FAILED: planner exclusions leaked into the worker' }
                     if ($scopeZMoe.Count -lt 1 -or @($scopeZArgs | Where-Object { $_ -like 'mcp_servers.moe.env.MOE_WORKER_ID=*' }).Count -gt 0) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: headless codex argv must carry the workerId inside a complete mcp_servers.moe={command=...} override' }
-                    foreach ($flag in @('exec', '--json', '-C', '--sandbox', 'danger-full-access', '--skip-git-repo-check', '-c', 'approvals_reviewer=user')) {
+                    foreach ($flag in @('exec', '--json', '-C', '--yolo', '--skip-git-repo-check', '-c', 'approvals_reviewer=user')) {
                         if ($scopeZArgs -cnotcontains $flag) { Write-Host ($scopeZArgs -join ' '); throw "SCENARIO Z FAILED: headless codex argv must carry [$flag]" }
                     }
-                    if ([array]::IndexOf($scopeZArgs, '--sandbox') -le [array]::IndexOf($scopeZArgs, 'exec')) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: --sandbox must follow the exec subcommand' }
+                    if ($scopeZArgs -contains '--sandbox' -or [array]::IndexOf($scopeZArgs, '--yolo') -le [array]::IndexOf($scopeZArgs, 'exec')) { throw 'SCENARIO Z FAILED: --yolo must follow exec and exclude --sandbox' }
                     $scopeZSeatFile = @($scopeZArgs | Where-Object { $_ -like 'model_instructions_file=*' })
                     # The fake appends argv per invocation (probe, then launch), so the override
                     # appears once per invocation; every occurrence must point under $env:TEMP.
                     $scopeZSeatBad = @($scopeZSeatFile | Where-Object { $_.IndexOf($tempRoot.Replace('\', '/'), [System.StringComparison]::OrdinalIgnoreCase) -lt 0 })
                     if ($scopeZSeatFile.Count -lt 1 -or $scopeZSeatBad.Count -gt 0) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: the per-seat model_instructions_file override must point under $env:TEMP with forward slashes' }
-                    if (-not $scopeZText.Contains('--sandbox danger-full-access') -or -not $scopeZText.Contains("-c mcp_servers.moe={command=") -or -not $scopeZText.Contains("MOE_WORKER_ID='worker-scope-z'}}") -or -not $scopeZText.Contains('-c approvals_reviewer=user exec --json -C')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: the Command banner must show the seat override, JSON mode, the reviewer pin and --sandbox danger-full-access' }
+                    if (-not $scopeZText.Contains('--yolo') -or -not $scopeZText.Contains("-c mcp_servers.moe={command=") -or -not $scopeZText.Contains("MOE_WORKER_ID='worker-scope-z'}}") -or -not $scopeZText.Contains('-c approvals_reviewer=user exec --json -C')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: the Command banner must show the seat override, JSON mode, the reviewer pin and --yolo' }
                     if (-not $scopeZText.Contains('run the printed Command by hand')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: a fast non-zero exit must print the launch-failure argv hint' }
                     if (-not (Test-Path -LiteralPath $scopeZConfig)) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: .codex/config.toml was not written' }
                     $scopeZToml = [System.IO.File]::ReadAllText($scopeZConfig)
@@ -4001,7 +3989,7 @@ else {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut2 'worker' @('-CodexExec')) $scopeZOut2
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZArgs2 = Get-CodexArgv
-                    if ($scopeZArgs2 -notcontains 'workspace-write' -or $scopeZArgs2 -contains 'danger-full-access') { Write-Host ($scopeZArgs2 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write' }
+                    if ($scopeZArgs2 -notcontains 'workspace-write' -or $scopeZArgs2 -contains '--yolo' -or $scopeZArgs2 -notcontains '--sandbox') { Write-Host ($scopeZArgs2 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write' }
 
                     # Run 3: inherit drops the flag.
                     $env:MOE_CODEX_SANDBOX = 'inherit'
@@ -4010,27 +3998,33 @@ else {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut3 'worker' @('-CodexExec')) $scopeZOut3
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZArgs3 = Get-CodexArgv
-                    if ($scopeZArgs3 -contains '--sandbox' -or $scopeZArgs3 -contains '--full-auto' -or $scopeZArgs3 -notcontains 'exec') { Write-Host ($scopeZArgs3 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag' }
+                    if ($scopeZArgs3 -contains '--sandbox' -or $scopeZArgs3 -contains '--yolo' -or $scopeZArgs3 -contains '--full-auto' -or $scopeZArgs3 -notcontains 'exec') { Write-Host ($scopeZArgs3 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag' }
 
                     # Run 4: an unknown value warns and falls back.
-                    $env:MOE_CODEX_SANDBOX = 'yolo'
+                    $env:MOE_CODEX_SANDBOX = 'typo'
                     $scopeZOut4 = Join-Path $tempRoot 'scope-z-4.out'
                     try {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut4 'worker' @('-CodexExec')) $scopeZOut4
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZText4 = Get-Content -Raw -Path $scopeZOut4
-                    if (-not $scopeZText4.Contains("MOE_CODEX_SANDBOX='yolo' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.")) { Write-Host $scopeZText4; throw 'SCENARIO Z FAILED: an unknown MOE_CODEX_SANDBOX must warn and fall back' }
-                    if ((Get-CodexArgv) -notcontains 'danger-full-access') { throw 'SCENARIO Z FAILED: the fallback sandbox must be danger-full-access' }
+                    if (-not $scopeZText4.Contains("MOE_CODEX_SANDBOX='typo' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.")) { Write-Host $scopeZText4; throw 'SCENARIO Z FAILED: an unknown MOE_CODEX_SANDBOX must warn and fall back' }
+                    if ((Get-CodexArgv) -notcontains '--yolo') { throw 'SCENARIO Z FAILED: the fallback must be --yolo' }
 
-                    # Run 5: an architect defaults to the TUI (no exec / --sandbox).
+                    # Run 5: a Codex planner must end its turn after one plan.
                     $scopeZOut5 = Join-Path $tempRoot 'scope-z-5.out'
                     Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut5 'architect') $scopeZOut5
                     $scopeZArgs5 = Get-CodexArgv
-                    if ($scopeZArgs5 -contains 'exec' -or $scopeZArgs5 -contains '--sandbox' -or $scopeZArgs5 -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5 -join ' '); throw 'SCENARIO Z FAILED: an architect must default to the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
-                    if ($scopeZArgs5 -cnotcontains '-C') { Write-Host ($scopeZArgs5 -join ' '); throw 'SCENARIO Z FAILED: the codex TUI launch must still carry -C <project>' }
-                    # A non-worker seat's override also carries the wrapper's runner
-                    # identity (codex hands the proxy only the env its table names),
-                    # so the proxy can stamp it onto the architect's in-session claims.
+                    foreach ($flag in @('exec', '--json', '--yolo', '-C')) {
+                        if ($scopeZArgs5 -cnotcontains $flag) { throw "SCENARIO Z FAILED: architect missing $flag" }
+                    }
+                    $plannerPrompt = $scopeZArgs5[-1]
+                    if ($plannerPrompt -notmatch 'One-shot session:' -or $plannerPrompt -notmatch 'moe.submit_plan' -or $plannerPrompt -match 'moe.claim_next_task') {
+                        throw 'SCENARIO Z FAILED: architect must plan one task and leave the next claim to the wrapper'
+                    }
+                    if (-not ($scopeZArgs5 -match "disabled_tools=\['moe\.claim_next_task','moe\.wait_for_task'\]")) {
+                        throw 'SCENARIO Z FAILED: only the wrapper may claim or wait for another plan'
+                    }
+                    # The planner's per-process override must retain its runner identity.
                     $scopeZIdentity = if ((Get-Content -Raw -Path $scopeZOut5) -cmatch '(?m)^Runner identity: processStartedAt=(\S+) host=(\S+)\r?$') { "MOE_WORKER_ID='architect-scope-z',MOE_RUNNER_PROCESS_STARTED_AT='$($Matches[1])',MOE_RUNNER_HOST='$($Matches[2])'}}" } else { '' }
                     if (-not $scopeZIdentity -or -not @($scopeZArgs5 | Where-Object { $_.EndsWith($scopeZIdentity, [StringComparison]::Ordinal) })) { Write-Host ($scopeZArgs5 -join ' '); throw "SCENARIO Z FAILED: an architect's codex override must carry the runner identity after its workerId" }
 
@@ -4046,7 +4040,27 @@ else {
                     $scopeZOut5c = Join-Path $tempRoot 'scope-z-5c.out'
                     Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut5c 'worker' @('-Interactive')) $scopeZOut5c
                     $scopeZArgs5c = Get-CodexArgv
-                    if ($scopeZArgs5c -contains 'exec' -or $scopeZArgs5c -contains '--sandbox' -or $scopeZArgs5c -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5c -join ' '); throw 'SCENARIO Z FAILED: a worker with -Interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
+                    if ($scopeZArgs5c -notcontains '--yolo' -or $scopeZArgs5c -contains 'exec' -or $scopeZArgs5c -contains '--sandbox' -or $scopeZArgs5c -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5c -join ' '); throw 'SCENARIO Z FAILED: a worker with -Interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
+
+                    $scopeZGovernor = Join-Path $tempRoot 'scope-z-governor.out'
+                    Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZGovernor 'governor') $scopeZGovernor
+                    $governorArgs = Get-CodexArgv
+                    if ($governorArgs -contains 'exec' -or $governorArgs -contains '--sandbox' -or
+                        @($governorArgs | Where-Object { $_ -eq '--yolo' }).Count -ne 1 -or
+                        ($governorArgs -join ' ') -match 'disabled_tools=|One-shot session:' -or
+                        ($governorArgs -join ' ') -notmatch "moe\.chat_wait with channels=\['#governors'\]") {
+                        throw 'SCENARIO Z FAILED: a default governor needs the interactive governance loop and one --yolo'
+                    }
+                    # A custom command already passing --yolo must not get a duplicate.
+                    $plainCodex = $codexCmd
+                    try {
+                        $codexCmd = '"{0}" --yolo' -f $plainCodex
+                        Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZGovernor 'governor') $scopeZGovernor
+                    } finally { $codexCmd = $plainCodex }
+                    $governorArgs = Get-CodexArgv
+                    if ($governorArgs -contains 'exec' -or @($governorArgs | Where-Object { $_ -eq '--yolo' }).Count -ne 1) {
+                        throw 'SCENARIO Z FAILED: governor must get the TUI with exactly one --yolo'
+                    }
 
                     # Run 6: argv probe. A CLI that rejects the launch argv (the
                     # --full-auto class of break) must stop the seat with

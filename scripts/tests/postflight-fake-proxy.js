@@ -958,6 +958,7 @@ switch (tool) {
     const rows = readRows(log);
     fs.appendFileSync(log, JSON.stringify({ tool, args }) + '\n');
     if (tool === 'report_account_usage') { ok({ recorded: true, blockedUntil: null, peakPercent: null }); break; }
+    if (args.provider === 'codex') { ok({ provider: 'codex', rotation: false, reason: null }); break; }
     const home = process.env.FAKE_ACCOUNT_HOME;
     const spent = { rotation: true, accountId: null, retryAt: new Date(Date.now() + 3600000).toISOString(), retryInSec: 3600, switchAtPercent: 90 };
     if (!home) { ok({ rotation: false, reason: null }); break; }

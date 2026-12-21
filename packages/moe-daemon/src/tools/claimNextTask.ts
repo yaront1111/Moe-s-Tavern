@@ -6,7 +6,7 @@ import { MoeError, missingRequired, notAllowed, invalidState, notFound, invalidI
 import { WORKER_TYPE_SCHEMA, normalizeWorkerType, refreshWorkerType } from './joinTeam.js';
 import { closeOpenAttempts, currentAttempt, listAttempts, openAttempt } from '../state/attemptStore.js';
 import { endReloadHold } from '../state/workerLifecycle.js';
-import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchReply, claudeAccountPoolSpent, idleSwitchFor } from '../state/accountStore.js';
+import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchReply, accountPoolSpent, idleSwitchFor } from '../state/accountStore.js';
 import { planSubmissionSnapshot } from '../state/taskStore.js';
 import { resolveAttemptWorkspace, resolveWorktreeMode } from '../state/validators.js';
 import { validateEntityId } from '../util/sanitize.js';
@@ -402,6 +402,7 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
         epicId: { type: 'string' },
         workerId: { type: 'string' },
         workerType: WORKER_TYPE_SCHEMA,
+        requiresCodexAccount: { type: 'boolean', description: 'Set by a Codex launcher to wait before claiming if its configured accounts are unavailable.' },
         requiresClaudeAccount: { type: 'boolean', description: 'Set by a launcher using Claude subscription rotation. A new claim returns accountWait while every signed-in account is spent.' },
         processStartedAt: {
           type: 'string',
@@ -447,6 +448,7 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
           host?: unknown;
           workerType?: unknown;
           requiresClaudeAccount?: boolean;
+          requiresCodexAccount?: boolean;
           executionRoute?: unknown;
           acceptsAccountSwitch?: unknown;
         };
@@ -736,9 +738,11 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
         if (params.workerId) {
           const incumbent = candidate.assignedWorkerId;
           const inactive = state.isTaskAssignedToInactiveWorker(candidate);
-          const waitForAccount = params.requiresClaudeAccount === true && incumbent !== params.workerId
-            && (params.workerType ?? state.getWorker(params.workerId)?.type ?? 'CLAUDE') === 'CLAUDE'
-            && claudeAccountPoolSpent(state);
+          const kind = params.workerType ?? state.getWorker(params.workerId)?.type ?? 'CLAUDE';
+          const waitForAccount = incumbent !== params.workerId && (
+            (params.requiresClaudeAccount === true && kind === 'CLAUDE' && accountPoolSpent(state, 'claude')) ||
+            (params.requiresCodexAccount === true && params.executionRoute !== 'vm' && kind === 'CODEX' && accountPoolSpent(state, 'codex'))
+          );
 
           // An explicit takeover of a live owner still needs permission and must respect its step lease.
           if (incumbent && incumbent !== params.workerId && !inactive) {

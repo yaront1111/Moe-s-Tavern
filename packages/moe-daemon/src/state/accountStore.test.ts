@@ -389,3 +389,39 @@ describe('views', () => {
     expect(updates()).toBe(4);
   });
 });
+
+describe('independent Codex rotation', () => {
+  it('keeps leases, usage, switches, and exhaustion separate by provider', async () => {
+    threeAccounts();
+    const one = addAccount(accountsFile, 'First', 'codex');
+    const two = addAccount(accountsFile, 'Second', 'codex');
+    for (const { id } of [one, two]) recordSignIn(accountsFile, id, 'subscription', T0);
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toMatchObject({
+      provider: 'codex', accountId: one.id, configDir: path.join(path.dirname(accountsFile), 'codex-accounts', one.id)
+    });
+    expect(await leaseAccount(state, 'w2', T0)).toMatchObject({ accountId: 'acct-2' });
+    expect(accountRotationView(state, T0).accounts.filter(row => row.active).map(row => row.id)).toEqual(['acct-2', one.id]);
+    await report(one.id, usage(93, T0), T0);
+    expect(accountSwitchFor(state, 'w1', T0)).toMatchObject({ from: one.id, to: two.id, provider: 'codex' });
+    expect(accountSwitchFor(state, 'w2', T0)).toBeNull();
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toMatchObject({ accountId: two.id });
+    await report(two.id, {}, T0, { refused: true });
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toMatchObject({ provider: 'codex', rotation: true, accountId: null });
+    expect(await leaseAccount(state, 'w2', T0)).toMatchObject({ accountId: 'acct-2' });
+    expect(posts.join(' ')).not.toContain('Claude');
+  });
+
+  it('does not fall back to a personal home when configured accounts are signed out', async () => {
+    threeAccounts();
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toEqual({ provider: 'codex', rotation: false, reason: null });
+    const account = addAccount(accountsFile, 'Work', 'codex');
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toMatchObject({ provider: 'codex', rotation: true, accountId: null });
+    recordSignIn(accountsFile, account.id, 'subscription', T0);
+    expect(await leaseAccount(state, 'w1', T0, 'codex')).toMatchObject({ accountId: account.id });
+    await report(account.id, {}, T0, { signIn: 'other' });
+    expect(posts.join(' ')).toContain('ChatGPT');
+    expect(posts.join(' ')).not.toContain('Claude');
+    removeAccount(accountsFile, account.id);
+    expect(accountSwitchFor(state, 'w1', T0)).toBeNull();
+  });
+});

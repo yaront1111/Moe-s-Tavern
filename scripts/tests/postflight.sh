@@ -4592,18 +4592,8 @@ EOF
 
   # Scenario Z -- the codex CLI headless launch. A fake CLI literally named
   # `codex` (detection keys on the command basename) records its argv.
-  # codex-cli 0.147+ rejects `--full-auto` (`error: unexpected argument
-  # '--full-auto' found`, exit 2 before any work -- which the launch-failure
-  # backoff then relaunches forever); `codex exec` already runs with
-  # approval_policy=never, so the wrapper passes only
-  # `--sandbox <MOE_CODEX_SANDBOX|danger-full-access>`. Pins: --codex-exec launches
-  # headless `exec -C <project>` with the seat's MOE_WORKER_ID override and
-  # never --full-auto; an architect without the flag gets the TUI, a worker
-  # defaults to exec (b7f9570) unless --interactive; --sandbox follows the exec subcommand; MOE_CODEX_SANDBOX
-  # reaches argv verbatim; `inherit` drops the flag; an unknown value warns and
-  # falls back; a fast non-zero exit propagates and prints the argv hint; the
-  # project .codex/config.toml carries the moe table + top-level codex keys and
-  # never lands (DENY tier); an architect gets the TUI (no exec).
+  # Default exec and interactive launches use --yolo. An explicit
+  # sandbox overrides it. Check probe, banner, exit and config too.
   echo "[scenario Z] codex CLI: headless exec argv without --full-auto, MOE_CODEX_SANDBOX, exit propagation, DENY tier, polarity"
   CODEX_CLI="$TMP_DIR/codex"
   CODEX_ARGS_FILE="$TMP_DIR/codex-args.txt"
@@ -4645,30 +4635,30 @@ EOF
   fi
   # The workerId rides a complete moe server table: codex 0.163's TUI rejects a
   # partial dotted `mcp_servers.moe.env.MOE_WORKER_ID=` override at bootstrap.
+  if grep -Fq -- 'disabled_tools=' "$CODEX_ARGS_FILE"; then scope_fail Z "planner exclusions leaked into the worker" "$TMP_DIR/scope-z.out"; fi
   if ! grep -Eqx -- 'mcp_servers\.moe=\{command=.*MOE_WORKER_ID="worker-scope-z"\}\}' "$CODEX_ARGS_FILE" \
      || grep -Fq -- 'mcp_servers.moe.env.MOE_WORKER_ID=' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "expected the workerId inside a complete mcp_servers.moe={command=...} override on the codex argv" "$TMP_DIR/scope-z.out"
   fi
-  for flag in 'exec' '-C' '--sandbox' 'danger-full-access' '--skip-git-repo-check' '-c' 'approvals_reviewer=user'; do
+  for flag in 'exec' '-C' '--json' '--yolo' '--skip-git-repo-check' '-c' 'approvals_reviewer=user'; do
     if ! grep -Fqx -- "$flag" "$CODEX_ARGS_FILE"; then
       cat "$CODEX_ARGS_FILE" >&2 || true
       scope_fail Z "expected [$flag] on the headless codex argv" "$TMP_DIR/scope-z.out"
     fi
   done
-  # --sandbox is an `exec` option: it must follow the subcommand on argv (a
-  # top-level --sandbox before `exec` parses differently).
+  # Put --yolo on the exec subcommand and omit the conflicting --sandbox.
   scope_z_exec_ln="$(grep -Fnx -- 'exec' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
-  scope_z_sandbox_ln="$(grep -Fnx -- '--sandbox' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
-  if [ -z "$scope_z_exec_ln" ] || [ -z "$scope_z_sandbox_ln" ] || [ "$scope_z_sandbox_ln" -le "$scope_z_exec_ln" ]; then
+  scope_z_sandbox_ln="$(grep -Fnx -- '--yolo' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
+  if grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || [ -z "$scope_z_exec_ln" ] || [ -z "$scope_z_sandbox_ln" ] || [ "$scope_z_sandbox_ln" -le "$scope_z_exec_ln" ]; then
     cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "--sandbox must follow the exec subcommand on argv" "$TMP_DIR/scope-z.out"
+    scope_fail Z "--yolo must follow exec and exclude --sandbox" "$TMP_DIR/scope-z.out"
   fi
   # The banner is what the launch-failure hint tells the operator to re-run by
   # hand, so it must carry the seat override and the reviewer pin too.
-  if ! grep -Fq 'Command: ' "$TMP_DIR/scope-z.out" || ! grep -Fq -- '--sandbox danger-full-access' "$TMP_DIR/scope-z.out" \
+  if ! grep -Fq 'Command: ' "$TMP_DIR/scope-z.out" || ! grep -Fq -- '--yolo' "$TMP_DIR/scope-z.out" \
      || ! grep -Fq -- "-c 'mcp_servers.moe={command=" "$TMP_DIR/scope-z.out" || ! grep -Fq -- 'MOE_WORKER_ID="worker-scope-z"}}'"'" "$TMP_DIR/scope-z.out" || ! grep -Fq -- '-c approvals_reviewer=user exec --json -C' "$TMP_DIR/scope-z.out"; then
-    scope_fail Z "expected the Command banner to show the seat override, the reviewer pin and --sandbox danger-full-access" "$TMP_DIR/scope-z.out"
+    scope_fail Z "expected the Command banner to show the seat override, the reviewer pin and --yolo" "$TMP_DIR/scope-z.out"
   fi
   if ! grep -Fq 'run the printed Command by hand' "$TMP_DIR/scope-z.out"; then
     scope_fail Z "a fast non-zero exit must print the launch-failure argv hint" "$TMP_DIR/scope-z.out"
@@ -4715,7 +4705,7 @@ EOF
   scope_z2_code=$?
   set -e
   [ "$scope_z2_code" -eq 0 ] || scope_fail Z "second wrapper run exited with $scope_z2_code" "$TMP_DIR/scope-z2.out"
-  if ! grep -Fqx -- 'workspace-write' "$CODEX_ARGS_FILE" || grep -Fqx -- 'danger-full-access' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- 'workspace-write' "$CODEX_ARGS_FILE" || ! grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write" "$TMP_DIR/scope-z2.out"
   fi
@@ -4727,26 +4717,26 @@ EOF
   scope_z3_code=$?
   set -e
   [ "$scope_z3_code" -eq 0 ] || scope_fail Z "inherit wrapper run exited with $scope_z3_code" "$TMP_DIR/scope-z3.out"
-  if grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--full-auto' "$CODEX_ARGS_FILE" || ! grep -Fqx -- 'exec' "$CODEX_ARGS_FILE"; then
+  if grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--full-auto' "$CODEX_ARGS_FILE" || ! grep -Fqx -- 'exec' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag" "$TMP_DIR/scope-z3.out"
   fi
   # -- an unknown value warns and falls back --
   rm -f "$CODEX_ARGS_FILE"
   set +e
-  MOE_CODEX_SANDBOX=yolo MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
+  MOE_CODEX_SANDBOX=typo MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
     run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z4.out" "$CODEX_CLI" worker worker-scope-z --codex-exec
   scope_z4_code=$?
   set -e
   [ "$scope_z4_code" -eq 0 ] || scope_fail Z "unknown-sandbox wrapper run exited with $scope_z4_code" "$TMP_DIR/scope-z4.out"
-  if ! grep -Fq "MOE_CODEX_SANDBOX='yolo' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access." "$TMP_DIR/scope-z4.out"; then
+  if ! grep -Fq "MOE_CODEX_SANDBOX='typo' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo." "$TMP_DIR/scope-z4.out"; then
     scope_fail Z "an unknown MOE_CODEX_SANDBOX must warn and fall back" "$TMP_DIR/scope-z4.out"
   fi
-  if ! grep -Fqx -- 'danger-full-access' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "the fallback sandbox must be danger-full-access" "$TMP_DIR/scope-z4.out"
+    scope_fail Z "the fallback must be --yolo" "$TMP_DIR/scope-z4.out"
   fi
-  # -- polarity: an architect gets the TUI (no exec subcommand, no --sandbox) --
+  # A Codex planner must end its turn after one plan.
   rm -f "$CODEX_ARGS_FILE"
   set +e
   MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
@@ -4754,17 +4744,17 @@ EOF
   scope_z5_code=$?
   set -e
   [ "$scope_z5_code" -eq 0 ] || scope_fail Z "architect wrapper run exited with $scope_z5_code" "$TMP_DIR/scope-z5.out"
-  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
-    cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "an architect must default to the interactive codex TUI (no exec / --sandbox / reviewer pin)" "$TMP_DIR/scope-z5.out"
+  for flag in 'exec' '--json' '--yolo' '-C'; do
+    grep -Fqx -- "$flag" "$CODEX_ARGS_FILE" || scope_fail Z "architect missing $flag" "$TMP_DIR/scope-z5.out"
+  done
+  planner_prompt="$(tail -n1 "$CODEX_ARGS_FILE")"
+  if [[ "$planner_prompt" != *'One-shot session:'* || "$planner_prompt" != *'moe.submit_plan'* || "$planner_prompt" == *'moe.claim_next_task'* ]]; then
+    scope_fail Z "architect must plan one task and leave the next claim to the wrapper" "$TMP_DIR/scope-z5.out"
   fi
-  if ! grep -Fqx -- '-C' "$CODEX_ARGS_FILE"; then
-    cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "the codex TUI launch must still carry -C <project>" "$TMP_DIR/scope-z5.out"
+  if ! grep -Fq -- 'disabled_tools=["moe.claim_next_task","moe.wait_for_task"]' "$CODEX_ARGS_FILE"; then
+    scope_fail Z "only the wrapper may claim or wait for another plan" "$TMP_DIR/scope-z5.out"
   fi
-  # A non-worker seat's override also carries the wrapper's runner identity
-  # (codex hands the proxy only the env its table names), so the proxy can
-  # stamp it onto the claims the architect makes inside its session.
+  # The planner's per-process override must retain its runner identity.
   scope_z5_identity="$(sed -n 's/^Runner identity: processStartedAt=\(.*\) host=\(.*\)$/MOE_RUNNER_PROCESS_STARTED_AT="\1",MOE_RUNNER_HOST="\2"/p' "$TMP_DIR/scope-z5.out" | head -n1)"
   if [ -z "$scope_z5_identity" ] || ! grep -Fq -- "MOE_WORKER_ID=\"architect-scope-z\",$scope_z5_identity}}" "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
@@ -4793,9 +4783,24 @@ EOF
   scope_z5c_code=$?
   set -e
   [ "$scope_z5c_code" -eq 0 ] || scope_fail Z "worker --interactive wrapper run exited with $scope_z5c_code" "$TMP_DIR/scope-z5c.out"
-  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE" || grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "a worker with --interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)" "$TMP_DIR/scope-z5c.out"
+  fi
+  rm -f "$CODEX_ARGS_FILE"
+  MOE_SERENA_PATH="$FAKE_SERENA" run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z-governor.out" \
+    "$CODEX_CLI" governor governor-scope-z || scope_fail Z "default governor launch failed" "$TMP_DIR/scope-z-governor.out"
+  if grep -Eq '^(exec|--sandbox)$|disabled_tools=|One-shot session:' "$CODEX_ARGS_FILE" \
+    || [ "$(grep -Fxc -- '--yolo' "$CODEX_ARGS_FILE")" != 1 ] \
+    || ! grep -Fq "moe.chat_wait with channels=['#governors']" "$CODEX_ARGS_FILE"; then
+    scope_fail Z "a default governor needs the interactive governance loop and one --yolo" "$TMP_DIR/scope-z-governor.out"
+  fi
+  # A custom command already passing --yolo must not get a duplicate.
+  rm -f "$CODEX_ARGS_FILE"
+  MOE_SERENA_PATH="$FAKE_SERENA" run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z-governor.out" \
+    "\"$CODEX_CLI\" --yolo" governor governor-scope-z || scope_fail Z "governor launch failed" "$TMP_DIR/scope-z-governor.out"
+  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || [ "$(grep -Fxc -- '--yolo' "$CODEX_ARGS_FILE")" != 1 ]; then
+    scope_fail Z "governor must get the TUI with exactly one --yolo" "$TMP_DIR/scope-z-governor.out"
   fi
   # -- argv probe: a CLI that rejects the launch argv (the --full-auto class of
   # break) must stop the seat with MOE_CLI_ARGV_REJECTED + a #general

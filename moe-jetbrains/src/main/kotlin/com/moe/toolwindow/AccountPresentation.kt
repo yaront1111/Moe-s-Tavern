@@ -95,6 +95,8 @@ object AccountKeys {
     const val CHIP_NO_DATA = "moe.accounts.chip.noData"
     const val CHIP_MORE = "moe.accounts.chip.more"
 
+    const val BUTTON_ADD_CLAUDE = "moe.accounts.button.addClaude"
+    const val BUTTON_ADD_CODEX = "moe.accounts.button.addCodex"
     const val BUTTON_ADD = "moe.accounts.button.add"
     const val BUTTON_SIGN_IN = "moe.accounts.button.signIn"
     const val BUTTON_CHECK = "moe.accounts.button.check"
@@ -147,12 +149,15 @@ object AccountPresentation {
     private val SAME_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     private val OTHER_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
 
+    private fun displayLabel(account: ClaudeAccount) =
+        if (account.provider == "codex") "Codex · ${account.label}" else account.label
+
     fun rows(rotation: AccountRotation?, now: Instant, zone: ZoneId): List<AccountRow> =
         rotation?.accounts.orEmpty().mapIndexed { index, account ->
             AccountRow(
                 id = account.id,
                 position = index + 1,
-                label = account.label,
+                label = displayLabel(account),
                 signIn = AccountText(signInKey(account.signIn)),
                 fiveHour = usage(account.windows[FIVE_HOUR], now, zone),
                 // The busiest weekly window (seven_day, seven_day_opus, ...): any of them
@@ -188,6 +193,10 @@ object AccountPresentation {
         return worker.type + " · " + shorten(labels[accountId] ?: accountId, WORKER_LABEL_LENGTH)
     }
 
+    fun canAddCodex(rotation: AccountRotation?, connected: Boolean): Boolean =
+        connected && rotation?.supportsCodex == true && rotation.error == null &&
+            rotation.accounts.count { it.provider == "codex" } < MAX_ACCOUNTS
+
     fun actions(rotation: AccountRotation?, selectedId: String?, connected: Boolean): AccountActions {
         val usable = rotation != null && rotation.error == null
         val accounts = rotation?.accounts.orEmpty()
@@ -198,12 +207,12 @@ object AccountPresentation {
         val cli = usable && rotation.cli != null
         // The flag and the `vm-token` command ship in the same daemon (CQ-M07k), so a
         // daemon that sends no flag runs a CLI that refuses the command: unknown disables both.
-        val vmToken = if (selected) accounts[index].vmToken else null
+        val vmToken = if (selected && accounts[index].provider == "claude") accounts[index].vmToken else null
         return AccountActions(
-            add = edit && accounts.size < MAX_ACCOUNTS,
+            add = edit && accounts.count { it.provider == "claude" } < MAX_ACCOUNTS,
             rename = edit && selected,
-            moveUp = edit && selected && index > 0,
-            moveDown = edit && selected && index < accounts.size - 1,
+            moveUp = edit && selected && index > 0 && accounts[index - 1].provider == accounts[index].provider,
+            moveDown = edit && selected && index < accounts.size - 1 && accounts[index + 1].provider == accounts[index].provider,
             removeOnly = edit && selected,
             signIn = cli && selected,
             signOut = cli && selected,
@@ -272,7 +281,7 @@ object AccountPresentation {
     }
 
     private fun chip(account: ClaudeAccount, now: Instant, zone: ZoneId): AccountText {
-        val label = shorten(account.label, CHIP_LABEL_LENGTH)
+        val label = shorten(displayLabel(account), CHIP_LABEL_LENGTH)
         val peak = account.peakPercent?.let(::percent)
         return when {
             account.blockedUntil != null ->

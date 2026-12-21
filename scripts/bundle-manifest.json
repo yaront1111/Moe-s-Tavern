@@ -17,6 +17,7 @@
         "usage-report.mjs",
         "analyze-usage.mjs",
         "moe-account-lease.mjs",
+        "codex-account.mjs",
         "moe-serena-ignore.mjs"
       ]
     },

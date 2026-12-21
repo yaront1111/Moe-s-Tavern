@@ -65,6 +65,20 @@ QA reruns verification after landing. Make diff-based scripts accept `--base` an
 
 If you can't tell where the task sits, read `moe.get_context` → `task.isEpicFinal`. It is true for the epic's designated final task (`epic.finalTaskId`); an epic with no valid designation falls back to the highest `order` among its non-ARCHIVED tasks. No epic siblings → treat it as epic-final.
 
+## Choose the worker and reviewer models
+
+Use the current `moe.get_context` response. Skip model selection when `routing.enabled` is false. Choose the tier after listing the steps and files, including new files. Up to three steps and two files can be light. Above the project's warning thresholds the plan is heavy. Raise the tier for difficult reasoning even on a one-file change.
+
+| Work | Tier | Built-in Codex choice | Claude guidance |
+|---|---|---|---|
+| Mechanical edits with a clear check | light | Luna | Haiku for trivial edits, Sonnet for a scoped fix |
+| Everyday implementation and tests | standard | Sol | Sonnet for a well-defined change, Opus for open questions |
+| Subtle bugs, data loss risk or changes spanning services | heavy | Astra | Opus, or Fable for sustained reasoning when available |
+
+Start with `routing.tierDefaults[tier]`. Submit both `model` and `codexModel` because either CLI may claim the work. Copy exact IDs from the matching provider's allowed `models` for that tier. Project defaults take priority over the table. For specialized work, check the catalog's `use` guidance, such as Terra for visual tasks. When a size floor is uncertain, omit the picks so the daemon can resolve them after sizing.
+
+Use the tier's `effort` unless the work needs a different allowed level. Reserve `low` and `medium` for simple plans whose files all match `routing.lowEffort.files`. Keep at least the tier and effort in `routing.current` on a replan. If `current.escalated` is true, keep the strongest eligible models. Check the returned `launch` for the final choices.
+
 ## What to think through
 
 Work through these in order. They are your checklist, not a list of steps: most of it is thinking you do, and only the part the worker needs reaches the plan.

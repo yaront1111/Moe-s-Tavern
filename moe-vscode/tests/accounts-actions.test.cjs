@@ -94,6 +94,7 @@ function setup(rotation = rowOf('C05').rotation, { connected = true, register = 
         TreeItem: class { constructor(label) { this.label = label; } },
         TreeItemCollapsibleState: { None: 0 },
         window: {
+            showQuickPick: async () => answer(),
             showInputBox: async options => { rec.inputs.push(options); return answer(); },
             showWarningMessage: async (...args) => { rec.warnings.push(args); return args.length > 1 ? answer() : undefined; },
             showErrorMessage: async message => { rec.errors.push(message); },
@@ -411,4 +412,39 @@ test('C09: disconnected with a cached rotation lists its rows, keeps the CLI act
     s.client.accountRotation = undefined; // no snapshot yet: nothing to list
     s.events.connection.fire();
     assert.deepEqual(s.provider.getChildren().map(n => n.label), [t('moe.accounts.notConnected')]);
+});
+
+test('Codex capable daemon adds a ChatGPT login and only moves accounts within their own provider', async () => {
+    const state = { ...rowOf('C05').rotation, supportsCodex: true, accounts: [
+        { id: 'acct-1', label: 'Personal' }, { id: 'codex.1', provider: 'codex', label: 'Office', vmToken: false }
+    ] };
+    const s = setup(state);
+    s.rec.answers.push('Codex (ChatGPT)', 'Office');
+    await s.run('add');
+    assert.deepEqual(s.rec.sends, [['addAccount', 'Office', 'codex']]);
+    const rotation = presentation.parseAccountRotation(state);
+    assert.equal(presentation.actions(rotation, 'codex.1', true).moveUp, false);
+    assert.equal(presentation.actions(rotation, 'codex.1', true).setVmToken, false);
+    assert.equal(presentation.rows(rotation, Date.now(), 'UTC')[1].label, 'Codex · Office');
+});
+
+test('Add offers only providers with room and checks the chosen provider again before sending', async () => {
+    const fullPool = (provider, prefix) => Array.from({ length: 32 }, (_, i) => ({ id: prefix + (i + 1), provider }));
+    const claude = fullPool('claude', 'acct-');
+    const codex = fullPool('codex', 'codex.');
+    const rotation = { ...rowOf('C05').rotation, supportsCodex: true };
+    for (const [accounts, expected] of [[claude, ['addAccount', 'Office', 'codex']], [codex, ['addAccount', 'Office']]]) {
+        const s = setup({ ...rotation, accounts });
+        s.rec.answers.push('Office');
+        await s.run('add');
+        assert.deepEqual(s.rec.sends, [expected]);
+    }
+    const s = setup({ ...rotation, accounts: [] });
+    s.rec.answers.push('Codex (ChatGPT)', () => {
+        s.client.accountRotation = { ...rotation, accounts: codex };
+        return 'Office';
+    });
+    await s.run('add');
+    assert.deepEqual(s.rec.sends, []);
+    assert.equal(presentation.actions(presentation.parseAccountRotation({ ...rotation, accounts: [...claude, ...codex] }), null, true).add, false);
 });

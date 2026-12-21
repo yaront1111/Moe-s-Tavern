@@ -411,6 +411,23 @@ describe('switching accounts between tasks', () => {
       await reportUsage('acct-1', utilization, 'architect-b');
     }
 
+    it('waits for a configured Codex sign-in and only leases the matching provider', async () => {
+      await load();
+      twoAccounts();
+      const { id } = addAccount(accountsFile, 'Dev', 'codex');
+      const preflight = { requiresCodexAccount: true, workerType: 'CODEX' };
+      expect(await claim('architect-b', false, preflight)).toEqual({ hasNext: false, accountWait: true });
+      expect(listAttempts(state, 'task-3')).toEqual([]);
+      recordSignIn(accountsFile, id, 'subscription');
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true, task: { id: 'task-3' } });
+      const tool = leaseAccountTool(state);
+      await expect(tool.handler({ workerId: 'architect-b', provider: 'google' }, state)).rejects.toThrow(/provider/);
+      expect(await tool.handler({ workerId: 'architect-b', provider: 'codex' }, state)).toMatchObject({ accountId: id, provider: 'codex' });
+      expect(await reportUsage(id, 0.92, 'architect-b')).toMatchObject({ recorded: true, peakPercent: 92 });
+      expect(await tool.handler({ workerId: 'architect-b', provider: 'codex' }, state)).toMatchObject({ accountId: null });
+      expect(await lease('worker-a')).toMatchObject({ accountId: 'acct-1' });
+    });
+
     it('leaves new work available while every rotating Claude account is spent', async () => {
       await load();
       twoAccounts();

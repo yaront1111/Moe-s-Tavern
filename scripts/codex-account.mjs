@@ -1,0 +1,84 @@
+// Host Codex only. Ask the local app-server for account metadata and quota.
+// Only a sign-in classification and numeric usage windows leave this process.
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import os from 'node:os';
+
+export function codexWindows(result) {
+  const limits = result?.rateLimitsByLimitId?.codex ?? result?.rateLimits;
+  const windows = {};
+  if (!limits || (limits.limitId && limits.limitId !== 'codex')) return windows;
+  for (const key of ['primary', 'secondary']) {
+    const row = limits[key];
+    if (!Number.isFinite(row?.usedPercent) || row.usedPercent < 0 || row.usedPercent > 100) continue;
+    const name = row.windowDurationMins === 300 ? 'five_hour' : row.windowDurationMins === 10080 ? 'seven_day' : key;
+    windows[name] = { percent: row.usedPercent, ...(Number.isFinite(row.resetsAt) ? { resetsAt: row.resetsAt } : {}) };
+  }
+  return windows;
+}
+
+// Only provider events. A transient 429 or a tool printing a quota error is not a spent account.
+export function codexRefused(event) {
+  if (!['turn.failed', 'error'].includes(event?.type)) return false;
+  const error = event.error ?? event;
+  return error.code === 'usage_limit_reached' || error.codexErrorInfo === 'usageLimitExceeded'
+    || /^(?:you['’]ve hit your usage limit\b|usage limit reached\b)/i.test(error.message ?? '');
+}
+
+function snapshot(plan, dir) {
+  return new Promise((resolve) => {
+    const env = { ...process.env, CODEX_HOME: dir };
+    for (const name of Object.keys(env)) {
+      if (/^(CODEX_(API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SQLITE_HOME|THREAD_ID)|OPENAI_(API_KEY|BASE_URL))$/i.test(name)) delete env[name];
+    }
+    const child = spawn(plan.file, plan.args, { shell: plan.shell, cwd: os.homedir(), env,
+      stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const lines = createInterface({ input: child.stdout });
+    let state = 'unknown';
+    let done = false;
+    const finish = (windows = {}) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      lines.close();
+      child.stdin.end();
+      if (child.exitCode === null && !plan.shell) child.kill();
+      resolve({ state, windows });
+    };
+    const timer = setTimeout(() => finish(), 8000);
+    child.on('error', () => finish());
+    child.on('close', () => finish());
+    child.stdin.on('error', () => finish());
+    const send = (method, id, params = {}) => child.stdin.write(JSON.stringify({ method, id, params }) + '\n');
+    lines.on('line', (line) => {
+      let reply;
+      try { reply = JSON.parse(line); } catch { return; }
+      if (done || reply.id == null) return;
+      if (reply.error) return finish();
+      if (reply.id === 1) {
+        send('initialized', undefined);
+        send('account/read', 2, { refreshToken: false });
+      } else if (reply.id === 2) {
+        const account = reply.result?.account;
+        if (account === null) state = 'signed_out';
+        else if (account?.type === 'apiKey') state = 'other';
+        else if (account?.type === 'chatgpt') state = 'subscription';
+        if (state !== 'subscription') return finish();
+        send('account/rateLimits/read', 3);
+      } else if (reply.id === 3) finish(codexWindows(reply.result));
+    });
+    send('initialize', 1, { clientInfo: { name: 'moe', version: '1' } });
+  });
+}
+
+export async function measureCodex(plan, id, dir, file, writeSample, holdsRefusal) {
+  if (!plan || !dir || !file || !/^codex\.[1-9][0-9]{0,57}$/.test(id)) return 'unknown';
+  const { state, windows } = await snapshot(plan, dir);
+  if (Object.keys(windows).length) {
+    // At 100% the daemon parks the account for the next launch. Only a refusal
+    // reported by the running CLI should cause an immediate retry of this task.
+    const refused = holdsRefusal(file, id);
+    writeSample(file, { accountId: id, windows, refused });
+  }
+  return state;
+}

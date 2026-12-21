@@ -961,14 +961,24 @@ describe('moe.get_context role trim', () => {
     expect(worker.task.epicSiblings).toHaveLength(1);
   });
 
+  it('shows the existing model and effort floor on an escalated replan', async () => {
+    await setup();
+    await h.state.updateTask('task-1', { status: 'PLANNING', tier: 'standard', reopenCount: 1,
+      effort: 'xhigh', model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra' });
+    const { routing } = await call({ workerId: 'architect-1' });
+    expect(routing.current).toEqual({ tier: 'standard', effort: 'xhigh', escalated: true,
+      model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra' });
+  });
+
   it('shows the routing catalog to an architect, not to a worker by default', async () => {
     await setup();
     const architect = await call({ workerId: 'architect-1' });
-    expect(architect.routing.models.claude.map((m: { id: string }) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
-    expect(architect.routing.models.codex[0].id).toBe('gpt-6-astra');
+    expect(architect.routing.models.claude.map((m: { id: string }) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']);
+    expect(architect.routing.models.codex[0].id).toBe('gpt-6.3-astra');
     expect(architect.routing.efforts).toEqual(['high', 'xhigh', 'max']);
     expect(architect.routing.tierDefaults.heavy).toEqual({
-      effort: 'max', effortFloor: 'xhigh', models: { claude: ['claude-opus-5-5'], codex: ['gpt-6-astra'] },
+      model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra',
+      effort: 'max', effortFloor: 'xhigh', models: { claude: ['claude-opus-5-5', 'claude-fable-5-2'], codex: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-astra'] },
     });
     const worker = await call({ workerId: 'worker-1' });
     expect(worker).not.toHaveProperty('routing');

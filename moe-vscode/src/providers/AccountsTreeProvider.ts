@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { MoeDaemonClient } from '../services/MoeDaemonClient';
-import { actions, chips, isValidLabel, parseAccountRotation, resolveAccountText, rows } from '../util/AccountPresentation';
+import { actions, addProviders, chips, isValidLabel, parseAccountRotation, resolveAccountText, rows } from '../util/AccountPresentation';
 import type { AccountActions } from '../util/AccountPresentation';
 import type { AccountsTerminal } from '../util/AgentLauncher';
 
@@ -219,10 +219,17 @@ export class AccountsTreeProvider implements vscode.TreeDataProvider<AccountNode
 
     private async add(): Promise<void> {
         await this.guard(async () => {
-            if (!this.allowed(null).add) { return; }
-            const label = await vscode.window.showInputBox({ title: text('moe.accounts.add.title'), prompt: text('moe.accounts.add.prompt'), value: '', validateInput: validLabel });
-            if (label === undefined || !isValidLabel(label) || !this.allowed(null).add) { return; }
-            this.awaitingAdd = this.sent(this.client.addAccount(label)); // ACCOUNT_ADDED arrives later, from the socket
+            const rotation = parseAccountRotation(this.client.accountRotation);
+            const options = addProviders(rotation, this.connected());
+            const provider = options.length > 1
+                ? await vscode.window.showQuickPick(options, { title: 'Choose a provider' }) : options[0];
+            if (!provider) { return; }
+            const title = text('moe.accounts.add.title') + (rotation?.supportsCodex ? ' · ' + provider : '');
+            const label = await vscode.window.showInputBox({ title, prompt: text('moe.accounts.add.prompt'), value: '', validateInput: validLabel });
+            if (label === undefined || !isValidLabel(label)) { return; }
+            if (!addProviders(parseAccountRotation(this.client.accountRotation), this.connected()).includes(provider)) { return; }
+            const codex = provider === 'Codex (ChatGPT)';
+            this.awaitingAdd = this.sent(codex ? this.client.addAccount(label, 'codex') : this.client.addAccount(label)); // ACCOUNT_ADDED arrives later, from the socket
         });
     }
 
