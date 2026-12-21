@@ -63,6 +63,9 @@ try {
   if (!seat || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(seat) || /^(con|nul|prn|aux|com\d|lpt\d)$/i.test(seat)) refused('identity');
   const project = fs.realpathSync.native(root);
   if (/[\x00-\x1f\x7f]/.test(project)) refused('path');
+  // Git's ceiling list has no escaping. A split path would silently expose
+  // the control checkout to commands run inside an unpacked source archive.
+  if (project.includes(path.delimiter)) refused('git-ceiling');
   const scratch = directory(project, '.scratch');
   const owner = directory(scratch, seat);
   ensureIgnored(project, scratch, seat);
@@ -73,9 +76,12 @@ try {
 } catch (error) {
   // Only a fresh, empty directory of this invocation is ours. Never prune peer files.
   try { if (dir) fs.rmdirSync(dir); } catch {}
-  const known = ['identity', 'redirect', 'path', 'permissions', 'git', 'ignore'];
+  const known = ['identity', 'redirect', 'path', 'permissions', 'git', 'ignore', 'git-ceiling'];
   const reason = known.includes(error.message) ? error.message :
     ['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS'].includes(error.code) ? error.code : 'directory';
-  process.stderr.write('MOE_AGENT_SCRATCH_FAILED (' + reason + ') Check the project .scratch directory, Git ignore rules and free space.\n');
+  const advice = reason === 'git-ceiling'
+    ? 'Git cannot isolate temp exports in a project path containing "' + path.delimiter + '". Use a different path or MOE_REPO_SCRATCH=0.'
+    : 'Check the project .scratch directory, Git ignore rules and free space.';
+  process.stderr.write('MOE_AGENT_SCRATCH_FAILED (' + reason + ') ' + advice + '\n');
   process.exitCode = 1;
 }

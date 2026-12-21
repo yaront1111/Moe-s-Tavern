@@ -47,6 +47,16 @@ test('private scratch is local to the project, ignored by Git, and distinct on c
   assert.equal(git('status', '--short', '--untracked-files=all'), '');
 });
 
+test('unrepresentable Git discovery boundaries fail before creating scratch', t => {
+  const { root, run } = fixture(t);
+  const ambiguous = path.join(root, 'nested' + path.delimiter + 'project');
+  fs.mkdirSync(ambiguous);
+  const r = run(process.execPath, [helper, ambiguous, 'qa-seat']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /MOE_AGENT_SCRATCH_FAILED \(git-ceiling\)/);
+  assert.equal(fs.existsSync(path.join(ambiguous, '.scratch')), false);
+});
+
 test('an existing project scratch rule and peer notes are preserved', t => {
   const { repo, create, git } = fixture(t);
   const seat = path.join(repo, '.scratch', 'worker-one');

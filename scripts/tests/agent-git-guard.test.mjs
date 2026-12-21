@@ -31,7 +31,16 @@ function agent() {
   if (process.argv.includes('--help') || process.argv.includes('--version')) return;
   if (f.mode === 'repo-temp') {
     const hooks = git(f.repo, ['config', '--get', 'core.hooksPath'], env);
-    write(f.result, JSON.stringify({ hooks, dirs: [env.TEMP, env.TMP, env.TMPDIR, os.tmpdir()] }));
+    const tree = path.join(os.tmpdir(), 'export');
+    fs.mkdirSync(tree);
+    const discovery = [os.tmpdir(), tree].map(cwd => run('git', ['rev-parse', '--show-toplevel'], cwd, env).status);
+    git(tree, ['init', '-q'], env);
+    const nested = git(tree, ['rev-parse', '--show-toplevel'], env);
+    const fileArg = process.argv.find(a => a.startsWith('model_instructions_file='));
+    const instructions = fileArg ? fs.readFileSync(fileArg.slice(fileArg.indexOf('=') + 1), 'utf8') : '';
+    const tempPolicy = instructions.split('\n').find(line => line.startsWith('Project-local temp is enabled.'));
+    write(f.result, JSON.stringify({ hooks, discovery, nested, tempPolicy, ceilings: env.GIT_CEILING_DIRECTORIES,
+      dirs: [env.TEMP, env.TMP, env.TMPDIR, os.tmpdir()] }));
     write(path.join(os.tmpdir(), 'candidate.tar'), 'retain on exit');
     return;
   }
@@ -67,6 +76,7 @@ function fixture(t, cli, hooks, status = 'REVIEW', mode = '') {
   const f = Object.fromEntries(['repo', 'scratch', 'worktree', 'remote', 'home', 'result', 'hooklog'].map(k => [k, path.join(root, k)]));
   f.mode = mode;
   f.original = path.join(root, "hooks é [x] $;'") + (mode === 'hook-spaces' && !win ? ' ' : ''); f.repo = path.join(root, "control é $;'"); f.gitdir = path.join(root, "git [x] é $;'");
+  if (win && mode === 'repo-temp') f.repo = path.join(root, "control é $&'"); // ';' separates Git's Windows path list.
   f.shell = win ? path.join(path.dirname(path.dirname(run('where.exe', ['git'], root).stdout.trim().split(/\r?\n/)[0])), 'bin', 'bash.exe') : 'bash';
   for (const d of [f.repo, f.scratch, f.home]) fs.mkdirSync(d);
   for (const d of [f.repo, f.scratch]) {
@@ -165,12 +175,18 @@ if (process.argv[2] !== 'cli') {
       const f = fixture(t, 'codex', false, 'WORKING', 'repo-temp');
       f.engine = engine;
       f.env.TEMP = f.env.TMP = f.env.TMPDIR = f.home;
+      f.env.GIT_CEILING_DIRECTORIES = f.home;
       write(path.join(f.home, '.moe', 'use-repo-scratch'), '');
       const r = launch(f, 'codex', false);
       assert.equal(r.status, 0, r.stderr);
       const observed = JSON.parse(fs.readFileSync(f.result, 'utf8'));
       const dir = path.resolve(observed.dirs[0]);
       assert.equal(path.dirname(dir), path.join(fs.realpathSync.native(f.repo), '.scratch', 'worker-guard'));
+      assert.deepEqual(observed.discovery, [128, 128], 'an export must not discover the control checkout');
+      assert.equal(fs.realpathSync.native(observed.nested), path.join(dir, 'export'));
+      assert.equal(observed.ceilings, [path.dirname(path.dirname(dir)), f.home].join(path.delimiter));
+      assert.match(observed.tempPolicy, /TEMP .*TMPDIR .*exports.*whole-tree copies/);
+      assert.doesNotMatch(observed.tempPolicy, /tmp-[a-zA-Z0-9]{6}|[A-Z]:[\\/]/);
       for (const p of observed.dirs) assert.equal(path.resolve(p), dir);
       assert.ok(path.resolve(observed.hooks).startsWith(dir + path.sep));
       assert.equal(fs.existsSync(observed.hooks), false);

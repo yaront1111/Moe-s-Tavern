@@ -52,7 +52,16 @@ To keep agent temporary files on the same drive as each project, create an empty
 respective home directories. The next launch sets `TEMP`, `TMP` and `TMPDIR` to
 `<project>/.scratch/<worker-id>/tmp-<random>` for that process and its children.
 Task worktrees keep using the original project's directory. The CLI, Git guard
-and landing check share that location. The launcher prints the chosen path.
+and landing check share that location. The launcher prints the chosen path
+and tells agents to use the inherited temp folder for exports and large copies.
+Export a pinned revision with `git archive` to avoid copying scratch into itself.
+
+The launcher adds the project's `.scratch` directory to `GIT_CEILING_DIRECTORIES`.
+Git commands inside a plain source export stop there, so they cannot accidentally
+use the live repository above it. A nested clone or worktree uses its own Git
+metadata. The launcher keeps existing limits. If the project path contains the
+Git path list separator (`;` on Windows, `:` on Unix), choose a different path or
+set `MOE_REPO_SCRATCH=0` for that launch.
 
 The launcher checks that Git ignores the seat's folder and creates a self-ignoring
 `.scratch/.gitignore` containing `*` if needed. It preserves existing ignore rules.

@@ -974,6 +974,15 @@ if [ "$USE_REPO_SCRATCH" = true ]; then
         WORKER_ID=""; exit 1
     fi
     export TEMP="$seat_temp" TMP="$seat_temp" TMPDIR="$seat_temp"
+    # Bound Git discovery for plain exports without hiding nested worktrees.
+    # Preserve existing limits and avoid growing the list on a hot reload.
+    moe_ceiling=${seat_temp%/*/*}
+    moe_separator=:
+    case "$OSTYPE" in msys*|cygwin*) moe_ceiling=$(cygpath -am "$moe_ceiling") || { WORKER_ID=""; exit 1; }; moe_separator=';' ;; esac
+    case "$moe_separator${GIT_CEILING_DIRECTORIES:-}$moe_separator" in
+        *"$moe_separator$moe_ceiling$moe_separator"*) ;;
+        *) export GIT_CEILING_DIRECTORIES="$moe_ceiling${GIT_CEILING_DIRECTORIES:+$moe_separator$GIT_CEILING_DIRECTORIES}" ;;
+    esac
     printf '[OK] Moe agent temp: %s\n' "$seat_temp"
 fi
 
@@ -11509,6 +11518,11 @@ Approval mode: $APPROVAL_MODE"
     SYSTEM_APPEND="$SYSTEM_APPEND
 
 $ROLE_DOC"
+    if [ "${USE_REPO_SCRATCH:-false}" = true ]; then
+        SYSTEM_APPEND="$SYSTEM_APPEND
+
+Project-local temp is enabled. Use a fresh subfolder of the inherited TEMP (PowerShell) or TMPDIR (Bash) for temporary exports, whole-tree copies and large intermediate files. The launcher points both to this seat under .scratch in the control project. Do not hard-code a drive or temp path. For source snapshots, prefer git archive of a pinned revision. Never recursively copy .scratch into itself. Keep deliverables at their planned paths."
+    fi
 
     # The daemon surfaces a phase-recommended skill via nextAction.recommendedSkill
     # on every MCP response -- the agent invokes it via the host's Skill tool when
