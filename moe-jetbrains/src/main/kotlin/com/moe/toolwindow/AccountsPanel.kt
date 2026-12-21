@@ -61,7 +61,8 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
     private val fileNote = note(BoardStyles.textSecondary)
     private val switchSpinner = JSpinner(SpinnerNumberModel(DEFAULT_SWITCH_PERCENT, 1, 100, 1))
     private val switchTimer = Timer(SWITCH_DEBOUNCE_MS) { sendSwitchPercent() }.apply { isRepeats = false }
-    private val addButton = button(AccountKeys.BUTTON_ADD) { addAccount() }
+    private val addCodexButton = button(AccountKeys.BUTTON_ADD_CODEX) { addAccount(codex = true) }
+    private val addButton = button(AccountKeys.BUTTON_ADD_CLAUDE) { addAccount() }
     private val signInButton = button(AccountKeys.BUTTON_SIGN_IN) { selected()?.let { runCli(listOf("login", it.id)) } }
     private val checkButton = button(AccountKeys.BUTTON_CHECK) { runCli(listOf("check")) }
     private val signOutButton = button(AccountKeys.BUTTON_SIGN_OUT) { signOut() }
@@ -108,7 +109,7 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
         val buttonRow = JPanel(WrapLayout(FlowLayout.LEFT, 4, 4)).apply {
             isOpaque = false
             for (button in listOf(
-                addButton, signInButton, checkButton, signOutButton, renameButton, moveUpButton, moveDownButton, removeButton,
+                addButton, addCodexButton, signInButton, checkButton, signOutButton, renameButton, moveUpButton, moveDownButton, removeButton,
                 setVmTokenButton, removeVmTokenButton
             )) {
                 add(button)
@@ -201,6 +202,8 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
     private fun updateActions() {
         val allowed = AccountPresentation.actions(rotation, selectedId(), connected)
         addButton.isEnabled = allowed.add
+        addCodexButton.isVisible = rotation?.supportsCodex == true
+        addCodexButton.isEnabled = AccountPresentation.canAddCodex(rotation, connected)
         signInButton.isEnabled = allowed.signIn
         checkButton.isEnabled = allowed.check
         signOutButton.isEnabled = allowed.signOut
@@ -227,17 +230,21 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
         return rotation?.accounts?.firstOrNull { it.id == id }
     }
 
-    private fun addAccount() {
+    private fun addAccount(codex: Boolean = false) {
         val label = Messages.showInputDialog(
             project,
             MoeBundle.message(AccountKeys.ADD_PROMPT),
-            MoeBundle.message(AccountKeys.ADD_TITLE),
+            MoeBundle.message(if (codex) AccountKeys.BUTTON_ADD_CODEX else AccountKeys.BUTTON_ADD_CLAUDE),
             null,
             "",
             labelValidator
         ) ?: return
+        // The list can change in another IDE while the prompt is open.
+        val canAdd = if (codex) AccountPresentation.canAddCodex(rotation, connected)
+            else AccountPresentation.actions(rotation, null, connected).add
+        if (!canAdd) return
         awaitingAdd = true
-        service.addAccount(label)
+        service.addAccount(label, codex)
     }
 
     private fun rename() {

@@ -1369,7 +1369,7 @@ function initProject(projectPath: string, projectName?: string): InitResult {
 }
 
 async function main() {
-  // `accounts` manages the machine's Claude accounts and needs no project.
+  // `accounts` manages the machine's Claude and Codex accounts and needs no project.
   if (process.argv[2] === 'accounts') {
     const { runAccountsCli } = await import('./accounts/cli.js');
     process.exitCode = runAccountsCli(process.argv.slice(3));
@@ -1429,7 +1429,7 @@ async function main() {
     }
     default:
       logger.info('Usage: moe-daemon [start|stop|status|init|doctor|version] [--project <path>] [--port <port>] [--host <addr>] [--name <name>]');
-      logger.info('       moe-daemon accounts [list|add|login|logout|check|remove] (Claude subscription accounts; see `accounts help`)');
+      logger.info('       moe-daemon accounts [list|add|use|login|logout|check|remove] (Claude and ChatGPT accounts; see `accounts help`)');
       logger.info('       moe-daemon check-architecture --rules <repo path> [--base <rev>] [--tree <rev>] (run from the repository root)');
       logger.info('Note: `init` now starts the daemon and keeps running.');
   }

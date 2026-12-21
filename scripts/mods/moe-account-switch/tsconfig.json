@@ -1,6 +1,7 @@
 {
   "extends": "./.claude-plugin/types/tsconfig.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "noEmit": true
   }
 }

@@ -8,12 +8,14 @@
 export interface AccountText { key: string; args: (string | number)[] }
 export interface PresentedWindow { percent: number | null; resetsAt: string | null }
 export interface PresentedAccount {
+    provider: 'claude' | 'codex';
     id: string; label: string; signIn: string; signInCheckedAt: string | null; windows: Map<string, PresentedWindow>;
     peakPercent: number | null; blockedUntil: string | null; active: boolean; seats: string[];
     /** Null when the daemon does not report it (an older daemon): unknown, never set. */
     vmToken: boolean | null;
 }
 export interface PresentedRotation {
+    supportsCodex: boolean;
     registryFile: string; switchAtPercent: number; error: string | null; cli: { node: string; script: string } | null; accounts: PresentedAccount[];
 }
 export interface AccountRow { id: string; position: number; label: string; signIn: AccountText; fiveHour: AccountText; weekly: AccountText; status: AccountText; vmToken: AccountText }
@@ -50,6 +52,7 @@ function parseAccount(raw: unknown): PresentedAccount | null {
     }
     return {
         id,
+        provider: raw.provider === 'codex' ? 'codex' : 'claude',
         label: text(raw.label) ?? id,
         signIn: typeof raw.signIn === 'string' && SIGN_IN_STATES.has(raw.signIn) ? raw.signIn : 'signed_out', // unknown asks for a sign-in
         signInCheckedAt: text(raw.signInCheckedAt),
@@ -77,6 +80,7 @@ export function parseAccountRotation(payload: unknown): PresentedRotation | null
     }
     return {
         registryFile,
+        supportsCodex: payload.supportsCodex === true,
         switchAtPercent: switchAt !== null && Number.isInteger(switchAt) && switchAt >= 1 && switchAt <= 100 ? switchAt : DEFAULT_SWITCH_AT,
         error: text(payload.error),
         cli: cli !== null && cli.node !== null && cli.script !== null ? { node: cli.node, script: cli.script } : null,
@@ -148,7 +152,7 @@ export function rows(rotation: PresentedRotation | null, nowMs: number, zone: st
     return (rotation?.accounts ?? []).map((account, index) => ({
         id: account.id,
         position: index + 1,
-        label: account.label,
+        label: account.provider === 'codex' ? 'Codex · ' + account.label : account.label,
         signIn: t(account.signIn === SUBSCRIPTION ? 'moe.accounts.signIn.subscription' : account.signIn === 'other' ? 'moe.accounts.signIn.other' : 'moe.accounts.signIn.signedOut'),
         fiveHour: usage(account.windows.get(FIVE_HOUR), nowMs, zone),
         weekly: usage(busiestWeekly(account), nowMs, zone),
@@ -158,7 +162,7 @@ export function rows(rotation: PresentedRotation | null, nowMs: number, zone: st
 }
 
 function chip(account: PresentedAccount, nowMs: number, zone: string): AccountText {
-    const label = shorten(account.label, CHIP_LABEL_LENGTH);
+    const label = shorten(account.provider === 'codex' ? 'Codex · ' + account.label : account.label, CHIP_LABEL_LENGTH);
     const peak = account.peakPercent === null ? null : percent(account.peakPercent);
     if (account.blockedUntil !== null) return t('moe.accounts.chip.spent', label, time(account.blockedUntil, nowMs, zone));
     if (account.active) return peak !== null ? t('moe.accounts.chip.active', label, peak) : t('moe.accounts.chip.activeNoData', label);
@@ -177,6 +181,15 @@ export function chips(rotation: PresentedRotation | null, nowMs: number, zone: s
     return hidden > 0 ? [...shown, t('moe.accounts.chip.more', hidden)] : shown;
 }
 
+/** Each provider has its own limit. Older daemons only know Claude. */
+export function addProviders(rotation: PresentedRotation | null, connected: boolean): string[] {
+    if (!connected || !rotation || rotation.error !== null) return [];
+    const providers: string[] = [];
+    if (rotation.accounts.filter(a => a.provider === 'claude').length < MAX_ACCOUNTS) providers.push('Claude');
+    if (rotation.supportsCodex && rotation.accounts.filter(a => a.provider === 'codex').length < MAX_ACCOUNTS) providers.push('Codex (ChatGPT)');
+    return providers;
+}
+
 /** Which Accounts tab controls work right now. */
 export function actions(rotation: PresentedRotation | null, selectedId: string | null | undefined, connected: boolean): AccountActions {
     const usable = rotation !== null && rotation.error === null;
@@ -187,12 +200,12 @@ export function actions(rotation: PresentedRotation | null, selectedId: string |
     const edit = usable && connected;
     const cli = usable && rotation.cli !== null;
     // A daemon that sends no vmToken flag runs a CLI that refuses the command: unknown disables both actions.
-    const vmToken = selected ? accounts[index].vmToken : null;
+    const vmToken = selected && accounts[index].provider === 'claude' ? accounts[index].vmToken : null;
     return {
-        add: edit && accounts.length < MAX_ACCOUNTS,
+        add: addProviders(rotation, connected).length > 0,
         rename: edit && selected,
-        moveUp: edit && selected && index > 0,
-        moveDown: edit && selected && index < accounts.length - 1,
+        moveUp: edit && selected && index > 0 && accounts[index - 1].provider === accounts[index].provider,
+        moveDown: edit && selected && index < accounts.length - 1 && accounts[index + 1].provider === accounts[index].provider,
         removeOnly: edit && selected,
         signIn: cli && selected,
         signOut: cli && selected,
@@ -239,25 +252,25 @@ export const ACCOUNT_TEXT: Readonly<Record<string, string>> = Object.freeze({
     'moe.accounts.chip.usage': '{0} {1}%',
     'moe.accounts.chip.noData': '{0}',
     'moe.accounts.chip.more': '+{0} more',
-    'moe.accounts.error': 'Moe cannot use the account file, so agents start without account rotation: {0}',
+    'moe.accounts.error': 'Check the account file. {0}',
     'moe.accounts.noCli': 'The daemon did not say how to run its accounts command, so sign-in is not available here.',
-    'moe.accounts.empty': 'Add an account, then sign in with your Claude subscription in the terminal tab that opens.',
+    'moe.accounts.empty': 'Add an account, then sign in with Claude or ChatGPT in the terminal tab that opens.',
     'moe.accounts.notConnected': 'Not connected to the Moe daemon.',
-    'moe.accounts.unsupported': 'This Moe daemon does not report Claude accounts. Restart it after updating Moe.',
-    'moe.accounts.header': 'Claude: {0}',
+    'moe.accounts.unsupported': 'This Moe daemon does not report agent accounts. Restart it after updating Moe.',
+    'moe.accounts.header': 'Accounts - {0}',
     'moe.accounts.column.signIn': 'Sign-in',
     'moe.accounts.column.fiveHour': '5-hour',
     'moe.accounts.column.weekly': 'Weekly',
     'moe.accounts.column.status': 'Status',
     'moe.accounts.column.vmToken': 'VM token',
-    'moe.accounts.add.title': 'Add Claude Account',
-    'moe.accounts.add.prompt': 'Name for the new account (optional, up to 64 characters). A terminal tab opens next so you can sign it in with your Claude subscription.',
-    'moe.accounts.rename.title': 'Rename Claude Account',
+    'moe.accounts.add.title': 'Add Account',
+    'moe.accounts.add.prompt': 'Name for the new account (optional, up to 64 characters). A terminal tab opens for sign-in.',
+    'moe.accounts.rename.title': 'Rename Account',
     'moe.accounts.rename.prompt': 'New name (up to 64 characters; leave it empty to use the account id):',
-    'moe.accounts.remove.confirm': 'Remove {0} from the list? Remove only keeps its Claude sign-in on this machine and deletes its VM token. Sign out and remove signs it out first, in a terminal tab.',
+    'moe.accounts.remove.confirm': 'Remove {0} from the list? Remove only keeps the sign-in on this machine and deletes any Moe VM token. Sign out and remove signs it out first, in a terminal tab.',
     'moe.accounts.remove.signOut': 'Sign out and remove',
     'moe.accounts.remove.only': 'Remove only',
-    'moe.accounts.terminal.tab': 'Claude accounts',
+    'moe.accounts.terminal.tab': 'Claude and Codex accounts',
     'moe.accounts.terminal.unavailable': 'Moe could not open a terminal tab. The command is on your clipboard; run it in the terminal where your agents run:\n{0}',
     'moe.accounts.switchAt': 'Switch to the next account at',
     'moe.accounts.switchAt.unit': '% of any usage window'

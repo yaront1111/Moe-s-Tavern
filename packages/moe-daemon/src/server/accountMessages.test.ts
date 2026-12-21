@@ -58,9 +58,24 @@ describe('applyAccountMessage', () => {
     expect(broadcasts.at(-1)?.payload).toMatchObject({ switchAtPercent: 85, accounts: [{ id: 'acct-2', label: 'Home', signIn: 'signed_out' }] });
   });
 
+  it('adds Codex accounts separately and broadcasts both providers to the IDE', () => {
+    const emit = vi.spyOn(state, 'emit');
+    applyAccountMessage(state, 'ADD_ACCOUNT', { label: 'Personal' });
+    expect(applyAccountMessage(state, 'ADD_ACCOUNT', { label: 'Office', provider: 'codex' })).toEqual({
+      type: 'ACCOUNT_ADDED', payload: { accountId: 'codex.1' },
+    });
+    expect(readRegistry(accountsFile)!.accounts.map(account => account.id)).toEqual(['acct-1']);
+    const broadcasts = emit.mock.calls.map(([event]) => event).filter(event => event.type === 'ACCOUNTS_UPDATED');
+    expect(broadcasts.at(-1)?.payload).toMatchObject({
+      supportsCodex: true,
+      accounts: [{ id: 'acct-1', label: 'Personal' }, { id: 'codex.1', provider: 'codex', label: 'Office', signIn: 'signed_out' }],
+    });
+  });
+
   it('refuses bad input without touching the list', () => {
     applyAccountMessage(state, 'ADD_ACCOUNT', {});
     const before = fs.readFileSync(accountsFile, 'utf8');
+    expect(() => applyAccountMessage(state, 'ADD_ACCOUNT', { provider: 'unknown' })).toThrow(/provider/);
     expect(() => applyAccountMessage(state, 'REMOVE_ACCOUNT', {})).toThrow(/accountId/);
     expect(() => applyAccountMessage(state, 'MOVE_ACCOUNT', { accountId: 'acct-1', offset: 2 })).toThrow(/offset/);
     expect(() => applyAccountMessage(state, 'SET_ACCOUNT_SWITCH_PERCENT', { switchAtPercent: 0 })).toThrow(/switchAtPercent/);

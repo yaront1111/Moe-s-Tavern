@@ -132,13 +132,24 @@ describe('qa_reject bounded escalation', () => {
       { statuses: ['WORKING'], workerId: 'w-1' }, state,
     ) as { hasNext: boolean; launch?: unknown };
     expect(claim.hasNext).toBe(true);
-    expect(claim.launch).toEqual({ tier: 'standard', effort: 'xhigh', model: 'claude-opus-5-5', codex: { model: 'gpt-6-astra', effort: 'xhigh' } });
+    expect(claim.launch).toEqual({ tier: 'standard', effort: 'xhigh', model: 'claude-opus-5-5', codex: { model: 'gpt-6.3-astra', effort: 'xhigh' } });
 
     // A resumed holder gets the same hint on the alreadyAssigned answer.
     const again = await claimNextTaskTool(state).handler(
       { statuses: ['WORKING'], workerId: 'w-1', taskId: undefined }, state,
     ) as { launch?: unknown };
-    expect(again.launch).toEqual({ tier: 'standard', effort: 'xhigh', model: 'claude-opus-5-5', codex: { model: 'gpt-6-astra', effort: 'xhigh' } });
+    expect(again.launch).toEqual({ tier: 'standard', effort: 'xhigh', model: 'claude-opus-5-5', codex: { model: 'gpt-6.3-astra', effort: 'xhigh' } });
+  });
+
+  it('escalates to the first model eligible for the new tier on each provider', async () => {
+    setupMoe(); writeEpic(); writeTask({ tier: 'light' });
+    await state.load();
+    state.project!.settings.routing = { models: [
+      { id: 'small', tiers: ['light'] }, { id: 'large' },
+      { provider: 'codex', id: 'mini', tiers: ['light'] }, { provider: 'codex', id: 'strong' },
+    ] };
+    await qaRejectTool(state).handler({ taskId: 'task-1', reason: 'fix it', workerId: 'qa-a' }, state);
+    expect(state.getTask('task-1')).toMatchObject({ tier: 'standard', model: 'large', codexModel: 'strong' });
   });
 
   it('escalates a cheap-model attempt: both models back to their defaults, effort one allowed level up', async () => {
@@ -150,7 +161,7 @@ describe('qa_reject bounded escalation', () => {
     expect(task?.tier).toBe('standard');
     expect(task?.effort).toBe('max');
     expect(task?.model).toBe('claude-opus-5-5');
-    expect(task?.codexModel).toBe('gpt-6-astra');
+    expect(task?.codexModel).toBe('gpt-6.3-astra');
   });
 
   it('sets an unset tier from the plan-size floor before bumping; a parked task keeps its tier', async () => {

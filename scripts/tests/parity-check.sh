@@ -56,8 +56,10 @@ done
 # ---- 2. Fixed vocabulary: every item must appear in BOTH files. --------------
 require_both() { # $1 = label, $2 = literal string
   local label="$1" needle="$2" in_sh=0 in_ps=0
-  grep -Fq -- "$needle" "$SH" && in_sh=1
-  grep -Fq -- "$needle" "$PS1" && in_ps=1
+  # Compare literals byte for byte. Git Bash grep can miss the non-BMP
+  # PUSH-BLOCKED prefix in a UTF-8 locale even when both wrappers contain it.
+  LC_ALL=C grep -Fq -- "$needle" "$SH" && in_sh=1
+  LC_ALL=C grep -Fq -- "$needle" "$PS1" && in_ps=1
   if [ "$in_sh" -ne 1 ] || [ "$in_ps" -ne 1 ]; then
     fail "$label '$needle' missing from: $([ "$in_sh" -eq 1 ] || printf 'moe-agent.sh ')$([ "$in_ps" -eq 1 ] || printf 'moe-agent.ps1')"
   fi
@@ -195,10 +197,10 @@ for copilot_lit in MOE_COPILOT_MODEL MOE_COPILOT_EFFORT MOE_COPILOT_NOT_FOUND MO
   COPILOT_GITHUB_TOKEN '--reasoning-effort' 'Copilot mode: headless' 'Copilot mode: interactive'; do
   require_both "copilot vocabulary" "$copilot_lit"
 done
-# Codex headless launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX accepts
+# Codex launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX accepts
 # and the fallback warning, spelled identically.
 for codex_lit in 'read-only' 'workspace-write' 'danger-full-access' 'approvals_reviewer=user' MOE_CLI_ARGV_REJECTED MOE_DISABLE_ARGV_PROBE \
-  'is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.' \
+  'is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.' \
   'default_tools_approval_mode = "approve"' \
   'rejects the wrapper'"'"'s launch argv'; do
   require_both "codex vocabulary" "$codex_lit"

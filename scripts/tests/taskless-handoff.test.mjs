@@ -56,11 +56,14 @@ function render(engine, executable, options = {}) {
   const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, entryFailed: false, ...options };
   const bool = value => String(value);
   const sessionInteractive = o.sessionInteractive ?? o.interactive;
+  // The wrapper only enables the selected provider's TUI, even when
+  // the generic role default is interactive.
+  const tui = cli => bool(cli === o.cli && sessionInteractive);
   let script;
   if (engine === 'bash') {
     const setup = `ROLE=${o.role}; CLI_TYPE=${o.cli}; WORKER_ID=worker-fixture
-CLAUDE_INTERACTIVE=${bool(o.interactive)}; GROK_INTERACTIVE=${bool(sessionInteractive)}
-CODEX_INTERACTIVE=${bool(sessionInteractive)}; GEMINI_INTERACTIVE=${bool(sessionInteractive)}
+INTERACTIVE=${bool(o.interactive)}; CLAUDE_INTERACTIVE=${tui('claude')}; GROK_INTERACTIVE=${tui('grok')}
+CODEX_INTERACTIVE=${tui('codex')}; GEMINI_INTERACTIVE=${tui('gemini')}; COPILOT_INTERACTIVE=${tui('copilot')}
 LOOP_ENABLED=${bool(o.loop)}; AUTO_CLAIM=${bool(o.auto)}
 ${o.scriptDir ? `SCRIPT_DIR='${o.scriptDir.replaceAll('\\', '/')}'` : ''}
 PREFLIGHT_OK=${bool(o.claimed)}; PREFLIGHT_NO_TASK=${bool(o.noTask)}
@@ -79,8 +82,8 @@ STATUSES='["WORKING"]'; PROJECT=/nonexistent-moe-prompt-fixture
     const setup = `$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='worker-fixture'
-$Interactive=$${bool(o.interactive)}; $grokInteractive=$${bool(sessionInteractive)}
-$codexInteractive=$${bool(sessionInteractive)}; $geminiInteractive=$${bool(sessionInteractive)}
+$Interactive=$${bool(o.interactive)}; $grokInteractive=$${tui('grok')}
+$codexInteractive=$${tui('codex')}; $geminiInteractive=$${tui('gemini')}; $copilotInteractive=$${tui('copilot')}
 $loopEnabled=$${bool(o.loop)}; $AutoClaim=$${bool(o.auto)}
 ${o.scriptDir ? `$script:MoeScriptRoot='${o.scriptDir}'` : ''}
 $preflightOk=$${bool(o.claimed)}; $preflightNoTask=$${bool(o.noTask)}
@@ -272,6 +275,10 @@ for (const [engine, executable] of engines) {
           assert.doesNotMatch(body, /One-shot session:/);
         } else {
           assert.doesNotMatch(body, exitHint);
+          if (cli === 'codex') {
+            assert.match(body, /One-shot session:/);
+            assert.doesNotMatch(body, /moe\.claim_next_task|may plan up to/);
+          }
         }
       });
     }
@@ -473,7 +480,8 @@ test('launch-mode slices: the loop condition and decision blocks are where this 
 const launchCases = [
   ['a mention to an idle codex architect runs codex exec, then the seat claims', {}, true, false, false, 'claim', true],
   ['-NoLoop: the taskless session still runs exec, and the run ends there', { noLoop: true }, true, false, false, 'stop', true],
-  ['a codex architect holding a task keeps the TUI', { claimed: true }, false, true, false, 'stop', false],
+  ['a codex architect in exec mode returns to the wrapper for its next plan', { claimed: true, tui: false, loop: true }, false, false, false, 'claim', false],
+  ['an explicitly interactive codex architect holding a task keeps the TUI', { claimed: true }, false, true, false, 'stop', false],
   ['an idle codex architect with nothing to answer launches nothing', { mentions: 0 }, false, true, true, 'stop', false],
   ['a launch probe on a codex architect runs exec', { mentions: 0, outage: true }, true, false, false, 'claim', true],
   ['a failed claim with a mention answers it one-shot', { claimFailed: true }, true, false, false, 'claim', true],

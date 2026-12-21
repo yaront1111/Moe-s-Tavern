@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowedEfforts, bumpEffort, bumpTier, clampEffort, defaultModel, isLowEffortPlan, maxTier, modelCatalog, modelsForTier,
-  planSizeFloor, resolveLaunch,
+  planSizeFloor, resolveLaunch, routingInfo,
 } from './routing.js';
 
 const steps = (n: number, filesEach: number) =>
@@ -34,6 +34,7 @@ describe('routing tiers', () => {
     const codex = (model: string, effort: string) => ({ model, effort });
     const light = { tier: 'light', status: 'REVIEW', effort: 'high', model: 'claude-sonnet-5-5', codexModel: 'gpt-6-luna' } as const;
     expect(resolveLaunch(light, undefined, 'worker')?.effort).toBe('high');
+    expect(resolveLaunch(light, undefined, null)?.effort).toBe('xhigh');
     expect(resolveLaunch(light, undefined, 'qa'))
       .toEqual({ tier: 'light', effort: 'xhigh', model: 'claude-sonnet-5-5', codex: codex('gpt-6-luna', 'xhigh') });
     expect(resolveLaunch({ tier: 'heavy', status: 'REVIEW', effort: 'max' }, undefined, 'qa')?.effort).toBe('max');
@@ -48,32 +49,84 @@ describe('routing tiers', () => {
     const opus = 'claude-opus-5-5';
     const codex = (model: string, effort: string) => ({ model, effort });
     expect(resolveLaunch({ tier: 'light', status: 'WORKING' }))
-      .toEqual({ tier: 'light', effort: 'high', model: opus, codex: codex('gpt-6-astra', 'high') });
+      .toEqual({ tier: 'light', effort: 'high', model: opus, codex: codex('gpt-6-luna', 'high') });
     expect(resolveLaunch({ tier: 'heavy', status: 'REVIEW' }))
-      .toEqual({ tier: 'heavy', effort: 'max', model: opus, codex: codex('gpt-6-astra', 'max') });
+      .toEqual({ tier: 'heavy', effort: 'max', model: opus, codex: codex('gpt-6.3-astra', 'max') });
     // Planner picks win while still allowed for the tier.
     expect(resolveLaunch({ tier: 'light', status: 'WORKING', effort: 'xhigh', model: 'claude-sonnet-5-5', codexModel: 'gpt-6-luna' }))
       .toEqual({ tier: 'light', effort: 'xhigh', model: 'claude-sonnet-5-5', codex: codex('gpt-6-luna', 'xhigh') });
     // A pick the tier no longer allows falls back to the provider default.
     expect(resolveLaunch({ tier: 'heavy', status: 'WORKING', model: 'claude-sonnet-5-5', codexModel: 'gpt-6-luna' }))
-      .toEqual({ tier: 'heavy', effort: 'max', model: opus, codex: codex('gpt-6-astra', 'max') });
+      .toEqual({ tier: 'heavy', effort: 'max', model: opus, codex: codex('gpt-6.3-astra', 'max') });
     // A disallowed effort (tier config or stored) is raised, never lowered.
     expect(resolveLaunch({ tier: 'light', status: 'WORKING' }, { routing: { light: { model: 'custom-model', effort: 'low' } } }))
-      .toEqual({ tier: 'light', effort: 'high', model: 'custom-model', codex: codex('gpt-6-astra', 'high') });
+      .toEqual({ tier: 'light', effort: 'high', model: 'custom-model', codex: codex('gpt-6-luna', 'high') });
     expect(resolveLaunch({ tier: 'light', status: 'WORKING', effort: 'medium' })?.effort).toBe('high');
     const bad = { routing: { standard: { model: 42, effort: 'turbo' }, models: 'nope' } } as never;
     expect(resolveLaunch({ tier: 'standard', status: 'WORKING' }, bad))
-      .toEqual({ tier: 'standard', effort: 'xhigh', model: opus, codex: codex('gpt-6-astra', 'xhigh') });
+      .toEqual({ tier: 'standard', effort: 'xhigh', model: opus, codex: codex('gpt-6.2-sol', 'xhigh') });
     expect(resolveLaunch({ tier: 'light', status: 'WORKING' }, { routing: { enabled: false } })).toBeUndefined();
     expect(resolveLaunch({ status: 'WORKING' })).toBeUndefined();
     expect(resolveLaunch({ tier: 'heavy', status: 'PLANNING' })).toBeUndefined();
   });
 
+  it('previews the same model and effort that the launcher gets for each tier', () => {
+    for (const [tier, codexModel, effort] of [
+      ['light', 'gpt-6-luna', 'high'], ['standard', 'gpt-6.2-sol', 'xhigh'], ['heavy', 'gpt-6.3-astra', 'max'],
+    ] as const) {
+      const choice = routingInfo().tierDefaults[tier];
+      expect(choice).toMatchObject({ model: 'claude-opus-5-5', codexModel, effort });
+      expect(resolveLaunch({ tier, status: 'WORKING' })).toEqual({
+        tier, model: choice.model, effort, codex: { model: codexModel, effort },
+      });
+    }
+  });
+
+  it('keeps provider and tier boundaries for settings, fallback and QA overrides', () => {
+    const heavy = { tier: 'heavy', status: 'WORKING' } as const;
+    const settings = { routing: {
+      heavy: { effort: 'high' as const, model: 'gpt-6.3-astra', codexModel: 'claude-opus-5-5' },
+      models: [
+        { id: 'gpt-6-luna' }, { id: 'claude-next', provider: 'codex' as const }, { id: 'invalid name' },
+        { id: 'cheap', provider: 'codex' as const, tiers: ['light' as const] },
+        { id: 'strong', provider: 'codex' as const }, { id: 'reviewer', provider: 'codex' as const },
+      ],
+      qa: { codexModel: 'reviewer' },
+    } };
+    expect(modelsForTier('heavy', settings)).toEqual(['claude-opus-5-5', 'claude-fable-5-2']);
+    expect(modelsForTier('heavy', settings, 'codex')).toEqual(['strong', 'reviewer']);
+    expect(resolveLaunch(heavy, settings)).toMatchObject({
+      effort: 'xhigh', model: 'claude-opus-5-5', codex: { model: 'strong', effort: 'xhigh' },
+    });
+    expect(resolveLaunch(heavy, settings, 'qa')?.codex.model).toBe('reviewer');
+    expect(resolveLaunch(heavy, { routing: { heavy: { model: 'claude-sonnet-5-5' } } })?.model).toBe('claude-opus-5-5');
+    expect(resolveLaunch(heavy, { routing: { heavy: { codexModel: 'gpt-6.2-astra' } } })?.codex.model).toBe('gpt-6.2-astra');
+    expect(resolveLaunch({ ...heavy, codexModel: 'gpt-6.3-astra' }, {
+      routing: { heavy: { codexModel: 'gpt-6.2-astra' } },
+    })?.codex.model).toBe('gpt-6.3-astra');
+  });
+
+  it('fills uncovered tiers without widening a restricted custom entry', () => {
+    const settings = { routing: { models: [{ id: 'mini', provider: 'codex' as const, tiers: ['light' as const] }] } };
+    expect(modelsForTier('light', settings, 'codex')).toEqual(['mini']);
+    expect(modelsForTier('heavy', settings, 'codex')).not.toContain('mini');
+    const heavy = routingInfo(settings).tierDefaults.heavy;
+    expect(heavy.models.codex).toContain(heavy.codexModel);
+    expect(resolveLaunch({ tier: 'heavy', status: 'WORKING' }, settings)?.codex.model).toBe(heavy.codexModel);
+  });
+
+  it('keeps a nonempty allowlist even if a malformed catalog restricts every built-in to light', () => {
+    const models = modelCatalog(undefined, 'codex').map(row => ({ ...row, tiers: ['light' as const] }));
+    const heavy = routingInfo({ routing: { models } }).tierDefaults.heavy;
+    expect(heavy.codexModel).toBe('gpt-6.3-astra');
+    expect(heavy.models.codex).toContain(heavy.codexModel);
+  });
+
   it('keeps the catalog per provider, one entry per model, defaults for unmentioned providers', () => {
-    expect(modelsForTier('light').sort()).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
-    expect(modelsForTier('heavy')).toEqual(['claude-opus-5-5']);
-    expect(modelsForTier('light', undefined, 'codex')).toEqual(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna']);
-    expect(modelsForTier('standard', undefined, 'codex')).toEqual(['gpt-6-astra', 'gpt-6.1-sol']);
+    expect(modelsForTier('light')).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']);
+    expect(modelsForTier('heavy')).toEqual(['claude-opus-5-5', 'claude-fable-5-2']);
+    expect(modelsForTier('light', undefined, 'codex')).toEqual(['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-luna']);
+    expect(modelsForTier('standard', undefined, 'codex')).toEqual(['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol']);
     // Adding a model is one entry; configuring only claude keeps the built-in codex models.
     const settings = { routing: { models: [
       { id: 'claude-next' },
@@ -82,7 +135,7 @@ describe('routing tiers', () => {
     ] } };
     expect(modelCatalog(settings, 'claude').map((m) => m.id)).toEqual(['claude-next', 'cheap-claude', 'y']);
     expect(defaultModel(settings)).toBe('claude-next');
-    expect(defaultModel(settings, 'codex')).toBe('gpt-6-astra');
+    expect(defaultModel(settings, 'codex')).toBe('gpt-6.3-astra');
     expect(modelsForTier('heavy', settings)).toEqual(['claude-next', 'y']);
   });
 

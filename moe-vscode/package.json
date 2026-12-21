@@ -69,7 +69,7 @@
           "name": "Metrics"
         },
         { "id": "moe.managedVms", "name": "Managed VMs" },
-        { "id": "moe.accounts", "name": "Claude accounts" }
+        { "id": "moe.accounts", "name": "Claude and Codex accounts" }
       ]
     },
     "viewsWelcome": [
@@ -147,7 +147,7 @@
       { "command": "moe.managedVms.refresh", "title": "Moe: Refresh Managed VMs", "icon": "$(refresh)" },
       { "command": "moe.managedVms.reconcile", "title": "Moe: Reconcile Managed VMs", "icon": "$(sync)", "enablement": "moe.managedVms.canReconcile" },
       { "command": "moe.managedVms.cleanup", "title": "Moe: Clean Up Owned VMs", "icon": "$(trash)", "enablement": "moe.managedVms.canCleanup" },
-      { "command": "moe.accounts.refresh", "title": "Moe: Refresh Claude Accounts", "icon": "$(refresh)" },
+      { "command": "moe.accounts.refresh", "title": "Moe: Refresh Accounts", "icon": "$(refresh)" },
       { "command": "moe.accounts.add", "title": "Add...", "category": "Moe Accounts", "icon": "$(add)" },
       { "command": "moe.accounts.signIn", "title": "Sign in", "category": "Moe Accounts" },
       { "command": "moe.accounts.remove", "title": "Remove...", "category": "Moe Accounts" },

@@ -913,7 +913,7 @@ PROMPTS = {
 LAUNCH = {
     'claude': (('-p', '{prompt}', '--mcp-config', '{config}', '--strict-mcp-config', '--dangerously-skip-permissions'),
                '.moe-mcp.json', json.dumps({'mcpServers': {'moe': {'command': SHIM}}})),
-    'codex': (('exec', '--sandbox', 'danger-full-access', '--skip-git-repo-check', '{prompt}'), '.codex/config.toml',
+    'codex': (('exec', '--yolo', '--skip-git-repo-check', '{prompt}'), '.codex/config.toml',
               '[mcp_servers.moe]\ncommand = "' + SHIM + '"\nenv_vars = ["MOE_ROLE"]\ndefault_tools_approval_mode = "approve"\n'),
 }
 JOB_PATH = '/usr/local/bin:/usr/bin:/bin'

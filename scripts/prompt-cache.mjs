@@ -58,6 +58,10 @@ try {
     const receipts = createUsageReceiptWriter(command === 'claude-stream' ? 'claude' : 'codex');
     // Codex TOOL witnesses for the wrapper's harvest; a no-op without MOE_TOOL_WRITES_FILE.
     const witness = command === 'codex-stream' ? createWitnessWriter() : null;
+    const { MOE_ACCOUNT_ID: accountId, MOE_ACCOUNT_SAMPLE_FILE: sample } = process.env;
+    const leased = witness && sample && /^codex\.[1-9][0-9]{0,57}$/.test(accountId ?? '');
+    const account = leased ? await import('./codex-account.mjs') : null;
+    const writer = leased ? await import('./moe-account-lease.mjs') : null;
     let reported = false;
     for await (let line of lines) {
       // PS 5.1's Process.StandardInput writer prepends a UTF-8 BOM.
@@ -77,6 +81,10 @@ try {
       } else {
         for (const output of renderCodexEvent(event)) if (output) console.log(output);
         witness.event(event);
+        if (account?.codexRefused(event)) {
+          // The heartbeat and final report share this file. No provider error text leaves the stream.
+          try { writer.writeSample(sample, { accountId, windows: {}, refused: true }); } catch { /* best effort */ }
+        }
         if (event?.type === 'turn.completed') reported = true;
       }
     }

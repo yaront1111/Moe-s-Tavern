@@ -1,5 +1,5 @@
 // =============================================================================
-// `accounts` CLI: manage this machine's Claude subscription accounts
+// `accounts` CLI: manage this machine's Claude and ChatGPT logins
 // =============================================================================
 //
 //   node <daemon>/dist/accounts/cli.js <command>
@@ -7,7 +7,7 @@
 //
 //   list                      one line per account: id, label, sign-in state, config directory
 //   add [--label <text>]      register a new, signed-out account and print its id
-//   login <id>                Claude's own subscription sign-in for that account
+//   login <id>                provider sign-in for that account
 //   logout <id>               sign that account out
 //   check [<id>]              re-check sign-ins; exit 0 only when every checked account is on a subscription
 //   refresh [<id>]            re-measure usage with one minimal claude run each and replace the stored
@@ -22,7 +22,7 @@
 // contract, so USAGE leaves it out: JetBrains passes it
 // (TerminalAgentLauncher.PROTECTED_PROJECT_OPTION), and so does VS Code (AccountsTreeProvider.runCli).
 // Each command that runs claude then takes it only from outside that project
-// (protectedClaudeCommand), or exits 1 with MOE_PROTECTED_CLAUDE_REFUSED or
+// (protectedAccountCommand), or exits 1 with MOE_PROTECTED_CLAUDE_REFUSED or
 // MOE_PROTECTED_CLAUDE_NOT_FOUND before any folder, prompt, registry write or run.
 //
 // The JetBrains Accounts tab runs these commands in an IDE terminal, so the
@@ -36,9 +36,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   RegistryError,
+  accountProvider,
   accountConfigDir,
   addAccount,
   findAccount,
+  moveAccount,
   readRegistry,
   recordSignIn,
   registryFilePath,
@@ -48,7 +50,9 @@ import {
   type RegistryAccount,
   type SignInState,
 } from './registry.js';
-import { ProtectedClaudeRefused, accountEnv, claudeCommand, probeSignIn, protectedClaudeCommand, runClaude, type ClaudeCommand } from './claudeAuth.js';
+import { ProtectedCommandRefused, accountCommand, protectedAccountCommand, runAccountCommand, type AccountCommand } from './accountCommand.js';
+import { accountEnv, probeSignIn } from './claudeAuth.js';
+import { codexCommand, codexEnv, codexLogin, codexStatus } from './codexAuth.js';
 import { VM_TOKEN_RE, readHiddenLine, removeVmToken, writeVmToken } from './vmTokens.js';
 import { replaceSample, sampleFromStreamJson, type AccountUsage } from './usageWindows.js';
 
@@ -68,12 +72,13 @@ const defaultIo: CliIo = {
 
 const USAGE = [
   'Usage: accounts <command> [--accounts-file <path>]',
-  '  list                      list the Claude accounts',
-  '  add [--label <text>]      add an account (signed out until you sign it in)',
-  '  login <id>                sign the account in with your Claude subscription',
+  '  list                      list Claude and Codex accounts',
+  '  add [--provider claude|codex] [--label <text>]   add a signed-out account (default claude)',
+  '  use <codex-id>            put this Codex account first for future launches',
+  '  login <id>                sign in with Claude or ChatGPT',
   '  logout <id>               sign the account out',
   '  check [<id>]              check which accounts are signed in',
-  '  refresh [<id>]            re-measure usage (after a limit reset) and replace the stored numbers',
+  '  refresh [<id>]            re-measure Claude usage after a limit reset',
   '  remove <id> [--sign-out]  remove the account (sign it out first with --sign-out)',
   "  vm-token <id> [--remove]  mint (or delete) the account's long-lived token for Moe VM jobs",
 ];
@@ -82,6 +87,7 @@ interface ParsedArgs {
   command: string | undefined;
   positional: string[];
   label?: string;
+  provider?: 'codex' | 'claude';
   accountsFile?: string;
   protectedProject?: string;
   signOut: boolean;
@@ -89,7 +95,7 @@ interface ParsedArgs {
 }
 
 /** The claude this run uses, resolved only by the commands that run it. */
-type Claude = () => ClaudeCommand;
+type Claude = () => AccountCommand;
 
 class UsageError extends Error {}
 
@@ -105,6 +111,11 @@ function parseArgs(argv: string[]): ParsedArgs {
     };
     if (flag === '--accounts-file') parsed.accountsFile = value();
     else if (flag === '--protected-project') parsed.protectedProject = value();
+    else if (flag === '--provider') {
+      const provider = value();
+      if (provider !== 'codex' && provider !== 'claude') throw new UsageError('expected --provider claude or codex');
+      parsed.provider = provider;
+    }
     else if (flag === '--label') parsed.label = value();
     else if (flag === '--sign-out') parsed.signOut = true;
     else if (flag === '--remove') parsed.remove = true;
@@ -115,6 +126,10 @@ function parseArgs(argv: string[]): ParsedArgs {
   return parsed;
 }
 
+function allAccounts(file: string): RegistryAccount[] {
+  return [...(readRegistry(file)?.accounts ?? []), ...(readRegistry(file, 'codex')?.accounts ?? [])];
+}
+
 function describe(account: RegistryAccount): string {
   return account.label === account.id ? account.id : `${account.label} (${account.id})`;
 }
@@ -122,8 +137,8 @@ function describe(account: RegistryAccount): string {
 /** Look the account up, or fail with MOE_ACCOUNT_UNKNOWN. */
 function accountFor(file: string, id: string | undefined): RegistryAccount {
   if (!id) throw new UsageError('give the account id, for example acct-1');
-  const registry = readRegistry(file);
-  if (!registry) throw new RegistryError('MOE_ACCOUNT_UNKNOWN', `no Claude account "${id}" is registered (${file} does not exist yet)`);
+  const registry = readRegistry(file, accountProvider(id));
+  if (!registry) throw new RegistryError('MOE_ACCOUNT_UNKNOWN', `no ${accountProvider(id) === 'codex' ? 'Codex' : 'Claude'} account "${id}" is registered (${file} does not exist yet)`);
   return findAccount(registry, id);
 }
 
@@ -177,7 +192,7 @@ function usageLine(usage: AccountUsage): string {
  */
 function refresh(io: CliIo, file: string, account: RegistryAccount, claude: Claude): AccountUsage | 'not-found' | null {
   const dir = accountConfigDir(file, account.id);
-  const run = runClaude(claude(), [...USAGE_PROBE_ARGS], probeEnv(io.env, dir), false, { input: USAGE_PROBE_PROMPT, cwd: os.tmpdir() });
+  const run = runAccountCommand(claude(), [...USAGE_PROBE_ARGS], probeEnv(io.env, dir), false, { input: USAGE_PROBE_PROMPT, cwd: os.tmpdir() });
   if (run.notFound) return 'not-found';
   const nowMs = Date.now();
   const sample = sampleFromStreamJson(run.stdout, nowMs);
@@ -188,7 +203,7 @@ function refresh(io: CliIo, file: string, account: RegistryAccount, claude: Clau
 }
 
 function signOut(io: CliIo, file: string, account: RegistryAccount, claude: Claude): number {
-  const run = runClaude(claude(), ['auth', 'logout'], accountEnv(io.env, accountConfigDir(file, account.id)), true);
+  const run = runAccountCommand(claude(), ['auth', 'logout'], accountEnv(io.env, accountConfigDir(file, account.id)), true);
   if (run.notFound) {
     io.err(notFoundMessage(io));
     return 1;
@@ -208,7 +223,7 @@ function login(io: CliIo, file: string, account: RegistryAccount, claude: Claude
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   io.err(`Signing in ${describe(account)} with your Claude subscription.`);
   io.err('Claude opens a sign-in page in your browser (or prints a link). Sign in with the Claude account you want in this slot, then come back here.');
-  const run = runClaude(command, ['auth', 'login', '--claudeai'], accountEnv(io.env, dir), true);
+  const run = runAccountCommand(command, ['auth', 'login', '--claudeai'], accountEnv(io.env, dir), true);
   if (run.notFound) {
     io.err(notFoundMessage(io));
     return 1;
@@ -241,7 +256,7 @@ function vmToken(io: CliIo, file: string, account: RegistryAccount, claude: Clau
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   io.err(`Minting a long-lived token for ${describe(account)} for Moe VM jobs. Claude opens its sign-in page (or prints a link). Sign in with the SAME Claude account as this slot: Moe cannot check which account a token belongs to.`);
   io.err('When claude prints the token, copy it; you paste it here next (input hidden).');
-  const run = runClaude(command, ['setup-token'], accountEnv(io.env, dir), true);
+  const run = runAccountCommand(command, ['setup-token'], accountEnv(io.env, dir), true);
   if (run.notFound) {
     io.err(notFoundMessage(io));
     return 1;
@@ -275,39 +290,67 @@ function run(argv: string[], io: CliIo): number {
   const args = parseArgs(argv);
   const file = args.accountsFile ? path.resolve(args.accountsFile) : registryFilePath(io.env);
   const project = args.protectedProject;
-  let pinned: ClaudeCommand | undefined;
-  const claude: Claude = () => (project === undefined ? claudeCommand(io.env) : (pinned ??= protectedClaudeCommand(io.env, project)));
+  let pinned: AccountCommand | undefined;
+  const claude: Claude = () => (project === undefined ? accountCommand(io.env) : (pinned ??= protectedAccountCommand(io.env, project)));
+  function codexAction(account: RegistryAccount, action: 'login' | 'logout' | 'check'): number {
+    const command = codexCommand(io.env, project);
+    const dir = accountConfigDir(file, account.id);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const env = codexEnv(io.env, dir);
+    if (action === 'login') io.err(`Sign in to ${describe(account)} with ChatGPT using the Codex browser prompt.`);
+    const ran = action === 'check' || codexLogin(command, env, action);
+    const state = codexStatus(command, env);
+    if (state !== 'unknown' && state !== 'not-found') recordSignIn(file, account.id, state);
+    io.out([account.id, account.label, state].join('\t'));
+    if (ran && state === (action === 'logout' ? 'signed_out' : 'subscription')) return 0;
+    io.err(`MOE_CODEX_ACCOUNT_FAILED: ${describe(account)} ${action} (${state}). Check Codex CLI and sign in with ChatGPT.`);
+    return 1;
+  }
+  function auth(account: RegistryAccount, action: 'login' | 'logout'): number {
+    if (accountProvider(account.id) === 'codex') return codexAction(account, action);
+    return action === 'login' ? login(io, file, account, claude) : signOut(io, file, account, claude);
+  }
   switch (args.command) {
     case 'list': {
-      const registry = readRegistry(file);
-      if (!registry || registry.accounts.length === 0) {
-        io.err(`No Claude accounts in ${file}. Add one with: add --label <name>`);
+      const accounts = allAccounts(file);
+      if (accounts.length === 0) {
+        io.err(`No accounts in ${file}. Add one with: add --label <name>`);
         return 0;
       }
-      for (const account of registry.accounts) {
+      for (const account of accounts) {
         io.out([account.id, account.label, account.signIn, accountConfigDir(file, account.id)].join('\t'));
       }
       return 0;
     }
     case 'add': {
-      const account = addAccount(file, args.label);
+      const account = addAccount(file, args.label, args.provider);
       io.out(account.id);
       io.err(`Added ${describe(account)}. Next, sign it in: login ${account.id}`);
       return 0;
     }
+    case 'use': {
+      const account = accountFor(file, args.positional[0]);
+      if (accountProvider(account.id) !== 'codex') throw new UsageError('use accepts a Codex account id');
+      moveAccount(file, account.id, 'first');
+      io.out(`${describe(account)} is first for new Codex launches when signed in and below the switch point.`);
+      return 0;
+    }
     case 'login':
-      return login(io, file, accountFor(file, args.positional[0]), claude);
+      return auth(accountFor(file, args.positional[0]), 'login');
     case 'logout':
-      return signOut(io, file, accountFor(file, args.positional[0]), claude);
+      return auth(accountFor(file, args.positional[0]), 'logout');
     case 'check': {
-      const registry = readRegistry(file);
-      const accounts = args.positional[0] ? [accountFor(file, args.positional[0])] : registry?.accounts ?? [];
+      const accounts = args.positional[0] ? [accountFor(file, args.positional[0])] : allAccounts(file);
       if (accounts.length === 0) {
-        io.err(`No Claude accounts in ${file}.`);
+        io.err(`No accounts in ${file}.`);
         return 0;
       }
       let allSubscription = true;
       for (const account of accounts) {
+        if (accountProvider(account.id) === 'codex') {
+          if (codexAction(account, 'check') !== 0) allSubscription = false;
+          continue;
+        }
         const state = check(io, file, account, claude);
         if (state === 'not-found') {
           io.err(notFoundMessage(io));
@@ -319,14 +362,18 @@ function run(argv: string[], io: CliIo): number {
       return allSubscription ? 0 : 1;
     }
     case 'refresh': {
-      const registry = readRegistry(file);
-      const accounts = args.positional[0] ? [accountFor(file, args.positional[0])] : registry?.accounts ?? [];
+      const accounts = args.positional[0] ? [accountFor(file, args.positional[0])] : allAccounts(file);
       if (accounts.length === 0) {
-        io.err(`No Claude accounts in ${file}.`);
+        io.err(`No accounts in ${file}.`);
         return 0;
       }
       let allMeasured = true;
       for (const account of accounts) {
+        if (accountProvider(account.id) === 'codex') {
+          io.err('Codex usage is measured by the launcher. Use check to verify its login.');
+          if (args.positional[0]) allMeasured = false;
+          continue;
+        }
         const usage = refresh(io, file, account, claude);
         if (usage === 'not-found') {
           io.err(notFoundMessage(io));
@@ -344,15 +391,16 @@ function run(argv: string[], io: CliIo): number {
     case 'remove': {
       const account = accountFor(file, args.positional[0]);
       if (args.signOut) {
-        const signedOut = signOut(io, file, account, claude);
+        const signedOut = auth(account, 'logout');
         if (signedOut !== 0) return signedOut;
       }
       removeAccount(file, account.id);
-      io.out(`Removed ${describe(account)}. Its Claude folder stays at ${accountConfigDir(file, account.id)}; delete it yourself if you no longer need it.`);
+      io.out(`Removed ${describe(account)}. Its ${accountProvider(account.id) === 'codex' ? 'Codex' : 'Claude'} folder stays at ${accountConfigDir(file, account.id)}; delete it yourself if you no longer need it.`);
       return 0;
     }
     case 'vm-token': {
       const account = accountFor(file, args.positional[0]);
+      if (accountProvider(account.id) !== 'claude') throw new UsageError('VM tokens are for Claude accounts only');
       if (!args.remove) return vmToken(io, file, account, claude);
       io.out(removeVmToken(file, account.id) ? `Removed the VM token for ${describe(account)}.` : `${describe(account)} has no VM token.`);
       return 0;
@@ -376,7 +424,7 @@ export function runAccountsCli(argv: string[], io: CliIo = defaultIo): number {
       for (const line of USAGE) io.err(line);
       return 2;
     }
-    const coded = error instanceof RegistryError || error instanceof ProtectedClaudeRefused;
+    const coded = error instanceof RegistryError || error instanceof ProtectedCommandRefused;
     io.err(coded ? error.message : `accounts: ${(error as Error).message}`);
     return 1;
   }

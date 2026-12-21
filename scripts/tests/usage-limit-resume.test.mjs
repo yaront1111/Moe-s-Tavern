@@ -53,7 +53,7 @@ function shScript(dir) {
     'set -e',
     `WORKER_ID=architect-limit ROLE=architect AUTO_CLAIM=true GENERAL_CHANNEL_ID=chan-general VM_ROUTE=false PYTHON_CMD=${PYTHON}`,
     // The sign-in probe never runs claude here: a no-op "node" prints no state.
-    "NODE_CMD=true ACCOUNT_HELPER=unused COMMAND_BIN=claude COMMAND_ARGV=() YELLOW='' GREEN='' RED='' NC=''",
+    "CLI_TYPE=claude NODE_CMD=true ACCOUNT_HELPER=unused COMMAND_BIN=claude COMMAND_ARGV=() YELLOW='' GREEN='' RED='' NC=''",
     `RESUME_MAX_ATTEMPTS=${CAP} LAUNCH_FAIL_SEC=120 LAUNCH_BACKOFF_BASE_SEC=60 LAUNCH_BACKOFF_MAX_SEC=900`,
     'RESUME_TRACK_TASK_ID="" RESUME_ATTEMPTS=0 RESUME_ESCALATED=false LAUNCH_FAIL_STREAK=0 LAUNCH_FAIL_BACKOFF_SEC=0 LAUNCH_FAIL_HEAD=""',
     'LAUNCH_OUTAGE=false LAUNCH_OUTAGE_HELD_TASK_ID="" LAUNCH_OUTAGE_RELEASE_TRIED="" LAUNCH_OUTAGE_ANNOUNCE=false LAUNCH_OUTAGE_RELEASE_CODE=""',
@@ -106,7 +106,8 @@ function ps1Script(dir) {
     // The sign-in probe never runs claude here.
     "function Invoke-MoeAccountHelper { param([string[]]$HelperArgs, [string]$InputText) return 'subscription' }",
     "$WorkerId = 'architect-limit'; $Role = 'architect'; $AutoClaim = $true; $generalChannelId = 'chan-general'",
-    "$Command = 'claude'; $CommandArgs = @(); $script:MoeProtectedCli = $false; $script:MoeVmRoute = $false",
+    between(src, 'function Get-MoeAccountProbeWords {', '# A VM job gets only the access token'),
+    "$cliType = 'claude'; $Command = 'claude'; $CommandArgs = @(); $script:MoeProtectedCli = $false; $script:MoeVmRoute = $false",
     `$resumeMaxAttempts = ${CAP}; $launchFailSec = 120; $launchBackoffBaseSec = 60; $launchBackoffMaxSec = 900`,
     "$script:ResumeTrackTaskId = ''; $script:ResumeAttempts = 0; $script:ResumeEscalated = $false",
     "$script:LaunchFailStreak = 0; $script:LaunchFailBackoffSec = 0; $script:LaunchFailHead = ''; $script:LaunchOutage = $false",

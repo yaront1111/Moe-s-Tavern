@@ -107,6 +107,7 @@ const rotation = (switchAtPercent, id) => ({
 
 const SENDS = [
     [c => c.addAccount('  Work Max  '), 'ADD_ACCOUNT', { label: 'Work Max' }],
+    [c => c.addAccount(' Work ', 'codex'), 'ADD_ACCOUNT', { label: 'Work', provider: 'codex' }],
     [c => c.addAccount('   '), 'ADD_ACCOUNT', {}],
     [c => c.addAccount(undefined), 'ADD_ACCOUNT', {}],
     [c => c.removeAccount('acct-1'), 'REMOVE_ACCOUNT', { accountId: 'acct-1' }],

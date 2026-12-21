@@ -109,6 +109,8 @@ export function endSessionInstruction(r: ToolCallResult, workerId: string): stri
 type Session = {
   /** The instruction that ends this session: an account switch or END_SESSION. */
   pending?: string
+  /** A successful submission can be followed by handoff notes before turn.complete. */
+  planSubmitted?: boolean
   /** The main loop's running turn. */
   turnId?: string
   /** A main turn is running: the mod never terminates the CLI under it. */
@@ -311,7 +313,16 @@ export const register: Register = on => {
     if (!tool) return next(e)
     const workerId = await $.env.get('MOE_WORKER_ID')
     if (!workerId) return next(e)
-    if (session.pending && HELD.has(tool)) {
+    // submit_plan can suggest waiting for or claiming another task immediately.
+    // Leave the handoff and the usual turn.complete exit intact, but keep a
+    // one-plan session from taking more work in that same turn.
+    const newWork = HELD.has(tool) || (session.planSubmitted && tool === 'submit_plan')
+    if (newWork && session.planSubmitted && !session.pending) {
+      const budget = (await $.env.get('MOE_ARCHITECT_TASKS_PER_SESSION')) || ''
+      const multi = /^\d+$/.test(budget) && Number(budget) > 1 && Number(budget) <= 2_147_483_647
+      if (!multi && await holdsNoTask($)) session.pending ??= IDLE
+    }
+    if (session.pending && newWork) {
       // The model was told to end its turn and went on: end it here.
       if (e.agentId === undefined && session.turnId) void $.turn.abort({ turnId: session.turnId }).catch(() => undefined)
       return { deny: session.pending }
@@ -345,6 +356,7 @@ export const register: Register = on => {
         return { isError: true, result: 'Moe could not renew chat_wait.' }
       }
     }
+    if (tool === 'submit_plan' && (replyOf(r) as { success?: unknown } | null)?.success === true) session.planSubmitted = true
     if (leased) session.pending ??= switchInstruction(tool, r)
     const ended = session.pending ? undefined : endSessionInstruction(r, workerId)
     // A -p run draws on no surface, and its session ends with its turn anyway.

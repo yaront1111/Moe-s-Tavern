@@ -508,14 +508,10 @@ what the installed version accepts.
 JetBrains on Windows `.\scripts\install-all.ps1 -BuildPlugin -InstallPlugin -IdeVersion <IDE folder, e.g. PyCharm2026.1>`;
 JetBrains on macOS/Linux `scripts/install-mac.sh --with-plugin`; VS Code/Antigravity `cd moe-vscode && npm run package`
 (re-bundles `scripts/`) and reinstall the `.vsix`. Then restart the affected agent terminals (a running
-wrapper keeps the argv it parsed at start). Since 2026-09-07 the headless launch is
-`codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> --sandbox <mode>` with `mode` from
-`MOE_CODEX_SANDBOX` (default `danger-full-access` since the fix below; `inherit` drops the flag so the merged `~/.codex` +
-`<project>/.codex` `sandbox_mode` decides — read-only when neither sets it; on Windows `workspace-write`
-needs `[windows] sandbox = "unelevated"` in `~/.codex/config.toml`, see `MOE_CODEX_SANDBOX` in
-CONFIGURATION.md). `codex exec` already runs with `approval_policy = never`, and the reviewer pin keeps
-that override even when the operator's config says `approvals_reviewer = "auto_review"` — together they
-carry what `--full-auto` meant. The launch-failure line now names this case
+wrapper keeps the argv it parsed at start). The default headless launch uses
+`codex -c <seat overrides> -c approvals_reviewer=user exec --json -C <project> --yolo --skip-git-repo-check`.
+Use [`MOE_CODEX_SANDBOX`](CONFIGURATION.md#agent-scripts) to override the default.
+The launch-failure line names this case
 (`… or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand)`),
 and `scripts/tests/parity-check.{sh,ps1}` fail if `--full-auto` ever comes back. The wrapper also probes its own
 argv once per process (`… --help`) before the first headless launch: a codex that rejects a flag now stops the
@@ -546,13 +542,11 @@ cannot execute a Microsoft Store (MSIX) PowerShell 7 — the `WindowsApps\pwsh.e
 `codex sandbox -- "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe" -NoProfile -Command exit` reproduces it with no
 model call; `codex sandbox -- cmd /c exit` (and System32 `powershell.exe`, `node`, `git`) succeeds.
 
-**Fix:** rebuild and reinstall the plugin (see above). Since this fix the headless default is
-`--sandbox danger-full-access` and the config writer pins `default_tools_approval_mode = "approve"` on the `moe`
-and `serena` servers in `<project>/.codex/config.toml`. Interim, with an older wrapper: launch with
-`MOE_CODEX_SANDBOX=danger-full-access` (or `inherit`), or use the interactive TUI (`-Interactive` / `--interactive`).
+Rebuild and reinstall the plugin as described above. The launchers default to `--yolo` for Codex.
+They also set `default_tools_approval_mode = "approve"` on the `moe` and `serena` servers in
+`<project>/.codex/config.toml` so an explicit sandbox still allows Moe calls.
 To keep a real sandbox on Windows, install the MSI PowerShell 7 (`winget install --id Microsoft.PowerShell --source winget`)
-so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`. Codex seats are interactive (TUI) by default again since 0.8.0; headless
-stays opt-in via `-CodexExec` / `--codex-exec`.
+so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`.
 
 ### Codex exec session ends long after codex exits, or prints `MOE_CLI_ORPHANS_ENDED`
 
@@ -1193,8 +1187,8 @@ the session only answered notifications. An interrupted turn (Esc) keeps the ses
 is refused, so the task goes to the fresh session.
 
 **Fix:** none needed. To keep such a TUI open, run the seat with `--no-auto-claim`, or set
-`MOE_DISABLE_ACCOUNT_SWITCH_MOD=1`, which also stops its account switching. A codex, gemini or grok TUI has no mod:
-exit it by hand.
+`MOE_DISABLE_ACCOUNT_SWITCH_MOD=1`, which also stops its account switching. Codex architects use a fresh
+`codex exec` process per plan by default. An explicitly interactive Codex session, Gemini TUI or Grok TUI needs a manual exit.
 
 ### `MOE_ACCOUNT_WAIT retry_in=…`
 

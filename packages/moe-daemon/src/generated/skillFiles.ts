@@ -1276,7 +1276,7 @@ If the epic touched shared types, schema, wire protocol, or migrations, say so i
 
 Create the tasks, then stop. Each one gets planned separately — when it reaches \`PLANNING\` and you claim it, that's when \`moe-planning\` runs, with the task's epic position already decided here.`,
   'moe-planning/SKILL.md': `---
-# moe-generated: sha=4d19c7dd2574
+# moe-generated: sha=f53f851a8eca
 name: moe-planning
 description: Use when an architect is turning a Moe task into an implementation plan via moe.submit_plan. Covers planning the simplest change that meets the Definition of Done, writing short steps that say only what the worker cannot read in the code, the planning checklist (read, explore, tests, implementation, verification, docs, self-review), the plan shape per task type, and where the verification gate belongs — once at the end of a task, and at full scope only on the epic's final task.
 when_to_use: After moe.get_context returns a PLANNING task, before drafting implementationPlan.steps for moe.submit_plan.
@@ -1342,6 +1342,20 @@ QA reruns verification after landing. Make diff-based scripts accept \`--base\` 
 | Any position, if the task touches shared types, schema, wire protocol, or migrations | Whatever the change needs | Full regression regardless of position — these break things outside the task's blast radius |
 
 If you can't tell where the task sits, read \`moe.get_context\` → \`task.isEpicFinal\`. It is true for the epic's designated final task (\`epic.finalTaskId\`); an epic with no valid designation falls back to the highest \`order\` among its non-ARCHIVED tasks. No epic siblings → treat it as epic-final.
+
+## Choose the worker and reviewer models
+
+Use the current \`moe.get_context\` response. Skip model selection when \`routing.enabled\` is false. Choose the tier after listing the steps and files, including new files. Up to three steps and two files can be light. Above the project's warning thresholds the plan is heavy. Raise the tier for difficult reasoning even on a one-file change.
+
+| Work | Tier | Built-in Codex choice | Claude guidance |
+|---|---|---|---|
+| Mechanical edits with a clear check | light | Luna | Haiku for trivial edits, Sonnet for a scoped fix |
+| Everyday implementation and tests | standard | Sol | Sonnet for a well-defined change, Opus for open questions |
+| Subtle bugs, data loss risk or changes spanning services | heavy | Astra | Opus, or Fable for sustained reasoning when available |
+
+Start with \`routing.tierDefaults[tier]\`. Submit both \`model\` and \`codexModel\` because either CLI may claim the work. Copy exact IDs from the matching provider's allowed \`models\` for that tier. Project defaults take priority over the table. For specialized work, check the catalog's \`use\` guidance, such as Terra for visual tasks. When a size floor is uncertain, omit the picks so the daemon can resolve them after sizing.
+
+Use the tier's \`effort\` unless the work needs a different allowed level. Reserve \`low\` and \`medium\` for simple plans whose files all match \`routing.lowEffort.files\`. Keep at least the tier and effort in \`routing.current\` on a replan. If \`current.escalated\` is true, keep the strongest eligible models. Check the returned \`launch\` for the final choices.
 
 ## What to think through
 

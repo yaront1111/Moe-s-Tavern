@@ -1639,7 +1639,7 @@ const LA_CONFIG = {
 function launchArgv(cli, role, home, exe = `/opt/moe/agents/${cli}`) {
   return cli === 'claude'
     ? [exe, '-p', LA_PROMPTS[role], '--mcp-config', join(home, '.moe-mcp.json'), '--strict-mcp-config', '--dangerously-skip-permissions']
-    : [exe, 'exec', '--sandbox', 'danger-full-access', '--skip-git-repo-check', LA_PROMPTS[role]];
+    : [exe, 'exec', '--yolo', '--skip-git-repo-check', LA_PROMPTS[role]];
 }
 function bridgeJob(input, { workspace = 'ws', setup = '', seams = OWN, runs = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'moe-r10b-'));
@@ -1948,7 +1948,7 @@ test('LA5 pinned codex forwards exactly MOE_ROLE to its MCP server', { skip: LA5
       assert.equal(parts.length, 2, 'exactly one shim path to replace');
       writeFileSync(join(home, '.codex', 'config.toml'), parts.join(`"${recorder}"\nargs = ["${marker}"]`));
       // The model call fails by design (unreachable base URL), so codex's exit code is not asserted.
-      spawnSync(PINNED_CODEX, ['exec', '--sandbox', 'danger-full-access', '--skip-git-repo-check', LA_PROMPTS[role]], {
+      spawnSync(PINNED_CODEX, ['exec', '--yolo', '--skip-git-repo-check', LA_PROMPTS[role]], {
         cwd: ws, stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000, killSignal: 'SIGKILL',
         env: { HOME: home, CODEX_HOME: join(home, '.codex'), PATH: '/usr/bin:/bin', MOE_ROLE: role, CODEX_API_KEY: SECRET, OPENAI_BASE_URL: 'http://127.0.0.1:1/v1' } });
       assert.ok(existsSync(marker), `${role}: codex never started the MCP server`);
