@@ -9927,9 +9927,13 @@ try {
     fs.writeFileSync(path.join(root, "env.json"), JSON.stringify(added), { mode: 0o600 });
     fs.writeFileSync(path.join(root, "env"), Object.entries(added).map(([k,v]) => k+"="+v+"\0").join(""), { mode: 0o600 });
     process.stdout.write(root);
-} catch {
+} catch (error) {
     try { if (root) fs.rmSync(root, { recursive: true, force: true }); } catch {}
-    process.stderr.write('MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI\n'); process.exit(1);
+    // Report only known storage errors. Never echo a path, command or child output.
+    const detail = error?.code === 'ENOSPC' || error?.code === 'EDQUOT'
+        ? ' (' + error.code + ') Insufficient temporary storage. Check space and quota, or point TEMP and TMP on Windows or TMPDIR in Bash to a private folder with space.'
+        : '';
+    process.stderr.write('MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI' + detail + '\n'); process.exit(1);
 }
 MOE_GIT_GUARD_JS
 }

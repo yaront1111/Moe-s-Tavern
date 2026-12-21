@@ -154,11 +154,31 @@ else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'clau
 }
 
 if (process.argv[2] !== 'cli') {
+  const cut = (file, open, close) => { const s = fs.readFileSync(path.join(scripts, file), 'utf8'), a = s.indexOf(open); assert.ok(a >= 0 && s.indexOf(open, a + 1) < 0, file); return s.slice(a + open.length, s.indexOf(close, a)); };
+  const program = cut('moe-agent.sh', "<<'MOE_GIT_GUARD_JS'\n", '\nMOE_GIT_GUARD_JS\n');
   test('both wrappers embed one guard program, and it keeps PSModulePath from its powershell.exe child', () => {
-    const cut = (file, open, close) => { const s = fs.readFileSync(path.join(scripts, file), 'utf8'), a = s.indexOf(open); assert.ok(a >= 0 && s.indexOf(open, a + 1) < 0, file); return s.slice(a + open.length, s.indexOf(close, a)); };
-    const program = cut('moe-agent.sh', "<<'MOE_GIT_GUARD_JS'\n", '\nMOE_GIT_GUARD_JS\n');
     assert.equal(cut('moe-agent.ps1', "$program = @'\n", "\n'@\n"), program);
     assert.match(program, /'PSMODULEPATH'/);
+  });
+  test('full temporary storage explains the guard refusal without exposing paths or leaving hooks behind', t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-guard-storage-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const temp = path.join(root, 'private temp');
+    fs.mkdirSync(temp);
+    git(root, ['init', '-q']);
+    for (const [operation, code] of [['mkdtempSync', 'ENOSPC'], ['writeFileSync', 'EDQUOT'], ['mkdtempSync', 'EACCES']]) {
+      // Only the disposable child sees the IO failure. Never fill the host drive.
+      const fault = `require('fs').${operation} = () => { throw Object.assign(Error('private-path-marker'), {code: '${code}'}) };\n`;
+      const r = run(process.execPath, ['-', root, temp, 'git'], root, clean, fault + program);
+      assert.equal(r.status, 1);
+      assert.equal(r.stdout, '');
+      assert.match(r.stderr, /MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI/);
+      if (code === 'EACCES') assert.doesNotMatch(r.stderr, /ENOSPC|EDQUOT/);
+      else assert.match(r.stderr, new RegExp(code + '.*temporary storage'));
+      assert.doesNotMatch(r.stderr, /private-path-marker/);
+      assert.ok(!r.stderr.includes(temp));
+      assert.deepEqual(fs.readdirSync(temp), []);
+    }
   });
   for (const mode of ['bypass', 'notification', 'non-git', 'precedence', 'invalid-count', 'hook-directory', 'launch-failure', 'hook-spaces', 'lowercase-count', 'invalid-gitdir', 'broken-gitdir', 'hook-control']) test(`${mode} is explicit and fail-closed`, t => {
     const f = fixture(t, 'custom', false, 'REVIEW', mode);
