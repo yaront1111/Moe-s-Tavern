@@ -47,6 +47,14 @@ test('private scratch is local to the project, ignored by Git, and distinct on c
   assert.equal(git('status', '--short', '--untracked-files=all'), '');
 });
 
+test('Git Bash can protect a private scratch folder with uppercase SYSTEMROOT', { skip: !win }, t => {
+  const { create } = fixture(t);
+  const env = Object.fromEntries(Object.entries(clean).filter(([k]) => k.toUpperCase() !== 'SYSTEMROOT'));
+  const r = create('worker-gitbash', { ...env, SYSTEMROOT: process.env.SystemRoot });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.statSync(r.stdout.trim()).isDirectory());
+});
+
 test('unrepresentable Git discovery boundaries fail before creating scratch', t => {
   const { root, run } = fixture(t);
   const ambiguous = path.join(root, 'nested' + path.delimiter + 'project');

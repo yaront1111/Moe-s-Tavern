@@ -42,8 +42,9 @@ function protect(dir) {
     if (converted.status !== 0 || !/^[a-z]:\\/i.test(converted.stdout)) refused('permissions');
     dir = converted.stdout.trimEnd();
   }
+  // Only process.env retains Windows' case-insensitive lookup (Git Bash uses SYSTEMROOT).
   const powershell = win
-    ? path.join(env.SystemRoot || '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    ? path.join(process.env.SystemRoot || '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
     : '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
   if (!path.isAbsolute(powershell)) refused('permissions');
   // Use .NET directly. A pwsh or WSL parent can shadow 5.1's ACL modules.
