@@ -56,7 +56,7 @@ async function run(t, cwd, args, onStart = () => {}) {
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const before = snapshot(cwd);
   const result = await new Promise((done) => {
-    const child = execFile(process.execPath, [ADAPTER, ...args], { cwd, env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } },
+    const child = execFile(process.execPath, [ADAPTER, ...args], { cwd, env: { ...process.env, PWD: cwd, TMPDIR: temp, TEMP: temp, TMP: temp } },
       (error, stdout, stderr) => done({ exit: error ? error.code : 0, stdout, stderr }));
     onStart(child, temp);
   });
@@ -106,6 +106,7 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
       ['there is no tsconfig.json', 'typescript', 'tool-failed', /^tsc checked no file: TS5058 .*'tsconfig\.json'/, { 'a.ts': '' }, { installed: '.' }],
       ['the target is outside the working directory', 'typescript', 'tool-failed', /outside/,
         { ...tsconfig, 'tsconfig.json': {}, 'app/node_modules/x': '' }, { cwd: 'app', args: ['--target=../tsconfig.json'] }],
+      ['a junction takes the target outside', 'typescript', 'tool-failed', /outside/, {}, { installed: '.', args: ['--target=node_modules/typescript'] }],
       ['the tool prints nothing and exits 0', 'typescript', 'tool-failed', /checked no file/, crash('')],
       ['ESLint prints no JSON and exits 0', 'eslint', 'tool-failed', /eslint exited with 0/, { 'a.js': '', ...fake('eslint', "console.log('ok')") }],
       ['the tool fails without a finding', 'typescript', 'tool-failed', /tsc exited with 1/, crash("console.log(process.cwd() + '/a.ts'); process.exitCode = 1")],
@@ -147,6 +148,12 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
         assertRepair(exit, stdout);
       });
     }
+    test('tsc sees the real working directory when PWD names a link', { skip: process.platform === 'win32' && 'POSIX PWD' }, async (t) => {
+      const link = join(project(t, app(), 'packages/app'), 'linked');
+      symlinkSync('packages/app', link);
+      const { exit, report } = await run(t, link, ['typescript']);
+      assert.deepEqual([exit, report.findings.map(bare)], [1, [{ ...typeError, path: 'src/box.ts' }]]);
+    });
 
     test("the same source passes once the project's own tsconfig allows it", async (t) => {
       const { exit, report } = await run(t, project(t, app({ strict: false })), ['typescript', TARGET]);
@@ -176,13 +183,16 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
     });
 
     // tsc skips its type check after these, so the type errors it would report are missing, not fixed.
-    for (const [name, rule, files] of [
-      ['a syntax error', 'TS1109', { 'packages/app/src/broken.ts': 'export const c = ;\n' }],
-      ['an unusable option', 'TS2688', app({ types: ['nope'] })],
+    for (const [name, rules, files, installed] of [
+      ['a syntax error', ['TS1109'], { 'packages/app/src/broken.ts': 'export const c = ;\n' }],
+      ['a mismatched JSX tag', ['TS17002'], { ...app({ jsx: 'preserve' }), 'packages/app/src/a.tsx': 'export const a = <div></span>;' }],
+      ['a type in a JS file (tsc 6)', ['TS8010'], { ...app({ allowJs: true }), ...tsc6, 'packages/app/src/a.js': 'export const a: number = 1;' }, ''],
+      ['an unusable option', ['TS2688'], app({ types: ['nope'] })],
+      ['noCheck', [], app({ noCheck: true })],
     ]) {
       test(`${name} hides the type errors, so the report is incomplete`, async (t) => {
-        const { exit, report } = await run(t, project(t, { ...app(), ...files }), ['typescript', TARGET]);
-        assert.deepEqual([exit, report.status, report.findings.map((finding) => finding.rule)], [1, 'incomplete', [rule]]);
+        const { exit, report } = await run(t, project(t, { ...app(), ...files }, installed), ['typescript', TARGET]);
+        assert.deepEqual([exit, report.status, report.findings.map((finding) => finding.rule)], [rules.length ? 1 : 0, 'incomplete', rules]);
       });
     }
   });

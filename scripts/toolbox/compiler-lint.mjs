@@ -113,14 +113,26 @@ const run = (argv, cwd, temp) => new Promise((done) => {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => child.kill(signal));
 });
 
+const buildInfoPath = (temp) => join(temp, 'tsbuildinfo');
+
 function typescriptArgs(target, temp) {
   // explainFiles would replace the file list. Without the last three arguments, an incremental or composite project
   // would write its build info into the source.
   return ['-p', target, '--noEmit', '--pretty', 'false', '--listFiles', '--explainFiles', 'false', '--incremental',
-    '--tsBuildInfoFile', join(temp, 'tsbuildinfo')];
+    '--tsBuildInfoFile', buildInfoPath(temp)];
 }
 
-function readTypescript(stdout, cwd) {
+// A fresh incremental build records unchecked files in changeFileSet (tsc 6) or as bare IDs in
+// semanticDiagnosticsPerFile (tsc 7), not [id, diagnostics] pairs. Neither error codes nor timings prove a check ran.
+function typeCheckComplete(temp) {
+  try {
+    const info = JSON.parse(readFileSync(buildInfoPath(temp), 'utf8'));
+    return Array.isArray(info.fileNames) && info.fileNames.length > 0 && !info.checkPending
+      && !info.changeFileSet?.length && (info.semanticDiagnosticsPerFile ?? []).every(Array.isArray);
+  } catch { return false; } // Keep the findings but do not claim coverage without the build record.
+}
+
+function readTypescript(stdout, cwd, { temp }) {
   const errors = [];
   let checked = 0;
   for (const line of stdout.split(/\r?\n/)) {
@@ -129,9 +141,7 @@ function readTypescript(stdout, cwd) {
     else if (/^\s+\S/.test(line) && errors.length) errors.at(-1).message += `\n${line}`;
     else if (isAbsolute(line) && !/(^|\/)node_modules\//.test(inside(line) ?? 'node_modules/')) checked += 1;
   }
-  // After a syntax error (TS1xxx) or an unusable option tsc skips the type check, so the type errors are missing, not fixed.
-  // Only an error that the type check itself reports, at a place in a source file, shows that it ran.
-  const complete = !errors.length || errors.some(({ file, rule }) => file && !file.endsWith('.json') && !/^TS1\d{3}$/.test(rule));
+  const complete = typeCheckComplete(temp);
   return { complete, checked, skipped: 0, findings: errors.map((error) => finding(error, error.file && resolve(cwd, error.file), error.place)) };
 }
 
@@ -184,7 +194,7 @@ async function check(tool, options, temp) {
   const child = await run([script, ...args(`./${posix(relative(cwd, target))}`, temp)], cwd, temp);
   process.stderr.write(child.stderr);
   let result = null;
-  try { result = read(child.stdout, cwd, options); } catch { /* not the tool's output format */ }
+  try { result = read(child.stdout, cwd, { ...options, temp }); } catch { /* not the tool's output format */ }
   const errors = result?.findings.some(({ severity }) => severity === 'error');
   // A tool that found errors exits nonzero, and only then. Anything else is a crash, whatever it printed before.
   if (!result || typeof child.code !== 'number' || (child.code !== 0) !== errors) {
