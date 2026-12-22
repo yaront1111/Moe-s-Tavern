@@ -91,18 +91,25 @@
     {
       "stepId": "step-6",
       "description": "Before and after each isolated run, verify the unique approved .moe/recipes.json config OID against the actual regular Git blob at that literal path in the immutable candidate tree. Omit only this proven pin in a copied check frame passed to landedRunCheck, never in context, evidence or general dispatch. Forward all other inputs and callbacks. Recheck workspace, binding and cancellation before a pass can be observed and at return. Require confirmed deletion and allPassed on daemon-recorded outcomes for {ok:true}.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
       ],
-      "startedAt": "2026-12-22T23:29:04.475Z"
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "Proved the unique recipe config on the actual candidate using literal ls-tree and cat-file; only its exact path/OID is removed from copied guest frames. Refresh checkout, child, pin and binding before each VM, each runner write including post-delete observations/retries, and return; require confirmed deletion plus allPassed. Revisited the planned test file here for two RED probes: a borrowed .git from a second checkout of the same branch passed worktree-list alone, and an invalid target passed validation. The guard now verifies this specific gitdir backlink and Git ref format. Consolidated fixtures and tables for QA scope (398 net lines). Windows node --test --test-name-pattern=^AP scripts/tests/local-runner-dispatch.test.mjs: 13 passed, no failures/skips.",
+      "startedAt": "2026-12-22T23:29:04.475Z",
+      "completedAt": "2026-12-22T23:37:56.429Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify from the task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs — require exit 0 and all new cases executed; retain fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:37:56.448Z"
     },
     {
       "stepId": "step-8",
@@ -136,12 +143,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:29:04.475Z",
+  "updatedAt": "2026-12-22T23:37:56.448Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -156,7 +163,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",

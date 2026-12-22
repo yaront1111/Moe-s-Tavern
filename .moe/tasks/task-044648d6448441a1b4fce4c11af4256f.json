@@ -86,20 +86,27 @@
     {
       "stepId": "step-6",
       "description": "Verify once from the worktree on Node 24 in Bash (Git Bash + Ubuntu-24.04 WSL on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0, Linux tool rows and new bridge tests executed; save fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:32:58.552Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim from a script file (so set -e applies): exit 0 in 109 s, run after the last edit.\nWHERE IT RAN: not from the worktree. The gate archives HEAD and overlays only host.ts, host.test.ts and tool-host.mjs, so from this uncommitted worktree it would have tested the old invocation.ts and executionReadiness.ts. I ran it in a scratch clone (core.autocrlf=false, like the worktree) whose HEAD is 3f5d18c3 plus one commit holding this worktree's three changed files; their blob ids match the worktree. Once this lands, HEAD contains all of them and the command works from any checkout of the landed commit.\nRESULTS: Ubuntu-24.04 WSL runner tests 483 total, 475 pass, 0 fail, 8 skipped, TR1-TR9 all ran. Windows Node 24.16.0: scoped tsc clean, Vitest src/toolbox 213/213 in 6 files. Same counts as QA's round 1 run.\nAlso run: parity-check.sh exit 0, npm run lint exit 0, whole-project tsc exit 0. The compiled host.js and invocation.js load in plain Node; host.js pulls in 7 modules and does not reach invocation.js.",
+      "startedAt": "2026-12-22T23:32:58.552Z",
+      "completedAt": "2026-12-22T23:36:04.315Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a controller swap, concurrent calls and disconnect during provisioning through cleanup. Confirm no fallback, second launch, cross-owner deletion or path to protected evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the full diff: nothing to fix.\nTHIS ROUND: the exported `inside` body is identical to the one deleted from host.ts, and the OUTCOMES values are identical to the landed list. Both oneOf checks, both tree-id checks and all source, environment, Buffer and size checks remain at both boundaries. Every new export has a caller today. No non-test copy of the outcome list or toolbox tree-id pattern remains.\nTRACES (launch, createToolExecutor and tool-host.mjs are byte-identical to 6087d511): a swapped, hard-linked or redirected controller fails the per-call recheck and returns unavailable. Concurrent calls each fork their own child and share only a read-only file stamp. A disconnect during provisioning aborts runTool, which deletes its own VM record before the child exits. There is no fallback, second launch, cross-owner deletion or path to check evidence.\nLEFT ALONE ON PURPOSE: host.ts projectRoots mirrors executionReadiness.ts projectReals, but that one is async and createToolExecutor must be synchronous. The older containment copies in certificationEvidence.ts and commitMaterializer.ts are outside this change; QA's handoff says not to refactor unrelated callers.",
+      "startedAt": "2026-12-22T23:36:04.334Z",
+      "completedAt": "2026-12-22T23:37:04.035Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -134,7 +141,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:32:58.552Z",
+  "updatedAt": "2026-12-22T23:38:11.233Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -144,7 +151,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 12,
+    "executedStepCount": 14,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -161,7 +168,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [
     {
@@ -199,27 +208,26 @@
   "planApprovedAt": "2026-12-22T21:07:32.827Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-22T23:07:51Z",
-    "at": "2026-12-22T23:19:19.376Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-22T23:19:10Z",
+    "at": "2026-12-22T23:38:11.233Z"
   },
   "workStartedAt": "2026-12-22T22:46:51.016Z",
-  "reviewStartedAt": "2026-12-22T23:07:03.141Z",
+  "reviewStartedAt": "2026-12-22T23:37:54.564Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; [[ $(node -v) = v24.* ]]; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/src/toolbox/host{,.test}.ts scripts/local-runner/tool-host.mjs \"$S\"; cd \"$S\"; case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac; (cd $D && npm ci --no-audit --no-fund --loglevel=error); MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1); env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap scripts/tests/local-runner{-check,}.test.mjs' | tee run.tap | grep -E '^(not ok|ok .* - TR|# (tests|pass|fail|skipped))'; test $(grep -E '^ok [0-9]+ - TR[1-6] ' run.tap | grep -vc SKIP) = 6; cd $D; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; npx vitest run src/toolbox )",
     "exitCode": 0,
-    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\nok 49 - TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading\nok 50 - TR8 standalone reservations settle on abort; failed deletion remains recoverable\nok 51 - TR9 invalid owners cannot load tooling or provision a protected check\n# tests 483\n# pass 475\n# fail 0\n# skipped 8\n Test Files  5 passed (5)\n      Tests  190 passed (190)\n   Start at  01:03:19\n   Duration  6.54s (tests 85%, transform 12%, import 2%)",
-    "reportedAt": "2026-12-22T23:07:03.141Z",
+    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\nok 49 - TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading\nok 50 - TR8 standalone reservations settle on abort; failed deletion remains recoverable\nok 51 - TR9 invalid owners cannot load tooling or provision a protected check\n# tests 483\n# pass 475\n# fail 0\n# skipped 8\n Test Files  6 passed (6)\n      Tests  213 passed (213)\n   Duration  5.31s (tests 81%, transform 15%, import 4%)\ngate exit 0 after 109s",
+    "reportedAt": "2026-12-22T23:37:54.564Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "packages/moe-daemon/src/toolbox/host.ts",
-    "packages/moe-daemon/src/toolbox/host.test.ts",
-    "scripts/local-runner/tool-host.mjs"
+    "packages/moe-daemon/src/delivery/executionReadiness.ts",
+    "packages/moe-daemon/src/toolbox/invocation.ts"
   ],
-  "completionSummary": "EX-06b: createToolExecutor(projectPath) now preflights the installed host before reservation and rechecks controller identity and workspace at launch. Unsafe/missing preflight throws INVALID_STATE / TOOL_RUNNER_UNAVAILABLE. Each execution forks one scrubbed private Node child and sends the binary pin with literal args, approved environments and stored owner or explicit null. The child exports the captured Git commit only, checks the candidate tree, drops dirt and calls runTool once. Completion requires one valid bounded reply and clean exit. Deadline disconnect triggers lifecycle cleanup. No public MCP, authorization, evidence or scheduling changes; EX-06c owns wiring.\n\nVerified checkRefs[0] verbatim via Git Bash script from the worktree, exit 0 in ~2 min. Fresh archive and cmp-verified overlays. Ubuntu-24.04 WSL Node 24.21.0: 475 passed, 8 skipped, 0 failed, TR1–9 ran. Windows Node 24.16.0: tsc clean; Vitest 190 passed in 5 files including all 28 bridge tests. Worktree parity-check.sh && npm run lint passed. Extra compiled scratch probes on Windows and Linux exercised both real install layouts, six concurrent calls per OS with six unique deleted owners, controller swap, IPC send and serialization failure.\n\nThree new files, 399 lines. Trusted installation assumption: checks real paths, regular file and per-call file stamp, not code attestation. Tests use fake provider/VM stages, real Git, runTool and ledger; no live VM or certification.",
+  "completionSummary": "Both QA round 1 items are fixed by sharing the rules. Every check stays at both boundaries.\n1. Containment: host.ts no longer has its own `inside`. It imports the one in delivery/executionReadiness.ts, now exported with its body unchanged. I also corrected that file's header, which said nothing imports it.\n2. Outcomes: one OUTCOMES list, exported from toolbox/host.ts and used by parseReply, perform and ToolExecutionResult. Not on QA's list: I also shared the tree-id pattern (TREE_ID), which host.ts had copied the same way.\nWhy host.ts owns the constants: importing a value from invocation.ts loads the whole daemon graph into host.ts and stops host.test.ts from loading. host.ts still imports only types from it.\nScope: invocation.ts and executionReadiness.ts are outside the plan's three paths; sharing needs them. host.test.ts and tool-host.mjs are unchanged. Task total: 398 net lines.\nProof of sharing: breaking `inside` fails 8 readiness and 3 host cases (before: 8 and 0). Breaking TREE_ID fails 3 host and 4 invocation cases. A value added to OUTCOMES is relayed by the host (before: 'unavailable').\nVerification: checkRefs[0] verbatim, exit 0, after the last edit. I ran it in a scratch clone whose HEAD held these exact bytes, because the gate overlays only three paths on HEAD and would have missed the other two files. On the landed commit it works from any checkout. WSL: 475 pass, 8 skipped, 0 fail, TR1-TR9 ran. tsc clean. Vitest src/toolbox 213/213. Also green: readiness, readinessHolder, getExecutionReadiness and tools/toolbox suites, whole-project tsc, parity-check, lint. No live VM, no certification claim.\nLeft alone: projectRoots mirrors projectReals, which is async, while createToolExecutor must be synchronous; and the older containment copies in certificationEvidence.ts and commitMaterializer.ts.",
   "commits": [
     {
       "sha": "6087d511622d15d67879ff1a2685e7a1c21dc333",
@@ -234,6 +242,22 @@
       ],
       "recordedBy": "worker-79284a81",
       "recordedAt": "2026-12-22T23:07:24.348Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "78e6061532ec47a7c286d8a9f081e8ccf84bbf9d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-22T23:19:10Z",
+      "paths": [
+        "packages/moe-daemon/src/delivery/executionReadiness.ts",
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-22T23:38:11.233Z",
       "status": "REVIEW",
       "pushed": true
     }
