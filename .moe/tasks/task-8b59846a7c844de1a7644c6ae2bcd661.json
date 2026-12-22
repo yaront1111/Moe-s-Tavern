@@ -14,85 +14,55 @@
     {
       "stepId": "step-1",
       "description": "Create the adapter as one self-contained script: Node built-ins only, because a toolbox run can import only pinned files. CLI: `typescript|eslint [--target=<path>] [--fixable=<rule>,<rule>]`, target relative to cwd (defaults tsconfig.json and `.`). Any other argument: usage on stderr, exit 2. Stdout is exactly one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `typescript` or `eslint`.\n- Find the `tsc` or `eslint` command in the nearest node_modules/.bin from the target up to cwd: never above, never PATH, never an install. Do not resolve the `typescript` package: in moe-vscode that alias is not what `tsc` runs. The entry is a link on Linux, and on Windows or under pnpm a sh shim naming the script after `$basedir/`. Spawn that script with process.execPath in the nearest package.json's folder; pass the child's stderr on.\n- Exit 1: the tool reported an error. Exit 2: nothing was checked, or the tool could not run, with complete:false and one error finding, `tool-unavailable` (naming the command, or x from the child's `Cannot find package|module 'x'`) or `tool-failed` (also when child exit and findings disagree). Else 0.\nTests run the script on temp projects whose node_modules is a junction to moe-vscode's (unlink it before deleting the folder), and read stdout with the daemon's own parseDiagnosticReport, bundled by moe-vscode's esbuild. Rows: each command missing, a missing ESLint plugin, no ESLint config, a target outside cwd, bad arguments.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/compiler-lint.mjs",
-        "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "note": "Adapter CLI, tool lookup, child run and failure routes. RED first (module missing), then 14 passed, 1 skipped (the SIGTERM row needs POSIX). Every test run also asserts that the project is unchanged and its temp folder is empty; that caught ESLint 10 leaving node-compile-cache in the system temp folder, so the child now gets the private folder as TMPDIR/TEMP/TMP. Bad arguments print usage only; a target outside cwd (also through a link) gives a tool-failed report.",
-      "startedAt": "2026-12-22T22:46:41.174Z",
-      "completedAt": "2026-12-22T22:56:45.088Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/compiler-lint.mjs",
-        "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "note": "TypeScript half: 21 passed, 1 skipped, with the exact type-error finding checked on both tsc 7 (exit 1) and tsc 6 (exit 2). Two additions to the plan, both measured on tsc 6 and 7. (1) After a syntax error, a bad option or a missing `types` entry tsc skips the type check, so real type errors vanish from its output; such a report is complete:false, or EX-07 would read them as resolved. (2) `--explainFiles false`, because that tsconfig option replaces the --listFiles output. The over-the-cap row is added with step 3, since tsc has no warnings to drop.",
-      "startedAt": "2026-12-22T22:56:45.107Z",
-      "completedAt": "2026-12-22T22:59:10.573Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "ESLint. Run `eslint --format json <target>` with no rule, config or --fix flag, so the project's config decides. severity 2 = error, 1 = warning; a fatal message without a rule is `parse-error`. ESLint reports an ignored file as a non-fatal message with no rule and no line: count it in skipped, not as a finding. An unused disable directive also has no rule but has a line: it is a finding.\nOnly for a rule in --fixable, add `actual` (the source text in fix.range; strip a BOM first, the offsets do too) and `expected` (fix.text). The adapter never writes a file; applying is EX-12's.\nTests: a floating-promise fixture with typescript-eslint's typed rule (exact finding, exit 1, decideRepair `repair`); the same source with that rule set to warn exits 0 and isCleanReport holds; an edit appears only for the allowlisted rule although another has a fix, and the file is unchanged; an ignored target is skipped, exit 2.\nIn ci.yml add a step after `Test VS Code daemon startup` running `node --test scripts/tests/compiler-lint.test.mjs`; ci-workflows.test.mjs R7 requires it.\nIn the script's header show one required check for this repo and what it must declare: configs = the package-lock.json, tsconfig.json and ESLint config, scripts = the adapter. Without the configs, a loosened one compares as fixed (mem:decision-diagnostic-comparison). Also say a toolbox tool id must be `typescript` or `eslint`, with --fixable in its literal args.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/compiler-lint.mjs",
-        "scripts/tests/compiler-lint.test.mjs",
-        ".github/workflows/ci.yml"
-      ],
-      "note": "ESLint half, the ci.yml step and the script header. Windows (Node 24.16): 28 passed, 1 skipped (SIGTERM needs POSIX); WSL Ubuntu (Node 24.21): 29 passed, 0 skipped; ci-workflows 8 passed, 1 existing skip. The WSL run found a real bug: when the package folder shares a parent folder with the working directory, the message kept a host folder name (`../../tmp.X/.../node_modules/semver`), and the message is in the fingerprint. Fixed by stripping node_modules prefixes before the parent folders are rewritten; the new test row failed on Windows before the fix. The adapter also runs clean on the real moe-vscode (22 files, both tools).",
-      "startedAt": "2026-12-22T22:59:10.595Z",
-      "completedAt": "2026-12-22T23:13:51.587Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0, no `not ok` line. It takes about 20 s on Windows and needs Node 22.22 or later first on PATH. Submit that run as the complete_task verification.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] run exactly as written in Git Bash on Node 24.16.0, after the last edit: exit 0 in 30 s, 38 tests, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; the existing plugin-build skip in ci-workflows). No `not ok` line. Also exit 0: scripts/tests/parity-check.sh, npm run lint, git diff --check.",
-      "startedAt": "2026-12-22T23:13:51.605Z",
-      "completedAt": "2026-12-22T23:15:33.265Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Read the diff as an attacker; no code changed after the gate run. (a) Exit 0 needs a numeric child exit 0, output that parses, no error finding and at least one checked file; signals, oversized output, empty output, a missing module and a child exit that disagrees with its findings all give exit 2 (test rows). (b) No shell is used. The target is resolved, checked against cwd also through links, and passed as ./path, so it cannot be an option. Probed `{a,..}/*.js`, `@(a|..)/*.js`, `../above.js`, `a/../../above.js`, `!a` and `--fix`: nothing above cwd was read. (c) Every test run asserts an unchanged project and an empty temp folder. On POSIX SIGTERM is forwarded and the folder is deleted (WSL). Theoretical, no code added: SIGKILL of the adapter, or a signal in the moment before the child starts, leaves the temp folder; a file name with an invisible format character makes the daemon read the report as malformed, still with a nonzero exit.",
-      "startedAt": "2026-12-22T23:15:33.287Z",
-      "completedAt": "2026-12-22T23:15:46.897Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "All four DoD items hold as written on commit 514af115, and the gate re-ran green (Windows 36 passed, 0 failed; WSL adapter suite 29 of 29; parity-check and lint exit 0). Failed DoD items: none. Two things block approval.\n\n1. A proven defect. After a JSX syntax error, or TypeScript syntax in a .js file, tsc skips its type check, but the report says complete:true. compareReports then lists the hidden type errors as resolved with no gap. That is the case the comment at compiler-lint.mjs:132 says it prevents, and the epic rail asks to fail closed. The cause is line 134: it treats every code outside TS1xxx as proof that the type check ran, but the parser also reports TS2657, TS17002, TS17008 and TS8xxx.\n\n2. Size. The commit is 530 net lines (script 236, tests 290, ci.yml 4), over the 400 limit. No project or epic rail waives it for this task, and no proposal is filed. I found nothing to cut, so do not split or re-land the bytes.\n\nTo pass:\na. Fix line 134, with a test row that fails before the fix.\nb. Add the two missing test rows in the issues below. The code they cover is correct; no change is needed there.\nc. Then file the EPIC ADD_RAIL size waiver with moe.propose_rail, using the text in comment-7d1852aa and the final line counts. A human decides it.\nd. Run checkRefs[0] again, and the adapter suite on WSL, then call complete_task. You can do that while the proposal is still pending.\n\nExact inputs, outputs and the mutant list are in comment-7d1852aa.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -107,11 +77,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-07's plan (task-5867ee25), for whoever plans this task. EX-07 compares two reports only when the tool, its version and its config are the same. It learns the config from the manifest's `configs` (part of the tool identity) or, for a check run, from the required check's protected files. A tsconfig or eslint config that the adapter only reads from the checked source is in neither, so a candidate that loosens it would make old errors read as resolved. List those files in the manifest's `configs`, or in the check's `configs`. Also: a nonzero exit with no error finding counts as a partial report, so if the tool fails on warnings (for example eslint `--max-warnings 0`), report those as errors. Design: Serena memory decision-diagnostic-comparison.",
       "timestamp": "2026-12-22T21:12:43.211Z"
+    },
+    {
+      "id": "comment-7d1852aae2a34789bc7217d889a49167",
+      "author": "qa-d3526356",
+      "content": "QA round 1 evidence, commit 514af115.\n\nGreen: checkRefs[0] as written on Windows, Node 24.16: exit 0, 27 s, 36 passed, 0 failed, 2 skipped. Adapter suite on WSL, Node 20.18: 29 of 29, SIGTERM row included. parity-check, npm run lint and git diff --check exit 0. 20 mutants of the script: 18 killed, 2 survived (listed below).\n\nDefect to fix. Project: tsconfig strict, types [], jsx preserve, include src. src/bad.ts is `export const n: number = \"s\";`. Alone it gives TS2322, complete. Add src/a.tsx and TS2322 disappears from the output, because tsc skips the type check, yet the report still says complete:true. Same result on tsc 7 and tsc 6 for each of these:\n- `export const a = <div></span>;` gives only TS17002\n- `export const a = <div>;` gives TS17008 and TS1005\n- `export const a = <a/><b/>;` gives only TS2657\n- with allowJs, src/a.js `export const a: number = 1;` gives only TS8010, and `interface A {}` gives only TS8006\ncompareReports(before, after) for the TS17002 case: gaps [], resolved [TS2322 src/bad.ts]. For `export const a = ;` (TS1109) it correctly gives a gap and TS2322 unknown.\nMeasured, in case it helps: with `--diagnostics`, a skipped type check prints no `Check time` line on tsc 7 and `Check time: 0.00s` on tsc 6; a real one printed 0.161s and 0.50s. A list of codes would also do if it covers the cases above. Your choice.\n\nSurviving mutants:\n- line 176, the realpath half of the target check removed: no row has a target that reaches outside through a link. The code itself is right (I ran it).\n- line 110, `PWD: cwd` removed: with the working directory entered through a link on Linux, tsc 7 then prints link paths and the adapter answers `tsc checked no file`. With the code as landed it reports TS2322 correctly.\n\nSize: 530 net (script 236, tests 290, ci.yml 4). No rail waives it and no proposal exists. After the fix is final, file moe.propose_rail, EPIC ADD_RAIL, with the final numbers in place of <...>:\n\"EX-09 size exception. EX-09 (task-8b59846a7c844de1a7644c6ae2bcd661), the compiler and lint adapter, as landed in completion 514af115 plus the QA-required fix on moe/work-2026-10-24, may retain <total> net changed lines (git diff --numstat summed over its completions) across exactly these 3 files: scripts/toolbox/compiler-lint.mjs <n>, scripts/tests/compiler-lint.test.mjs <n>, .github/workflows/ci.yml 4. This waives size only: every DoD item, the project and epic rails, independent QA and fresh verification still apply. Grow it only by fixes QA requires. Do not re-slice or re-land the bytes. It covers no other task.\"",
+      "timestamp": "2026-12-22T23:23:51.378Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T23:19:06.786Z",
+  "updatedAt": "2026-12-22T23:24:23.813Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -121,24 +97,19 @@
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "worker-66e0abfe",
+    "worker-79284a81",
     "qa-d3526356"
   ],
-  "tier": "standard",
-  "effort": "xhigh",
+  "tier": "heavy",
+  "effort": "max",
   "model": "claude-opus-5-6",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5"
-  ],
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
   "executionContract": {
@@ -168,10 +139,11 @@
   "planApprovedAt": "2026-12-22T21:24:38.873Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-22T23:10:57Z",
-    "at": "2026-12-22T23:16:14.978Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T23:19:03Z",
+    "at": "2026-12-22T23:24:23.813Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -223,5 +195,61 @@
     "reportedAt": "2026-12-22T23:15:56.273Z",
     "source": "agent-reported"
   },
-  "completionSummary": "EX-09: scripts/toolbox/compiler-lint.mjs, one self-contained script that runs the project's own installed tsc or ESLint with the project's own config and prints one EX-04 report. Three files: the script (236 lines), its tests (290), one ci.yml step.\n\nDoD:\n1. Type error and floating promise fixtures give exact structured findings (path, range, symbol such as db.save), on tsc 7 and tsc 6.\n2. Project configs decide: the same source passes once its own tsconfig or ESLint config allows it. No rule, config or --fix flag is passed.\n3. A lint or type failure exits 1, and decideRepair answers `repair`.\n4. A missing tool, module or plugin is named by a `tool-unavailable` finding, exit 2, incomplete.\nAllowlisted edits (--fixable) appear only as actual/expected; nothing is applied or installed.\n\nRuns: checkRefs[0] as written, Git Bash, Node 24.16.0: exit 0, 30 s, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; an existing ci-workflows skip). Adapter suite on WSL Ubuntu, Node 24.21: 29 of 29, SIGTERM included. parity-check, lint and git diff --check pass. On the real moe-vscode both tools check 22 files with no finding.\n\nFor QA:\n- After a syntax error or an unusable option tsc skips its type check, so that report is incomplete; EX-07 would otherwise read the hidden errors as resolved.\n- An earlier WSL run failed: a package folder sharing a parent with the working directory left a host folder name in the message and fingerprint. Fixed; the new test row failed on Windows before the fix.\n- Limits: inside a moe.toolbox run it answers tool-unavailable until EX-06d supplies npm packages. decideRepair also reads exit 2 as a code failure until EX-14. SIGKILL of the adapter leaves its temp folder. A file name with an invisible format character makes the daemon call the report malformed, still with a nonzero exit."
+  "completionSummary": "EX-09: scripts/toolbox/compiler-lint.mjs, one self-contained script that runs the project's own installed tsc or ESLint with the project's own config and prints one EX-04 report. Three files: the script (236 lines), its tests (290), one ci.yml step.\n\nDoD:\n1. Type error and floating promise fixtures give exact structured findings (path, range, symbol such as db.save), on tsc 7 and tsc 6.\n2. Project configs decide: the same source passes once its own tsconfig or ESLint config allows it. No rule, config or --fix flag is passed.\n3. A lint or type failure exits 1, and decideRepair answers `repair`.\n4. A missing tool, module or plugin is named by a `tool-unavailable` finding, exit 2, incomplete.\nAllowlisted edits (--fixable) appear only as actual/expected; nothing is applied or installed.\n\nRuns: checkRefs[0] as written, Git Bash, Node 24.16.0: exit 0, 30 s, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; an existing ci-workflows skip). Adapter suite on WSL Ubuntu, Node 24.21: 29 of 29, SIGTERM included. parity-check, lint and git diff --check pass. On the real moe-vscode both tools check 22 files with no finding.\n\nFor QA:\n- After a syntax error or an unusable option tsc skips its type check, so that report is incomplete; EX-07 would otherwise read the hidden errors as resolved.\n- An earlier WSL run failed: a package folder sharing a parent with the working directory left a host folder name in the message and fingerprint. Fixed; the new test row failed on Windows before the fix.\n- Limits: inside a moe.toolbox run it answers tool-unavailable until EX-06d supplies npm packages. decideRepair also reads exit 2 as a code failure until EX-14. SIGKILL of the adapter leaves its temp folder. A file name with an invisible format character makes the daemon call the report malformed, still with a nonzero exit.",
+  "reviewCompletedAt": "2026-12-22T23:24:06.203Z",
+  "rejectionDetails": {
+    "issues": [
+      {
+        "type": "other",
+        "file": "scripts/toolbox/compiler-lint.mjs",
+        "line": 134,
+        "description": "False complete report. With a TS2322 in src/bad.ts, adding src/a.tsx `export const a = <div></span>;` leaves only TS17002, because tsc skips the type check, yet complete is true. Same for TS17008, TS2657 and, with allowJs, TS8010 and TS8006, on tsc 7 and 6. compareReports then says TS2322 is resolved, gaps []. Expected: complete:false whenever tsc skipped the type check. Add a JSX row and an allowJs row to the `hides the type errors` table."
+      },
+      {
+        "type": "other",
+        "file": "scripts/tests/compiler-lint.test.mjs",
+        "line": 107,
+        "description": "No row covers a target that leaves the working directory through a link. Removing `|| inside(realpathSync.native(real)) === undefined` (compiler-lint.mjs:176) leaves every test green. Add a row where the target is inside the working directory by name but goes through a junction or symlink to a folder outside it, and expect tool-failed, exit 2."
+      },
+      {
+        "type": "other",
+        "file": "scripts/tests/compiler-lint.test.mjs",
+        "description": "No row covers `PWD: cwd` (compiler-lint.mjs:110). Removing it leaves every test green on Windows and WSL, but on Linux, with the working directory entered through a symlink and PWD set to that link path, tsc 7 prints link paths and the adapter answers `tsc checked no file`. Add one POSIX row that runs that way and expects the normal type-error finding."
+      },
+      {
+        "type": "other",
+        "description": "Size: 530 net changed lines (compiler-lint.mjs 236, compiler-lint.test.mjs 290, ci.yml 4), over 400, with no rail for this task and no pending proposal. After the fix is final, file moe.propose_rail as an EPIC ADD_RAIL with the text in comment-7d1852aa and the final per-file counts. Do not split, trim or re-land the bytes for size."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "All four DoD items hold as written on commit 514af115, and the gate re-ran green (Windows 36 passed, 0 failed; WSL adapter suite 29 of 29; parity-check and lint exit 0). Failed DoD items: none. Two things block approval.\n\n1. A proven defect. After a JSX syntax error, or TypeScript syntax in a .js file, tsc skips its type check, but the report says complete:true. compareReports then lists the hidden type errors as resolved with no gap. That is the case the comment at compiler-lint.mjs:132 says it prevents, and the epic rail asks to fail closed. The cause is line 134: it treats every code outside TS1xxx as proof that the type check ran, but the parser also reports TS2657, TS17002, TS17008 and TS8xxx.\n\n2. Size. The commit is 530 net lines (script 236, tests 290, ci.yml 4), over the 400 limit. No project or epic rail waives it for this task, and no proposal is filed. I found nothing to cut, so do not split or re-land the bytes.\n\nTo pass:\na. Fix line 134, with a test row that fails before the fix.\nb. Add the two missing test rows in the issues below. The code they cover is correct; no change is needed there.\nc. Then file the EPIC ADD_RAIL size waiver with moe.propose_rail, using the text in comment-7d1852aa and the final line counts. A human decides it.\nd. Run checkRefs[0] again, and the adapter suite on WSL, then call complete_task. You can do that while the proposal is still pending.\n\nExact inputs, outputs and the mutant list are in comment-7d1852aa.",
+      "rejectedAt": "2026-12-22T23:24:06.203Z",
+      "reopenCount": 1,
+      "issues": [
+        {
+          "type": "other",
+          "file": "scripts/toolbox/compiler-lint.mjs",
+          "line": 134,
+          "description": "False complete report. With a TS2322 in src/bad.ts, adding src/a.tsx `export const a = <div></span>;` leaves only TS17002, because tsc skips the type check, yet complete is true. Same for TS17008, TS2657 and, with allowJs, TS8010 and TS8006, on tsc 7 and 6. compareReports then says TS2322 is resolved, gaps []. Expected: complete:false whenever tsc skipped the type check. Add a JSX row and an allowJs row to the `hides the type errors` table."
+        },
+        {
+          "type": "other",
+          "file": "scripts/tests/compiler-lint.test.mjs",
+          "line": 107,
+          "description": "No row covers a target that leaves the working directory through a link. Removing `|| inside(realpathSync.native(real)) === undefined` (compiler-lint.mjs:176) leaves every test green. Add a row where the target is inside the working directory by name but goes through a junction or symlink to a folder outside it, and expect tool-failed, exit 2."
+        },
+        {
+          "type": "other",
+          "file": "scripts/tests/compiler-lint.test.mjs",
+          "description": "No row covers `PWD: cwd` (compiler-lint.mjs:110). Removing it leaves every test green on Windows and WSL, but on Linux, with the working directory entered through a symlink and PWD set to that link path, tsc 7 prints link paths and the adapter answers `tsc checked no file`. Add one POSIX row that runs that way and expects the normal type-error finding."
+        },
+        {
+          "type": "other",
+          "description": "Size: 530 net changed lines (compiler-lint.mjs 236, compiler-lint.test.mjs 290, ci.yml 4), over 400, with no rail for this task and no pending proposal. After the fix is final, file moe.propose_rail as an EPIC ADD_RAIL with the text in comment-7d1852aa and the final per-file counts. Do not split, trim or re-land the bytes for size."
+        }
+      ]
+    }
+  ]
 }

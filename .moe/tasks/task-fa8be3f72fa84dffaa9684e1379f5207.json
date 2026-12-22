@@ -29,21 +29,27 @@
     {
       "stepId": "step-2",
       "description": "In approved-patch.mjs strictly validate and detach the two job shapes in planningNotes. Share a worktree guard using validOwner, exportGit outside both roots and openRepository’s bounded Git argv. Check registered .worktrees/<taskId> without link/junction redirects, distinct gitdir and same canonical common dir as project. Require symbolic HEAD refs/heads/moe/task/<taskId>, exact baseCommit and baseTree, clean porcelain with all untracked files and no MERGE_HEAD. Reopen and recheck before returning success; overlay alone misses staged changes.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ],
+      "note": "Added exact plain-data job/owner/workspace field copies, positive revision, validOwner and identity checks. workspaceAtBase reopens both roots with exportGit/openRepository, checks linked registration and common Git directory, symbolic ref, exact HEAD/tree, MERGE_HEAD and clean porcelain including all untracked files. node --check passed; a stdin-only guard probe against AP3, three AP4 topology rows and a clean sparse checkout passed 5/5; no checkout or index writes. Stage export follows in step 3.",
+      "startedAt": "2026-12-22T23:21:42.917Z",
+      "completedAt": "2026-12-22T23:23:14.361Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
       "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
       ],
-      "startedAt": "2026-12-22T23:21:42.917Z"
-    },
-    {
-      "stepId": "step-3",
-      "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "scripts/local-runner/approved-patch.mjs"
-      ]
+      "startedAt": "2026-12-22T23:23:14.380Z"
     },
     {
       "stepId": "step-4",
@@ -111,12 +117,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:21:42.917Z",
+  "updatedAt": "2026-12-22T23:23:14.380Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -127,7 +133,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",
