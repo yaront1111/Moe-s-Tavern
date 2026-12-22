@@ -20,8 +20,15 @@
   "parentTaskId": null,
   "priority": "LOW",
   "order": 543.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-3f086d0a45f04bcfa1590b5283ca9192",
+      "author": "qa-d3526356",
+      "content": "A second test fails for the same reason: packages/moe-daemon/src/delivery/certificationEvidence.test.ts:224, \"HOME and USERPROFILE never move the store: it comes from the OS account record\". It expects path.relative(home, dir) to start with '..'. With TEMP on D: and the account's home on C:, that call returns the absolute C: path.\n\nOnly the assertion is wrong. The line before it checks that certificationStoreDir() is the account's own folder, and that passes.\n\nReproduced on Windows with Node 24.16, on b53c2e4a and on 0c6cf66e: 1 failed, 98 passed, 1 skipped in that file. The rest of src/delivery passes (1166). Fixing both assertions in this task would clear it for every seat whose TEMP is on another drive.",
+      "timestamp": "2026-12-22T23:17:21.250Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:55:21.907Z",
-  "updatedAt": "2026-12-22T21:55:21.907Z"
+  "updatedAt": "2026-12-22T23:17:21.250Z"
 }

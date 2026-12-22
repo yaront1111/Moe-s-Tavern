@@ -12,10 +12,64 @@
     "Tests cover both arms with a fake CLI and start no paid model"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Load and check the comparison. In baselineRun.ts export `readComparison(file, arm, { environment, moeRoot })`; its result is a new RunOptions field `comparison`.\n- Validate FILE with readComparisonConfig from moeRoot's scripts/baseline-record.mjs, imported the way validateRecord imports its contract. Refuse roles that name more than one cli: a record holds one cliVersion.\n- The tools sit in FILE's own folder. Parse its moe-toolbox.json with parseToolboxManifest, then call pinTool (toolbox/trust.ts) for each config tool, in both arms, passing a project whose settings.toolbox approves exactly the config's identities. That already refuses an unknown tool, a different identity and changed file bytes. Report the tool id and the code name only: pinTool's message tells the reader to edit project.json.\n- Keep the manifest text and pinned bytes for step 2; never read them again.\nrunBaselineWorkload refuses a corpusVersion or moeCommit other than the config's before it creates anything, and takes capMs and command from the config.\nmain: `--comparison FILE --arm before|after [--check-environment ID]`. The last two need --comparison, which needs --arm and excludes --cap-minutes and --command. Read it before main's git calls and print its refusal reason, which the catch hides today.\nUnit tests, on every OS, using a temp copy of examples/toolbox: a valid config; an invalid config; mixed clis; an unknown tool; a different identity; an edited tool file; a different commit.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.ts",
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Run an arm. All of this applies only with a comparison.\n- setupProject: in both arms write the manifest and pinned files into the project before the initial commit, with flag `wx` so a clash with a workload file fails the run. An entry without a runtime is executable. The arms then differ only in approval.\n- Before startDaemon write .moe/project.json: a driver-made `proj-` id and settings approvalMode TURBO, routing {enabled:false}, checkEnvironments [ID] when given, and in the after arm only toolbox.approvals. I checked that the daemon starts from such a file and that UPDATE_SETTINGS keeps these keys. Do not edit it under a running daemon: the watcher can ignore project.json for 500 ms after the daemon's own write.\n- configureDaemon also requires routing off and the exact settings.toolbox (absent in the before arm). Its note names the arm instead of saying that plan routing applies.\n- startSeats: `--model` per role, and the role's effort as MOE_CLAUDE_DEFAULT_EFFORT and MOE_CODEX_REASONING_EFFORT, set after seatEnv. The claude default applies only because routing is off.\n- poll: before decideStop, compare the usage rows of each role with the config. A different or null requestedModel or requestedEffort returns failed with the reason `<role> launch requested a model or effort other than the comparison config`. Stopping there also saves the rest of a paid run.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Keep the evidence, again only with a comparison.\n- After a completed run, replace the fixed killGraceMs delay with a wait until no launchId has only `pending` usage rows, for at most `drainMs` (new RunOptions field, default 300000), ending early on abort. Do not call remaining() there: it throws past the cap. wallClockMs stays what decideStop returned. A launch that never finishes keeps its pending row, so its usage reads as unknown.\n- observe: copy .moe/receipts/toolbox/*.json unchanged to usage/<id>/.moe/receipts/toolbox. EX-23a checks each file's name and sha256, and reads an empty store as 0 runs but a missing store as unknown. So a source directory that does not exist gives an empty directory, while any link, oversized or unreadable entry gives no directory and a note. Read every file before creating the directory.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "End-to-end tests beside E1-E6, with the fake CLI extended by FAKE_MODE and a different model and effort for each role. Leave the existing rows unchanged: they prove that a run without the flags behaves as today.\n- After arm: each launch got its role's exact model and effort; `toolbox` search returns exactly the config's tools; effective-settings.json holds exactly those approvals. The worker writes one fixture receipt file, which is copied byte for byte. QA prints its result 2 s after qa_approve, longer than killGraceMs, and observed.jsonl still has a final row for every launch, with that wait outside wallClockMs.\n- Before arm: the same tool files are in the initial commit, search returns 0, and settings.toolbox is absent. QA never prints a result and drainMs is short: the run is still completed, that launch has only its pending row, and the toolbox receipt directory exists and is empty.\n- Wrong launch: the fake architect appends a usage row with another effort. The run fails with the named reason and no worker starts.\n- An oversized receipt leaves no archive directory; test the copy helper directly.\nKeep the whole diff, docs included, under 400 net lines, because QA rejects more.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "In docs/matched-workload-corpus.md extend the comparison section EX-23 adds: the command for one arm; FILE sits beside the moe-toolbox.json whose tools it names; both arms get the same tool files and only the after arm approves them; plan routing is off so model and effort stay fixed; without --check-environment every tool run is refused; what usage/<id> holds, and that a missing toolbox directory means unknown. Say that the driver is POSIX only and that a real run spends model usage and needs the human's go-ahead.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/matched-workload-corpus.md"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verification: run executionContract checkRefs[0] exactly, once, on Linux (WSL on this host) with Node 24 (nvm has v24.21.0; the default there is v20) and MOE_* unset, from a fresh full-tree snapshot on the Linux filesystem. A pass is exit 0 with 0 skipped tests in the file: the end-to-end rows skip silently on Windows or when either dist is missing. E2 has failed under heavy host load; if it is the only red, rerun the file alone.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Self-review this diff with adversarial-self-review. Look for: any path without --comparison that now behaves differently; an arm that can start a seat with an unchecked tool, model or effort; and any missing or unreadable receipt that ends up counted as zero.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -31,11 +85,53 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-22T23:12:21.622Z",
+  "updatedAt": "2026-12-22T23:18:17.416Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:12:19.391Z"
+    "firstClaimAt": "2026-12-22T23:12:19.391Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:17:44.722Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/moe-agent.sh: --model wins over settings.models and the routed model; a claude launch uses the routed effort before MOE_CLAUDE_DEFAULT_EFFORT",
+      "packages/moe-daemon/src/util/routing.ts: resolveLaunch returns nothing when settings.routing.enabled is false",
+      "packages/moe-daemon/src/toolbox/trust.ts: pinTool checks approval, identity and file bytes without a daemon",
+      "packages/moe-daemon/src/toolbox/invocation.ts: a run needs an approved settings.checkEnvironments entry, and receipts are .moe/receipts/toolbox/<invocationId>.json",
+      "scripts/usage-receipt.mjs: a launch writes a pending row first, then a reported or missing row when its stream ends",
+      "EX-23's landed readComparisonConfig wins over this plan if its shape differs: {version, corpusVersion, moeCommit, wallClockCapMs, roles, tools}"
+    ],
+    "checkRefs": [
+      "(cd packages/moe-proxy && npm ci --no-audit --no-fund && npm run build) && (cd packages/moe-daemon && npm ci --no-audit --no-fund && npm run build && npx vitest run src/benchmarks/baselineRun.test.ts)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "514af115d56bd00f5f78f4ab55fd8a889c6c7f34",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:17:44.755Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T23:12:17Z",
+    "at": "2026-12-22T23:18:17.416Z"
+  }
 }

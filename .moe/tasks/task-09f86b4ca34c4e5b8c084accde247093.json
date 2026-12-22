@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. In a tiny isolated package fixture, run the installed Vitest JSON reporter directly and via the new adapter on the same two test files. A static source change selects exactly the one passing consumer; an unrelated failing assertion must still fail the unfiltered final run. Compare full test IDs, counts, locations and failures with the native full gate, then compare all-green runs. Parse adapter stdout with parseDiagnosticReport; no banners. Table-drive edge cases below; budget ≤380 net lines including tests.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:18:06.403Z"
     },
     {
       "stepId": "step-2",
@@ -66,7 +67,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -83,7 +84,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T21:15:23.234Z",
+  "updatedAt": "2026-12-22T23:18:06.403Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -95,7 +96,8 @@
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-a1cc53b6"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -137,5 +139,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:08:25Z",
     "at": "2026-12-22T21:15:23.233Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T23:18:06.403Z"
 }

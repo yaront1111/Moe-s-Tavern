@@ -81,8 +81,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -106,14 +106,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T23:04:58.059Z",
+  "updatedAt": "2026-12-22T23:18:28.742Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 6,
     "executedStepCount": 10,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-22T23:17:28.042Z",
+    "wallClockMs": 11024150
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -171,8 +173,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T22:51:26Z",
-    "at": "2026-12-22T23:04:58.059Z"
+    "sessionId": "qa-d3526356@2026-12-22T23:05:11Z",
+    "at": "2026-12-22T23:18:28.742Z"
   },
   "workStartedAt": "2026-12-22T22:20:50.760Z",
   "reviewStartedAt": "2026-12-22T22:49:14.216Z",
@@ -231,7 +233,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T22:38:35.345Z",
+  "reviewCompletedAt": "2026-12-22T23:17:28.042Z",
   "rejectionDetails": {
     "failedDodItems": [
       "A report cut at the size cap is recorded incomplete and never passed"
@@ -262,5 +264,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-22T23:17:28.042Z",
+  "reviewSummary": "Approved: the round 1 defect is fixed and all 5 DoD items hold. Reviewed 0c6cf66e (on origin/moe/work-2026-10-24, its tree is the candidate's 8fc92030) and 3891dc79 together: 6 files, +200/-20.\n\nRE-RUN on a pinned clone of 0c6cf66e\n- checkRefs[0] verbatim. Windows: exit 0, tsc clean, 300 Vitest and 89 node passed, 31 skips (Linux-only or POSIX signals). WSL, Node 24.21: exit 0, 300 Vitest and 119 node passed, 1 root-only skip.\n- parity-check.sh and lint pass.\n- Other daemon suites (delivery, toolbox, server, acceptance, docs): one failure, certificationEvidence.test.ts:224. It fails the same way on b53c2e4a, before this task, because my TEMP is on D: and home is on C:. Noted on task-124632e5.\n\nDoD\n1. Over a real daemon and /runner channel (VM faked), the first of 200 failures is outside the 16 KiB tail and reads back whole after a restart.\n2. 422,000 random outputs match a whole-output reference, and a non-report sends exactly the old keys. The same fuzz fails on the rejected runner.\n3. The rejected case, first colon past the cap, is now incomplete, inconclusive, exit 2. So are a brace past the cap and one byte over. Exactly at the cap passes.\n4. A lowered pass prints inconclusive and exits 2. The bash wrapper takes exit 0 as PASS, so this matters.\n5. Both docs match the landed code: limits, statuses, replay rules, error order.\n\nADVISORY, not blocking. The code is right in each case (I ran them), but no repo test would catch a regression. Add these when the files are next edited:\n- Over 4096 blanks before the report in one frame (captureReport scans 4096-byte windows).\n- Stdout that ends inside the prefix, such as {\"moeRep: no report key.\n- landedRunCheck with onOutput and no steps.session, the production default.",
+  "requiredCheckAtDone": null
 }

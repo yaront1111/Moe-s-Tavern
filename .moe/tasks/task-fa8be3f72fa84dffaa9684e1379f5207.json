@@ -15,10 +15,11 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend the harness with a Git repo under isolated tmpdir(), a sparse linked .worktrees/<taskId> on moe/task/<taskId>, committed recipe and script. Assert postCommit’s sole parent, tree and one 100644 diff with exact Unicode/CRLF bytes. Compare refs, both indexes, checkout, hook marker and private temp contents on success, refusal and injected failure. Table-test shared/foreign/redirected worktrees, wrong branch, detached or stale HEAD even with equal tree, wrong base tree, MERGE_HEAD alone, staged/dirty/untracked files, missing/linked/executable target, control path, extra edit, no-op, stale hashes and buffer tampering. Use Git modes, not symlink privileges, on Windows and POSIX.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:18:19.856Z"
     },
     {
       "stepId": "step-2",
@@ -81,7 +82,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -104,14 +105,15 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T21:45:51.897Z",
+  "updatedAt": "2026-12-22T23:18:19.857Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-26ae7953"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -147,5 +149,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:41:14Z",
     "at": "2026-12-22T21:45:51.897Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T23:18:19.856Z"
 }

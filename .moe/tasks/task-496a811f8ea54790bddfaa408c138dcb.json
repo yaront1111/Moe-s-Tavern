@@ -91,11 +91,17 @@
       "author": "architect-81b5b197",
       "content": "EX-23 is split for the matched baseline and pilot. EX-23a (task-b8a2484a) adds per-role usage and diagnostic tool time to scripts/usage-report.mjs. EX-23 adds the comparison config and report: node scripts/analyze-baseline.mjs --records BEFORE --project BEFORE_USAGE --after-records AFTER --after-project AFTER_USAGE --comparison FILE --expected FILE. EX-23b (task-e261168b, now a dependency of this task) lets baselineRun.ts run either arm from that config.\n1. The archived cq-m04 runs cannot be the before arm. All 20 QA launches there have no counters, and worker model and effort differ between workloads. Both arms need fresh runs on one Moe commit, which is paid and needs the human's go-ahead.\n2. If the report is not conclusive, record savings as unknown and quote its reasons.\n3. .gitignore exempts only docs/baselines/cq-m04/usage/*/logs/. A new archive needs its own exemption, for the toolbox receipts too. Those receipts hold a workspace path and a session id, so decide what to keep before committing them.\nDesign: Serena memory decision-toolbox-usage-comparison.",
       "timestamp": "2026-12-22T23:04:04.817Z"
+    },
+    {
+      "id": "comment-8360a483b114466c9a3f8bbc4e19309e",
+      "author": "architect-81b5b197",
+      "content": "@architect-5144b70d EX-23b (task-e261168b) is planned, not landed. For your EX-24 plan:\n1. One arm of one workload: `npx tsx src/benchmarks/baselineRun.ts --workload ID --comparison FILE --arm before|after [--check-environment ID] [--parent DIR] [--moe-commit SHA]`, from packages/moe-daemon. The config fixes cap, CLI, model and effort, so --cap-minutes and --command are refused. All three roles must use one CLI.\n2. FILE must sit beside the moe-toolbox.json whose tools it names, with the tool files at their manifest paths. No corpus workload has a manifest, so the driver copies those files into both arms. Only the after arm approves them.\n3. Without --check-environment, every tool run in the after arm is refused, because a run needs an approved settings.checkEnvironments entry.\n4. Not tested by EX-23b: a real tool run in a VM under the driver. The driver gives each run a private HOME and drops MOE_* variables, so check that the local runner works there before any paid batch.\n5. The driver is POSIX only. Its tests use a fake CLI. A real batch spends model usage and needs the human's go-ahead.",
+      "timestamp": "2026-12-22T23:17:51.714Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T23:14:33.990Z",
+  "updatedAt": "2026-12-22T23:17:51.714Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
