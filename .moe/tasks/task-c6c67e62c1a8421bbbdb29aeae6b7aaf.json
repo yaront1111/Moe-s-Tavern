@@ -32,27 +32,46 @@
     {
       "stepId": "step-2",
       "description": "In excellenceReport.test.ts use two loaded ToolTestHarness roots, even with the same project id. Assert exact empty and populated board numbers, including totalRejectCount and avgReopenCount with a stale metrics mirror. Follow invocation.test.ts to create real project and task receipts via runToolInvocation with a controlled executor. Test a mixed batch: only authorized complete results count; task, foreign, missing, policy-stale, corrupt, pending and incomplete sources each add one unavailable, no findings. Include an incomplete report that still holds findings.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:10:00.594Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts"
+      ],
+      "note": "Added two real loaded roots with the same project id, held worker/attempt, literal board totals, invalid metrics, and an eight-source mixed batch. EX-06 runToolInvocation produced the test receipts via a controlled executor; the incomplete fixture still has a finding. Pending work is released and awaited in finally. Snapshot npx vitest run src/toolbox/excellenceReport.test.ts against empty scratch-only readExcellenceReport: the four new assertions failed as expected (undefined result, no invalid-state rejection), 11 parser tests passed. No fixture failures.",
+      "startedAt": "2026-12-22T23:10:00.594Z",
+      "completedAt": "2026-12-22T23:12:21.796Z"
     },
     {
       "stepId": "step-3",
       "description": "Implement async readExcellenceReport(state, ids, signal) in excellenceReport.ts. Revalidate and copy all ids before any read. Use computeMetricsAggregate on this StateManager’s tasks, returning only fixed numeric fields; fail closed on nonfinite or nonnumeric values. Read sequentially with readToolInvocation(state, {scope:'project', invocationId}); use EX-06 as landed. Check abort at entry, before and after each await including rejection, and before return; on abort discard everything and return null. Report coverage {selected, complete, unavailable} as counts, not a pass/fail verdict. Collapse read errors to unavailable.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "note": "readExcellenceReport now validates/copies the entire list, projects the eight finite board metrics, and reads EX-06 sequentially as project only. Errors become unavailable; cancellation discards the result. Snapshot scoped npx tsc -p tt.json and npx vitest run src/toolbox/excellenceReport.test.ts passed, 15/15 including the mixed batch. Group aggregation, clipping and skipped coverage checks follow in step 4.",
+      "startedAt": "2026-12-22T23:12:21.814Z",
+      "completedAt": "2026-12-22T23:13:07.405Z"
     },
     {
       "stepId": "step-4",
       "description": "In excellenceReport.ts and its test, require completed diagnostics, status complete, checked > 0 and no skips; keep error findings regardless of exit code. A clipped EX-06 projection (findingCount > findings.length) is unavailable and sets truncated. Count distinct invocations per (pinned identity, severity, fingerprint). Return {board, coverage, groups, truncated}; each group has just that tuple and invocationCount. Sort by count descending then tuple, keep 32 and flag overflow. Test duplicates within vs across ids, severity/version splits, skipped or zero coverage, 32/33 groups and EX-06’s 64/65 finding boundary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "note": "Only completed, fully checked, unskipped diagnostics contribute (including exit 1 error findings). A clipped EX-06 projection marks truncation and is excluded entirely. Count once per tuple per source, rank all groups by descending count and tuple, return at most 32. In snapshot, npx vitest run src/toolbox/excellenceReport.test.ts failed all 5 new tests before implementation (15 passed); scoped npx tsc -p tt.json and all 20/20 then passed, including real 64/65 projections, version/severity splits and 32/33 display cap.",
+      "startedAt": "2026-12-22T23:13:07.461Z",
+      "completedAt": "2026-12-22T23:14:47.379Z"
     },
     {
       "stepId": "step-5",
       "description": "In excellenceReport.test.ts prove invalid lists and pre-abort read nothing. Abort during a deferred read on both resolve and reject: null, no next call. Spy after fixture setup on project-only requests, writes, execution, process launch and model/network calls; snapshot held task, worker, attempt and evidence before/after. Assert zero side effects and no task text, paths, settings, keys, diagnostic strings or thrown details in serialized output.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:14:47.399Z"
     },
     {
       "stepId": "step-6",
@@ -84,12 +103,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T23:10:00.594Z",
+  "updatedAt": "2026-12-22T23:14:47.399Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 1
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -100,7 +119,10 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:41:28.463Z",

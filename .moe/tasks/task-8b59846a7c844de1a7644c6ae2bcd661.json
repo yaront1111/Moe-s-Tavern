@@ -48,7 +48,7 @@
     {
       "stepId": "step-3",
       "description": "ESLint. Run `eslint --format json <target>` with no rule, config or --fix flag, so the project's config decides. severity 2 = error, 1 = warning; a fatal message without a rule is `parse-error`. ESLint reports an ignored file as a non-fatal message with no rule and no line: count it in skipped, not as a finding. An unused disable directive also has no rule but has a line: it is a finding.\nOnly for a rule in --fixable, add `actual` (the source text in fix.range; strip a BOM first, the offsets do too) and `expected` (fix.text). The adapter never writes a file; applying is EX-12's.\nTests: a floating-promise fixture with typescript-eslint's typed rule (exact finding, exit 1, decideRepair `repair`); the same source with that rule set to warn exits 0 and isCleanReport holds; an edit appears only for the allowlisted rule although another has a fix, and the file is unchanged; an ignored target is skipped, exit 2.\nIn ci.yml add a step after `Test VS Code daemon startup` running `node --test scripts/tests/compiler-lint.test.mjs`; ci-workflows.test.mjs R7 requires it.\nIn the script's header show one required check for this repo and what it must declare: configs = the package-lock.json, tsconfig.json and ESLint config, scripts = the adapter. Without the configs, a loosened one compares as fixed (mem:decision-diagnostic-comparison). Also say a toolbox tool id must be `typescript` or `eslint`, with --fixable in its literal args.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
@@ -56,24 +56,39 @@
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
       ],
-      "startedAt": "2026-12-22T22:59:10.595Z"
+      "modifiedFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs",
+        ".github/workflows/ci.yml"
+      ],
+      "note": "ESLint half, the ci.yml step and the script header. Windows (Node 24.16): 28 passed, 1 skipped (SIGTERM needs POSIX); WSL Ubuntu (Node 24.21): 29 passed, 0 skipped; ci-workflows 8 passed, 1 existing skip. The WSL run found a real bug: when the package folder shares a parent folder with the working directory, the message kept a host folder name (`../../tmp.X/.../node_modules/semver`), and the message is in the fingerprint. Fixed by stripping node_modules prefixes before the parent folders are rewritten; the new test row failed on Windows before the fix. The adapter also runs clean on the real moe-vscode (22 files, both tools).",
+      "startedAt": "2026-12-22T22:59:10.595Z",
+      "completedAt": "2026-12-22T23:13:51.587Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0, no `not ok` line. It takes about 20 s on Windows and needs Node 22.22 or later first on PATH. Submit that run as the complete_task verification.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run exactly as written in Git Bash on Node 24.16.0, after the last edit: exit 0 in 30 s, 38 tests, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; the existing plugin-build skip in ci-workflows). No `not ok` line. Also exit 0: scripts/tests/parity-check.sh, npm run lint, git diff --check.",
+      "startedAt": "2026-12-22T23:13:51.605Z",
+      "completedAt": "2026-12-22T23:15:33.265Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read the diff as an attacker; no code changed after the gate run. (a) Exit 0 needs a numeric child exit 0, output that parses, no error finding and at least one checked file; signals, oversized output, empty output, a missing module and a child exit that disagrees with its findings all give exit 2 (test rows). (b) No shell is used. The target is resolved, checked against cwd also through links, and passed as ./path, so it cannot be an option. Probed `{a,..}/*.js`, `@(a|..)/*.js`, `../above.js`, `a/../../above.js`, `!a` and `--fix`: nothing above cwd was read. (c) Every test run asserts an unchanged project and an empty temp folder. On POSIX SIGTERM is forwarded and the folder is deleted (WSL). Theoretical, no code added: SIGKILL of the adapter, or a signal in the moment before the child starts, leaves the temp folder; a file name with an invisible format character makes the daemon read the report as malformed, still with a nonzero exit.",
+      "startedAt": "2026-12-22T23:15:33.287Z",
+      "completedAt": "2026-12-22T23:15:46.897Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -96,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T23:10:55.401Z",
+  "updatedAt": "2026-12-22T23:16:14.978Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -106,7 +121,7 @@
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -118,7 +133,10 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
@@ -150,9 +168,9 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "worker-66e0abfe@2026-12-22T22:46:17Z",
-    "at": "2026-12-22T23:10:55.401Z"
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-22T23:10:57Z",
+    "at": "2026-12-22T23:16:14.978Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -172,12 +190,37 @@
       "treeId": "6724978dd112b3463edd29b88f826ae24b78d952",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "514af115d56bd00f5f78f4ab55fd8a889c6c7f34",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-22T23:10:57Z",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "scripts/tests/compiler-lint.test.mjs",
+        "scripts/toolbox/compiler-lint.mjs"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-22T23:16:14.978Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    ".github/workflows/ci.yml",
+    "scripts/toolbox/compiler-lint.mjs",
     "scripts/tests/compiler-lint.test.mjs",
-    "scripts/toolbox/compiler-lint.mjs"
+    ".github/workflows/ci.yml"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-22T23:15:56.273Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/compiler-lint.mjs scripts/tests/compiler-lint.test.mjs .github/workflows/ci.yml \"$S\" && cd \"$S\" && ( cd moe-vscode && npm ci --no-audit --no-fund -q >/dev/null 2>&1 ) && NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs scripts/tests/ci-workflows.test.mjs )",
+    "exitCode": 0,
+    "outputTail": "1..10\n# tests 38\n# suites 4\n# pass 36\n# fail 0\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 22802.1605\nreal 0m30.199s\ngate exit 0",
+    "reportedAt": "2026-12-22T23:15:56.273Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "EX-09: scripts/toolbox/compiler-lint.mjs, one self-contained script that runs the project's own installed tsc or ESLint with the project's own config and prints one EX-04 report. Three files: the script (236 lines), its tests (290), one ci.yml step.\n\nDoD:\n1. Type error and floating promise fixtures give exact structured findings (path, range, symbol such as db.save), on tsc 7 and tsc 6.\n2. Project configs decide: the same source passes once its own tsconfig or ESLint config allows it. No rule, config or --fix flag is passed.\n3. A lint or type failure exits 1, and decideRepair answers `repair`.\n4. A missing tool, module or plugin is named by a `tool-unavailable` finding, exit 2, incomplete.\nAllowlisted edits (--fixable) appear only as actual/expected; nothing is applied or installed.\n\nRuns: checkRefs[0] as written, Git Bash, Node 24.16.0: exit 0, 30 s, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; an existing ci-workflows skip). Adapter suite on WSL Ubuntu, Node 24.21: 29 of 29, SIGTERM included. parity-check, lint and git diff --check pass. On the real moe-vscode both tools check 22 files with no finding.\n\nFor QA:\n- After a syntax error or an unusable option tsc skips its type check, so that report is incomplete; EX-07 would otherwise read the hidden errors as resolved.\n- An earlier WSL run failed: a package folder sharing a parent with the working directory left a host folder name in the message and fingerprint. Fixed; the new test row failed on Windows before the fix.\n- Limits: inside a moe.toolbox run it answers tool-unavailable until EX-06d supplies npm packages. decideRepair also reads exit 2 as a code failure until EX-14. SIGKILL of the adapter leaves its temp folder. A file name with an invisible format character makes the daemon call the report malformed, still with a nonzero exit."
 }

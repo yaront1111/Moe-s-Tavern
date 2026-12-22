@@ -12,10 +12,75 @@
     "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Use test-driven-development in ExcellencePanelTest. Drive real Swing controls on the EDT with a recording request lambda and deferred futures. Assert no initial traffic, exact Refresh/Start/Stop/Restart calls and latest ifRevision, no double send, no optimistic success on an unchanged reply, and explicit Restart after exhaustion. Cover default 16, 1/32 vs 0/33, blank, 8 vs 9 ids, duplicates, wrong case and malformed input. Invalid inputs must not block Stop.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Test visible text with all three grants, empty vs unavailable inventory, a different historical pin, partial/truncated coverage, grouped counts, repeated pins with 0 vs unknown ms, and a review-only draft. Assert decisions unavailable and savings unknown with or without drafts. Table-test wrong types, fractions, unsafe numbers, over-limit lists/strings, markup, paths and secret sentinels in fields, extras and errors. Check bounds and no leaks including tooltips/revision. Bad core disables changes; bad optional data or no report never implies zero findings or disables Stop on valid running status.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In ExcellencePanel.kt project the landed payload into control state and bounded plain text. Require role excellence, known status, valid opaque revision and consistent budget with exactly zero model calls. Check JSON types and literal lengths before conversion, exact nonnegative integers within field limits, and collection sizes before walking. Reject malformed core. Render inventory and report independently; distinguish empty, absent, truncated and unavailable. Ignore extras, never stringify JSON. Use the daemon’s manifest id/version forms, trust/severity enums, sha256 pins/fingerprints and exc- draft format.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Build a plain JPanel with Refresh, Start, Stop (pause), Restart (renew), budget and optional comma-separated project IDs. Validate edits and recheck on click: 1–32 default 16, blank or ≤8 distinct inv- plus 32 lowercase hex; fixed feedback without echo. Start only when stopped; let running pause or renew, exhausted renew only explicitly. In a scrollable read-only JTextArea show project status, used/max and model limit, live manifest grants (≤64, not readiness), then last advisory coverage/truncation, ≤32 severity/fingerprint/count groups and ≤8 elapsed times by historical pin. Show ≤8 draft ids/versions/counts as review only, not board proposals; accepted/rejected unavailable, savings unknown.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Default the panel’s injectable request lambda to service.requestExcellence so ExcellencePanel(service) works standalone. Send only the action on status, add ifRevision on changes, budget and ids only for Start/Restart. Allow one pending call; apply only its current reply via SwingUtilities on the EDT. After a valid change reply read status once for inventory, never poll. On null, invalid core or disconnect invalidate pending results and clear authority until fresh status; never replay. Use MoeStateListener.onStatus to invalidate on connection changes, ignoring board updates and message text. Test off-EDT completion, offline/old-daemon null, timed-out change, disconnect mid-call then retry, late reply and disposal. Assert EDT rendering and listener count restored.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "In MoeSettingsDialog.createCenterPanel return a JTabbedPane with the unchanged form first and Excellence second. Factor just the tab assembly for a headless selection test: entering Excellence requests status, returning to the form does not. Initialize the panel before calling init(), leave createActions and policy rows alone. Dispose the panel and detach listeners before super.dispose(); queued callbacks become inert, never send Stop.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify from task root in Bash (Git Bash on Windows, JDK 21) under the jetbrains-gradle lease: `cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest`. Capture fresh exit-0 results for complete_task; release even on failure.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: race a queued reply against disconnect, replacement and close; check malformed advisory data cannot hide Stop, restore stale authority or leak text. Stay within 400 net lines across all three files.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -37,11 +102,51 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-22T23:08:09.088Z",
+  "updatedAt": "2026-12-22T23:13:54.908Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:07:51.299Z"
+    "firstClaimAt": "2026-12-22T23:07:51.299Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:13:10.341Z",
+  "executionContract": {
+    "reuse": [
+      "Use the bare-JVM Project proxy pattern from MoeProjectServiceTest, service.getListenerCount() and controllable futures, not DialogWrapper or MoeBundle in tests. EX-22 owns loopback integration."
+    ],
+    "sourceAssumptions": [
+      "EX-20 through EX-22b were unlanded at 6087d511. Before writing fixtures check the landed server/excellence.ts, WebSocketServer.ts, toolbox/excellenceReport.ts and services/MoeProjectService.kt for exact shapes, especially revision, stopped budget and truncation. EX-22b handles correlation and timeout; null means unavailable, not proof a change failed."
+    ],
+    "checkRefs": [
+      "cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b053690767a9d46f6ec5f8a490300a0d725267ef",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:13:10.379Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T23:07:49Z",
+    "at": "2026-12-22T23:13:54.908Z"
+  }
 }
