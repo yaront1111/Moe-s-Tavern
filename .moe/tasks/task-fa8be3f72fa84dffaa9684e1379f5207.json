@@ -44,20 +44,26 @@
     {
       "stepId": "step-3",
       "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
       ],
-      "startedAt": "2026-12-22T23:23:14.380Z"
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ],
+      "note": "stageApprovedPatch(job, {signal, admit} = {}) privately validates one replacement before awaiting, verifies the exact existing regular base path/hash and no overlay, invokes admitCandidate and writes a hookless unsigned child with fixed identity, checks parent/tree, then reopens the workspace. Only {ok:true,postCommit,tree} or {ok:false,code:\"PATCH_STAGE_REFUSED\"}. AP1–5 on Windows Node 24.16 and WSL Ubuntu 24.04 Node 24.21 both 9/9, zero skips; includes concurrent staging, byte-for-byte indexes, refs, injected admission failure and mid-call branch movement. node --check and git diff --check clean.",
+      "startedAt": "2026-12-22T23:23:14.380Z",
+      "completedAt": "2026-12-22T23:25:28.370Z"
     },
     {
       "stepId": "step-4",
       "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:25:28.385Z"
     },
     {
       "stepId": "step-5",
@@ -117,12 +123,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:23:14.380Z",
+  "updatedAt": "2026-12-22T23:25:28.385Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -134,7 +140,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",

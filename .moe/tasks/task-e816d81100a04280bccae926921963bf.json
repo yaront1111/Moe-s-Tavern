@@ -108,8 +108,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -125,7 +125,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T23:19:57.416Z",
+  "updatedAt": "2026-12-22T23:25:49.379Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
@@ -135,7 +135,9 @@
     "firstClaimAt": "2026-12-22T21:15:56.283Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-22T23:25:23.912Z",
+    "wallClockMs": 7767629
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -179,10 +181,11 @@
   "planApprovedAt": "2026-12-22T21:21:04.118Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T22:52:16Z",
-    "at": "2026-12-22T23:09:06.223Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T23:19:53Z",
+    "at": "2026-12-22T23:25:49.379Z"
   },
   "workStartedAt": "2026-12-22T22:53:49.642Z",
   "reviewStartedAt": "2026-12-22T23:08:45.959Z",
@@ -215,5 +218,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T23:25:23.912Z",
+  "reviewCompletedAt": "2026-12-22T23:25:23.912Z",
+  "reviewSummary": "Reviewed aa3d1f88eca8e49d36b58f60bf8907f09b7aa303 (parent 6087d511622d15d67879ff1a2685e7a1c21dc333) with git show, git branch --contains and git diff --check: on moe/work-2026-10-24, exact candidate tree 454e37c4, two planned files +358. Re-ran task.verification = checkRefs[0] verbatim in Git Bash, Node 24.16.0, from a pinned scratch clone with both archive inputs byte-checked: exit 0, scoped tsc -p ex10.json clean, Vitest duplicateUnused, diagnostics, manifest and semanticSource 4/4 files, 202/202 tests passed (three expected injected-error warnings). bash scripts/tests/parity-check.sh && npm run lint passed. Verified canonical duplicate ranges and line-stable peer fingerprints, Knip file/export locations, dynamic/public uncertainty, only same-commit authorized Serena caller evidence, suppressed debt and matched baseline scope before focus. Snapshot Node/tsx probes passed on invalid late peers and debt rollback, stale/Windows references, long paths, 13k exports and mixed concurrent baselines (128 calls and 3 threads × 100). Pure advisory output only: no edits, analyzer launch, raw snippets, or protected evidence. No docs, config or migration required.",
+  "requiredCheckAtDone": null
 }

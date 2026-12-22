@@ -47,23 +47,30 @@
     {
       "stepId": "step-3",
       "description": "Convert bounded Vitest 5 JSON to EX-04 wire JSON (moeReport first, tool vitest). Reconcile success, suite/file states, assertion rows, totals and child exit; suite counts include describes. Use refuseRepeatedKeys. Emit a finding per test (stable ID from file/fullName, project-relative path, one-based location, info for pass, warning for skip, error with safe assertion detail for failure) plus checked/skipped coverage. Hash untrusted names, never echo raw stacks, secrets or host paths. Test zero, mixed skip/pending/todo, missing files, duplicate keys, inconsistent counts, truncation, oversized or invalid UTF-8/JSON, nonzero exit and escaped paths: none can pass. Use MAX_REPORT_BYTES and isCleanReport with parseDiagnosticReport, not another pass policy.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
-      "startedAt": "2026-12-22T23:21:57.869Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "Implemented Vitest 5 JSON → EX-04 wire conversion with strict byte/UTF-8, duplicate key, path/file-set, describe count, row, location, state, totals and exit reconciliation. Hashes file/name identities and assertion detail without forwarding tool text. Uses the EX-04 parser and isCleanReport; a focus never passes. Archive RED: 18 conversion cases caught an always-green control; snapshot assertion test caught dropped failures. GREEN: 39 passed, 1 pending CLI fixture filtered out; scoped tsc passed. Also converted a real Vitest report containing pass, fail, skip and todo into 2 checked + 2 skipped with a redacted assertion.",
+      "startedAt": "2026-12-22T23:21:57.869Z",
+      "completedAt": "2026-12-22T23:24:24.832Z"
     },
     {
       "stepId": "step-4",
       "description": "Add the opt-in project command, not a daemon launcher. In the pre-provisioned package run node --import tsx scripts/vitest-check.ts. No arguments always runs full; the only other approved form pairs literal --advisory=<src/test-file> with --changed=<src/source-file>. Validate portable paths, never forward options. For advisory only, supply the selector a bounded link-free src inventory. Use process.execPath and package-local node_modules/vitest/vitest.mjs with argv run --reporter=json --includeTaskLocation, a fresh private --outputFile and only the selected filter. Check actual file matches; discard child logs. Mark narrowed coverage incomplete for gate purposes even on a successful focused exit. Bound time and reads, clean up in finally. Emit only the report; nonzero on failures, skips, zero tests or unusable output, incomplete on missing tool, timeout or bad data. Test refused options, missing output and broad fallback. Document exact command/pins inline; no install, PATH lookup or activation.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/scripts/vitest-check.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:24:24.850Z"
     },
     {
       "stepId": "step-5",
@@ -97,7 +104,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T23:21:57.869Z",
+  "updatedAt": "2026-12-22T23:24:24.850Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -107,7 +114,7 @@
     "firstClaimAt": "2026-12-22T21:08:27.681Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -119,7 +126,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:14:55.066Z",

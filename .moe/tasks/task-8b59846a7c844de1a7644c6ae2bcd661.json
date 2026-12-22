@@ -14,12 +14,13 @@
     {
       "stepId": "step-1",
       "description": "Create the adapter as one self-contained script: Node built-ins only, because a toolbox run can import only pinned files. CLI: `typescript|eslint [--target=<path>] [--fixable=<rule>,<rule>]`, target relative to cwd (defaults tsconfig.json and `.`). Any other argument: usage on stderr, exit 2. Stdout is exactly one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `typescript` or `eslint`.\n- Find the `tsc` or `eslint` command in the nearest node_modules/.bin from the target up to cwd: never above, never PATH, never an install. Do not resolve the `typescript` package: in moe-vscode that alias is not what `tsc` runs. The entry is a link on Linux, and on Windows or under pnpm a sh shim naming the script after `$basedir/`. Spawn that script with process.execPath in the nearest package.json's folder; pass the child's stderr on.\n- Exit 1: the tool reported an error. Exit 2: nothing was checked, or the tool could not run, with complete:false and one error finding, `tool-unavailable` (naming the command, or x from the child's `Cannot find package|module 'x'`) or `tool-failed` (also when child exit and findings disagree). Else 0.\nTests run the script on temp projects whose node_modules is a junction to moe-vscode's (unlink it before deleting the folder), and read stdout with the daemon's own parseDiagnosticReport, bundled by moe-vscode's esbuild. Rows: each command missing, a missing ESLint plugin, no ESLint config, a target outside cwd, bad arguments.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:25:00.261Z"
     },
     {
       "stepId": "step-2",
@@ -87,7 +88,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T23:24:23.813Z",
+  "updatedAt": "2026-12-22T23:25:00.262Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
