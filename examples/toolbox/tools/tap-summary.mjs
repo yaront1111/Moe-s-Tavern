@@ -16,9 +16,10 @@ for (const line of readFileSync(log, 'utf8').split(/\r?\n/)) {
     diagnosticEnd = diagnostic[1] + '...';
     continue;
   }
-  const result = /^((?: {4})*)(?:1\.\.(\d+)|(ok|not ok) (\d+) - (.*))$/.exec(line);
+  // Count results, not ordinals: Node can reuse a number for a file-level failure.
+  const result = /^((?: {4})*)(?:1\.\.(\d+)|(ok|not ok) \d+ - (.*))$/.exec(line);
   if (!result) continue;
-  const [, indent, plan, status, number, name] = result;
+  const [, indent, plan, status, name] = result;
   const depth = indent.length / 4;
   valid &&= !planned && counts.length <= depth + 1;
   const count = counts[depth] ?? 0;
@@ -29,7 +30,6 @@ for (const line of readFileSync(log, 'utf8').split(/\r?\n/)) {
     continue;
   }
   counts[depth] = count + 1;
-  valid &&= Number(number) === counts[depth];
   total++;
   if (/\s+#\s+(SKIP|TODO)\b/i.test(name)) skipped++;
   else if (status === 'not ok') findings.push({

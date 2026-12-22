@@ -6,7 +6,7 @@
       "version": "1.0.0",
       "entry": {
         "path": "tools/tap-summary.mjs",
-        "sha256": "2a54e14d568830976a3bb9a3484d42ae6a3aba652e2797576a17871fe3857201",
+        "sha256": "c0397e7aa106d8bfa0c9d11a2887f10ebd58d975732b129707f06cf8f62e7c8c",
         "runtime": "node"
       },
       "environments": ["linux-x64", "linux-arm64"],

@@ -66,6 +66,16 @@ test('a complete passing TAP log exits zero', () => {
   assert.equal(JSON.parse(stdout).complete, true);
 });
 
+test('a file import failure can repeat a TAP result number in a complete run', () => {
+  const { status, stdout } = summarize('ok 1 - a\nok 2 - b\nnot ok 2 - imp.test.mjs\n1..3\n');
+  assert.equal(status, 1);
+  assert.deepEqual(JSON.parse(stdout), {
+    moeReport: 1, tool: 'tap-summary', complete: true,
+    coverage: { total: 3, checked: 3, skipped: 0 },
+    findings: [{ rule: 'imp.test.mjs', severity: 'error', message: 'Test failed' }],
+  });
+});
+
 test('TAP text inside a diagnostic block is not a result', () => {
   const { status, stdout } = summarize([
     'not ok 1 - failed', '  ---', '  error: |-', '    not ok 1 - diagnostic', '    1..1', '  ...', '1..1', '',
@@ -83,7 +93,6 @@ for (const [reason, log] of Object.entries({
   'short log': 'not ok 1 - failed\n1..2\n',
   'short nested plan': '    ok 1 - child\n    1..2\nok 1 - parent\n1..1\n',
   'missing nested plan': '    ok 1 - child\nok 1 - parent\n1..1\n',
-  'missing result number': 'ok 1 - passes\nok 3 - missing second\n1..2\n',
   'misplaced plan': '1..1\nok 1 - passes\n',
   'duplicate plan': 'ok 1 - passes\n1..2\n1..1\n',
 })) test(`incomplete TAP: ${reason}`, () => {
