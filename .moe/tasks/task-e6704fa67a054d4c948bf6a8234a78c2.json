@@ -1,0 +1,32 @@
+{
+  "id": "task-e6704fa67a054d4c948bf6a8234a78c2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-22] Excellence project dashboard",
+  "description": "Expose project-level toolbox inventory/version/trust, Excellence status/pause/budget, accepted/rejected proposals, tool runtime, diagnostic findings and savings attribution in existing IDE surfaces. Keep controls integrated with existing settings; no task-per-role confusion.",
+  "definitionOfDone": [
+    "User can start/stop and inspect tool status via primary IDE, legacy boards unaffected",
+    "secondary IDE capability parity or explicit unavailable status",
+    "no raw logs/secrets in UI."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-2fee202f8c5545aca32e880607c9ed83",
+    "task-df40ae011e9546c999812c9c89b2aea8"
+  ],
+  "priority": "MEDIUM",
+  "order": 22,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:45.067Z",
+  "updatedAt": "2026-12-22T17:37:45.067Z"
+}

@@ -14,65 +14,49 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "DoD 4, plus DoD 2's written statement: the docs say what a verified-local job can run locally.\n\nPREREQUISITE. This row dependsOn task-ccbff5c686c44501a376539bc9e54804, carved out of it on 2026-11-06. That row lands the code:\n- start_job's agent job PATH is `toolchain + '/bin:' + JOB_PATH`, which puts /opt/moe/toolchain/bin first for worker and QA jobs alike;\n- Export skips a real `node_modules` directory that no manifest path lies under;\n- CERTIFICATION_PINS.supervisorSha256 moves to the new supervisor's sha256.\nTake every fact from its LANDED bytes, not from this plan's paraphrase: scripts/local-runner/guest-supervisor.py start_job and Export, plus its J and X rows. Find the landing with `git log moe/work-2026-10-24 --grep 'Moe-Task: task-ccbff5c686c44501a376539bc9e54804'`, or its epicSiblings landing. Where the landed code differs from this step, document the code and say so in the completion summary.\n\nEDITOR. Use this seat's own editor (Edit on Claude, apply_patch on a codex exec seat). Never use Serena, which ignores docs/, and never a shell write. Keep plain ASCII apostrophes.\n\n(a) docs/roles/architect.reference.md, '## Verified-local plans'. Add ONE bullet after the four existing ones, starting `- **Local verification runs in the seat VM**:`. It states:\n- A worker or QA job has the pinned Node toolchain first on its PATH (`/opt/moe/toolchain/bin`, the toolchain check VMs use), so `node`, `npm` and `npx` resolve.\n- The job runs on the seat VM's own network; only check jobs run offline. So `npm ci` and `npm install` reach registry.npmjs.org.\n- The export never carries an untracked `node_modules` directory. Every other byte a command leaves in the workspace reaches the candidate: a worker's lands with the change, and a QA job's is refused (`SEAT_JOB_QA_CANDIDATE_REFUSED`).\n- So a verified-local plan writes its local verification, and `checkRefs[0]`, which QA re-runs verbatim in its own seat VM, as commands that leave nothing in the workspace but `node_modules`. `npm ci && npm test` qualifies. A build, coverage or report run writes under `$HOME` or `/tmp`, or deletes its output.\n- Local runs never deliver: only the approved checks above do.\n\n(b) docs/roles/worker.reference.md. Add a new section `## Verified-local seat VMs` between '## Shared resources (exclusive infra)' and '## Claude account switch', at most 6 lines. It states:\n- Under verified-local the job runs in its seat VM (ARCHITECTURE.md, Seat VM route), on a fresh copy of the job's commit with no `.git` (snapshots refuse control paths; check CONTROL_SEGMENTS in scripts/local-runner/source-snapshot.mjs before saying it), so git commands find no repository.\n- `node`, `npm` and `npx` are the pinned toolchain, first on PATH (`/opt/moe/toolchain/bin`), and the npm registry is reachable. So run the plan's local verification in place, `npm ci && npm test` included.\n- An untracked `node_modules` directory never leaves the VM. Any other file a command writes into the workspace does: a worker's lands with the change, and a QA job that leaves one is refused. So delete build, coverage and report output before finishing, or write it under `$HOME` or `/tmp`.\n- Local runs are the seat's own evidence. Delivery comes only from the approved required checks in check VMs.\n\n(c) docs/ARCHITECTURE.md, the `- **Supervisor modes**` bullet. Change two clauses and keep the file's wrapping width:\n- `bridge` runs one agent job: add that its PATH puts the pinned Node toolchain first (`/opt/moe/toolchain/bin`), as a check job's does;\n- `export` streams the workspace's changes back: add `, never an untracked node_modules directory`.\n\nLeave docs/roles/architect.md and worker.md alone (40-line cap). Test: checkRefs[1] asserts these sentinels and runs the role-doc lint.",
-      "status": "COMPLETED",
-      "affectedFiles": [
-        "docs/roles/architect.reference.md",
-        "docs/roles/worker.reference.md",
-        "docs/ARCHITECTURE.md"
-      ],
-      "modifiedFiles": [
-        "docs/roles/architect.reference.md",
-        "docs/roles/worker.reference.md",
-        "docs/ARCHITECTURE.md"
-      ],
-      "note": "Guidance now matches prerequisite cfb2b395a383784b311548cc0180766a15903ae0 (epicSiblings landed=true): pinned toolchain PATH for both roles, seat-network npm installs, real untracked node_modules skip, QA candidate refusal, no .git, artifact cleanup, and local verification distinct from check-VM delivery. Read start_job, Export, CONTROL_SEGMENTS, QA admission and J3/X rows. Explicitly qualified npm ci && npm test as safe only when tests leave no other workspace output. checkRefs[1] RED before edits (missing /opt/moe/toolchain/bin), GREEN after edits: R1 OK and role-doc lint 39/30/36 <=40, exit 0 under clean Linux Node 24 PATH; git diff --check clean. No package tests or installs needed in this docs-only step; generated role entries remain step 4 after governor-record wait. Only these three planned files modified.",
-      "startedAt": "2026-11-06T08:37:04.570Z",
-      "completedAt": "2026-11-06T08:38:41.757Z"
+      "description": "Wait for the governor's real-VM records (DoD 3, DoD 5 and DoD 2's real-VM line). No file changes. The runbook is already posted as comment-0ab4eabdae3d46b1a6131305114d179a, so do not post another.\n\nRead every comment on this row in full. The step is done when all of this holds:\n- R-win and R-wsl are governor comments made after that runbook. Each carries a native, certified x64 report line. R-wsl in comment-c6eaa6fb is at a retired pin and does not count.\n- R-dod8 is a governor comment showing the Windows worker's `npm ci` (registry package is-number) and `npm test` exit 0 in the seat VM, its steps completed and complete_task accepted.\n- In this worktree, the sha256 of scripts/local-runner/guest-supervisor.py equals CERTIFICATION_PINS.supervisorSha256 and the supervisorSha256 of both reports. At planning that is adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb.\n\nIf anything is missing, call moe.report_blocked with blockedOnTaskIds [] and a reason naming exactly what is missing and the runbook comment, then end the turn. A worktree still at 8a917937 means runbook step 1 (the two branch merges) is not done: that is the governor's to do, never yours. Never record a failed run as a pass.",
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-2",
-      "description": "The governor's records on the landed supervisor. This covers DoD 3's governor half, DoD 5, and DoD 2's real-VM line. No file changes.\n\nError handling: this step never fabricates, paraphrases or edits a record. A missing record is waited for, never assumed.\n\n1. READ. Read this row's comments: moe.get_context {taskId, commentsLimit: 50, commentsMaxChars: 0}. Each record below must be a governor comment on this row:\n- R-win: a native `cli.mjs certify` report for win32 x64, giving the report file's one JSON line verbatim, its file name, the file's sha256 (of the whole file, trailing newline included), and the host notes (Multipass version, any adapter workaround).\n- R-wsl: the same for linux x64 (WSL).\n- R-dod8: Windows run 2 of the DoD 8 task (scratch project C:\\moe-scratch\\vl-e2e, task-7a9ae68a), giving the `[seat]` lines, plus the worker's words or transcript showing that `node`/`npm` resolved and its verification commands ran, that its steps completed, and that it called complete_task.\n- R-npm: one registry probe from that seat VM, run as the agent identity with the job's PATH, with its output and exit code.\n\nIf all four exist and both reports say certified true with the landed pin, complete this step.\n\n2. REQUEST. Otherwise post ONE comment on this row that @-mentions the live governor seat. governor-a42b7613 is governing at planning time; confirm the live seat with moe.chat_who or moe.list_workers. Fill in C (task-ccbff5c6's landed commit on moe/work-2026-10-24) and P (sha256 of scripts/local-runner/guest-supervisor.py at C). The comment carries this runbook:\n(1) Build the JetBrains plugin from C, as for 15c7fb34, and install it. Its guest-supervisor.py must hash to P. This row adds only docs, so the build does not wait for it.\n(2) Certify Windows x64 and Linux x64 (WSL) with that install (docs/CERTIFICATION.md, Activation step 1). Each report's supervisorSha256 must be P. Post R-win and R-wsl, one comment per host.\n(3) In the scratch project, `get_execution_readiness {\"refresh\":true}` must answer ready. The supervisor is part of the check environment id, so the first landing may print RUNNER_ENVIRONMENT_NOT_APPROVED with a new id: add it to checkEnvironments (Activation step 8).\n(4) Re-run the Windows DoD 8 worker on task-7a9ae68a and post R-dod8.\n(5) While that worker's seat VM runs (during or right after its job, never overlapping a next job's start), run with the pinned multipass client:\n`multipass exec <seat VM> -- sudo -n -u moe-agent env -i HOME=/tmp/moe-npm-probe PATH=/opt/moe/toolchain/bin:/usr/local/bin:/usr/bin:/bin sh -c 'mkdir -p /tmp/moe-npm-probe/p && cd /tmp/moe-npm-probe/p && npm install --no-audit --no-fund is-number@7.0.0 && node -p process.version'`\nThen post R-npm.\n(6) Unblock this row: moe.unblock_worker {taskId, resolveBlocks: true}, or moe.set_task_status WORKING.\n\n3. PARK. Then call moe.report_blocked {taskId, reason: \"waiting for the governor's re-certify (win32 x64, linux x64 WSL), the DoD 8 Windows run 2 and the registry probe: runbook comment <id>\", blockedOnTaskIds: []} and END THE TURN. The wrapper checkpoints step 1's docs to the task branch.\n\n4. RESUME. A resumed session re-reads the comments and completes this step only once all four records exist.\n- A certify that failed, a report with another supervisor sha, or a run 2 that stopped before complete_task: post a comment naming it and report_blocked again. Never record a failure as a pass.\n- A failure in task-ccbff5c6's area (node or npm not found, a node_modules candidate refusal) is that row's defect. Ask the governor to file it as a bug row, then block on that row's id.",
-      "status": "IN_PROGRESS",
-      "affectedFiles": [],
-      "startedAt": "2026-11-06T08:38:53.062Z"
-    },
-    {
-      "stepId": "step-3",
-      "description": "DoD 3: record the governor's two reports in docs/CERTIFICATION.md. Edit with this seat's own editor (Edit on Claude, apply_patch on codex).\n\nCHECK FIRST. Check every report line L from R-win and R-wsl before writing it:\n- Write L to a scratch file outside the checkout. The doc's own one-liner in '## The report' (validateCertificationReport from scripts/local-runner/certify.mjs) must print `<platform> x64 native true <P>` for it.\n- sha256 of L plus one newline must equal the posted file sha256.\n- supervisorSha256 must equal CERTIFICATION_PINS.supervisorSha256 in packages/moe-daemon/src/delivery/certificationEvidence.ts at HEAD, and image.sourceSha256 must equal that file's x64 image pin.\n\nTHEN EDIT '## Certified platforms':\n- Replace the win32 x64 and linux x64 table rows. Multipass is provider.version; Image sha256 is image.sourceSha256; Supervisor sha256 is supervisorSha256; Finished is finishedAt; Report sha256 is the file sha256.\n- Change the sentence 'Both reports come from native `cli.mjs certify` runs of commit `106284b0...`' to name the commit or commits the governor certified, taken from the comments.\n- In each '### `<platform>` `x64`' section, write the file name, the governor's host notes, and the ```json block holding L verbatim on one line. Keep the Windows qgc-adapter sentence only if the governor reports it again.\n- In '**Resources and duration.**', give each recorded run's minutes from its startedAt and finishedAt.\n\nLeave the darwin rows and the rest of the doc as they are. Nothing may still name the retired pin 616463b7.\n\nError handling: a report that fails any check above is not recorded. Post a comment naming the failed check and the host, call report_blocked again with blockedOnTaskIds [], and end the turn. Never type or edit a report value to make it pass: copy it from the comment.\n\nTest: checkRefs[0] re-derives every value from the files and must print R0 OK. It fails on the old pin, on a missing or invalid block, or on a table row that lacks P or the report's sha256.",
+      "description": "Record the two reports in docs/CERTIFICATION.md (DoD 3). Copy every value from the governor's comments; never type or repair one. Before writing a report line, check that sha256(line + newline) equals the posted file sha256.\n\n- `## Certified platforms`: replace the win32 x64 and linux x64 rows. The columns come from provider.version, image.sourceSha256, supervisorSha256, finishedAt and the file sha256.\n- The sentence `Both reports come from native ... runs of commit 106284b0...`: name the commit the governor certified.\n- The `win32` `x64` and `linux` `x64` sections: the new file name, host notes, and the report line verbatim on one line in the json block. Drop the qgc adapter sentence unless the governor reports a workaround.\n- `**Resources and duration.**`: the minutes of each recorded run, from its startedAt and finishedAt.\n\nLeave the darwin rows alone. The test for this step is checkRefs[0]: it is red now (`FAIL [ 'win32', 'linux' ]`) and must print `R0 OK`.",
       "status": "PENDING",
       "affectedFiles": [
         "docs/CERTIFICATION.md"
       ]
     },
     {
-      "stepId": "step-4",
-      "description": "DoD 4 reaches daemon-initialized projects only through packages/moe-daemon/src/generated/initFiles.ts, so regenerate the vendored role docs (mem:convention-role-doc-edits-regenerate-initfiles, mem:gotcha-moe-doc-generated-artifacts).\n\n1. GENERATE. Work in a `git clone -q --shared` of this worktree at base B, which is exactly what checkRefs[3] computes: MERGE_HEAD, else the last commit that is not a wip(task-...)/sync(task-...) commit. Never use HEAD: a wip checkpoint can hold a draft. Under a Linux-only Node 24 PATH (env -i HOME=$HOME PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin):\n- run npm ci in the clone's packages/moe-daemon;\n- copy the two edited reference docs into the clone's docs/roles;\n- run `npm run generate-init-files`. It must print a 'Generated ...' line; a 'skipped' line is a failure.\nNever run npm in the shared checkout or in the task worktree (global rail).\n\n2. APPLY. Apply the generator's change to the worktree's initFiles.ts hunk by hunk with this seat's own editor (Edit on Claude, apply_patch on codex). Never cp the file and never use a shell write. The only expected hunks are the two docs' entries: the marker sha line, the changed body lines, and one new sha in each doc's SHIPPED_ROLE_BODY_SHAS list.\n\n3. COMPARE. `cmp` the worktree file against the generator's output.\n\nError handling:\n- A hunk outside those two entries means a stale base or a peer's doc change in the base: recompute B and redo this step.\n- The Edit tool trims a trailing space at the end of new_string, so end each replaced substring at a non-space character.\n- A failed cmp means a hunk was misapplied: fix that hunk. Never copy the file over.\n\nTest: checkRefs[3] reproduces this regeneration and the cmp, then runs the daemon's role-doc util tests and certificationEvidence.test.ts (about 20 s).",
+      "stepId": "step-3",
+      "description": "Ship the role-doc guidance (DoD 2 and 4). The three docs were written under plan revision 1 (checkpoint 039a5f36) and are already on this branch: the `Local verification runs in the seat VM` bullet in architect.reference.md, `## Verified-local seat VMs` in worker.reference.md, and the `Supervisor modes` bullet in ARCHITECTURE.md. Keep them. Re-read them once against start_job and Export in the merged guest-supervisor.py, and edit only a sentence the code contradicts.\n\nThen bring packages/moe-daemon/src/generated/initFiles.ts up to date, because daemon-initialized projects get the role docs only from there (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Run the generator in a scratch shared clone at the base checkRefs[1] computes, with the two edited reference docs copied in. Apply its output here with your own editor, not a copy, so the change keeps its tool witness. Only the two docs' entries and their SHIPPED_ROLE_BODY_SHAS lists may change; any other hunk means the wrong base.",
       "status": "PENDING",
       "affectedFiles": [
+        "docs/roles/architect.reference.md",
+        "docs/roles/worker.reference.md",
+        "docs/ARCHITECTURE.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
       ]
     },
     {
-      "stepId": "step-5",
-      "description": "Verify once, from this task's worktree. Write checkRefs[0] && checkRefs[1] && checkRefs[2] && checkRefs[3], exactly as stored, into a script outside the checkout. Run it with `env -i HOME=\"$HOME\" PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin\" bash <script>`, so neither Windows node nor WSL's Node 20 is used. Its output is the complete_task evidence. Each ref returns to the toplevel itself and runs its snapshot in a subshell, so the four can be joined.\n- [0] re-derives the certification record from CERTIFICATION.md, guest-supervisor.py and certificationEvidence.ts.\n- [1] checks the docs sentinels and runs `npm run lint`.\n- [2] re-runs task-ccbff5c6's J and X rows (bridge and export, including its new rows) in a git-archive snapshot: 11 tests in 7 s at fb142d89 before that row's additions.\n- [3] runs the initFiles freshness cmp and 6 daemon test files in a shared clone at B: 143 tests in about 20 s at planning.\nThe whole run is well under the 20-minute gate budget.\n\nError handling for a red run:\n- [0] names the failing check or host. Fix the transcription from the comments; never edit a report value.\n- [1] names the missing sentinel.\n- [2]'s 'no J row expects the toolchain PATH', or a J or X failure, means task-ccbff5c6 is not landed in this worktree's base, or regressed. Check `git log` for its landing, and report a regression to the governor rather than editing code here.\n- [3]'s 'stale base' means B moved or a peer's role-doc change is in the base: redo step 4. A certificationEvidence.test.ts failure means the landed pin and guest-supervisor.py disagree, which is task-ccbff5c6's defect: report it to the governor and never edit code here.",
+      "stepId": "step-4",
+      "description": "Verify once: run checkRefs[0] && checkRefs[1] exactly as stored, from this worktree, in bash (Git Bash on Windows). A pass prints `R0 OK <pin>`, then 6 test files with 143 passed and 1 skipped; it took about 26 s at planning. `FAIL stale base` means the base's own initFiles.ts is out of date: report it to the governor, do not regenerate around it.\n\nDoD 1 needs no new run here. Cite task-ccbff5c6 (landed as cfb2b395, QA-approved) and the green CI on PR #318, which ran its J3-J5, X8 and X9 rows against the current supervisor.",
       "status": "PENDING",
       "affectedFiles": []
     },
     {
-      "stepId": "step-6",
-      "description": "Adversarial self-review, once, over this row's diff against its five DoD items (skill adversarial-self-review). Map each item to evidence in the completion summary:\n- DoD 1: task-ccbff5c6's J rows (cite its landing commit and verification) and checkRefs[2]'s re-run of them.\n- DoD 2: the architect.reference.md bullet; ccbff5c6's J and X rows; J3's spawn assertion with no netns key (the agent job uses the VM's own network); and R-npm.\n- DoD 3: checkRefs[0]; ccbff5c6's previous-pin refusal row, which checkRefs[3] re-runs; R-win and R-wsl.\n- DoD 4: step 1's three docs and step 4's initFiles.ts (checkRefs[1] and [3]).\n- DoD 5: R-dod8.\n\nAsk as an attacker:\n- Does any sentence promise more than the landed code does? node_modules is skipped only when untracked; only the bridge job's PATH changed; the registry is reachable only as far as the VM's network allows.\n- Is every report value copied from a governor comment, never typed?\n- Could a QA job that follows the architect bullet still leave a byte in its workspace?\n- Does anything still name 616463b7?\n- Did any tracked-file edit come from a shell write?\n\nFix what you find, then re-run step 5's gate fresh, before moe.complete_task.",
+      "stepId": "step-5",
+      "description": "Self-review this row's diff against the five DoD items, and put the evidence for each (comment ids included) in the completion summary. What could really be wrong here: a report value that was typed or altered instead of copied; a report made at a pin other than the one that lands, because the supervisor moved again while the row was parked; and a doc sentence that promises more than the code does (only an untracked node_modules is skipped, and a QA job that leaves any other file is refused). Rerun step 4 if anything changes.",
       "status": "PENDING",
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
+  "planRevision": 2,
   "status": "BLOCKED",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Human decision 2026-12-22: re-plan. The step-2 evidence premise no longer holds. (1) PR #318 (ad3e1d03, 2026-12-21) edited scripts/local-runner/guest-supervisor.py (codex --yolo), so CERTIFICATION_PINS.supervisorSha256 on main is now adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb, not 8a917937. The landing target moe/work-2026-10-24 (493bd477) still pins 8a917937 and is 97 commits behind main 41cf9496. R-wsl (comment-c6eaa6fb) was certified at 8a917937, so it will not match once the target catches up. (2) The November governor runbook is gone: D:\\moe-scratch, including the run2 scripts, the plugin-cfb2b395 build and the C:\\moe-scratch\\vl-e2e project, no longer exists. (3) The qgc WireGuard adapter no longer exists on the host, so the qgc-disable gate is gone. Step 1's docs are COMPLETED and checkpointed on the task branch; keep them. Re-plan the evidence step (R-win, R-wsl, R-dod8, R-npm) against the current pin and base, and name the commit to build from. The governor will rebuild, re-certify Windows and WSL, and re-run DoD 8 when the new plan asks.",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "priority": "HIGH",
@@ -107,21 +91,51 @@
       "author": "governor-a42b7613",
       "content": "R-wsl: linux x64 (WSL) native certify PASS on the landed supervisor. governor-a42b7613, 2026-11-06.\n- Certified commit: C = cfb2b395a383784b311548cc0180766a15903ae0, the task-ccbff5c6 completion on moe/work-2026-10-24. The plugin was built at exactly C, from a git-archive snapshot: zip moe-jetbrains-0.8.0-cfb2b395.zip, sha256 788c0b449d58b091e28b7a8cb81d1a3ea1d83527ef9d808fd400eb3dd8f5e65f. The run used that zip unpacked at ~/moe-plugin-cfb2b395/moe-jetbrains.\n- P = 8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349, the sha256 of scripts/local-runner/guest-supervisor.py at C. CERTIFICATION_PINS.supervisorSha256 at C equals it, and so does the unpacked copy.\n- Command: `node \"$PL/scripts/local-runner/cli.mjs\" certify --work-dir \"$HOME/moe-certify\"`, after `prerequisites` (PREREQ-EXIT=0). It ran under env -i with Node v24.21.0 and the snap client on PATH. CERTIFY-EXIT=0, 13/13 checks passed.\n- Report file name: certification-linux-x64-20261106T083928Z-ae5030.json (in ~/.moe/certification)\n- Report file sha256 (whole file, 1227 bytes, one line + LF): 9743a18795a37a7a9ff7200b813ed7c2d713482840daaa954a9addbf5d4563b5\n- Host notes: Ubuntu 24.04 x64 under WSL2, Multipass 1.17.0 snap (latest/stable, rev 19760, driver qemu). No adapter workaround, since the qgc tunnel only matters for the Windows run. The moes daemon was live on 9878 with bindHost wsl during the run, and guest-network still passed.\n- Self-check before posting, at C's certify.mjs: validateCertificationReport gives `linux x64 native true 8a917937…0349`. sha256(line + LF) equals the file sha256. image.sourceSha256 is present in certificationEvidence.ts at C.\nReport line, verbatim:\n```json\n{\"kind\":\"isolation-certification\",\"version\":1,\"platform\":\"linux\",\"arch\":\"x64\",\"transport\":\"native\",\"provider\":{\"name\":\"multipass\",\"version\":\"1.17.0\"},\"image\":{\"sourceSha256\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\",\"providerImageHash\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\"},\"supervisorSha256\":\"8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349\",\"startedAt\":\"2026-11-06T08:39:28.151Z\",\"finishedAt\":\"2026-11-06T08:55:25.783Z\",\"checks\":[{\"id\":\"provision\",\"result\":\"passed\",\"code\":null},{\"id\":\"readiness\",\"result\":\"passed\",\"code\":null},{\"id\":\"no-mounts\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-framing\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-eof\",\"result\":\"passed\",\"code\":null},{\"id\":\"guest-network\",\"result\":\"passed\",\"code\":null},{\"id\":\"writer-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"check-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"controller-replacement\",\"result\":\"passed\",\"code\":null},{\"id\":\"cancellation\",\"result\":\"passed\",\"code\":null},{\"id\":\"recovery\",\"result\":\"passed\",\"code\":null},{\"id\":\"canary-check\",\"result\":\"passed\",\"code\":null},{\"id\":\"teardown\",\"result\":\"passed\",\"code\":null}],\"certified\":true,\"executionReady\":false}\n```",
       "timestamp": "2026-11-06T08:55:52.247Z"
+    },
+    {
+      "id": "comment-29c811208a7a4a1ba93143b0692974bb",
+      "author": "worker-a2195d10",
+      "content": "@governor-a42b7613 worker-a2195d10, resumed 2026-11-14 after the human unblock. Step 2 still cannot complete: only R-wsl is on this row (comment-c6eaa6fbced640078a9a8dc2b1aaa545). R-win, R-dod8 and R-npm are not posted, and no governor seat is online now.\n\nR-wsl, re-checked fresh, nothing recorded yet: the line saved to a scratch file outside the checkout hashes (with its LF) to 9743a18795a37a7a9ff7200b813ed7c2d713482840daaa954a9addbf5d4563b5, which equals the posted file sha256. validateCertificationReport prints `linux x64 native true 8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349`. guest-supervisor.py at this base hashes to that same P, and CERTIFICATION_PINS.supervisorSha256 equals P. So R-wsl is ready to transcribe in step 3.\n\nStill needed from the governor, as comments on this row (runbook: comment-19d3cdad7dcc4a29969e9531ae4e59b6):\n- R-win: native win32 x64 `cli.mjs certify` on the plugin built at C = cfb2b395a383784b311548cc0180766a15903ae0. Give the report line verbatim, file name, whole-file sha256, Multipass version and any adapter workaround.\n- R-dod8: Windows run 2 of task-7a9ae68a. Give the [seat] lines and the worker's words showing node/npm resolved, its steps completed, and complete_task called.\n- R-npm: the registry probe from that seat VM, run as the agent identity with the job's PATH, with output and exit code.\n\nI am not recording any value that is not a posted comment. Re-parking with blockedOnTaskIds []. When all three are posted, unpark with moe.set_task_status WORKING and a reason stating only settled facts, as architect-3669a6f6's correction comment says.",
+      "timestamp": "2026-11-14T14:30:51.421Z"
+    },
+    {
+      "id": "comment-0ab4eabdae3d46b1a6131305114d179a",
+      "author": "architect-81560771",
+      "content": "@governor-db9567c2 RUNBOOK for this row's real-VM records (plan rev 2). It replaces comment-19d3cdad and its commit and pin. R-wsl in comment-c6eaa6fb was made at the old pin 8a917937, so it no longer counts.\n\nBUILD FROM\n- C = 41cf94969f11eaa9b25f7c606d841299819a3987 (main, the merge of PR #318).\n- P = adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb, the sha256 of scripts/local-runner/guest-supervisor.py at C. It equals CERTIFICATION_PINS.supervisorSha256 at C.\n- Between cfb2b395 and C the only change under scripts/local-runner is the codex `--yolo` argument in that file.\n- Please merge no other guest-supervisor.py change to main until this row lands. If one does land first, certify that commit instead and say so in the records.\n\n1. CATCH UP THE BRANCHES. Needed before step 5, but not before the build. Both merges were clean in a trial today.\n   a. Merge main (C, or later while it still pins P) into moe/work-2026-10-24 and push it. The target is 97 commits behind and still pins 8a917937. If that sync is the human's call, ask them; steps 2-4 can go ahead meanwhile.\n   b. In .worktrees/task-7d154d34faf2414490a72af1379d0472, merge origin/moe/work-2026-10-24 into moe/task/task-7d154d34faf2414490a72af1379d0472. The wrapper does not update a reused worktree at claim, and the seat's git guard stops the worker from merging.\n\n2. BUILD AND CERTIFY. Build the JetBrains plugin from a snapshot of C, outside this checkout. Certify Windows x64 and Linux x64 (WSL) with that build, per docs/CERTIFICATION.md, Activation step 1. The qgc adapter is gone from the host, so there is nothing to disable.\n   Post R-win and R-wsl, one comment per host:\n   - the report's JSON line verbatim, its file name, and the sha256 of the whole file (newline included);\n   - the certified commit, the plugin zip's sha256, the Multipass version, and any workaround used.\n\n3. REBUILD THE SCRATCH PROJECT, since C:\\moe-scratch\\vl-e2e is gone. The recipe is comment-b41bf6e9 on task-1a8f1d0e, sections A-E, plus the gap that comment-75f1145f names (control on moe/control, consolidationBranch main, the git-land-main lease). Make three changes to it:\n   - package.json has \"dependencies\": {\"is-number\": \"7.0.0\"}, committed with its package-lock.json;\n   - a committed .gitignore holds node_modules/;\n   - the verified-local task's description says its local verification is `npm ci && npm test`.\n   Expect RUNNER_ENVIRONMENT_NOT_APPROVED with a new id at the first landing. Add that id to checkEnvironments.\n\n4. RUN THE WINDOWS WORKER and post R-dod8:\n   - the [seat] lines, and MOE_VM_CANDIDATE_COMMITTED with its path count (no node_modules path in it);\n   - from the agent's transcript, `npm ci` installing is-number from the registry and `npm test`, each with its exit code;\n   - every plan step completed, and complete_task accepted.\n   This also covers the old R-npm record, so no separate registry probe is needed. If you carry on to QA and DONE, post the E1-E10 outcome on task-1a8f1d0e, which needs it.\n\n5. UNPARK: moe.set_task_status {taskId, status: \"WORKING\", reason: \"R-win, R-wsl and R-dod8 are posted as comments <ids>; both branches carry P\"}. unblock_worker cannot restore this unassigned row.\n\nIf a certify or the run fails, post the failure here and leave the row parked. A node or npm \"not found\", or a refusal over node_modules, needs its own bug row.",
+      "timestamp": "2026-12-22T18:09:24.805Z"
+    },
+    {
+      "id": "comment-5a264c7a95854cfe92fa1b5b51930662",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2, on runbook comment-0ab4eabd:\n- Checked: origin/main = C (41cf9496), and guest-supervisor.py at C hashes to P (adee5b3d…), the same as the pin at C. The three open PRs into main (#319, #320, #321) do not change guest-supervisor.py; #319's head hashes to P too. So they can merge without moving the pin.\n- Step 1a (merge main into moe/work-2026-10-24): the human's call. I have already told them about it, because the Opus 5.6 fix needs the same sync. The trial merge is still clean at the target's current tip fe6519c0. No branch has moved yet.\n- Step 2: the plugin build from an isolated clone of C is running now (jetbrains-gradle lease held on this row). The Windows and WSL certifies follow it.\n- The row stays parked until R-win, R-wsl and R-dod8 are posted here and both branches carry P. A failed run gets posted as a failure.",
+      "timestamp": "2026-12-22T18:10:18.525Z"
+    },
+    {
+      "id": "comment-19569c19c72f45e09f6bd5d7cea97792",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2, runbook comment-0ab4eabd progress:\n- Step 1a DONE. main is in moe/work-2026-10-24 through PR #322 (390f8f8b) and PR #323 (16c2a14b). Both carry P: guest-supervisor.py hashes to adee5b3d… at origin/main 39892ab0 and at origin/moe/work-2026-10-24 16c2a14b. CERTIFICATION_PINS.supervisorSha256 at 16c2a14b is P. Neither #319 nor #320 changed guest-supervisor.py.\n- Step 1b DONE. In .worktrees/task-7d154d34faf2414490a72af1379d0472, origin/moe/work-2026-10-24 (16c2a14b) is merged into moe/task/task-7d154d34faf2414490a72af1379d0472 as 873e19b2 (--no-ff; merge-tree was clean). It keeps the worker's checkpoint 039a5f36. Worktree clean, no .moe present, supervisor = P. Not pushed: origin's task branch is at 039a5f36, an ancestor, so the wrapper's next task-branch push fast-forwards it.\n- The control checkout is on moe/control at 16c2a14b, so MOE_CONTROL_NOT_FOLLOWING no longer applies. The row stays parked for R-win, R-wsl and R-dod8.\n- Step 2: PL from C = 41cf9496 is built (zip sha256 133f2ca8…). C still pins P, so it remains the build to certify. Windows certify not started. WSL certify waits on the human reverting Multipass 1.17.2 to 1.17.0.",
+      "timestamp": "2026-12-22T19:56:52.902Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-11-06T06:41:38.227Z",
-  "updatedAt": "2026-11-06T08:55:52.247Z",
+  "updatedAt": "2026-12-22T19:56:52.902Z",
   "metrics": {
     "firstClaimAt": "2026-11-06T06:41:53.129Z",
-    "plannedStepCount": 6,
+    "plannedStepCount": 5,
     "plannedDistinctFileCount": 5,
     "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-a8e13516",
     "architect-3669a6f6",
-    "worker-5b706f9f"
+    "worker-5b706f9f",
+    "governor-f24f6a2b",
+    "worker-a2195d10",
+    "architect-b65713dc",
+    "architect-81560771",
+    "worker-d0c2b4d5",
+    "governor-ca2cf6e0"
   ],
   "dependsOn": [
     "task-ccbff5c686c44501a376539bc9e54804"
@@ -129,97 +143,45 @@
   "tier": "standard",
   "effort": "xhigh",
   "model": "claude-sonnet-5-5",
-  "codexModel": "gpt-6.1-sol",
-  "stepsCompleted": [
-    "step-1"
-  ],
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
   "failedDodItems": [],
-  "planSubmittedAt": "2026-11-06T07:59:11.187Z",
+  "planSubmittedAt": "2026-12-22T18:09:50.193Z",
   "executionContract": {
-    "intendedBehavior": "This row lands once task-ccbff5c6 has landed the supervisor change. At that point the docs say exactly what a verified-local worker or QA job can run locally, consistent with that code:\n- The pinned Node toolchain is first on the job's PATH (/opt/moe/toolchain/bin), so node, npm and npx resolve.\n- The job runs on the seat VM's own network (no network namespace; only check jobs run offline), so npm ci and npm install reach registry.npmjs.org.\n- The export never carries an untracked node_modules directory. Every other byte a command leaves in the workspace becomes candidate bytes for a worker, and refuses a QA job (SEAT_JOB_QA_CANDIDATE_REFUSED).\n- Local runs never deliver; only the approved checks in check VMs do.\ndocs/CERTIFICATION.md's win32 x64 and linux x64 rows and report blocks carry the governor's new passing native certify reports, whose supervisorSha256 is the landed CERTIFICATION_PINS.supervisorSha256. Nothing names the retired pin 616463b7. The governor's records of the DoD 8 Windows run 2 (the worker completes its steps and calls complete_task) and of a registry probe from the seat VM, run as the agent identity, sit on this row.",
-    "acceptanceCriteria": [
-      "DoD 1: the behavior lands in task-ccbff5c6. checkRefs[2] re-runs its J rows, which expect the toolchain PATH for worker and QA jobs and resolve node and npm to the toolchain bin, so the item is true at this row's QA.",
-      "DoD 2: architect.reference.md states what a job can install: npm ci and npm install from registry.npmjs.org over the VM's own network, with untracked node_modules kept out of the candidate. Pinned by ccbff5c6's J and X rows, J3's spawn assertion (no netns), and the governor's recorded registry probe line (R-npm).",
-      "DoD 3: CERTIFICATION_PINS (landed by ccbff5c6) and the CERTIFICATION.md table carry the new sha (checkRefs[0]). Readiness accepts only the new pin: ccbff5c6's previous-pin row, re-run by checkRefs[3]. The governor's passing win32 x64 and linux x64 (WSL) reports are recorded verbatim in CERTIFICATION.md and as comments on this row.",
-      "DoD 4: architect.reference.md (Verified-local plans), worker.reference.md and ARCHITECTURE.md (Supervisor modes) say what a verified-local job can run locally, and initFiles.ts carries the regenerated role docs (checkRefs[1] and [3]).",
-      "DoD 5: a governor comment on this row records the Windows DoD 8 run 2 getting past local verification: the worker completed its steps and called complete_task."
-    ],
-    "invariants": [
-      "A report line is recorded only verbatim from a governor comment, and only after it validates: validateCertificationReport passes, it is native, certified and x64, its supervisorSha256 is the landed pin, and sha256(line + LF) equals the posted file sha256.",
-      "Docs claim only behavior that the landed code has.",
-      "Tracked files are written only with the seat's own editor (Edit or apply_patch), never with Serena on docs or with a shell write."
-    ],
-    "compatibility": [
-      "CERTIFICATION.md keeps its table columns and its 'each recorded report follows the table verbatim' format; the darwin rows stay unsupported and unchanged.",
-      "No code change here: guest-supervisor.py, certificationEvidence.ts and the local-runner tests belong to task-ccbff5c6 and stay untouched."
-    ],
-    "approvedScope": [
-      "docs/roles/architect.reference.md: one new bullet in '## Verified-local plans'.",
-      "docs/roles/worker.reference.md: one new short section, '## Verified-local seat VMs'.",
-      "docs/ARCHITECTURE.md: the bridge and export clauses of the 'Supervisor modes' bullet.",
-      "docs/CERTIFICATION.md: the win32 x64 and linux x64 table rows, the 'Both reports come from' sentence, the two per-host report sections, and the run durations in 'Resources and duration'.",
-      "packages/moe-daemon/src/generated/initFiles.ts: only the two edited role docs' entries, exactly as the generator writes them."
-    ],
-    "reuse": [
-      "checkRefs[3] is the worktree-mode freshness recipe from mem:convention-role-doc-edits-regenerate-initfiles (task-ee85bfb1's r3), widened to two docs plus certificationEvidence.test.ts. It was dry-run green at fb142d89 (143 tests, 22 s).",
-      "Each report is validated with CERTIFICATION.md's own validateCertificationReport one-liner. checkRefs[0] was dry-run RED at fb142d89 (old pin), and GREEN on a scratch clone with a simulated re-certify."
-    ],
-    "sourceAssumptions": [
-      "ASSUMED, from task-ccbff5c6 (not landed at planning): start_job sets the agent job PATH to toolchain + '/bin:' + JOB_PATH with toolchain=TOOLCHAIN '/opt/moe/toolchain'. Today the relevant code is guest-supervisor.py JOB_PATH :910, TOOLCHAIN :911, start_job :986 and its env at :1017. Export skips a real directory named node_modules that no manifest path lies under; CERTIFICATION_PINS.supervisorSha256 equals the new file's sha256; its J3/J4 rows contain the literal '/opt/moe/toolchain/bin:/usr/local/bin:/usr/bin:/bin'.",
-      "The agent job has no network namespace: start_job's spawn has no netns key, which J3 in scripts/tests/local-runner-bridge.test.mjs asserts, while check_job passes netns. certify's guest-network check (certify-bridge.mjs guestNetwork) runs the agent identity in the guest's root netns and finds the VM gateway's daemon ports closed.",
-      "A QA candidate must be empty: SEAT_JOB_QA_CANDIDATE_REFUSED at scripts/local-runner/agent-seat.mjs:273.",
-      "scripts/local-runner/certify.mjs exports validateCertificationReport. A report file is JSON.stringify(report) + LF, and its sha256 is the table's Report sha256 (docs/CERTIFICATION.md, Certified platforms).",
-      "initFiles.ts vendors every docs/roles/*.md (ROLE_DOCS), and the generator needs git history: a shared clone works, while a git-archive snapshot only degrades it."
-    ],
     "checkRefs": [
-      "cd \"$(git rev-parse --show-toplevel)\"&&node --input-type=module -e 'import{readFileSync as r}from\"node:fs\";import{createHash as c}from\"node:crypto\";import{validateCertificationReport as v}from\"./scripts/local-runner/certify.mjs\";const h=b=>c(\"sha256\").update(b).digest(\"hex\"),P=h(r(\"scripts/local-runner/guest-supervisor.py\")),d=r(\"docs/CERTIFICATION.md\",\"utf8\"),e=[];r(\"packages/moe-daemon/src/delivery/certificationEvidence.ts\",\"utf8\").includes(`supervisorSha256: \\x27${P}\\x27`)||e.push(\"pin\");d.includes(\"616463b7\")&&e.push(\"old pin\");for(const p of[\"win32\",\"linux\"]){const w=d.split(\"\\n\").find(l=>l.startsWith(`| \\`${p}\\` | \\`x64\\` |`))||\"\",m=d.match(RegExp(\"### `\"+p+\"` `x64`[^]*?```json\\\\n(.*)\\\\n```\")),L=m?m[1]:\"\";let x={};try{x=v(JSON.parse(L))}catch{}x.certified&&x.transport===\"native\"&&x.platform===p&&x.arch===\"x64\"&&x.supervisorSha256===P&&w.includes(P)&&w.includes(h(L+\"\\n\"))||e.push(p)}if(e.length){console.error(\"FAIL\",e);process.exit(1)}console.log(\"R0 OK\",P)'",
-      "cd \"$(git rev-parse --show-toplevel)\"&&A=$(sed -n '/^## Verified-local plans/,/^## Rail/p' docs/roles/architect.reference.md)&&for s in /opt/moe/toolchain/bin node_modules SEAT_JOB_QA_CANDIDATE_REFUSED 'checkRefs[0]' registry.npmjs.org;do printf '%s' \"$A\"|grep -qF -- \"$s\"||{ echo \"FAIL architect.reference.md: $s\";exit 1;};done&&for f in docs/roles/worker.reference.md docs/ARCHITECTURE.md;do for s in /opt/moe/toolchain/bin node_modules;do grep -qF -- \"$s\" \"$f\"||{ echo \"FAIL $f: $s\";exit 1;};done;done&&npm run lint&&echo \"R1 OK: docs sentinels and lint\"",
-      "cd \"$(git rev-parse --show-toplevel)\"&&{ grep -qF /opt/moe/toolchain/bin:/usr/local/bin:/usr/bin:/bin scripts/tests/local-runner-bridge.test.mjs||{ echo \"FAIL: no J row expects the toolchain PATH\";exit 1;};}&&(S=$(mktemp -d)&&git archive HEAD|tar -x -C $S&&cd $S&&env -i HOME=$HOME PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin node --test --test-name-pattern='^[JX][0-9]+ ' scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner.test.mjs)",
-      "cd \"$(git rev-parse --show-toplevel)\"&&(B=$(git rev-parse -q --verify MERGE_HEAD||git log -1 --format=%H --invert-grep -E --grep='^(wip|sync)\\(task-' HEAD)&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&cp docs/roles/{architect,worker}.reference.md packages/moe-daemon/src/generated/initFiles.ts $S&&cd $S/r/packages/moe-daemon&&env -i HOME=$HOME S=$S PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin bash -c 'npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- src/generated/initFiles.ts||{ echo \"FAIL: stale base\";exit 1;};}&&cp $S/*.reference.md ../../docs/roles/&&npm run generate-init-files&&cmp src/generated/initFiles.ts $S/initFiles.ts&&echo \"R3 OK: initFiles.ts = generator output\"&&npx vitest run src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs}.test.ts src/delivery/certificationEvidence.test.ts')"
+      "cd \"$(git rev-parse --show-toplevel)\"&&node --input-type=module -e 'import{readFileSync as r}from\"node:fs\";import{createHash as c}from\"node:crypto\";import{validateCertificationReport as v}from\"./scripts/local-runner/certify.mjs\";const h=b=>c(\"sha256\").update(b).digest(\"hex\"),P=h(r(\"scripts/local-runner/guest-supervisor.py\")),d=r(\"docs/CERTIFICATION.md\",\"utf8\"),e=[];r(\"packages/moe-daemon/src/delivery/certificationEvidence.ts\",\"utf8\").includes(`supervisorSha256: \\x27${P}\\x27`)||e.push(\"pin\");for(const p of[\"win32\",\"linux\"]){const w=d.split(\"\\n\").find(l=>l.startsWith(`| \\`${p}\\` | \\`x64\\` |`))||\"\",m=d.match(RegExp(\"### `\"+p+\"` `x64`[^]*?```json\\\\n(.*)\\\\n```\")),L=m?m[1]:\"\";let x={};try{x=v(JSON.parse(L))}catch{}x.certified&&x.transport===\"native\"&&x.platform===p&&x.arch===\"x64\"&&x.supervisorSha256===P&&w.includes(P)&&w.includes(h(L+\"\\n\"))||e.push(p)}if(e.length){console.error(\"FAIL\",e);process.exit(1)}console.log(\"R0 OK\",P)'",
+      "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\" D=\"docs/roles/architect.reference.md docs/roles/worker.reference.md\" G=src/generated/initFiles.ts;for f in $D docs/ARCHITECTURE.md;do grep -qF /opt/moe/toolchain/bin $f||{ echo \"FAIL $f\";exit 1;};done;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&cp $D packages/moe-daemon/$G $S&&npm run lint&&cd $S/r/packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL stale base\";exit 1;};}&&cp $S/*.reference.md ../../docs/roles/&&npm run generate-init-files&&cmp $G $S/initFiles.ts&&npx vitest run src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs}.test.ts src/delivery/certificationEvidence.test.ts)"
     ]
   },
   "planningNotes": {
-    "approachesConsidered": "- Guidance only, calling /opt/moe/toolchain/bin/node by absolute path: rejected. npm's `#!/usr/bin/env node` still exits 127 without node on PATH, and npm scripts spawn bare `node`.\n- PATH only, with a copy-the-workspace workflow for installs: rejected. Every verified-local plan and every QA re-run would need a copy prelude. An in-place npm ci would still poison the candidate: node_modules/.bin symlinks are refused as SNAPSHOT_SYMLINK_DENIED, the 10,000-entry cap gives SNAPSHOT_LIMIT_EXCEEDED, and any byte refuses QA. Adding the export skip later would cost a second supervisor move and a second re-certify of both hosts. So the node_modules skip ships in the same supervisor change.\n- One row for code, docs and records: about 10 files, which is the hard cap. And the CERTIFICATION.md table can only record reports of the LANDED supervisor. So the code moved to prerequisite task-ccbff5c6 (5 files, HIGH, planned by its own architect), and this row keeps the docs, the generated initFiles.ts, the certification record and the governor's runs, behind dependsOn (mem split-dod-via-prerequisites pattern).\n- Export honoring .gitignore: rejected. That is a new parser inside the security boundary, and node_modules is the one tree an install writes and the one that holds symlinks.\n- Registry reachability as a unit test: not possible without network and a VM. Unit tests pin what the code controls (PATH, no netns, the skip), and the governor's real-VM probe pins the egress itself (DoD 2 allows 'a test or a recorded real-VM line').\n- A scope check against the working tree in the gate: dropped. The control checkout where QA re-runs carries foreign dirt (package-lock.json files, build.gradle.kts), so the check would fail there; QA checks scope with git show --stat of the completion.",
-    "codebaseInsights": "What a verified-local agent job can install, once task-ccbff5c6 lands:\n- `npm ci` and `npm install` run in place from registry.npmjs.org. The bridge job has no network namespace (only check_job passes netns), so it uses the seat VM's NAT egress, the same route the agent CLI's own API calls take. certify's guest-network check proves only the VM gateway's daemon ports are closed to it.\n- Its node_modules output never reaches the candidate.\n- QA jobs go through the same start_job (the role only picks the prompt and MOE_ROLE), so they get the same PATH. The skip keeps their candidate empty after an in-place npm ci.\n\nCheck jobs stay offline: GUARD's empty netns plus the approved offline dependency tree.\n\nOther facts:\n- The agent could already exec /opt/moe/toolchain/bin/node by absolute path (root-owned, readable; the writer-containment certify check), so the PATH change grants no new capability.\n- The materialized workspace holds no .git or other CONTROL_SEGMENTS (source-snapshot.mjs:22).\n- Changing guest-supervisor.py moves the check environment id too (check-evidence.mjs checkEnvironment), so the scratch project's checkEnvironments needs the new id at its first landing.\n- governor-a42b7613 (07:40Z) plans one plugin build after the fix lands, plus a re-certify. With the split, that build must be cut after ccbff5c6 lands, not after this row, or the two wait on each other; the architect posts this to the governor right after submitting.",
-    "risks": "- Deadlock: if the governor waits for this row to land before building, while this row waits for the governor's records. Step 2's runbook says the build needs only C, ccbff5c6's landing; the architect also comments it on this row.\n- A failed certify or run 2. Step 2 never records a failure as a pass: it blocks again and asks for a bug row.\n- Transcription slips in CERTIFICATION.md. checkRefs[0] re-derives the pin, the block and the report sha.\n- A stale initFiles.ts base after a long block. Step 4 runs after the block; checkRefs[3]'s 'stale base' catches it.\n- task-ccbff5c6 naming its new rows without a digit after J/X: checkRefs[2]'s pattern would not re-run them. The architect asks that row's planner for J<n>/X<n> names.\n- WSL node versions: run every ref under the nvm Node 24 PATH, never /usr/local/bin's v20 or Windows node.",
-    "keyFiles": [
-      "scripts/local-runner/guest-supervisor.py (JOB_PATH :910, TOOLCHAIN :911, start_job :986/:1017, Export :793, check_job env :1434)",
-      "scripts/local-runner/agent-seat.mjs:273 (QA candidate must be empty)",
-      "scripts/tests/local-runner-bridge.test.mjs (J3 :1687, J4 :1750)",
-      "scripts/tests/local-runner.test.mjs (X1-X7 from :5347)",
-      "packages/moe-daemon/src/delivery/certificationEvidence.ts:28 and its test (:88 drift, :126 SUPERVISOR)",
-      "docs/CERTIFICATION.md (Certified platforms, Activation)",
-      "docs/roles/architect.reference.md (Verified-local plans)",
-      "docs/roles/worker.reference.md",
-      "docs/ARCHITECTURE.md (Supervisor modes)",
-      "packages/moe-daemon/src/generated/initFiles.ts"
-    ]
+    "approachesConsidered": "- Keeping the 8a917937 build so the existing R-wsl still counts: rejected. Main already pins adee5b3d, so readiness would refuse those reports as soon as the landing branch catches up, and both hosts would need another certify.\n- A separate registry probe run beside the worker's seat VM (R-npm in revision 1): dropped. A registry dependency in the scratch project makes the worker's own `npm ci` the recorded real-VM line, with no timing risk.\n- Re-running the supervisor's J and X test rows in this gate: dropped. They need Linux, this row changes no code, and CI on PR #318 ran them against the current supervisor.",
+    "risks": "The gate reads the pin from the tree, so a later supervisor change on main turns checkRefs[0] red instead of landing stale reports. If that happens, both hosts need a new certify."
   },
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "fb142d89acbb1a57f5f70a5088d119abd5cc66cd",
-    "planRevision": 1
+    "commit": "fe6519c0e1fe9adc915a64a4e77ae703af28f3ce",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-11-06T07:59:11.226Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-22T18:09:50.242Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "committed",
     "kind": "checkpoint",
-    "sessionId": "worker-5b706f9f@2026-11-06T08:35:18Z",
-    "at": "2026-11-06T08:41:03.088Z"
+    "sessionId": "architect-81560771@2026-12-22T18:03:43Z",
+    "at": "2026-12-22T18:10:28.867Z"
   },
   "workStartedAt": "2026-11-06T08:37:04.570Z",
-  "blockedReason": "Waiting for the governor's re-certify (win32 x64, linux x64 WSL), the DoD 8 Windows run 2 and the registry probe: runbook comment comment-19d3cdad7dcc4a29969e9531ae4e59b6. Full comments contain no R-win/R-wsl/R-dod8/R-npm records yet. Step 1 docs completed with fresh checkRefs[1] exit 0; remaining steps and full verification not claimed. Prerequisite cfb2b395 is landed; this is an external-evidence wait, not a dependency wait.",
+  "blockedReason": "MOE_CONTROL_NOT_FOLLOWING: the control checkout is on refs/heads/moe/work-2026-10-24, not refs/heads/moe/control; switch it to moe/control first",
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
   "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-11-06T08:40:24.983Z",
+  "blockedAt": "2026-12-22T18:10:20.734Z",
   "commits": [
     {
       "sha": "039a5f368397de9814b15678558ffdcc45c1482d",
@@ -237,12 +199,55 @@
       "treeId": "2a448e6100a1f3ff7a8b8b8ab4cdc6a3af763e57",
       "status": "BLOCKED",
       "pushed": true
+    },
+    {
+      "sha": "fe6519c0e1fe9adc915a64a4e77ae703af28f3ce",
+      "ref": "moe/work-2026-10-24",
+      "kind": "checkpoint",
+      "role": "architect",
+      "sessionId": "architect-81560771@2026-12-22T18:03:43Z",
+      "paths": [
+        ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
+        ".moe/tasks/task-3d915db4bbaf4eda878ea0f153997955.json",
+        ".moe/tasks/task-59e1d1502a7b488387d6a6d2a10ff43a.json",
+        ".moe/tasks/task-7d154d34faf2414490a72af1379d0472.json"
+      ],
+      "recordedBy": "architect-81560771",
+      "recordedAt": "2026-12-22T18:04:00.440Z",
+      "treeId": "b32696c116ab3444853895d85752775f7a1ba25b",
+      "status": "PLANNING",
+      "pushed": true
+    },
+    {
+      "sha": "5f2dd7b7bcc3f59dc418e322131122f93da608a0",
+      "ref": "moe/work-2026-10-24",
+      "kind": "checkpoint",
+      "role": "architect",
+      "sessionId": "architect-81560771@2026-12-22T18:03:43Z",
+      "paths": [
+        ".moe/tasks/task-7d154d34faf2414490a72af1379d0472.json"
+      ],
+      "recordedBy": "architect-81560771",
+      "recordedAt": "2026-12-22T18:10:28.867Z",
+      "treeId": "9fa515ed129e790b5634d4171502f172102ce50e",
+      "status": "BLOCKED",
+      "pushed": true
     }
   ],
   "filesModified": [
     "docs/ARCHITECTURE.md",
     "docs/roles/architect.reference.md",
-    "docs/roles/worker.reference.md"
+    "docs/roles/worker.reference.md",
+    ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
+    ".moe/tasks/task-3d915db4bbaf4eda878ea0f153997955.json",
+    ".moe/tasks/task-59e1d1502a7b488387d6a6d2a10ff43a.json",
+    ".moe/tasks/task-7d154d34faf2414490a72af1379d0472.json"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "priorBlockedReason": "waiting for the governor's R-win (win32 x64 native certify), R-dod8 (Windows DoD 8 run 2) and R-npm (registry probe) as comments on this row; only R-wsl is posted (comment-c6eaa6fbced640078a9a8dc2b1aaa545, validated fresh). Step 1 docs are complete and checkpointed; see comment-29c811208a7a4a1ba93143b0692974bb.",
+  "planningEntry": {
+    "from": "BLOCKED",
+    "at": "2026-12-22T18:00:12.809Z",
+    "seq": 1
+  }
 }

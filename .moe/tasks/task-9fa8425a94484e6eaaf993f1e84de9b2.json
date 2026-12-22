@@ -1,0 +1,36 @@
+{
+  "id": "task-9fa8425a94484e6eaaf993f1e84de9b2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-17] Project tool SDK and reload example",
+  "description": "Document tool author contract, local development and test harness. Demo two project-owned adapters (e.g. test-log summarizer and project-specific schema checker) independently changed by commit without reinstalling or rebuilding Moe; pin manifest activation. Explicitly verify hot-loading while the same daemon process and connected MCP session stay running; no daemon restart.",
+  "definitionOfDone": [
+    "Example tools install/enable and reload after explicit approval with unchanged daemon PID and active MCP session; old invocation stays stable",
+    "old invocation stable",
+    "malformed output refuses",
+    "author creates a third tool without changing core source."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955",
+    "task-1d4aa5de3c834c12860a5b7f5bc322c2",
+    "task-8f9c346cbd2a4feda4afe46eea32cacf",
+    "task-8caf92c18e67442ab487620a4ccfa91d",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "MEDIUM",
+  "order": 17,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:43.214Z",
+  "updatedAt": "2026-12-22T17:37:43.214Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "task-f901511cdfa6427ea08b51dd68a4ea53",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-15] Property-based counterexamples",
+  "description": "Optional project-pinned fast-check adapter, seeded inputs, shrinking, reproducible result references; focus invariants and state transitions; model supplies properties only when not already defined.",
+  "definitionOfDone": [
+    "Seed/path replay reproduces minimal counterexample fixture",
+    "cap cases/time",
+    "pass and timeout distinct",
+    "no broad tests silently removed."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-09f86b4ca34c4e5b8c084accde247093",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "MEDIUM",
+  "order": 15,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:42.567Z",
+  "updatedAt": "2026-12-22T17:37:42.567Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "task-27fc1ec0e239401e866c5235ce4e1acc",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-11] Structural rules and codemods",
+  "description": "Integrate project-pinned ast-grep rules and optional Semgrep local rules; distinguish match evidence from semantic proof and literal predefined transformations from AI remediation. Version and test rules.",
+  "definitionOfDone": [
+    "Match multi-language rule fixtures",
+    "produce precise before/after candidate diff",
+    "incompatible or ambiguous match refuses",
+    "no implicit registry fetch."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 11,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:41.455Z",
+  "updatedAt": "2026-12-22T17:37:41.455Z"
+}

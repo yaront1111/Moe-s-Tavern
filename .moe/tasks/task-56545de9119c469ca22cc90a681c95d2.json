@@ -1,0 +1,33 @@
+{
+  "id": "task-56545de9119c469ca22cc90a681c95d2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-14] Failure routing without AI",
+  "description": "Extend existing repairPolicy and repairActivation (not second retry loop) to route code vs infrastructure, repeated failure, no changed candidate, unsatisfied prerequisite or scope ambiguity. Retry infra only within existing budget; send relevant diagnostic delta.",
+  "definitionOfDone": [
+    "Code failure goes to current repair path",
+    "transient infra retry does not spend model call",
+    "unchanged failure escalates",
+    "stale candidate cannot reopen current work."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-5867ee25471f4fe18483fede4ad06bcf",
+    "task-ffad19015e5a43ada7828a35d9165253"
+  ],
+  "priority": "HIGH",
+  "order": 14,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:42.294Z",
+  "updatedAt": "2026-12-22T17:37:42.294Z"
+}

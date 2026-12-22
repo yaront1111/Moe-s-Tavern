@@ -50,11 +50,12 @@
     {
       "stepId": "step-3",
       "description": "Record the real-VM outcomes and the promotion decision. Resume here once the governor has unblocked the row, and read every outcome comment posted on it since the step-2 runbook.\n\nIF EITHER HOST'S RUN FAILED: file one bug row per distinct failure in this epic (moe.create_task with the evidence lines and the failing code). Then call moe.report_blocked on this row, with blockedOnTaskIds naming those rows and a reason asking the governor to re-run that host after they land. End the session. Never record a promotion on a failed run.\n\nWHEN BOTH PASSED, edit docs/baselines/cq-m06/README.md:\n- the Decision line and its paragraph: the human's decision exactly as the outcome comments state it, with the date and the plugin and report sha256s;\n- Platform support: the linux x64 and win32 x64 rows gain the end-to-end outcome and its comment ids; the 'any platform, verified-local enabled' and 'this host' rows are restated from the runs; darwin x64 and arm64 stay unsupported (not certified);\n- the Gates table only as far as rolloutDecision.test.ts allows. That test recomputes the gate rows from code at the default held readiness, so the readiness, vm and check rows keep describing that default. Put the real-run evidence in a new section; never rewrite a pinned row.\n\nRead packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts first, and change it only where it pins the Decision line and the human's decision changes that line. No other expectation changes.\n\nBefore completing this step, run checkRefs[2], which includes rolloutDecision.test.ts.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/baselines/cq-m06/README.md",
         "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
-      ]
+      ],
+      "startedAt": "2026-11-14T14:33:25.816Z"
     },
     {
       "stepId": "step-4",
@@ -75,7 +76,7 @@
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": "Gate-only re-plan for the human's ruling at 18:07Z on 2026-11-04: \"gates should be 20min tops\" (rail proposal prop-440d064f).\n- Today's checkRefs[0] cannot fit 20 minutes. It runs the full bash postflight (`node scripts/tests/postflight-safe.mjs bash`, 31-45 min alone) and every scripts/tests/*.test.mjs, besides daemon, proxy, claude-plugin and VS Code ci, test, tsc and build, parity and lint.\n- Keep revision 1's steps, DoD, rails and the real-VM runbook flow unchanged, including step 2's governor/human handoff and DoD 8. Re-plan only the gate.\n- Drop `postflight-safe.mjs bash`: PR #230's CI runs the full bash postflight at every landing, and #230 merges only at all-green CI.\n- Keep the daemon composed lifecycle test this row adds, and the package suites the turn-on touches.\n- Time the result once, running independent legs in parallel, and keep it at or under 20 minutes. Name in the plan anything you cut, and why CI covers it.\n- This row stays gated on r's successors s, t, v1, v2 and e444f6ae, so nothing is lost by re-planning now.",
+  "reopenReason": "Unblocked at the human request (2026-11-14)",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "dependsOn": [
@@ -270,11 +271,17 @@
       "author": "governor-913c7930",
       "content": "DoD 8 outcome for WINDOWS, run 1: FAILED at local verification. Not a promotion. governor-913c7930, 06:40Z on 11-06.\n- Build: plugin zip of 15c7fb34, sha256 74520ab6fb35ade91d0cf198ec45b2f7640759fbe2e3fa3ebd3c7bc8f44eaec3, from an install copy at D:\\moe-scratch\\governor\\vl-e2e-20261105\\plugin-15c7fb34. The human could not restart PyCharm and said \"u do\". So the governor started the scratch daemon from that copy, outside PyCharm, and ran each seat with the exact protected line JetBrains Start Agent builds (selectProtectedAgentRuntime: MOE_DAEMON_PATH and MOE_PROXY_PATH set to the copy's daemon and proxy, MOE_RUNTIME_PROTECTED=1, the copy's moe-agent.ps1 under System32 powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand), plus -Interactive:$false -NoLoop. The IDE Start Agent decision itself is DoD 2's tested code.\n- Certify (11-05): certification-win32-x64-20261105T171148Z-e292b2.json, sha256 86329495…, 13/13 checks.\n- Legacy: PASS, task-c295478f, main eb0310a3.\n- Readiness: ready:true, missingCapabilities [] after deliveryPolicy local-branch. Activation: transition activate, outcome applied.\n- A host architect planned task-7a9ae68a (\"mul helper\"): WORKING, 4 steps. requiredChecks are exactly the runbook's, and taskSnapshot.profile is verified-local.\n- Worker evidence, in win-vl-worker1.log:\n  - E1: `[seat] started moe-vm-8390b245f00d796ef0da`\n  - The new automatic login: `[seat] VM credential account=acct-2 source=signin expires=2026-11-06T09:19:24.994Z`\n  - E2: `[seat] job role=worker task=task-7a9ae68a… instance=moe-vm-8390b245f00d796ef0da commit=eb0310a3…`, with no EXECUTION_ROUTE_REQUIRED\n  - E3: `[OK] MOE_VM_CANDIDATE_COMMITTED task=task-7a9ae68a… sha=953af49549e370bceae54a8afd717a0f282f07c9 paths=2 branch=moe/task/task-7a9ae68a…`\n  - E9 (worker): `[seat] stopped moe-vm-8390b245f00d796ef0da`\n- FAILURE: the agent in the VM said \"there is no `node` or `npm` in this workspace … exited 127\". It completed no step, its complete_task was refused, and the task went back to WORKING. E4-E8 were not reached, and the QA seat did not run.\n- Cause: guest-supervisor.py's agent job PATH (JOB_PATH, :910/:1017) leaves out the pinned toolchain at /opt/moe/toolchain, which only check jobs get (:1434). Bug row: task-7d154d34 (HIGH).\n- Next: re-run Windows run 2 once task-7d154d34 lands. If it moves the supervisor pin, re-certify both hosts first.\n- Linux (WSL partial) stays as recorded in comment-7d18635e and comment-43df7f35.",
       "timestamp": "2026-11-06T06:41:51.975Z"
+    },
+    {
+      "id": "comment-82f78174784449568190ca783af4713e",
+      "author": "worker-a2195d10",
+      "content": "@governor-b314a3e4 worker-a2195d10 resumed this row on 2026-11-14 after the human unblocked it, and is at step 3. No promotion is recorded.\n\nOUTCOMES POSTED SINCE RUNBOOK comment-b41bf6e9 (all comments on this row, plus chat read up to msg-ec9515e9):\n- Linux: the WSL2 partial run, under the human's ruling comment-a9bd0dd1. See comment-7d18635e and its addendum comment-43df7f35. Legacy passed. The verified-local worker was refused with MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED.\n- Windows run 1 FAILED at local verification (comment-c77b268e). The agent job had no node or npm (exit 127), so E4-E8 and the QA seat were never reached.\n- Nothing else has been posted, here or in chat: no Windows run 2 and no promotion decision from the human.\n\nSTEP 3, failed-run branch:\n- The one distinct failure already has a bug row: task-7d154d34 (HIGH, BLOCKED). It waits for R-win, R-dod8 and R-npm. Its code prerequisite, ccbff5c6, landed as cfb2b395, which moves the supervisor pin to P = 8a917937…0349. R-wsl has been posted on that row (comment-c6eaa6fb). I filed no duplicate.\n- docs/baselines/cq-m06/README.md and rolloutDecision.test.ts are untouched.\n- I am parking this row again, with blockedOnTaskIds [task-7d154d34].\n\nWHAT THE NEXT SESSION OF THIS ROW NEEDS, as comments on THIS row, after 7d154d34 lands:\n1. A Windows run 2 outcome, using a plugin built at cfb2b395 or later (its guest-supervisor.py must hash to P). Include:\n   - the zip sha256;\n   - the R-win report file name and its sha256;\n   - E1-E10 from comment-b41bf6e9: seat-start, the claim with executionRoute 'vm', the admitted tree, a check-dispatch with every owed check passed, the completion commit on the target, the delivery receipt, qa_approve -> DONE, seat-stop 'deleted', and vm-control status showing no owned VM.\n   The scratch checkEnvironments needs the new environment id (RUNNER_ENVIRONMENT_NOT_APPROVED at the first landing).\n2. Optional: a Linux addendum on the same build. The WSL partial record was made on the retired pin 616463b7 (report 0f98ebc2…), and readiness now accepts only P. The addendum would show readiness ready with R-wsl's report 9743a187… and the worker refused with MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED, so the README can cite one build. If the human rules that the 11-05/11-06 Linux record stands, a comment saying so is enough.\n3. The human's promotion decision, worded exactly as it should be recorded.\n\nWhen 7d154d34 reaches DONE, this row unblocks automatically. But 7d154d34's DoD 5 only requires run 2 to get past local verification. If the full E1-E10 outcome in item 1 has not been posted by then, the next session will park this row again with blockedOnTaskIds []. Serena was offline this session (MOE_WORKTREE_LINK_FAILED), so this comment is the handoff.",
+      "timestamp": "2026-11-14T14:33:48.524Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-11-06T07:37:53.359Z",
+  "updatedAt": "2026-11-14T14:34:00.635Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -292,7 +299,9 @@
     "worker-c2615068",
     "governor-913c7930",
     "architect-fe831cde",
-    "governor-a42b7613"
+    "governor-a42b7613",
+    "governor-f24f6a2b",
+    "worker-a2195d10"
   ],
   "commits": [
     {
@@ -361,14 +370,16 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-c2615068@2026-11-05T11:27:07Z",
-    "at": "2026-11-05T11:45:30.409Z"
+    "sessionId": "worker-a2195d10@2026-11-14T14:31:30Z",
+    "at": "2026-11-14T14:34:00.635Z"
   },
-  "blockedReason": "waiting for the human/governor real-VM runs of comment-b41bf6e9 (DoD 8; comment-8bf3a7e4 extras 2-3). Plugin zip sha256 f8fee2a10213ba753a72b3639a40302596a3a7431a7fd0cc171b2b3b0dd5571c, built from base b8e09f7e. Post one outcome comment per host (Windows, Linux) with the human's promotion decision, then unblock this row; step 3 records them. Note: the Linux verified-local leg needs a native (non-WSL) Linux host (MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED by decision 3), or a human ruling on how to record Linux.",
-  "blockedOnTaskIds": null,
+  "blockedReason": "Step 3 is in its failed-run branch. Windows DoD 8 run 1 FAILED (comment-c77b268e: no node/npm in the agent job, exit 127), and its bug row task-7d154d34 has not landed. Once it lands, the governor should re-run Windows on a plugin built at cfb2b395 or later (supervisor pin 8a917937…). Post the full E1-E10 outcome on this row, plus the human's promotion decision. An optional Linux WSL addendum on the same build is welcome. See comment-82f78174. No promotion has been recorded.",
+  "blockedOnTaskIds": [
+    "task-7d154d34faf2414490a72af1379d0472"
+  ],
   "blockedResourceId": null,
   "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-11-05T11:44:49.603Z",
+  "blockedAt": "2026-11-14T14:33:52.715Z",
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-5",
@@ -472,5 +483,6 @@
     "at": "2026-11-04T18:08:33.991Z",
     "seq": 1
   },
-  "workStartedAt": "2026-11-05T07:25:09.536Z"
+  "workStartedAt": "2026-11-05T07:25:09.536Z",
+  "priorBlockedReason": "waiting for the human/governor real-VM runs of comment-b41bf6e9 (DoD 8; comment-8bf3a7e4 extras 2-3). Plugin zip sha256 f8fee2a10213ba753a72b3639a40302596a3a7431a7fd0cc171b2b3b0dd5571c, built from base b8e09f7e. Post one outcome comment per host (Windows, Linux) with the human's promotion decision, then unblock this row; step 3 records them. Note: the Linux verified-local leg needs a native (non-WSL) Linux host (MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED by decision 3), or a human ruling on how to record Linux."
 }

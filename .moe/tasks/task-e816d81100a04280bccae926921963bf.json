@@ -1,0 +1,33 @@
+{
+  "id": "task-e816d81100a04280bccae926921963bf",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-10] Duplicate and unused code adapter",
+  "description": "Integrate optional Knip and jscpd reports. Use Serena/LSP references for caller evidence; flag dynamic registrations/public APIs as uncertain. Never auto-delete based only on similarity or unused heuristics.",
+  "definitionOfDone": [
+    "Detect synthetic duplicate and orphan with both locations",
+    "preserve dynamic/public use caveat",
+    "scope baseline",
+    "no edits in advisory mode."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 10,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:41.181Z",
+  "updatedAt": "2026-12-22T17:37:41.181Z"
+}

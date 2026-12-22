@@ -1,0 +1,35 @@
+{
+  "id": "task-0deaf1807f204741b34863c81b95fc98",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-23] Token and quality attribution",
+  "description": "Extend existing usage receipts to measure model invocations avoided only when counterfactual is known, full role token counters, cache fields, repair/retrieval activity, tool duration, held-out acceptance and no unknown-as-zero. Add comparison run configuration with same model/effort/corpus and tool version.",
+  "definitionOfDone": [
+    "Known and unknown counters distinct",
+    "no double count on resume",
+    "diagnostic tool cost separate",
+    "matched before/after report calculates accepted-change metrics",
+    "no subscription dollar claim."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f0808eec7e0f4539928235a7066f5be2",
+    "task-ffad19015e5a43ada7828a35d9165253",
+    "task-2fee202f8c5545aca32e880607c9ed83"
+  ],
+  "priority": "MEDIUM",
+  "order": 23,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:45.347Z",
+  "updatedAt": "2026-12-22T17:37:45.347Z"
+}

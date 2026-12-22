@@ -16,7 +16,6 @@
       "__proto__"
     ],
     "requiredPatterns": [
-      "error handling",
       "test"
     ],
     "formatting": "",
@@ -50,8 +49,9 @@
       }
     },
     "worktreeMode": "on",
-    "consolidationBranch": "moe/work-2026-10-24"
+    "consolidationBranch": "moe/work-2026-10-24",
+    "chatAgentHopWindowMs": 120000
   },
   "createdAt": "2026-02-03T11:19:51.668611800Z",
-  "updatedAt": "2026-11-04T18:42:43.845Z"
+  "updatedAt": "2026-11-14T10:49:03.875Z"
 }

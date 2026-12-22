@@ -1,0 +1,160 @@
+{
+  "id": "task-1d4aa5de3c834c12860a5b7f5bc322c2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-02] Project trust and version pins",
+  "description": "Bind explicit project owner enablement to approved manifest, implementation and dependencies. Reuse protected check and policy concepts. Define disable/reload rollback and safe handling of source drift.",
+  "definitionOfDone": [
+    "Unapproved/different-digest tool refuses",
+    "two projects cannot borrow approvals",
+    "running invocation retains pinned revision",
+    "restart and rollback tests."
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Create packages/moe-daemon/src/toolbox/trust.ts on EX-01's manifest.ts, whose tool `identity` is content-only.\n- `readToolboxTrust(settings: unknown)` decodes settings.toolbox, owner-edited in .moe/project.json: `{ approvals?: {project, tool, identity}[] (max 256), disabled?: toolId[] (max 64) }`, exact keys (requirePlainObject/rejectUnknownFields, state/validators.ts). project: non-blank, max 128 chars, no control chars; tool and disabled ids: ^[a-z][a-z0-9-]{0,63}$; identity: ^sha256:[0-9a-f]{64}$. Absent or null approves nothing; anything else throws invalidInput at a path like `toolbox.approvals[2].identity`. Leave types/schema.ts alone.\n- `assertToolTrusted(project: Pick<Project,'id'|'settings'>, manifest, toolId)` returns the parsed tool or throws MoeError: NOT_FOUND `TOOL_UNKNOWN`; NOT_ALLOWED `TOOL_DISABLED`; NOT_ALLOWED `TOOL_NOT_APPROVED` unless an approval matches project.id, the tool id and its current identity exactly (a blank project id matches nothing). Its message names tool id, version, current identity and project id, and notes a different approved identity: MCP drops error context, and the owner copies the identity from it. Echo caller values through renderGot (state/candidateStore.ts).\nTests in trust.test.ts (import from 'vitest'): the decode refusals; each code; two ToolTestHarness projects (proj-a, proj-b) on one manifest: equal identities, A's approval trusted in A, B refused with no entry and with A's entry copied verbatim, B's own entry trusted.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts",
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add `pinTool({ projectRoot, project, manifest, toolId })` to trust.ts: the run-boundary pin, read from the daemon's project root, never a task worktree. After assertToolTrusted it reads the entry and configs, returning a deep-frozen `ToolPin { projectId, tool, entry, configs }`, files `{ path, sha256, data }` with private copies of the verified bytes. Clone the tool before freezing.\nRefuse NOT_ALLOWED `TOOL_SOURCE_DRIFT`, naming path and reason, when realpath(file) fails or differs from path.join(realpath(projectRoot), ...segments) (a link or junction), the open fails, fstat of the handle is not a regular file, the total passes SNAPSHOT_MAX_BYTES (context/snapshotManifest.ts), the read length differs from fstat, or the sha256 differs from the declared digest. Open with O_NOFOLLOW where defined (benchmarks/workloadSnapshot.ts) and close every handle.\nTests on a ToolTestHarness project (owner edit: rewrite .moe/project.json, then state.load()):\n- drift: entry bytes, config bytes, missing entry, oversize entry (fs.truncateSync), entry symlink (skip if symlinks are refused);\n- in-flight pin: p1 at V1; disable, re-enable, move the source to V2, approve V2: p1 keeps V1's identity and bytes, frozen; a new pin is V2;\n- restart: a second StateManager pins the same; disabled survives; updateSettings({ toolbox }) is refused INVALID_INPUT; an unrelated update keeps settings.toolbox;\n- rollback: drop V2's entry, refused; restore V1's source, pins V1 with no new approval.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts",
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Add a `toolbox` row after `checkEnvironments` in the docs/CONFIGURATION.md settings table: the shape; the owner edits it in .moe/project.json and the daemon reads it live (file-watcher reload, no restart), while UPDATE_SETTINGS refuses it, so the IDE never edits it; approve = an entry with this project's id and the exact identity a TOOL_NOT_APPROVED message names (another project's entry approves nothing); disable/enable = the disabled list; a manifest or source change is a new identity, refused until approved and never served from an older version; rollback = revert the source to an approved version, or remove an entry to revoke; in-flight invocations keep their pin; the refusal codes; malformed is INVALID_INPUT wherever read. State the limit: as with checkEnvironments, a host agent that hand-edits project.json could approve a tool. Neither this row nor a trust.ts comment may say the code 'never runs/touches git': util/daemonGitDocs.test.ts greps docs and daemon sources for such phrases.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/CONFIGURATION.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: run executionContract checkRefs[0] exactly, from the task worktree. In a git-archive snapshot it typechecks src/toolbox (the harness import pulls in the daemon graph) and runs vitest on it, EX-01's manifest tests included. Pass = exit 0, tsc silent, every test passed. Submit that run as complete_task verification. Leave the mktemp snapshot in place; no inline rm.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no malformed, foreign-project or different-identity approval reaches a pin; (b) a returned pin cannot change: deep-frozen tool, private byte copies; (c) no read leaves projectRoot or follows a link, and every handle closes on a refusal.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955"
+  ],
+  "priority": "HIGH",
+  "order": 541.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:38.420Z",
+  "updatedAt": "2026-12-22T18:40:22.313Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T18:03:46.133Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T18:23:58.160Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-81560771"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-5",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T18:39:13.636Z",
+  "executionContract": {
+    "invariants": [
+      "No existing module imports trust.ts: legacy workflows are unchanged, and with no settings.toolbox every tool refuses.",
+      "Only the owner's edit of .moe/project.json approves: trust.ts writes nothing, and the settings allowlist keeps refusing toolbox."
+    ],
+    "reuse": [
+      "packages/moe-daemon/src/delivery/policy.ts approvedCheckEnvironments: human-approved exact identities kept in project.json settings, read live and decoded strictly wherever read; settings.toolbox follows the same policy pattern",
+      "packages/moe-daemon/src/delivery/requiredChecks.ts measureRequiredCheckSnapshot: an approved definition plus a daemon-measured identity, pinned once and refused on any uncertainty; pinTool does the same for a tool's bytes",
+      "packages/moe-daemon/src/tools/toolTestHarness.ts ToolTestHarness: a temp project with a real StateManager (typechecks clean when imported from a test)"
+    ],
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/state/validators.ts validateSettingsUpdate: rejectUnknownFields refuses a toolbox key, and next = { ...project.settings } keeps it on any other update",
+      "packages/moe-daemon/src/state/persistence.ts normalizeProject spreads the persisted settings first, so StateManager.load keeps settings.toolbox",
+      "packages/moe-daemon/src/index.ts: the FileWatcher callback runs state.load() after a project.json change, so an owner edit applies under the same daemon PID"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp --parents packages/moe-daemon/src/toolbox/trust.ts packages/moe-daemon/src/toolbox/trust.test.ts \"$S\" && cd \"$S/packages/moe-daemon\" && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox )"
+    ]
+  },
+  "planningNotes": {
+    "approachesConsidered": "Rejected: a daemon-written approvals file or a new /ws message (each needs a new write path and reload hook, while project.json settings already hot-reload and already hold human-approved identities in checkEnvironments); an HMAC with the host-only runner key (owners could no longer approve by hand, and host agents can read that key under legacy/observe anyway); serving an older approved version from git history after a source change (the working tree no longer holds its bytes, and a silent fallback would hide drift).",
+    "risks": "A runtime script is bound to its runtime by name only (part of identity); the exact node/python3 toolchain belongs to the runner, so EX-03 must bind it (comment left on EX-03). On Windows and macOS a manifest path whose case differs from the disk fails the realpath comparison and refuses as drift, which is the safe direction. Hosts without symlink rights skip the one symlink case."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "6cbcc6026d6d150aec15aebbe773222fe31a381f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T18:39:13.680Z",
+  "approvedPlanRevision": 1,
+  "commits": [
+    {
+      "sha": "5ac8d1324090dfccf59093cb41f123953bc905dd",
+      "ref": "moe/work-2026-10-24",
+      "kind": "checkpoint",
+      "role": "architect",
+      "sessionId": "architect-81560771@2026-12-22T18:23:56Z",
+      "paths": [
+        ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
+        ".moe/tasks/task-8caf92c18e67442ab487620a4ccfa91d.json",
+        ".moe/tasks/task-8f9c346cbd2a4feda4afe46eea32cacf.json"
+      ],
+      "recordedBy": "architect-81560771",
+      "recordedAt": "2026-12-22T18:40:22.313Z",
+      "treeId": "31c310004d4b110b319ecf5d60f444c3de63e961",
+      "status": "WORKING",
+      "pushed": true
+    }
+  ],
+  "filesModified": [
+    ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
+    ".moe/tasks/task-8caf92c18e67442ab487620a4ccfa91d.json",
+    ".moe/tasks/task-8f9c346cbd2a4feda4afe46eea32cacf.json"
+  ],
+  "unattributedPaths": [],
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "checkpoint",
+    "sessionId": "architect-81560771@2026-12-22T18:23:56Z",
+    "at": "2026-12-22T18:40:22.313Z"
+  }
+}

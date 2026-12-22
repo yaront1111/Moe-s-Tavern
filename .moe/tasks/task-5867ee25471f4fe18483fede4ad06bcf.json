@@ -1,0 +1,33 @@
+{
+  "id": "task-5867ee25471f4fe18483fede4ad06bcf",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-07] Candidate diagnostic comparison",
+  "description": "Compare base vs candidate normalized findings using stable fingerprints and path/symbol identity; distinguish new, unchanged, resolved and unknown. Keep baseline failures and scope differences visible; no silent green.",
+  "definitionOfDone": [
+    "Fixture with pre-existing, new and shifted diagnostics",
+    "newly introduced error outside edited lines still visible",
+    "tool version/config change invalidates comparisons",
+    "partial baseline unknown."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:40.395Z",
+  "updatedAt": "2026-12-22T17:37:40.395Z"
+}

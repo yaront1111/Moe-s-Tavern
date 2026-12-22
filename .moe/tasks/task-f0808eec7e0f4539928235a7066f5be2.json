@@ -1,0 +1,39 @@
+{
+  "id": "task-f0808eec7e0f4539928235a7066f5be2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-06] Tool invocation receipts",
+  "description": "Join MCP tool invocation to existing task/attempt, candidate and policy evidence records. Support read-only advisory requests and approved standalone project analysis; cannot manufacture protected-check observations.",
+  "definitionOfDone": [
+    "Wrong task/attempt/version refused",
+    "advisory report cannot satisfy protected check",
+    "duplicate invocation/recovery idempotent",
+    "no model/agent self-certification."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Human asked to move more rows out of BACKLOG",
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8f9c346cbd2a4feda4afe46eea32cacf",
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-8caf92c18e67442ab487620a4ccfa91d"
+  ],
+  "priority": "HIGH",
+  "order": 6,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:40.121Z",
+  "updatedAt": "2026-12-22T19:35:17.947Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T19:35:17.947Z",
+    "seq": 1
+  }
+}

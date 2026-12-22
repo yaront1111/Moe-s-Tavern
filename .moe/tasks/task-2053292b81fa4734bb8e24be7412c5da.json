@@ -1,0 +1,33 @@
+{
+  "id": "task-2053292b81fa4734bb8e24be7412c5da",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-16] Mutation test reporting",
+  "description": "Optional StrykerJS adapter for compatible Vitest versions; use scratch candidate and bounded changed-code mutation; report surviving mutations and test locations. Do not treat equivalent survivors as confirmed bugs.",
+  "definitionOfDone": [
+    "Known weak test yields survivor, strong test kills it",
+    "temporary mutation never lands",
+    "timeout and unsupported runner explicit",
+    "report verified candidate id."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-09f86b4ca34c4e5b8c084accde247093",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "MEDIUM",
+  "order": 16,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:42.841Z",
+  "updatedAt": "2026-12-22T17:37:42.841Z"
+}

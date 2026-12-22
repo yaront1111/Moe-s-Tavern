@@ -1,0 +1,33 @@
+{
+  "id": "task-8b59846a7c844de1a7644c6ae2bcd661",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-09] Compiler and lint adapter",
+  "description": "TypeScript diagnostics and typed ESLint JSON via project-pinned tools; include actionable symbol/location and safe allowlisted fixes only. No automatic dependency installs.",
+  "definitionOfDone": [
+    "Type error and floating promise fixtures produce structured findings",
+    "existing project configs respected",
+    "lint failure routes as code issue",
+    "unavailable tool named."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 9,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:40.922Z",
+  "updatedAt": "2026-12-22T17:37:40.922Z"
+}
