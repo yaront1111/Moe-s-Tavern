@@ -15,126 +15,77 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend the harness with a Git repo under isolated tmpdir(), a sparse linked .worktrees/<taskId> on moe/task/<taskId>, committed recipe and script. Assert postCommit’s sole parent, tree and one 100644 diff with exact Unicode/CRLF bytes. Compare refs, both indexes, checkout, hook marker and private temp contents on success, refusal and injected failure. Table-test shared/foreign/redirected worktrees, wrong branch, detached or stale HEAD even with equal tree, wrong base tree, MERGE_HEAD alone, staged/dirty/untracked files, missing/linked/executable target, control path, extra edit, no-op, stale hashes and buffer tampering. Use Git modes, not symlink privileges, on Windows and POSIX.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "note": "Real sparse linked Git fixture, exact bytes and sole parent, concurrent detached jobs, raw state and private temp checks, refusal matrix and failing admission hook. RED node --test --test-name-pattern=^AP scripts/tests/local-runner-dispatch.test.mjs: missing planned approved-patch.mjs. With absent callback represented by an empty result in memory (no disk substitute), all 9 AP rows failed their result assertions; fixture setup incl. junction, symlink modes and foreign repo succeeded.",
-      "startedAt": "2026-12-22T23:18:19.856Z",
-      "completedAt": "2026-12-22T23:21:42.896Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "In approved-patch.mjs strictly validate and detach the two job shapes in planningNotes. Share a worktree guard using validOwner, exportGit outside both roots and openRepository’s bounded Git argv. Check registered .worktrees/<taskId> without link/junction redirects, distinct gitdir and same canonical common dir as project. Require symbolic HEAD refs/heads/moe/task/<taskId>, exact baseCommit and baseTree, clean porcelain with all untracked files and no MERGE_HEAD. Reopen and recheck before returning success; overlay alone misses staged changes.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/local-runner/approved-patch.mjs"
-      ],
-      "note": "Added exact plain-data job/owner/workspace field copies, positive revision, validOwner and identity checks. workspaceAtBase reopens both roots with exportGit/openRepository, checks linked registration and common Git directory, symbolic ref, exact HEAD/tree, MERGE_HEAD and clean porcelain including all untracked files. node --check passed; a stdin-only guard probe against AP3, three AP4 topology rows and a clean sparse checkout passed 5/5; no checkout or index writes. Stage export follows in step 3.",
-      "startedAt": "2026-12-22T23:21:42.917Z",
-      "completedAt": "2026-12-22T23:23:14.361Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/local-runner/approved-patch.mjs"
-      ],
-      "note": "stageApprovedPatch(job, {signal, admit} = {}) privately validates one replacement before awaiting, verifies the exact existing regular base path/hash and no overlay, invokes admitCandidate and writes a hookless unsigned child with fixed identity, checks parent/tree, then reopens the workspace. Only {ok:true,postCommit,tree} or {ok:false,code:\"PATCH_STAGE_REFUSED\"}. AP1–5 on Windows Node 24.16 and WSL Ubuntu 24.04 Node 24.21 both 9/9, zero skips; includes concurrent staging, byte-for-byte indexes, refs, injected admission failure and mid-call branch movement. node --check and git diff --check clean.",
-      "startedAt": "2026-12-22T23:23:14.380Z",
-      "completedAt": "2026-12-22T23:25:28.370Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "note": "Added AP6–10 covering two landed sessions with postCommit-only snapshot and unfiltered general dispatch, binding/child/pin refusals, lost recipe object during a run, stale context/HEAD, stop, failed and downgraded checks, cancellation during last deletion and no cleanup evidence. Node --test with pattern ^AP(6|7|8|9|10) RED 6/6 on absent checkApprovedPatch (undefined while probing optional export; tests now directly import it); stage setup passed. Uses real ledger/lifecycle and Git, simulated VM steps and runner channel.",
-      "startedAt": "2026-12-22T23:25:28.385Z",
-      "completedAt": "2026-12-22T23:27:23.173Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Implement checkApprovedPatch on EX-04b’s dispatchFocusedChecks. Export connect and allPassed unchanged from check-dispatch.mjs; use openRunnerChannel and close in finally. Verify postCommit’s sole parent and tree; use exportSourceSnapshot on that commit with overlay replaced by validateImport([]), since the clean checkout still holds baseCommit. Guard dispatch’s own get_context reply and refresh around each run: held WORKING task/worker, workspace, servedContext attempt/generation and positive approved/current revision, currentCandidate id/task/attempt/base/tree/target and complete protectedEntries matching requiredCheckSnapshot at baseTree. Stop on drift.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/local-runner/check-dispatch.mjs"
       ],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/local-runner/approved-patch.mjs",
-        "scripts/local-runner/check-dispatch.mjs"
-      ],
-      "note": "Exported the existing connect/allPassed without changing their behavior. checkApprovedPatch verifies the child and exports that commit with an empty overlay, guards dispatch’s own get_context, compares worker/attempt/workspace/revision/candidate and complete approved check data through later reads, closes the authenticated channel in finally. node --check passed; focused AP6/7/9 run reached both sessions with the expected bytes and reports and refused the tested stale bindings. RED remained at the planned step-6 boundaries: recipe still in guest, missing config pin still accepted, HEAD movement not yet fenced after session.",
-      "startedAt": "2026-12-22T23:27:23.200Z",
-      "completedAt": "2026-12-22T23:29:04.448Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Before and after each isolated run, verify the unique approved .moe/recipes.json config OID against the actual regular Git blob at that literal path in the immutable candidate tree. Omit only this proven pin in a copied check frame passed to landedRunCheck, never in context, evidence or general dispatch. Forward all other inputs and callbacks. Recheck workspace, binding and cancellation before a pass can be observed and at return. Require confirmed deletion and allPassed on daemon-recorded outcomes for {ok:true}.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/local-runner/approved-patch.mjs",
-        "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "note": "Proved the unique recipe config on the actual candidate using literal ls-tree and cat-file; only its exact path/OID is removed from copied guest frames. Refresh checkout, child, pin and binding before each VM, each runner write including post-delete observations/retries, and return; require confirmed deletion plus allPassed. Revisited the planned test file here for two RED probes: a borrowed .git from a second checkout of the same branch passed worktree-list alone, and an invalid target passed validation. The guard now verifies this specific gitdir backlink and Git ref format. Consolidated fixtures and tables for QA scope (398 net lines). Windows node --test --test-name-pattern=^AP scripts/tests/local-runner-dispatch.test.mjs: 13 passed, no failures/skips.",
-      "startedAt": "2026-12-22T23:29:04.475Z",
-      "completedAt": "2026-12-22T23:37:56.429Z"
+      ]
     },
     {
       "stepId": "step-7",
       "description": "Verify from the task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs — require exit 0 and all new cases executed; retain fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "From task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs -> exit 0, 68 tests / 66 passed / 0 failed / 2 pre-existing Windows skips (S5 signals, E6 symlinks/FIFO), 58.2s. All 13 AP cases ran. bash scripts/tests/parity-check.sh && npm run lint -> exit 0. Linux cross-check is running as further review evidence.",
-      "startedAt": "2026-12-22T23:37:56.448Z",
-      "completedAt": "2026-12-22T23:39:14.821Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race two stages, change ownership between checks and cancel during deletion. Look for false passes, lost protected paths, leaked temp state or writes beyond Git objects.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "scripts/local-runner/approved-patch.mjs",
-        "scripts/tests/local-runner-dispatch.test.mjs"
-      ],
-      "note": "Self-review exposed two dirty checkouts that passed both porcelain and export: assume-unchanged and skip-worktree on the tracked target. Extended AP4 and the shared guard in the planned files: both RED before fix, both now refused via ls-files -v, allowing the wrapper’s sparse .moe exclusion. AP1–8 cover simultaneous stages, stale ownership between checks, last-delete cancellation, removal failure, no status/index/ref/temp changes and protected checks. Additional stdin probes exercised three different concurrent replacements, invalid inputs, cancellation after admission, lost final binding and same-id retry. Fresh checkRefs[0] Windows: exit 0, 69 tests / 67 passed / 2 existing skips. WSL Ubuntu with native mktemp: 69/69; all 14 new tests ran on both. A preliminary WSL run using Windows-mounted TEMP could not support existing E5/E6/E8 executable-bit/FIFO assertions; native temp required. Quality gate bash scripts/tests/parity-check.sh && npm run lint, node --check and git diff --check clean. Final diff 400 net (+404/-4). Boundary checks are snapshots, not a lock or permission to land.",
-      "startedAt": "2026-12-22T23:39:14.839Z",
-      "completedAt": "2026-12-22T23:44:18.628Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-1a17a7fd",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "DoD 1, 3 and 4: a valid daemon project root can prevent staging, and a workspace change or missing recipe blob during the last context refresh can still produce success. Reviewed 958eaa20668374402592345a5660797a903ea314 on moe/work-2026-10-24 (parent and tree match the candidate, +404/-4 = 400 net). Pinned archive: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs exited 0 on Windows (67 passed, 2 existing POSIX skips) and WSL (69 passed); all 14 AP cases ran on both. Parity, npm run lint, node --check and git diff --check passed. Additional node --input-type=module stdin cases using the landed Git fixture and scripted channel reproduced the failures below.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -153,33 +104,41 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:52:19.734Z",
+  "updatedAt": "2026-12-22T23:58:51.780Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
-    "worker-26ae7953",
+    "worker-1a17a7fd",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7",
-    "step-8"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",
+      "rejectedAt": "2026-12-22T23:58:36.330Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "Dispatch only after EX-12 records that candidate. Require fresh matching owner/attempt, approved revision, current candidate and exact postCommit tree with no overlay. Use existing authenticated runner calls and isolated checks, no host command. Stale context, stopped/failed checks, cancellation, cleanup failure or moved workspace never report success.",
+      "rejectedAt": "2026-12-22T23:58:36.330Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "Keep .moe excluded. The recipe config .moe/recipes.json is host-only: verify its approved regular blob OID on the exact immutable candidate before and after, retaining the full protected evidence; only that proven pin stays outside the guest. Missing/changed pin refuses, all ordinary protected files still checked in guest. No weakening general dispatch.",
+      "rejectedAt": "2026-12-22T23:58:36.330Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",
   "executionContract": {
     "checkRefs": [
@@ -203,10 +162,11 @@
   "planApprovedAt": "2026-12-22T21:45:25.514Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T23:17:30Z",
-    "at": "2026-12-22T23:45:17.761Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T23:52:00Z",
+    "at": "2026-12-22T23:58:51.780Z"
   },
   "workStartedAt": "2026-12-22T23:18:19.856Z",
   "reviewStartedAt": "2026-12-22T23:44:54.151Z",
@@ -241,5 +201,53 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-22T23:58:36.330Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",
+      "Dispatch only after EX-12 records that candidate. Require fresh matching owner/attempt, approved revision, current candidate and exact postCommit tree with no overlay. Use existing authenticated runner calls and isolated checks, no host command. Stale context, stopped/failed checks, cancellation, cleanup failure or moved workspace never report success.",
+      "Keep .moe excluded. The recipe config .moe/recipes.json is host-only: verify its approved regular blob OID on the exact immutable candidate before and after, retaining the full protected evidence; only that proven pin stays outside the guest. Missing/changed pin refuses, all ordinary protected files still checked in guest. No weakening general dispatch."
+    ],
+    "issues": [
+      {
+        "type": "other",
+        "file": "scripts/local-runner/approved-patch.mjs",
+        "line": 132,
+        "description": "DoD 3/4: current() checks Git BEFORE awaiting get_context. In recordedPatch's open.call, detach via wt('switch','--detach') during get_context after two observations; return unchanged ctx. Both OSes return ok:true. Losing the recipe blob there also passed on WSL. Detach after first removal during refresh and a passed observation is sent. Recheck workspace, child and pin AFTER refresh before writes/success; preserve binding and cancellation. Add a late-read case."
+      },
+      {
+        "type": "other",
+        "file": "scripts/local-runner/approved-patch.mjs",
+        "line": 36,
+        "description": "DoD 1: readJob requires path.resolve(projectPath) === projectPath. The daemon keeps absolute spelling (util/projectPath.ts:19, runner-client.mjs:49); claimNextTask.ts:162 joins workspace natively. patchRepo succeeds, but change only projectPath to JetBrains forward slashes on Windows or append / on POSIX: same realpath and workspace, PATCH_STAGE_REFUSED. Accept equivalent absolute roots without relaxing traversal or linked-workspace checks; cover in a positive Git case."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD 1, 3 and 4: a valid daemon project root can prevent staging, and a workspace change or missing recipe blob during the last context refresh can still produce success. Reviewed 958eaa20668374402592345a5660797a903ea314 on moe/work-2026-10-24 (parent and tree match the candidate, +404/-4 = 400 net). Pinned archive: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs exited 0 on Windows (67 passed, 2 existing POSIX skips) and WSL (69 passed); all 14 AP cases ran on both. Parity, npm run lint, node --check and git diff --check passed. Additional node --input-type=module stdin cases using the landed Git fixture and scripted channel reproduced the failures below.",
+      "rejectedAt": "2026-12-22T23:58:36.330Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",
+        "Dispatch only after EX-12 records that candidate. Require fresh matching owner/attempt, approved revision, current candidate and exact postCommit tree with no overlay. Use existing authenticated runner calls and isolated checks, no host command. Stale context, stopped/failed checks, cancellation, cleanup failure or moved workspace never report success.",
+        "Keep .moe excluded. The recipe config .moe/recipes.json is host-only: verify its approved regular blob OID on the exact immutable candidate before and after, retaining the full protected evidence; only that proven pin stays outside the guest. Missing/changed pin refuses, all ordinary protected files still checked in guest. No weakening general dispatch."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "scripts/local-runner/approved-patch.mjs",
+          "line": 132,
+          "description": "DoD 3/4: current() checks Git BEFORE awaiting get_context. In recordedPatch's open.call, detach via wt('switch','--detach') during get_context after two observations; return unchanged ctx. Both OSes return ok:true. Losing the recipe blob there also passed on WSL. Detach after first removal during refresh and a passed observation is sent. Recheck workspace, child and pin AFTER refresh before writes/success; preserve binding and cancellation. Add a late-read case."
+        },
+        {
+          "type": "other",
+          "file": "scripts/local-runner/approved-patch.mjs",
+          "line": 36,
+          "description": "DoD 1: readJob requires path.resolve(projectPath) === projectPath. The daemon keeps absolute spelling (util/projectPath.ts:19, runner-client.mjs:49); claimNextTask.ts:162 joins workspace natively. patchRepo succeeds, but change only projectPath to JetBrains forward slashes on Windows or append / on POSIX: same realpath and workspace, PATCH_STAGE_REFUSED. Accept equivalent absolute roots without relaxing traversal or linked-workspace checks; cover in a positive Git case."
+        }
+      ]
+    }
+  ]
 }

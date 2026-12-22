@@ -14,10 +14,11 @@
     {
       "stepId": "step-1",
       "description": "Add a failing regression in the role-trim suite using setup/call. Snapshot the other settings before adding a valid toolbox approval and disabled list to the harness. For architect, governor, worker, QA and unknown callers in default and full views, assert project.settings lacks the key entirely and strictly equals the snapshot. Include a project.settings section read and a taskless read. Verify readToolboxTrust still decodes the original approval and disabled list from live settings afterward.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/getContext.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:58:15.710Z"
     },
     {
       "stepId": "step-2",
@@ -54,7 +55,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:19:44.726Z",
-  "updatedAt": "2026-12-22T23:57:45.320Z",
+  "updatedAt": "2026-12-22T23:58:15.710Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.048Z",
@@ -100,5 +101,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T23:54:53Z",
     "at": "2026-12-22T23:57:45.320Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T23:58:15.710Z"
 }
