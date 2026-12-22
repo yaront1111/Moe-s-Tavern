@@ -1116,6 +1116,8 @@ For a `verified-local` task, only an authenticated observation satisfies a requi
                            // required; passed requires exitCode 0, code-failure a nonzero one; never inferred from exitCode
   outputTail?: string,     // the end of the output, stored as its final 16384 UTF-8 BYTES; absent is stored as ""
   environment: string,     // must equal the dispatch's environment exactly
+  report?: string,         // the diagnostic report the check printed, its stdout verbatim (see Report below). Over 262144 UTF-8
+                           // BYTES it is stored as incomplete, without findings
   workerId?: string        // caller (auto-injected by proxy); not evidence, never stored
 }
 ```
@@ -1127,6 +1129,7 @@ Any other argument, `runnerId`, `source`, `candidateId`, `treeSha`, `command` an
 // checkRun: { id, candidateId, treeSha, command, exitCode, outputTail, runnerId, source: "runner-observed",
 //   outcome, planRevision, environment, dispatchId, createdAt }
 // candidateId, treeSha, command, planRevision, environment and dispatchId are the dispatch's; runnerId is the channel's
+// outcome is the RECORDED one: "inconclusive" for a sent "passed" whose report is not clean
 // duplicate: true when an identical run already existed under this id
 // repair?: RepairDecision   verified-local only (CQ-V05b), see Repair below
 // repairError?: string      verified-local only: activation failed; the run stays recorded
@@ -1135,19 +1138,23 @@ Any other argument, `runnerId`, `source`, `candidateId`, `treeSha`, `command` an
 **Notes:**
 - **Inherited binding, never retargeted.** The run's candidate, tree, command, plan revision and environment come from the dispatch, never from arguments. A dispatch whose candidate has since been superseded, or whose task has moved to a newer plan revision, is still answered against its own binding: answering a recorded dispatch is the only recovery path. A result never moves to another candidate or revision.
 - **One result per dispatch.** The first run recorded for a dispatch is its result. A run under any other id for the same dispatch is refused.
-- **Replay.** A same-id call is compared like a `moe.record_check_run` report. An identical one returns the stored run with `duplicate: true` and writes nothing, except that it completes a marker a crash left unwritten. Any difference is refused. The run is written before the marker, so a crash between the two leaves a run that is not authenticated until the identical retry completes it.
+- **Replay.** A same-id call is compared like a `moe.record_check_run` report. An identical one returns the stored run with `duplicate: true` and writes nothing, except that it completes a marker a crash left unwritten. Any difference is refused, and once the marker exists a changed, added or missing report is one (`CHECK_REPORT_IMMUTABLE`). The run is written first, then its report, then the marker, so a crash before the marker leaves a run that is not authenticated, and no readable report, until the identical retry completes it.
+- **Report.** A check opts in by printing one JSON object as its whole stdout, with `moeReport` as its first key: `{"moeReport":1,"tool":"<id>","complete":true,"coverage":{"total":n,"checked":n,"skipped":n},"findings":[...]}` (fields, limits and statuses: docs/SCHEMA.md `## CheckObservation`). The local runner (`scripts/local-runner/check-dispatch.mjs`) recognizes a report by that start alone and forwards the bytes unparsed. It keeps one byte more than the daemon's limit, so a longer report is recorded as incomplete. Text before the object, such as the `npm run` banner (use `npm run --silent`), means no report is sent. Text after it makes the report malformed. stderr is never part of it.
+- **A report can only lower a pass.** A sent `passed` is recorded as `inconclusive` unless its report is clean: status `complete`, at least one item checked, none skipped and no `error` finding. No report raises an outcome or changes any other one. A runner must therefore act on the returned `checkRun.outcome`, never on the one it sent. The dispatch CLI prints the recorded outcome, and exits 0 only when the daemon recorded every owed check as `passed` and nothing stopped the run.
 - **Id squatting.** A `moe.record_check_run` report that takes the run id first with different content makes the observation fail (`CHECK_RUN_IMMUTABLE`), but never makes that report trusted: it has no marker. Use unguessable run ids.
 - **Recorded, not approved.** The tool is not `blocking`: dispatch serializes it under the state mutex, which keeps one marker per dispatch.
 - **Repair (CQ-V05b).** On a **verified-local** task, a run that is the check's latest on the task's current candidate gets CQ-V05's decision (`delivery/repairPolicy.ts` `decideRepair`, budgets from `settings.repairPolicy`) over that check's authenticated runs, as `repair`, and the daemon acts on it in the same call through existing transitions only. `{ action: "repair", attempt, remaining, diagnostics }`: an unparked REVIEW task returns to WORKING under the same approved plan revision (steps reset, no `reopenCount`, tier, effort or model change), and every status gets a diagnostics comment by `moe-daemon`. `{ action: "retry-infra", attempt, remaining, diagnostics }`: no task change; it is the runner's cue to re-dispatch the same candidate's check through `moe.record_check_dispatch` with a fresh dispatch id. `{ action: "escalate", reason, diagnostics }`: a diagnostics comment plus a `#governors` alert, never a loop. `{ action: "replan", reason: "plan-revision-unapproved" }`: a WORKING or REVIEW task moves to PLANNING with `request_replan`'s payload. `{ action: "none", reason }`: nothing. `diagnostics` is `{ checkRunId, candidateId, command, outcome, exitCode, excerpt, logRefs }`. A legacy or observe task and a run on a superseded candidate get neither field. A run that is not the check's latest on the current candidate gets neither field when the decision carries another run's `diagnostics`; a `none` or `replan` decision names no run, so it is still returned, and applied (a `replan` moves the task). A duplicate replay returns the decision without re-applying it. An activation failure (for example a malformed `settings.repairPolicy`) is logged and returned as `repairError` with `success: true`. Crash window: an observation persisted before activation ran is not re-activated on replay; the delivery gate still fails closed on it.
 
 **Errors.** Checked in this order, and every refusal writes nothing:
 - `-32003 RUNNER_CHANNEL_REQUIRED`: the call did not arrive over an authenticated `/runner` connection. Checked before the arguments are read.
-- `-32602 INVALID_INPUT` / `MISSING_REQUIRED`: non-object arguments, an argument outside the list above (named in `context.field`), a malformed `id` or `dispatchId`, or an absent `outcome`.
+- `-32602 INVALID_INPUT` / `MISSING_REQUIRED`: non-object arguments, an argument outside the list above (named in `context.field`), a `report` that is not a string (`null` included), a malformed `id` or `dispatchId`, or an absent `outcome`.
 - `-32001 CHECK_DISPATCH_NOT_FOUND`: no recorded dispatch has this id.
 - `-32003 CHECK_RUNNER_MISMATCH`: another runner recorded the dispatch.
 - `-32002 CHECK_ENVIRONMENT_MISMATCH`: `environment` is not the dispatch's.
 - `-32002 CHECK_DISPATCH_ALREADY_OBSERVED`: the dispatch already has a result under another id (`context.checkRunId`, `context.requestedId`).
-- Then every `moe.record_check_run` refusal of the run itself: `INVALID_INPUT` / `MISSING_REQUIRED` for `exitCode`, `outcome` or `outputTail` (an outcome incoherent with `exitCode` included), `-32002 CHECK_RUN_IMMUTABLE` and `-32002 CHECK_RUN_ID_CASE_COLLISION`.
+- `-32602 INVALID_INPUT` / `MISSING_REQUIRED`: the `moe.record_check_run` field rules for `exitCode`, `outcome` and `outputTail` (an outcome incoherent with `exitCode` included).
+- `-32002 CHECK_REPORT_IMMUTABLE`: the dispatch already has this run as its result, with another report, or exactly one of the two calls carried one (`context.checkRunId`).
+- `-32002 CHECK_RUN_IMMUTABLE` and `-32002 CHECK_RUN_ID_CASE_COLLISION`, as in `moe.record_check_run`.
 - A failed write reaches the caller as a `-32000` error.
 
 ---

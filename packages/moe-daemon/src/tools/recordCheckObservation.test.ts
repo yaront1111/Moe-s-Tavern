@@ -10,10 +10,11 @@ import { getTools, TOOL_AUDIENCE, type ToolCallContext } from './index.js';
 import { recordCheckDispatchTool } from './recordCheckDispatch.js';
 import { recordCheckObservationTool } from './recordCheckObservation.js';
 import { recordCheckRunTool } from './recordCheckRun.js';
-import { getCheckDispatch, isAuthenticatedCheckRun } from '../state/checkObservationStore.js';
+import { getCheckDispatch, getCheckReport, isAuthenticatedCheckRun } from '../state/checkObservationStore.js';
 import { recordCandidate } from '../state/candidateStore.js';
 import { openAttempt } from '../state/attemptStore.js';
 import { McpAdapter } from '../server/McpAdapter.js';
+import { MAX_REPORT_BYTES } from '../toolbox/diagnostics.js';
 import { MoeWebSocketServer } from '../server/WebSocketServer.js';
 import { RUNNER_KEY_HEADER, ensureRunnerKey } from '../server/runnerChannel.js';
 import { MoeError, MoeErrorCode } from '../util/errors.js';
@@ -229,6 +230,58 @@ describe('moe.record_check_dispatch and moe.record_check_observation', () => {
       expect(channelRefusal(await call('moe.record_check_dispatch', DISPATCH))).toEqual(refusal);
       expect(channelRefusal(await call('moe.record_check_observation', { ...OBSERVATION, runnerId: 'runner-forged' }))).toEqual(refusal);
       expect([fs.existsSync(checks()), h.state.checkRuns.size]).toEqual([false, 0]);
+    });
+  });
+
+  // The local runner's real dispatch CLI over these handlers: only the VM, the export and get_context are fakes.
+  describe('T8 a report the check printed, sent by the dispatch CLI', () => {
+    const stdoutOf = (over = {}) => JSON.stringify({ moeReport: 1, tool: 'tests', complete: true, coverage: { total: 200, checked: 200, skipped: 0 }, findings: [], ...over });
+    async function runCli(stdout: string, exitCode = 0) {
+      const { runDispatchCli } = await import(new URL('../../../../scripts/local-runner/check-dispatch.mjs', import.meta.url).href);
+      const context = { currentCandidate: { id: 'cand-k1', treeSha: SHA.k1 }, servedContext: { planRevision: 1, approvedPlanRevision: 1 },
+        project: { settings: { checkEnvironments: [ENV] } },
+        task: { requiredCheckSnapshot: { entries: [] }, executionContract: { requiredChecks: [{ id: 'unit', command: CMD }] } } };
+      const tools: Record<string, (args: unknown) => Promise<unknown>> = { 'moe.get_context': async () => context,
+        'moe.record_check_dispatch': (args) => dispatch(args), 'moe.record_check_observation': (args) => observe(args) };
+      const vm = async ({ onReady, onOutput }: { onReady(env: string): Promise<void>; onOutput(stream: string, data: Buffer): void }) => {
+        await onReady(ENV);
+        const bytes = Buffer.from(stdout);
+        for (let at = 0; at < bytes.length; at += 65_536) onOutput('stdout', bytes.subarray(at, at + 65_536));
+        return { outcome: exitCode === 0 ? 'passed' : 'code-failure', exitCode, workspace: 'intact', outputTail: stdout.slice(-16_384), vm: 'deleted', failure: null };
+      };
+      let line = '';
+      const exit: number = await runDispatchCli(['--project', path.resolve('/srv/project'), '--task', 'task-1', '--commit', SHA.base], {
+        open: async () => ({ call: (tool: string, args: unknown) => tools[tool](args), close() {} }),
+        exportSnapshot: async () => ({ tree: SHA.k1 }), loadRunCheck: async () => vm, write: (text: string) => { line += text; } });
+      const [run] = h.state.checkRuns.values();
+      return { exit, printed: JSON.parse(line).results[0].outcome, run, report: getCheckReport(h.state, run) };
+    }
+
+    it('keeps every failure readable when the output tail has lost the first', async () => {
+      const failure = (n: number) => ({ rule: `suite > case ${n}`, severity: 'error', message: 'values differ', path: 'src/a.test.ts', symbol: `case ${n}`,
+        range: { startLine: n, startColumn: 3, endLine: n + 1, endColumn: 4 }, expected: `want ${n}`, actual: `got ${n}` });
+      const findings = Array.from({ length: 200 }, (_, i) => failure(i + 1));
+      const { exit, printed, run, report } = await runCli(stdoutOf({ findings }), 1);
+      expect([exit, printed, run.outcome, report?.status, report?.findings.length]).toEqual([2, 'code-failure', 'code-failure', 'complete', 200]);
+      expect([run.outputTail.includes('"want 1"'), run.outputTail.includes('"want 200"')]).toEqual([false, true]);
+      expect(report?.findings[0]).toEqual({ ...findings[0], fingerprint: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) });
+    });
+
+    it.each([
+      ['a clean report exactly at the size cap', stdoutOf().padEnd(MAX_REPORT_BYTES), 0, 'passed', 'complete'],
+      ['a clean report one byte past the cap', stdoutOf().padEnd(MAX_REPORT_BYTES + 1), 2, 'inconclusive', 'incomplete'],
+      ['a report that checked nothing', stdoutOf({ coverage: { total: 0, checked: 0, skipped: 0 } }), 2, 'inconclusive', 'complete'],
+      ['plain text', '200 passed\n', 0, 'passed', undefined],
+    ])('judges an exit-0 check printing %s', async (_label, stdout, exit, outcome, status) => {
+      const got = await runCli(stdout);
+      expect([got.exit, got.printed, got.run.outcome, got.report?.status]).toEqual([exit, outcome, outcome, status]);
+    });
+
+    it.each([[null], [{ moeReport: 1 }]])('refuses the non-string report %j by name, writing nothing', async (report) => {
+      await dispatch();
+      const before = snapshot();
+      expect(await refused(observe({ ...OBSERVATION, report }))).toEqual([MoeErrorCode.INVALID_INPUT, 'INVALID_INPUT', 'report']);
+      expect(snapshot()).toStrictEqual(before);
     });
   });
 

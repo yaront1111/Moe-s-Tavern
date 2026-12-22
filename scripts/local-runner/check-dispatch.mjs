@@ -3,6 +3,8 @@
 // through the runCheck seam (R11's runCheckJob: one fresh VM, deleted before it settles). Evidence goes out only through the
 // injected /runner `call` (V04b1): a dispatch once the VM is ready in a listed environment, then an observation, 'passed' only
 // with the post-run workspace 'intact'; retries reuse their ids (CQ-V03b). No isolation is claimed; verified-local stays off.
+// A check whose stdout is a diagnostic report sends those bytes with its observation, unparsed: the daemon judges them and may
+// record a claimed pass as inconclusive, so only the outcome it recorded is reported here (EX-04b).
 // Dependencies come only from lockfiles named in the approved definition's configs. An uncovered owed gate stops every
 // check before a VM with RUNNER_DEPENDENCIES_UNDECLARED: it has no approved dependency choice.
 // Stopping: the first SIGINT/SIGTERM aborts the run, and runCheckJob deletes its VM before the CLI exits. Later ones are ignored
@@ -15,7 +17,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { MAX_CHECK_TAIL_BYTES } from './check-session.mjs';
+import { MAX_CHECK_TAIL_BYTES, runCheckSession } from './check-session.mjs';
 import { openRunnerChannel } from './runner-client.mjs';
 import { exportSourceSnapshot } from './source-export.mjs';
 import { validateImport } from './source-snapshot.mjs';
@@ -25,6 +27,8 @@ const FLAGS = ['--project', '--task', '--commit', '--stop-file'], CONTROL = /[\x
 const CALL_TIMEOUT_MS = 15_000, CHECK_BUDGET_MS = 3_600_000; // three calls fit runCheckJob's 60 s onReady bound
 const MAX_RERUNS = 10; // CQ-V05's maxInfraRetries: the daemon's repair decision is the budget, this only bounds it locally
 const LOCKFILE = 'package-lock.json';
+// The daemon's MAX_REPORT_BYTES (toolbox/diagnostics.ts) plus one, so it sees that a longer report was cut and records it incomplete.
+const REPORT_BYTES = 262_145, REPORT_RE = /^\s*\{\s*"moeReport"\s*:/;
 const CODE_RE = /^RUNNER_[A-Z0-9_]{1,60}$/, NAME_RE = /^[A-Z][A-Z0-9_]{0,63}$/, ENVIRONMENT_ID_RE = /^moe-local-vm-v1:[0-9a-f]{64}$/;
 const fixed = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const newId = prefix => `${prefix}-${randomBytes(16).toString('hex')}`;
@@ -121,9 +125,12 @@ async function runOnce(job, check) {
     try { await settle(job.call, 'moe.record_check_dispatch', args); } catch (error) { stop = stopOf(error); throw error; }
     dispatch = args;
   };
+  const stdout = Buffer.alloc(REPORT_BYTES);
+  let length = 0;
+  const onOutput = (stream, data) => { if (stream === 'stdout') length += data.copy(stdout, length); }; // copies 0 once full: a throw would end the check
   const frame = Object.freeze({ id: check.checkId ?? 'quality-gate', command: check.command, protected: check.protected });
   try {
-    result = await job.runCheck({ snapshot: job.snapshot, check: frame, dependencies: check.dependencies, owner: job.owner, onReady, onCleanup, signal: job.signal });
+    result = await job.runCheck({ snapshot: job.snapshot, check: frame, dependencies: check.dependencies, owner: job.owner, onReady, onCleanup, onOutput, signal: job.signal });
   } catch { rejected = true; }
   const cleanup = cleanupOf(rejected ? reports : [...reports, result]), failed = cleanup.failure === DELETE_FAILED;
   if (rejected) return { stopped: withCleanup(stop ?? { code: 'RUNNER_CHECK_FAILED', ...(dispatch ? { dispatchId: dispatch.id } : {}) }, cleanup) };
@@ -137,22 +144,25 @@ async function runOnce(job, check) {
   }
   const outcome = ran.outcome === 'passed' && (ran.workspace !== 'intact' || failed) ? 'inconclusive' : ran.outcome;
   const tail = typeof ran.outputTail === 'string' ? ran.outputTail : '';
+  const text = stdout.toString('utf8', 0, length);
   // exitCode -1: the job never reported one (timeout, infra); the daemon takes any integer for those outcomes.
   const observation = { id: newId('check'), dispatchId: dispatch.id, exitCode: Number.isSafeInteger(ran.exitCode) ? ran.exitCode : -1,
-    outcome, outputTail: failed ? withDiagnostic(tail) : tail, environment: dispatch.environment };
+    outcome, outputTail: failed ? withDiagnostic(tail) : tail, environment: dispatch.environment, ...(REPORT_RE.test(text) ? { report: text } : {}) };
   let answer;
   try { answer = await settle(job.call, 'moe.record_check_observation', observation); } catch (error) {
     return { stopped: withCleanup(TRANSPORT.includes(error?.code) ? { code: 'RUNNER_OBSERVATION_UNRECORDED', dispatchId: dispatch.id }
       : stopOf(error, { dispatchId: dispatch.id }), cleanup) };
   }
-  const entry = { ...(check.checkId === undefined ? {} : { checkId: check.checkId }), command: check.command, dispatchId: dispatch.id, outcome, ...cleanup };
+  const entry = { ...(check.checkId === undefined ? {} : { checkId: check.checkId }), command: check.command, dispatchId: dispatch.id,
+    outcome: answer?.checkRun?.outcome ?? 'inconclusive', ...cleanup };
   return { result: Object.freeze(entry), ...(failed ? { stopped: withCleanup({ dispatchId: dispatch.id }, cleanup) } : {}),
     retry: answer?.repair?.action === 'retry-infra' };
 }
 
 /** Dispatches and observes every check `taskId` owes on its current candidate, which `snapshot` must be exactly. Resolves a frozen
  * {taskId, candidateId, results: [{checkId?, command, dispatchId, outcome, vm?, failure?}] (one per run), stopped?}; no VM starts
- * after a stop. vm and failure are the run's known cleanup (runCheckJob's vm, its fixed failure code or null). A failed delete
+ * after a stop. outcome is the one the daemon recorded, or 'inconclusive' when its answer names none: a claimed pass it lowered
+ * is never reported passed. vm and failure are the run's known cleanup (runCheckJob's vm, its fixed failure code or null). A failed delete
  * stops the whole set with RUNNER_VM_DELETE_FAILED, whatever the daemon's repair decision or the checks still owed.
  * RUNNER_DEPENDENCIES_UNDECLARED stops the whole set before any VM when an owed gate has no approved dependency choice. */
 export async function dispatchFocusedChecks({ taskId, snapshot, call, runCheck, signal } = {}) {
@@ -213,15 +223,17 @@ function stopWatch(file, pollMs) {
 }
 
 // R11's runCheckJob behind the runCheck seam, or null when the landed orchestrator lacks a seam this needs: onReady before
-// the job (runCheckJob) and the post-run workspace report (R11f's verifyWorkspace). One fresh credential per job.
+// the job (runCheckJob) and the post-run workspace report (R11f's verifyWorkspace). One fresh credential per job. An optional
+// onOutput joins the session step here, because runCheckJob refuses the key and never returns the check's stdout.
 export async function landedRunCheck(projectPath, steps = {}) {
   const [{ runCheckJob }, { verifyWorkspace }] = await Promise.all([import('./check-lifecycle.mjs'), import('./snapshot-transfer.mjs')]);
   if (typeof runCheckJob !== 'function' || typeof verifyWorkspace !== 'function') return null;
   const [{ platformFor }, { createLedger }, { imageCacheDir, ownedLedgerDir }] = await Promise.all([import('./cli.mjs'), import('./lifecycle.mjs'), import('./vm-control.mjs')]);
   const [stateDir, cacheDir] = [ownedLedgerDir(projectPath), imageCacheDir(projectPath)];
   const [platform, ledger, supervisor] = [platformFor(process.platform), createLedger(stateDir), await readFile(new URL('./guest-supervisor.py', import.meta.url))];
-  return ({ snapshot, check, dependencies, owner, onReady, onCleanup, signal, budgetMs = CHECK_BUDGET_MS }) => runCheckJob({ platform, ledger, owner, cacheDir,
-    supervisor, credential: randomBytes(32), snapshot, check, dependencies, budgetMs, onReady, onCleanup, signal, timeoutMs: 60_000 }, steps);
+  return ({ snapshot, check, dependencies, owner, onReady, onCleanup, onOutput, signal, budgetMs = CHECK_BUDGET_MS }) => runCheckJob({ platform, ledger, owner, cacheDir,
+    supervisor, credential: randomBytes(32), snapshot, check, dependencies, budgetMs, onReady, onCleanup, signal, timeoutMs: 60_000 },
+  onOutput === undefined ? steps : { ...steps, session: input => (steps.session ?? runCheckSession)({ ...input, onOutput }) });
 }
 
 // The /runner channel, reopened for the next call once it drops, so a same-id retry after RUNNER_DISCONNECTED can land. Closed
@@ -263,11 +275,11 @@ async function reportFor(input, { open, exportSnapshot, loadRunCheck, signal }) 
   } finally { channel?.close(); } // V04b1's close never throws
 }
 
-// Every owed check's last run (a re-run supersedes its infra failure) observed 'passed', and nothing stopped.
+// Every owed check's last run (a re-run supersedes its infra failure) recorded 'passed', and nothing stopped.
 const allPassed = ({ results, stopped }) => !stopped && Array.isArray(results) && results.length > 0
   && [...new Map(results.map(r => [`${r.checkId ?? ''}\n${r.command}`, r.outcome])).values()].every(outcome => outcome === 'passed');
 
-/** Prints one JSON line of fixed codes, ids, commands and outcomes; exit 0 only when every owed check was observed passed.
+/** Prints one JSON line of fixed codes, ids, commands and outcomes; exit 0 only when the daemon recorded every owed check passed.
  * With `--stop-file`, the file appearing (polled every pollMs) aborts the run as `signal` does. */
 export async function runDispatchCli(argv, { open = openRunnerChannel, exportSnapshot = exportSourceSnapshot, loadRunCheck = landedRunCheck,
   signal, pollMs = 250, write = text => process.stdout.write(text) } = {}) {

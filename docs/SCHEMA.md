@@ -1637,10 +1637,45 @@ interface CheckObservation {
   readonly checkRunId: string;   // The CheckRun that answers the dispatch
   readonly runnerId: string;     // The channel runner that recorded it
   readonly createdAt: string;    // ISO 8601, the daemon's clock
+  readonly report?: {            // Only when the observation carried a report
+    readonly sha256: string;     // 64 hex: the digest of JSON.stringify of the stored report below
+    readonly status: "complete" | "incomplete" | "malformed";
+  };
 }
 ```
 
 **One observation per dispatch, never edited.** A run under another id for the same dispatch is refused (`CHECK_DISPATCH_ALREADY_OBSERVED`). An identical retry of the observed run returns it and writes nothing, except that it completes a marker a crash left unwritten.
+
+**Stored report.** `.moe/checks/reports/{check-run-id}.json` holds the diagnostic report a check printed on stdout, as `packages/moe-daemon/src/toolbox/diagnostics.ts` parsed it (docs/MCP_SERVER.md `moe.record_check_observation`, **Report**). A run without a report has no file.
+
+```typescript
+interface StoredReport {
+  id: string;                    // The CheckRun id (also the filename)
+  tool: string | null;           // [a-z][a-z0-9-]{0,63}
+  status: "complete" | "incomplete" | "malformed";
+  reason: string | null;         // null only when complete
+  coverage: { total: number; checked: number; skipped: number } | null;
+  findings: Array<{
+    rule: string;                // A rule or test id, never blank
+    severity: "error" | "warning" | "info";
+    message: string;
+    path?: string;               // Project-relative
+    symbol?: string;
+    range?: { startLine: number; startColumn?: number; endLine?: number; endColumn?: number }; // One-based
+    expected?: string;
+    actual?: string;
+    fingerprint: string;         // "sha256:<64 hex>", added by the daemon
+  }>;
+}
+```
+
+- `complete`: well formed, `complete: true`, `checked` plus `skipped` equal to `total`, and a run sent as `passed` or `code-failure`.
+- `incomplete`: over 262144 UTF-8 bytes, a run sent with any other outcome, `complete: false`, or counts that do not add up. The parsed tool, coverage and findings are kept, except over the limit or when an unfinished run's report does not parse.
+- `malformed`: not JSON, or an unknown, repeated, missing or invalid field. Nothing the tool sent is kept, and `reason` never quotes it. Where nothing is kept, `tool` and `coverage` are `null` and `findings` is empty.
+
+**Report text.** `rule` keeps 512 UTF-16 code units, `symbol` 256, and `message`, `expected` and `actual` 2000 each; the rest is cut. Control, format and lone surrogate characters, except newline and tab, are stored as U+FFFD. The fingerprint covers `tool`, `rule`, `path`, `symbol` and `message` after those limits, so it survives a move within a file and a change of `range`, `expected` or `actual`.
+
+**Reading a report.** The run is written first, then the report, then the marker, which commits both. Read a report only through `getCheckReport(state, run)`. It answers `null` for a run that is not authenticated or carried no report, and a `malformed` report when the file is missing or no longer matches the marker. A report is never evidence by itself: all it can do is turn a sent `passed` into a recorded `inconclusive`.
 
 **Authenticated evidence.** `isAuthenticatedCheckRun(state, run)` is true only for a stored `runner-observed` run that a marker names, with the marker's runner and the dispatch's exact binding. A run recorded through `moe.record_check_run` has no marker, so it stays diagnostic whatever `source`, `runnerId` or `dispatchId` it carries.
 
@@ -2336,6 +2371,8 @@ Example ids elsewhere in this document are short placeholders such as `proj-a1b2
 - Stored at `.moe/checks/observations/<dispatchId>.json`, recorded only over the authenticated `/runner` channel. `runnerId`, `source`, `candidateId`, `treeSha`, `command` and `planRevision` are never arguments
 - The dispatch must exist (`CHECK_DISPATCH_NOT_FOUND`), belong to the calling runner (`CHECK_RUNNER_MISMATCH`) and have exactly the sent `environment` (`CHECK_ENVIRONMENT_MISMATCH`)
 - One per dispatch: a run under another id is refused (`CHECK_DISPATCH_ALREADY_OBSERVED`). The run itself follows every CheckRun rule above, so a differing same-id run is `CHECK_RUN_IMMUTABLE`
+- `report` is optional and, when present, must be a string (`INVALID_INPUT`, a `null` included). A sent `passed` is recorded as `inconclusive` unless the stored report is `complete` with `checked` at least 1, `skipped` 0 and no `error` finding. No other outcome changes
+- The marker fixes the report: a replay with a changed, added or missing one is refused (`CHECK_REPORT_IMMUTABLE`)
 
 ### DeliveryReceipt
 - At most one per candidate, never rewritten, and there is no delete path. A report for a candidate that already has a receipt is refused when any field differs (`DELIVERY_RECEIPT_CONFLICT`); an identical one is an idempotent no-op that returns the stored receipt and writes nothing. When two receipts on disk already name one candidate, both the lookup and any new report are refused (`DELIVERY_RECEIPT_AMBIGUOUS`)

@@ -5,7 +5,9 @@ import { CHECK_OUTCOMES, MAX_CHECK_LOG_BYTES } from '../state/checkRunStore.js';
 import { runnerToolCall } from './recordCheckDispatch.js';
 import { applyRepairDecision, decideCheckRepair } from '../delivery/repairActivation.js';
 import type { RepairDecision } from '../delivery/repairPolicy.js';
+import { MAX_REPORT_BYTES } from '../toolbox/diagnostics.js';
 import type { CheckRun } from '../types/schema.js';
+import { invalidInput } from '../util/errors.js';
 import { logger } from '../util/logger.js';
 
 // =============================================================================
@@ -27,7 +29,7 @@ import { logger } from '../util/logger.js';
 // =============================================================================
 
 const TOOL_NAME = 'moe.record_check_observation';
-const FIELDS = new Set(['id', 'dispatchId', 'exitCode', 'outcome', 'outputTail', 'environment', 'workerId']);
+const FIELDS = new Set(['id', 'dispatchId', 'exitCode', 'outcome', 'outputTail', 'environment', 'report', 'workerId']);
 
 export function recordCheckObservationTool(_state: StateManager): ToolDefinition {
   return {
@@ -39,7 +41,8 @@ export function recordCheckObservationTool(_state: StateManager): ToolDefinition
       'and any other argument are refused by name (INVALID_INPUT). A superseded dispatch is still answered against its own binding. ' +
       'Refusals: an unrecorded dispatch (CHECK_DISPATCH_NOT_FOUND), another runner\'s dispatch (CHECK_RUNNER_MISMATCH), another environment (CHECK_ENVIRONMENT_MISMATCH), ' +
       'a second result for the dispatch (CHECK_DISPATCH_ALREADY_OBSERVED) and a same-id run that differs (CHECK_RUN_IMMUTABLE). An identical same-id call returns the stored run with duplicate:true ' +
-      'and completes a marker a crash left unwritten. Recorded, never approved: a run marks nothing DONE and releases nothing. ' +
+      'and completes a marker a crash left unwritten. An optional report can only lower a passed outcome to inconclusive, never raise one, so act on the returned checkRun.outcome; ' +
+      'a replay whose report differs is refused (CHECK_REPORT_IMMUTABLE). Recorded, never approved: a run marks nothing DONE and releases nothing. ' +
       'On a verified-local task the result may carry `repair` (CQ-V05\'s decision, applied once, never on a duplicate) or `repairError`.',
     inputSchema: {
       type: 'object',
@@ -56,6 +59,10 @@ export function recordCheckObservationTool(_state: StateManager): ToolDefinition
           description: `Optional end of the output. Stored as its final ${MAX_CHECK_LOG_BYTES} UTF-8 bytes, starting on a whole character; absent is stored as "".`,
         },
         environment: { type: 'string', description: 'The environment the run used. Must equal the dispatch\'s environment exactly.' },
+        report: {
+          type: 'string',
+          description: `Optional diagnostic report, exactly as the check printed it on stdout. Over ${MAX_REPORT_BYTES} UTF-8 bytes it is stored as incomplete, without findings.`,
+        },
         workerId: { type: 'string', description: 'Caller worker ID (auto-injected by proxy). Not evidence and not stored.' },
       },
       required: ['id', 'dispatchId', 'exitCode', 'outcome', 'environment'],
@@ -63,6 +70,9 @@ export function recordCheckObservationTool(_state: StateManager): ToolDefinition
     },
     handler: async (args, state, context) => {
       const { runner, params } = runnerToolCall(TOOL_NAME, 'check observation', FIELDS, args, context);
+      const { report } = params as { report?: unknown };
+      // The store would record a non-string as malformed. It is the caller's mistake, so nothing is written.
+      if (report !== undefined && typeof report !== 'string') throw invalidInput('report', 'must be a string');
       const { checkRun, duplicate } = await recordCheckObservation(state, runner, params as RecordCheckObservationParams);
       return { success: true, checkRun, duplicate, ...(await activateRepair(state, checkRun, duplicate)) };
     },

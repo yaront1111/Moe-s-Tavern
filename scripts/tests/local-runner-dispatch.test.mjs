@@ -45,7 +45,8 @@ function harness(ctx, { tools = {}, runs = [], environment = ENV, ready = true }
     events.push(['call', tool, structuredClone(args)]);
     if (tool === 'moe.get_context') return ctx;
     const next = typeof tools[tool]?.[0] === 'function' ? tools[tool].shift()(args) : tools[tool]?.shift();
-    return next instanceof Error ? Promise.reject(next) : next ?? { success: true };
+    if (next instanceof Error) throw next;
+    return { success: true, checkRun: { outcome: args.outcome }, ...await next }; // the daemon records the claimed outcome unless scripted
   };
   const runCheck = async input => {
     inputs.push(input);
@@ -479,7 +480,7 @@ test('CD4 deleted infra failures still follow the daemon\'s retries with fresh i
 test('CD5 a dispatch answered after the readiness timeout resumes nothing, and two simultaneous dispatches keep their own cleanup', async t => {
   let release;
   const [log, late] = [[], new Promise(resolve => { release = resolve; })];
-  const short = input => runCheckJob({ ...jobInput(log), ...input, timeoutMs: 30 }, jobSteps(log, { remove: 'gone' }));
+  const short = ({ onOutput: _, ...input }) => runCheckJob({ ...jobInput(log), ...input, timeoutMs: 30 }, jobSteps(log, { remove: 'gone' }));
   const { exit, report } = await dispatchCli(short, log, { tools: { 'moe.record_check_dispatch': [() => late] } });
   release({ success: true });
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -505,7 +506,7 @@ test('CD7 a dispatch answered after the CLI closed its /runner channel opens no 
     channels.push(channel);
     return channel;
   };
-  const short = input => runCheckJob({ ...jobInput(log), ...input, timeoutMs: 30 }, jobSteps(log));
+  const short = ({ onOutput: _, ...input }) => runCheckJob({ ...jobInput(log), ...input, timeoutMs: 30 }, jobSteps(log));
   const exit = await runDispatchCli(['--project', '/srv/project', '--task', TASK, '--commit', TREE],
     { open, exportSnapshot: async () => JOB_SNAP, loadRunCheck: async () => short, write: text => lines.push(text) });
   release();
@@ -538,6 +539,39 @@ test('CD6 hostile or conflicting cleanup metadata fails closed with fixed codes;
   const [{ outputTail }] = h.of('moe.record_check_observation'), kept = outputTail.slice(0, -DIAG.length - 1), size = Buffer.byteLength(outputTail);
   assert.deepEqual([outputTail.endsWith(`z\n${DIAG}`), big.endsWith(kept), kept[0], size <= MAX_CHECK_TAIL_BYTES, size > MAX_CHECK_TAIL_BYTES - 3],
     [true, true, '€', true, true]);
+});
+
+// EX-04b: the runner forwards a report's bytes and believes only the outcome the daemon recorded.
+const ONE_CHECK = () => context({ defs: [UNIT], gate: '', envs: [JOB_ENV] });
+test('DR1 a check whose stdout is a report sends it with its observation, whatever the outcome; any other output sends no new key', async t => {
+  const text = ' {\n"moeReport" : 1, "tool": "é€😀"}\n', bytes = Buffer.from(text), SENT = 262_145; // the daemon's MAX_REPORT_BYTES plus one
+  const [red, timedOut] = [{ ...PASS, outcome: 'code-failure', exitCode: 1 }, { ...PASS, outcome: 'timeout', exitCode: null }];
+  const split = [['stdout', bytes.subarray(0, 5)], ['stderr', Buffer.from('warn')], ['stdout', bytes.subarray(5, -5)], ['stdout', bytes.subarray(-5)]];
+  const big = Buffer.from(`{"moeReport":1,"tool":"${'x'.repeat(2 * SENT)}`);
+  for (const [label, ended, frames, report] of [['passed', PASS, split, text], ['code-failure', red, split, text], ['timeout', timedOut, split, text],
+    ['over the cap', PASS, times(6, (_, at) => ['stdout', big.subarray(at * 100_000, (at + 1) * 100_000)]), big.toString('utf8', 0, SENT)],
+    ['stderr only', PASS, [['stderr', bytes]]], ['after an npm banner', PASS, [['stdout', Buffer.from('\n> x@1.0.0 lint\n> node lint.mjs\n\n')], ['stdout', bytes]]],
+    ['plain text', PASS, [['stdout', Buffer.from('ok "moeReport": 1\n')]]], ['no output', PASS, []]]) {
+    const log = [], session = ({ onOutput }) => { for (const frame of frames) onOutput(...frame); return ended; };
+    const { h } = await dispatchCli(await landedSeam(t, log, { session }), log, { ctx: ONE_CHECK() });
+    const [[{ id: dispatchId }], [o, ...more]] = [h.of('moe.record_check_dispatch'), h.of('moe.record_check_observation')];
+    assert.deepEqual([o, more], [{ id: o.id, dispatchId, exitCode: ended.exitCode ?? -1, outcome: ended.outcome, outputTail: 'ok', environment: JOB_ENV,
+      ...(report === undefined ? {} : { report }) }, []], label);
+  }
+});
+
+test('DR2 the CLI prints and exits on the recorded outcome: a pass recorded inconclusive, or answered without a run, exits 2', async t => {
+  for (const checkRun of [{ outcome: 'inconclusive' }, undefined]) {
+    const { exit, report, h } = await dispatchCli(await landedSeam(t, [], {}), [], { ctx: ONE_CHECK(), tools: { 'moe.record_check_observation': [{ checkRun }] } });
+    assert.deepEqual([exit, h.of('moe.record_check_observation').map(o => o.outcome), report.results.map(r => r.outcome), report.stopped],
+      [2, ['passed'], ['inconclusive'], undefined]);
+  }
+});
+
+test('DR3 without onOutput the landed runCheck gives its session no such key', async t => {
+  const seen = [], runCheck = await landedSeam(t, [], { session: input => { seen.push('onOutput' in input); return PASS; } });
+  await runCheck({ snapshot: JOB_SNAP, check: UNIT_FRAME, dependencies: [], owner: OWNER, onReady: async () => {} });
+  assert.deepEqual(seen, [false]);
 });
 
 // task-e444f6ae: `--stop-file <absolute path>`, moe-agent.ps1's Windows stop. The file appearing aborts like SIGINT/SIGTERM.
@@ -614,7 +648,7 @@ test('S4: the real entry, its stop file never created, exits by itself with one 
 // never do), and its delete lasts until the test closes the child's stdin, which happens only after the later signals are sent.
 const ENTRY_DRIVER = `import { runDispatchEntry } from ${JSON.stringify(new URL('../local-runner/check-dispatch.mjs', import.meta.url).href)};
 const say = line => process.stderr.write(line + '\\n');
-const call = async tool => (tool === 'moe.get_context' ? ${JSON.stringify(context())} : { success: true });
+const call = async (tool, args) => (tool === 'moe.get_context' ? ${JSON.stringify(context())} : { success: true, checkRun: { outcome: args.outcome } });
 const runCheck = async ({ onReady, onCleanup, signal }) => {
   say('create');
   const vm = setInterval(() => {}, 1_000);
