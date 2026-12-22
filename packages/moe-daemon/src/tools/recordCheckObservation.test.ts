@@ -270,6 +270,8 @@ describe('moe.record_check_dispatch and moe.record_check_observation', () => {
     it.each([
       ['a clean report exactly at the size cap', stdoutOf().padEnd(MAX_REPORT_BYTES), 0, 'passed', 'complete'],
       ['a clean report one byte past the cap', stdoutOf().padEnd(MAX_REPORT_BYTES + 1), 2, 'inconclusive', 'incomplete'],
+      ['a report with its first colon past the cap', stdoutOf().replace(':', ' '.repeat(MAX_REPORT_BYTES) + ':'), 2, 'inconclusive', 'incomplete'],
+      ['a non-report with the same prefix but no colon', stdoutOf().replace(':', ' '.repeat(MAX_REPORT_BYTES) + '='), 0, 'passed', undefined],
       ['a report that checked nothing', stdoutOf({ coverage: { total: 0, checked: 0, skipped: 0 } }), 2, 'inconclusive', 'complete'],
       ['plain text', '200 passed\n', 0, 'passed', undefined],
     ])('judges an exit-0 check printing %s', async (_label, stdout, exit, outcome, status) => {

@@ -547,9 +547,14 @@ test('DR1 a check whose stdout is a report sends it with its observation, whatev
   const text = ' {\n"moeReport" : 1, "tool": "é€😀"}\n', bytes = Buffer.from(text), SENT = 262_145; // the daemon's MAX_REPORT_BYTES plus one
   const [red, timedOut] = [{ ...PASS, outcome: 'code-failure', exitCode: 1 }, { ...PASS, outcome: 'timeout', exitCode: null }];
   const split = [['stdout', bytes.subarray(0, 5)], ['stderr', Buffer.from('warn')], ['stdout', bytes.subarray(5, -5)], ['stdout', bytes.subarray(-5)]];
+  const indented = Buffer.from('{\u2003"moeReport":1}');
   const big = Buffer.from(`{"moeReport":1,"tool":"${'x'.repeat(2 * SENT)}`);
+  const padding = times(3, () => ['stdout', Buffer.alloc(100_000, ' ')]);
   for (const [label, ended, frames, report] of [['passed', PASS, split, text], ['code-failure', red, split, text], ['timeout', timedOut, split, text],
+    ['split UTF-8 whitespace', PASS, [['stdout', indented.subarray(0, 2)], ['stdout', indented.subarray(2)]], indented.toString()],
     ['over the cap', PASS, times(6, (_, at) => ['stdout', big.subarray(at * 100_000, (at + 1) * 100_000)]), big.toString('utf8', 0, SENT)],
+    ['prefix past the cap', PASS, [...padding, ...split], ' '.repeat(SENT)],
+    ['different key past the cap', PASS, [...padding, ['stdout', Buffer.from('{"moe Report":1}')]]],
     ['stderr only', PASS, [['stderr', bytes]]], ['after an npm banner', PASS, [['stdout', Buffer.from('\n> x@1.0.0 lint\n> node lint.mjs\n\n')], ['stdout', bytes]]],
     ['plain text', PASS, [['stdout', Buffer.from('ok "moeReport": 1\n')]]], ['no output', PASS, []]]) {
     const log = [], session = ({ onOutput }) => { for (const frame of frames) onOutput(...frame); return ended; };

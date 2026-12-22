@@ -28,7 +28,7 @@ const CALL_TIMEOUT_MS = 15_000, CHECK_BUDGET_MS = 3_600_000; // three calls fit 
 const MAX_RERUNS = 10; // CQ-V05's maxInfraRetries: the daemon's repair decision is the budget, this only bounds it locally
 const LOCKFILE = 'package-lock.json';
 // The daemon's MAX_REPORT_BYTES (toolbox/diagnostics.ts) plus one, so it sees that a longer report was cut and records it incomplete.
-const REPORT_BYTES = 262_145, REPORT_RE = /^\s*\{\s*"moeReport"\s*:/;
+const REPORT_BYTES = 262_145, REPORT_PREFIX = ['{', '"moeReport"', ':'];
 const CODE_RE = /^RUNNER_[A-Z0-9_]{1,60}$/, NAME_RE = /^[A-Z][A-Z0-9_]{0,63}$/, ENVIRONMENT_ID_RE = /^moe-local-vm-v1:[0-9a-f]{64}$/;
 const fixed = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const newId = prefix => `${prefix}-${randomBytes(16).toString('hex')}`;
@@ -110,6 +110,29 @@ async function settle(call, tool, args) {
   }
 }
 
+// Whitespace before any prefix token can outlast the byte cap. Keep matching across stdout frames
+// until the colon or a mismatch, without retaining the excess or parsing the report.
+function captureReport() {
+  const stdout = Buffer.alloc(REPORT_BYTES), utf8 = new TextDecoder(), scanBytes = 4096;
+  let length = 0, token = 0, offset = 0;
+  function onOutput(stream, data) {
+    if (stream !== 'stdout' || token < 0) return;
+    length += data.copy(stdout, length); // copies 0 once full
+    if (token === REPORT_PREFIX.length) return;
+    for (let at = 0; at < data.length; at += scanBytes) {
+      const text = utf8.decode(data.subarray(at, at + scanBytes), { stream: true });
+      for (const char of text) {
+        if (offset === 0 && /\s/.test(char)) continue;
+        if (char !== REPORT_PREFIX[token][offset]) { token = -1; return; }
+        if (++offset < REPORT_PREFIX[token].length) continue;
+        offset = 0;
+        if (++token === REPORT_PREFIX.length) return;
+      }
+    }
+  }
+  return { onOutput, reportFields: () => token === REPORT_PREFIX.length ? { report: stdout.toString('utf8', 0, length) } : {} };
+}
+
 // One run on one fresh VM: the dispatch inside onReady, the observation once runCheck settled; never one without a dispatch.
 // A failed delete stops the whole dispatch, after the observation when one is owed: nothing launches a VM after it.
 async function runOnce(job, check) {
@@ -125,9 +148,7 @@ async function runOnce(job, check) {
     try { await settle(job.call, 'moe.record_check_dispatch', args); } catch (error) { stop = stopOf(error); throw error; }
     dispatch = args;
   };
-  const stdout = Buffer.alloc(REPORT_BYTES);
-  let length = 0;
-  const onOutput = (stream, data) => { if (stream === 'stdout') length += data.copy(stdout, length); }; // copies 0 once full: a throw would end the check
+  const { onOutput, reportFields } = captureReport();
   const frame = Object.freeze({ id: check.checkId ?? 'quality-gate', command: check.command, protected: check.protected });
   try {
     result = await job.runCheck({ snapshot: job.snapshot, check: frame, dependencies: check.dependencies, owner: job.owner, onReady, onCleanup, onOutput, signal: job.signal });
@@ -144,10 +165,9 @@ async function runOnce(job, check) {
   }
   const outcome = ran.outcome === 'passed' && (ran.workspace !== 'intact' || failed) ? 'inconclusive' : ran.outcome;
   const tail = typeof ran.outputTail === 'string' ? ran.outputTail : '';
-  const text = stdout.toString('utf8', 0, length);
   // exitCode -1: the job never reported one (timeout, infra); the daemon takes any integer for those outcomes.
   const observation = { id: newId('check'), dispatchId: dispatch.id, exitCode: Number.isSafeInteger(ran.exitCode) ? ran.exitCode : -1,
-    outcome, outputTail: failed ? withDiagnostic(tail) : tail, environment: dispatch.environment, ...(REPORT_RE.test(text) ? { report: text } : {}) };
+    outcome, outputTail: failed ? withDiagnostic(tail) : tail, environment: dispatch.environment, ...reportFields() };
   let answer;
   try { answer = await settle(job.call, 'moe.record_check_observation', observation); } catch (error) {
     return { stopped: withCleanup(TRANSPORT.includes(error?.code) ? { code: 'RUNNER_OBSERVATION_UNRECORDED', dispatchId: dispatch.id }

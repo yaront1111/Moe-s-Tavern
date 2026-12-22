@@ -2371,7 +2371,7 @@ Example ids elsewhere in this document are short placeholders such as `proj-a1b2
 - Stored at `.moe/checks/observations/<dispatchId>.json`, recorded only over the authenticated `/runner` channel. `runnerId`, `source`, `candidateId`, `treeSha`, `command` and `planRevision` are never arguments
 - The dispatch must exist (`CHECK_DISPATCH_NOT_FOUND`), belong to the calling runner (`CHECK_RUNNER_MISMATCH`) and have exactly the sent `environment` (`CHECK_ENVIRONMENT_MISMATCH`)
 - One per dispatch: a run under another id is refused (`CHECK_DISPATCH_ALREADY_OBSERVED`). The run itself follows every CheckRun rule above, so a differing same-id run is `CHECK_RUN_IMMUTABLE`
-- `report` is optional and, when present, must be a string (`INVALID_INPUT`, a `null` included). A sent `passed` is recorded as `inconclusive` unless the stored report is `complete` with `checked` at least 1, `skipped` 0 and no `error` finding. No other outcome changes
+- Without `report`, the outcome is unchanged. When present, `report` must be a string (`INVALID_INPUT`, a `null` included). A sent `passed` is then recorded as `inconclusive` unless the stored report is `complete` with `checked` at least 1, `skipped` 0 and no `error` finding. No other outcome changes
 - The marker fixes the report: a replay with a changed, added or missing one is refused (`CHECK_REPORT_IMMUTABLE`)
 
 ### DeliveryReceipt
