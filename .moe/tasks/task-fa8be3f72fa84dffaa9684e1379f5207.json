@@ -59,31 +59,44 @@
     {
       "stepId": "step-4",
       "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
       ],
-      "startedAt": "2026-12-22T23:25:28.385Z"
+      "modifiedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "Added AP6–10 covering two landed sessions with postCommit-only snapshot and unfiltered general dispatch, binding/child/pin refusals, lost recipe object during a run, stale context/HEAD, stop, failed and downgraded checks, cancellation during last deletion and no cleanup evidence. Node --test with pattern ^AP(6|7|8|9|10) RED 6/6 on absent checkApprovedPatch (undefined while probing optional export; tests now directly import it); stage setup passed. Uses real ledger/lifecycle and Git, simulated VM steps and runner channel.",
+      "startedAt": "2026-12-22T23:25:28.385Z",
+      "completedAt": "2026-12-22T23:27:23.173Z"
     },
     {
       "stepId": "step-5",
       "description": "Implement checkApprovedPatch on EX-04b’s dispatchFocusedChecks. Export connect and allPassed unchanged from check-dispatch.mjs; use openRunnerChannel and close in finally. Verify postCommit’s sole parent and tree; use exportSourceSnapshot on that commit with overlay replaced by validateImport([]), since the clean checkout still holds baseCommit. Guard dispatch’s own get_context reply and refresh around each run: held WORKING task/worker, workspace, servedContext attempt/generation and positive approved/current revision, currentCandidate id/task/attempt/base/tree/target and complete protectedEntries matching requiredCheckSnapshot at baseTree. Stop on drift.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/check-dispatch.mjs"
       ],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs",
+        "scripts/local-runner/check-dispatch.mjs"
+      ],
+      "note": "Exported the existing connect/allPassed without changing their behavior. checkApprovedPatch verifies the child and exports that commit with an empty overlay, guards dispatch’s own get_context, compares worker/attempt/workspace/revision/candidate and complete approved check data through later reads, closes the authenticated channel in finally. node --check passed; focused AP6/7/9 run reached both sessions with the expected bytes and reports and refused the tested stale bindings. RED remained at the planned step-6 boundaries: recipe still in guest, missing config pin still accepted, HEAD movement not yet fenced after session.",
+      "startedAt": "2026-12-22T23:27:23.200Z",
+      "completedAt": "2026-12-22T23:29:04.448Z"
     },
     {
       "stepId": "step-6",
       "description": "Before and after each isolated run, verify the unique approved .moe/recipes.json config OID against the actual regular Git blob at that literal path in the immutable candidate tree. Omit only this proven pin in a copied check frame passed to landedRunCheck, never in context, evidence or general dispatch. Forward all other inputs and callbacks. Recheck workspace, binding and cancellation before a pass can be observed and at return. Require confirmed deletion and allPassed on daemon-recorded outcomes for {ok:true}.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:29:04.475Z"
     },
     {
       "stepId": "step-7",
@@ -123,12 +136,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:25:28.385Z",
+  "updatedAt": "2026-12-22T23:29:04.475Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -141,7 +154,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",

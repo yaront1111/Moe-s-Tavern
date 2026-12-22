@@ -15,48 +15,67 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development with separate scratch install and project fixtures. Export synchronous createToolExecutor(projectPath) in host.ts returning EX-06’s execute callback. On every call derive the root from the real module URL only: daemon/toolbox/host.js or packages/moe-daemon/dist/toolbox/host.js. Require a regular, unredirected scripts/local-runner/tool-host.mjs under that root. Mirror executionReadiness’s real-path disjointness and pathKey casing. Test both layouts, missing then installed, links/junctions, src, node_modules neighbours and project-local copies. Unsafe or absent throws MoeError INVALID_STATE / TOOL_RUNNER_UNAVAILABLE before launch. Mock module location only in tests; no path override.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
       ],
-      "startedAt": "2026-12-22T23:24:28.972Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/delivery/executionReadiness.ts"
+      ],
+      "note": "QA issue 1 fixed. host.ts's own `inside` is deleted; installation and hostEnv now import the one exported from delivery/executionReadiness.ts (body unchanged, so readiness behavior is unchanged). SCOPE: executionReadiness.ts is outside the plan's three paths; QA's rejection requires the shared export. I also corrected its header, which said \"Nothing imports this module yet\" (already false: readinessHolder.ts imports it).\nEvidence, scratch snapshot on Windows Node 24.16: on landed 6087d511, breaking the readiness predicate failed 8 readiness cases and 0 host cases (two independent copies). After the change the same break fails 8 readiness + 3 host cases; dropping equality fails 3 host cases. Unmutated: host + executionReadiness suites 143 passed / 2 existing skips, the same as before.\nEverything else in this step (both layouts, links, junctions, src, node_modules, project-local copies) is unchanged from 6087d511 and still covered.",
+      "startedAt": "2026-12-22T23:24:28.972Z",
+      "completedAt": "2026-12-22T23:26:31.536Z"
     },
     {
       "stepId": "step-2",
       "description": "Add tool-host.mjs, private IPC only. Accept one EX-06 input, no argv or options from the project. Use exportGit against projectPath, then exportSourceSnapshot with that git, stored workspace as repoDir and the captured commit. Match snapshot.commit and any bound candidate tree before provisioning; replace overlay with validateImport([]). Pass only this snapshot, projectPath, pin, literal args, pinned environments, stored owner (explicit null for EX-06a standalone) and local abort signal to runTool once. Reply only with measured commit/tree and bounded EX-06 result fields (stdout capped before send); no outputTail, exception text or host paths.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Retry after qa_reject #1: no change. scripts/local-runner/tool-host.mjs is byte-identical to landed 6087d511 (QA raised nothing against it). Re-read it against its siblings for repeated rules: it calls exportGit, exportSourceSnapshot, validateImport and runTool, and `{ ...base, overlay: validateImport([]) }` is the same one-line call agent-seat.mjs and check-dispatch.mjs already use, not a copied rule. The checkRefs[0] run in step 6 covers it.",
+      "startedAt": "2026-12-22T23:26:31.554Z",
+      "completedAt": "2026-12-22T23:28:44.678Z"
     },
     {
       "stepId": "step-3",
       "description": "In host.ts recheck the installation against the bound project and execution workspace at launch. fork the fixed child with process.execPath, trusted cwd, execArgv: [], ignored standard streams and one IPC channel (serialization: 'advanced'). Allowlist only needed host paths and platform/ledger context; exclude project executables, secrets and Node overrides. Send the pin including Buffers in one message. In host.test.ts use a real fork, child, Git repo and runTool with fake VM stages in the installed fixture. Assert binary pin and literal args, scrubbed env/flags, fixed base despite dirt or moved HEAD, measured identity and zero VM calls on wrong commit/tree.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Retry after qa_reject #1: launch, hostEnv and their tests are unchanged from landed 6087d511. The only difference is that installation and hostEnv now use the shared containment test from step 1. Evidence from step 1's snapshot run: host.test.ts passes with the shared test, and its overlap and project-local PATH cases fail when that shared test is broken, so the launch recheck and env filter really go through it.",
+      "startedAt": "2026-12-22T23:28:44.698Z",
+      "completedAt": "2026-12-22T23:28:50.912Z"
     },
     {
       "stepId": "step-4",
       "description": "Add failing tests for both owner modes across IPC: stored tuple unchanged; standalone reservation records the child PID and no attempt, then same-owner cleanup. Assert exact advisory stdout and no tails, host diagnostics or check writes. Exercise unapproved environment, failed deletion, child loss, malformed/oversized or duplicate replies, repeated input and disconnect/deadline during a run. Count executions and observe cleanup; use controllable clocks and fixture children, never a live VM.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Retry after qa_reject #1: no test change. QA asked for the existing overlap, junction and malformed-reply cases to be kept and for no new suite; host.test.ts is byte-identical to landed 6087d511, so all of them stay as they were. Step 5 and the checkRefs[0] run in step 6 exercise them against the shared outcome list.",
+      "startedAt": "2026-12-22T23:28:50.937Z",
+      "completedAt": "2026-12-22T23:28:55.175Z"
     },
     {
       "stepId": "step-5",
       "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:28:55.188Z"
     },
     {
       "stepId": "step-6",
@@ -108,7 +127,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:24:28.972Z",
+  "updatedAt": "2026-12-22T23:28:55.188Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -118,7 +137,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 11,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -130,7 +149,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [
     {
       "item": "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",

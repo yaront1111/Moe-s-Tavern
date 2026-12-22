@@ -63,20 +63,27 @@
     {
       "stepId": "step-4",
       "description": "Add the opt-in project command, not a daemon launcher. In the pre-provisioned package run node --import tsx scripts/vitest-check.ts. No arguments always runs full; the only other approved form pairs literal --advisory=<src/test-file> with --changed=<src/source-file>. Validate portable paths, never forward options. For advisory only, supply the selector a bounded link-free src inventory. Use process.execPath and package-local node_modules/vitest/vitest.mjs with argv run --reporter=json --includeTaskLocation, a fresh private --outputFile and only the selected filter. Check actual file matches; discard child logs. Mark narrowed coverage incomplete for gate purposes even on a successful focused exit. Bound time and reads, clean up in finally. Emit only the report; nonzero on failures, skips, zero tests or unusable output, incomplete on missing tool, timeout or bad data. Test refused options, missing output and broad fallback. Document exact command/pins inline; no install, PATH lookup or activation.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/scripts/vitest-check.ts"
       ],
-      "startedAt": "2026-12-22T23:24:24.850Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts",
+        "packages/moe-daemon/scripts/vitest-check.ts"
+      ],
+      "note": "Added the guest-only command with explicit argv/pin documentation. Full runs inventory expected test names; only advisory reads bounded source text. Uses the current Node and a package-local runner without a shell or inherited secrets; bounded, fresh output, actual file-set checks, timeout and finally cleanup. Missing runner/report and invalid arguments produce only an incomplete report. RED: both CLI fixtures failed before script. GREEN: archive scoped tsc clean; 41/41 adapter tests passed including real native failing and passing full gates vs adapter, focus and dynamic broad fallback, refused arguments and missing output. 356 lines so far; dispatch, policy and approvals unchanged.",
+      "startedAt": "2026-12-22T23:24:24.850Z",
+      "completedAt": "2026-12-22T23:26:05.583Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: try a stale report, a second filename matching Vitest's substring filter and a green focus hiding a broken full suite. Ensure no focused result can discharge an independent check.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:26:05.600Z"
     },
     {
       "stepId": "step-6",
@@ -104,7 +111,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T23:24:24.850Z",
+  "updatedAt": "2026-12-22T23:26:05.600Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -114,7 +121,7 @@
     "firstClaimAt": "2026-12-22T21:08:27.681Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -127,7 +134,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:14:55.066Z",

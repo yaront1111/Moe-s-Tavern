@@ -103,7 +103,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -119,16 +119,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T23:23:03.392Z",
+  "updatedAt": "2026-12-22T23:32:05.431Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-22T23:31:26.708Z",
+    "wallClockMs": 3168797
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-79284a81"
+    "worker-79284a81",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -164,10 +167,11 @@
   "planApprovedAt": "2026-12-22T22:41:28.496Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-22T23:07:59Z",
-    "at": "2026-12-22T23:23:03.392Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T23:26:24Z",
+    "at": "2026-12-22T23:32:05.431Z"
   },
   "workStartedAt": "2026-12-22T23:08:47.781Z",
   "reviewStartedAt": "2026-12-22T23:22:31.686Z",
@@ -200,5 +204,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T23:31:26.708Z",
+  "reviewCompletedAt": "2026-12-22T23:31:26.708Z",
+  "reviewSummary": "EX-20a: git show, git branch --contains and git diff --check 514af115d56bd00f5f78f4ab55fd8a889c6c7f34 1e9889d2b6b9a9f375fa5abce8c01a0e9f038efa: completion on moe/work-2026-10-24, candidate tree 3cdff26aac2c53489be35764cab51802dcacbe89, only the two declared files (+93 implementation, +272 tests, net +365). Re-ran task.verification = checkRefs[0] verbatim at that SHA in Git Bash/Node 24.16 (isolated git archive, npm ci, npx tsc -p tt.json, NO_COLOR=1 npx vitest run src/toolbox src/util/metrics.test.ts): exit 0 in 16.2 s, 10 files/396 passed, none skipped. Reproduced 8 files/257 on worker snapshot 8e1d79b2; owned blobs identical, vitest list --staticParse=false attributes the difference to peer duplicateUnused (58) and structuralRules (81). Expected warning from invocation.test.ts write-error fixture. Focused excellenceReport.test.ts 29/29 and 4 scratch probes passed; bash scripts/tests/parity-check.sh && npm run lint passed. Verified whole-batch validation before reads (0–8), separate finite board metrics with canonical reopens/rejections, project-only EX-06 authorization, unavailable and clipped results excluded, distinct invocation counts by pinned identity/severity/fingerprint and ranked 32-group bound. Cancellation drops progress and stops reads, including during real mutex contention. No raw data, writes, ownership changes, execution or provider calls. EX-20 owns lease/publication as planned.",
+  "requiredCheckAtDone": null
 }
