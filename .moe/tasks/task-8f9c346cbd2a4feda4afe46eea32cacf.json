@@ -14,12 +14,13 @@
     {
       "stepId": "step-1",
       "description": "Open the two seams a tool run needs in the check runner. With neither passed, behaviour is unchanged.\n- check-session.mjs `runCheckSession`: optional `onOutput(stream, data)`, called in receive() right after keep() for each output frame. A non-function is CHECK_SESSION_INPUT_INVALID. A throw from it takes receive()'s existing catch, so the session stops, the supervisor kills the job on host EOF, and the outcome is infra-failure.\n- check-dispatch.mjs `landedRunCheck`: the function it returns takes `budgetMs = CHECK_BUDGET_MS` and passes it to runCheckJob.\nTests in local-runner-check.test.mjs: a C3 refusal row for a non-function onOutput; one row where onOutput sees both streams' exact bytes in order, and where its throw ends the session as infra-failure.\nDo not edit guest-supervisor.py: its sha256 is certified (CERTIFICATION_PINS) and part of every environment id.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/local-runner/check-session.mjs",
         "scripts/local-runner/check-dispatch.mjs",
         "scripts/tests/local-runner-check.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T20:33:34.228Z"
     },
     {
       "stepId": "step-2",
@@ -88,7 +89,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.781Z",
-  "updatedAt": "2026-12-22T20:32:10.029Z",
+  "updatedAt": "2026-12-22T20:33:34.228Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:14.981Z",
@@ -153,5 +154,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T19:54:14Z",
     "at": "2026-12-22T20:03:47.155Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T20:33:34.228Z"
 }
