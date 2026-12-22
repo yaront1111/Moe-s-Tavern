@@ -55,7 +55,7 @@
     [switch]$Interactive,
 
     # Explicit model override (e.g. "claude-sonnet-5", "claude-opus-4-8").
-    # When empty, the launcher picks a per-role default — all roles → Opus 5.5.
+    # When empty, the launcher picks a per-role default — all roles → Opus 5.6.
     # Per-project overrides via .moe/project.json settings.models.{role}.
     # Claude and Codex receive the model directly. Grok gets
     # `-m <model>` only when one is explicit (-Model, settings.models.<role>,
@@ -1173,14 +1173,14 @@ if ($projConfig -and $projConfig.settings.PSObject.Properties['enableAgentTeams'
 
 # Resolve the Claude model for this role.
 # Precedence: -Model flag → .moe/project.json settings.models.<role> → per-role default.
-# Every role defaults to Opus 5.5, launched
+# Every role defaults to Opus 5.6, launched
 # with --effort xhigh below (MOE_CLAUDE_DEFAULT_EFFORT) unless the claimed task
 # carries a launch tier. Override per role via project.json settings.models.{role}.
 $defaultModels = @{
-    architect = "claude-opus-5-5"
-    worker    = "claude-opus-5-5"
-    qa        = "claude-opus-5-5"
-    governor  = "claude-opus-5-5"
+    architect = "claude-opus-5-6"
+    worker    = "claude-opus-5-6"
+    qa        = "claude-opus-5-6"
+    governor  = "claude-opus-5-6"
 }
 $resolvedModel = ""
 if (-not [string]::IsNullOrWhiteSpace($Model)) {
@@ -11855,7 +11855,7 @@ $mentionsJson
 
         # Model: `-m <model>` ONLY when one is explicit - -Model, then
         # settings.models.<role>, then MOE_GROK_MODEL. $resolvedModel is NOT
-        # used here: its claude-opus-5-5 per-role fallback is a claude model and
+        # used here: its claude-opus-5-6 per-role fallback is a claude model and
         # must never reach grok; with none of the three set grok picks its own
         # default. `--effort <lvl>` only when MOE_GROK_EFFORT is set.
         $grokModel = ""

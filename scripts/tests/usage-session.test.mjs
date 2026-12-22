@@ -16,7 +16,7 @@ function run(project, context) {
 test('each launch gets a private new receipt with its own metadata', t => {
   const project = mkdtempSync(path.join(tmpdir(), 'moe usage 漢字 '));
   t.after(() => rmSync(project, { recursive: true, force: true }));
-  const context = JSON.stringify({ taskId: 'task-A', requestedModel: 'claude-opus-5-5', launchId: 'stale' });
+  const context = JSON.stringify({ taskId: 'task-A', requestedModel: 'claude-opus-5-6', launchId: 'stale' });
   const launches = [run(project, context), run(project, context)].map(result => {
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);
@@ -27,7 +27,7 @@ test('each launch gets a private new receipt with its own metadata', t => {
     assert.equal(readFileSync(launch.file, 'utf8'), '');
     assert.notEqual(launch.context.launchId, 'stale');
     assert.equal(launch.context.taskId, 'task-A');
-    assert.equal(launch.context.requestedModel, 'claude-opus-5-5');
+    assert.equal(launch.context.requestedModel, 'claude-opus-5-6');
     if (process.platform !== 'win32') assert.equal(statSync(launch.file).mode & 0o777, 0o600);
   }
 });

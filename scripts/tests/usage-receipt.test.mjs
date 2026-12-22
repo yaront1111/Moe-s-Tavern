@@ -11,7 +11,7 @@ import { normalizeUsageContext } from '../usage-receipt.mjs';
 const helper = fileURLToPath(new URL('../prompt-cache.mjs', import.meta.url));
 const context = {
   taskId: 'task-123', workerId: 'worker-456', role: 'worker', attemptId: 'attempt-789',
-  launchId: 'launch-abc', requestedModel: 'claude-opus-5-5', requestedEffort: 'max', launchMode: 'headless',
+  launchId: 'launch-abc', requestedModel: 'claude-opus-5-6', requestedEffort: 'max', launchMode: 'headless',
 };
 const usage = { input_tokens: 100, cache_read_input_tokens: 900, cache_creation_input_tokens: 1000,
   output_tokens: 80, output_tokens_details: { reasoning_tokens: 30 } };
@@ -40,7 +40,7 @@ test('Claude writes only cumulative result receipt and preserves all attribution
   const assistant = { type: 'assistant', session_id: 'session-one',
     message: { content: [{ text: 'DO_NOT_STORE_PROMPT' }], usage: { ...usage, input_tokens: 100000 } } };
   const final = { type: 'result', subtype: 'success', is_error: false, session_id: 'session-one', uuid: 'event-one',
-    modelUsage: { 'claude-opus-5-5': { inputTokens: 200000, costUSD: 300 } },
+    modelUsage: { 'claude-opus-5-6': { inputTokens: 200000, costUSD: 300 } },
     result: 'DO_NOT_STORE_OUTPUT', total_cost_usd: 500, usage };
   const r = run(t, 'claude', [assistant, final, final], {
     MOE_USAGE_CONTEXT_JSON: JSON.stringify({ ...context, prompt: 'DO_NOT_STORE_CONTEXT', apiKey: 'SECRET' }),
@@ -57,7 +57,7 @@ test('Claude writes only cumulative result receipt and preserves all attribution
   assert.equal(receipt.eventId, 'event-one');
   assert.equal(receipt.outcome, 'success');
   assert.equal(receipt.coverage, 'reported');
-  assert.deepEqual(receipt.reportedModels, ['claude-opus-5-5']);
+  assert.deepEqual(receipt.reportedModels, ['claude-opus-5-6']);
   assert.deepEqual(receipt.usage, { inputTokens: 2000, cacheReadTokens: 900, cacheWriteTokens: 1000,
     uncachedInputTokens: 100, outputTokens: 80, reasoningTokens: 30, totalTokens: 2080 });
   assert.doesNotMatch(JSON.stringify(receipt), /DO_NOT_STORE|SECRET|costUSD|total_cost/);

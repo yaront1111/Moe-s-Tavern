@@ -264,7 +264,7 @@ try {
   const { routing } = await call('get_context', { taskId: task.id, workerId: 'onboarding-architect' });
   const defaults = routing.tierDefaults.light;
   assert.equal(defaults.codexModel, 'gpt-6-luna');
-  assert.equal(defaults.model, 'claude-opus-5-5');
+  assert.equal(defaults.model, 'claude-opus-5-6');
   const { launch } = await call('submit_plan', { taskId: task.id, workerId: 'onboarding-architect', steps: [{
     description: 'Write project overview', affectedFiles: ['README.md'], newFiles: ['README.md'],
   }] });

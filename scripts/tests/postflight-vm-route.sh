@@ -207,7 +207,7 @@ cp_fixture() {
   grep -Fq 'Copilot mode: interactive' "$OUT" && grep -Fq 'Interactive mode: polling disabled' "$OUT" || vmr_fail CP-A polling
   VMR_ARGS=(--no-loop --poll-interval 0 --no-interactive); vmr_run CP-AN architect copilot - off -; cp_assert headless
   VMR_ARGS=(--no-loop --poll-interval 0)
-  export FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5","codex":{"effort":"low"}}'
+  export FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-6","codex":{"effort":"low"}}'
   vmr_run CP-route worker copilot - off -; cp_assert worker '' '' xhigh
   vmr_run CP-env worker copilot - off - MOE_COPILOT_MODEL=env-model MOE_COPILOT_EFFORT=max; cp_assert worker '' env-model max
   cp_models() { "$NODE" -e 'const f=process.argv[1],fs=require("fs"),p=JSON.parse(fs.readFileSync(f));p.settings.models={worker:"settings-model",architect:"settings-model"};fs.writeFileSync(f,JSON.stringify(p))' "$PROJECT/.moe/project.json"; }
@@ -236,7 +236,7 @@ cp_fixture() {
   done
   VMR_ARGS=(--poll-interval 1)
   vmr_run CP-auth worker copilot - off - FAKE_CP_LOG=auth FAKE_CP_EXIT=1; cp_auth_assert 1 1
-  vmr_run CP-two worker copilot - off - FAKE_CP_LOG=two FAKE_CLAIM_ONCE=1 FAKE_MENTION=1 FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING 'FAKE_CLAIM_LAUNCH={"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}'; cp_auth_assert 1 2
+  vmr_run CP-two worker copilot - off - FAKE_CP_LOG=two FAKE_CLAIM_ONCE=1 FAKE_MENTION=1 FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING 'FAKE_CLAIM_LAUNCH={"tier":"standard","effort":"xhigh","model":"claude-opus-5-6"}'; cp_auth_assert 1 2
   unset COPILOT_GITHUB_TOKEN GH_TOKEN GITHUB_TOKEN; VMR_ARGS=(--no-loop --poll-interval 0)
   REAL_MKTEMP=$(command -v mktemp)
   cp_no_log() { printf '#!/bin/bash\ncase "$*" in *copilot-log*) exit 1;; esac\nexec %q "$@"\n' "$REAL_MKTEMP" > "$BIN/mktemp"; chmod +x "$BIN/mktemp"; }
@@ -313,7 +313,7 @@ JS
 }
 (
   export MOE_SERENA_PATH="$TMP_DIR/serena-bin/serena" FAKE_CLAIM_MODE=resume FAKE_TASK_STATUS=WORKING
-  export FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}'
+  export FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-6"}'
   RUN_TMP="$TMP_DIR/copilot temp"
   vmr_run CP-EFF worker copilot - off - FAKE_CP_EFFORT_REJECT=1; cp_effort 2 xhigh 1
   vmr_run CP-EFF-env worker copilot - off - FAKE_CP_EFFORT_REJECT=1 MOE_COPILOT_EFFORT=max; cp_effort 2 max 1

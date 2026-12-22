@@ -469,7 +469,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --grok-exec              Use grok headless mode (non-interactive, --prompt-file --yolo)"
             echo "  --interactive            Force a TUI (Codex defaults to it only for governor)"
             echo "  --no-interactive         Force one-shot --print mode (default for worker/qa; fresh CLI per task)"
-            echo "  --model MODEL            Claude model override (default: all roles = claude-opus-5-5)"
+            echo "  --model MODEL            Claude model override (default: all roles = claude-opus-5-6)"
             echo "  --land-branch BRANCH     Land BRANCH on main as one qualityGate-gated merge commit, then exit"
             echo "  --help, -h               Show this help"
             echo ""
@@ -2386,7 +2386,7 @@ fi
 
 # Resolve Claude model for this role.
 # Precedence: --model flag -> project.json settings.models.<role> -> per-role default.
-# All roles -> Opus 5.5. Override per role via project.json settings.models.{role}.
+# All roles -> Opus 5.6. Override per role via project.json settings.models.{role}.
 RESOLVED_MODEL="$MODEL"
 if [ -z "$RESOLVED_MODEL" ] && [ -f "$PROJECT_JSON" ] && [ -n "$PYTHON_CMD" ]; then
     RESOLVED_MODEL=$($PYTHON_CMD -c "
@@ -2401,7 +2401,7 @@ except Exception:
 fi
 # The EXPLICIT model (--model flag or settings.models.<role>) before the claude
 # default is applied: grok is launched with -m ONLY when one of these exists,
-# never with the claude-opus-5-5 fallback below.
+# never with the claude-opus-5-6 fallback below.
 EXPLICIT_MODEL="$RESOLVED_MODEL"
 if [ "$CLI_TYPE" = claude ] && [ -z "$MODEL" ]; then
     case "$EXPLICIT_MODEL" in gpt-*|codex-*) RESOLVED_MODEL=""; EXPLICIT_MODEL="" ;; esac
@@ -2416,15 +2416,15 @@ if [ "$CLI_TYPE" = codex ]; then
     esac
 fi
 if [ -z "$RESOLVED_MODEL" ]; then
-    # Every role defaults to Opus 5.5 -- matches moe-agent.ps1. Launched with
+    # Every role defaults to Opus 5.6 -- matches moe-agent.ps1. Launched with
     # --effort xhigh below (MOE_CLAUDE_DEFAULT_EFFORT) unless the claimed task
     # carries a launch tier.
     # Override per role via project.json settings.models.{role}.
     case "$ROLE" in
-        architect) RESOLVED_MODEL="claude-opus-5-5" ;;
-        worker)    RESOLVED_MODEL="claude-opus-5-5" ;;
-        qa)        RESOLVED_MODEL="claude-opus-5-5" ;;
-        governor)  RESOLVED_MODEL="claude-opus-5-5" ;;
+        architect) RESOLVED_MODEL="claude-opus-5-6" ;;
+        worker)    RESOLVED_MODEL="claude-opus-5-6" ;;
+        qa)        RESOLVED_MODEL="claude-opus-5-6" ;;
+        governor)  RESOLVED_MODEL="claude-opus-5-6" ;;
     esac
 fi
 if [ "$CLI_TYPE" = claude ] && [ -n "$RESOLVED_MODEL" ]; then
@@ -12167,7 +12167,7 @@ $PROMPT"
         #    under the secure temp dir (removed with it at exit) -- never a
         #    file in the project root.
         # -m ONLY for an explicit model (--model, settings.models.<role>, else
-        # MOE_GROK_MODEL) -- never the wrapper's claude-opus-5-5 fallback.
+        # MOE_GROK_MODEL) -- never the wrapper's claude-opus-5-6 fallback.
         # --effort only when MOE_GROK_EFFORT is set.
         GROK_MODEL_ARGS=()
         GROK_MODEL="${EXPLICIT_MODEL:-${MOE_GROK_MODEL:-}}"
