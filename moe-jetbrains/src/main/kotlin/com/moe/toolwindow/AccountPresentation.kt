@@ -100,6 +100,7 @@ object AccountKeys {
     const val BUTTON_ADD = "moe.accounts.button.add"
     const val BUTTON_SIGN_IN = "moe.accounts.button.signIn"
     const val BUTTON_CHECK = "moe.accounts.button.check"
+    const val BUTTON_RECHECK_USAGE = "moe.accounts.button.recheckUsage"
     const val BUTTON_SIGN_OUT = "moe.accounts.button.signOut"
     const val BUTTON_RENAME = "moe.accounts.button.rename"
     const val BUTTON_MOVE_UP = "moe.accounts.button.moveUp"
