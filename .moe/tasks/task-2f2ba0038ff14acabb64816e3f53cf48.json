@@ -107,8 +107,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -130,7 +130,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T21:57:24.434Z",
+  "updatedAt": "2026-12-22T21:58:20.510Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
@@ -175,11 +175,43 @@
   "planApprovedAt": "2026-12-22T21:40:23.351Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:37:53Z",
-    "at": "2026-12-22T21:40:43.428Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T21:40:47Z",
+    "at": "2026-12-22T21:58:20.510Z"
   },
-  "workStartedAt": "2026-12-22T21:41:28.850Z"
+  "workStartedAt": "2026-12-22T21:41:28.850Z",
+  "reviewStartedAt": "2026-12-22T21:57:57.216Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/context/recipes/{recipe,docsLiteralReplace,docsLiteralReplace.test}.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/context/recipes\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/context/recipes )",
+    "exitCode": 0,
+    "outputTail": " Test Files  2 passed (2)\n      Tests  116 passed (116)\n   Start at  23:55:52\n   Duration  68.11s (tests 98%, transform 2%)\n\n",
+    "reportedAt": "2026-12-22T21:57:57.216Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts",
+    "packages/moe-daemon/src/context/recipes/recipe.ts",
+    "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+  ],
+  "completionSummary": "EX-12a: prepareDocsPatch(projectRoot, task) now derives a single 100644 docs edit from the bound commit. Returns baseCommit, edit {path, originalSha256, expectedSha256, bytes: Buffer} and a detached verify(postCommit); refusals expose no edit. Shared the committed definition loader, required-check mapping, source calculation and binding guards. Rechecks the instance, one-step scope, entire regenerated contract and measured protected snapshot. No plan-text parsing, application, authorization, wire or Git writes. The ordinary postpatch hook retains its board exception; machine verification has none.\n\nReal Git fixtures cover literal $ substitutions, Unicode/BOM/CRLF, moved HEAD, dirty worktree, drift and read failures, mode, extra paths, caller tampering and no mutation. Self-review found equal but impossible plan revisions could expose bytes; readRecipeInstance now requires a positive safe integer (PLAN_SUBMITTED first stamps 1). Scratch probes also checked concurrent preparation, swapping the returned Buffer/path/hash, tree vs commit and the task's own board JSON.\n\nFinal checkRefs[0] verbatim in Git Bash after all edits: exit 0, scoped tsc clean, 116/116 tests in 2 files (68.11 s). Recipe-filtered E2E: 29 passed, 48 skipped in 4 files. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Only the three planned files changed (+199/-39).",
+  "commits": [
+    {
+      "sha": "c130ef0235868c417982bfdf5c40d6003268d24c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T21:40:47Z",
+      "paths": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts",
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+        "packages/moe-daemon/src/context/recipes/recipe.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T21:58:20.510Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
