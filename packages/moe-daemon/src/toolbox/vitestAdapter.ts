@@ -12,9 +12,7 @@ export const isTest = (path: string) => path.startsWith('src/') && path.endsWith
 export function selectTest(paths: ReadonlySet<string>, files: ReadonlyMap<string, string>, filter: string, changed: string) {
   if (!paths.has(changed) || !/^src\/.+\.ts$/.test(changed) || /[./]config\./i.test(changed)
     || paths.size !== files.size || [...paths].some(p => !files.has(p))) return;
-  // resolveImport prefers .ts for a .js specifier, Vitest prefers the real .js. Refuse ambiguous stems.
-  if (new Set([...paths].map(p => p.slice(0, p.lastIndexOf('.')).toLowerCase())).size !== paths.size) return;
-  const tests = [...paths].filter(isTest);
+  const tests = [...paths].filter(isTest), names = new Set([...paths].map(p => p.toLowerCase()));
   const parents = new Map<string, string[]>();
   // Set iteration visits additions exactly once, including in cyclic graphs.
   const pending = new Set(tests);
@@ -23,11 +21,13 @@ export function selectTest(paths: ReadonlySet<string>, files: ReadonlyMap<string
     // extractImports also resolves literal dynamic calls. Prefer false positives to narrowing on those.
     if (/\bimport\s*[.(\/]|\b(?:require|createRequire|importActual|importMock|doMock|mock)\b/.test(code)) return;
     const { imports, uncertain } = extractImports(code);
-    if (uncertain.length) return;
+    // These builtins can run a project file that no import names.
+    if (uncertain.length || imports.some(i => /(?:child_process|cluster|module|vm|worker_threads)$/.test(i.specifier))) return;
     for (const { specifier } of imports) {
       if (specifier === 'vitest' || isBuiltin(specifier)) continue;
       const dep = resolveImport(path, specifier, paths);
-      if (!dep) return;
+      // Vitest is sure to agree only that './x.js' is x.ts, and only while no real x.js exists (any case, for Windows).
+      if (!dep?.endsWith('.ts') || !/^[\w./-]+\.js$/.test(specifier) || names.has(dep.slice(0, -2).toLowerCase() + 'js')) return;
       pending.add(dep);
       if (!parents.has(dep)) parents.set(dep, []);
       parents.get(dep)!.push(path);
@@ -79,6 +79,11 @@ function readFileResult(file: JsonTestResult, path: string) {
   return { findings, suites: suites.size, failed: failed.size };
 }
 
+/** Vitest counts total = added + matched + unmatched + updated, but leaves failure false whatever it finds. */
+const allMatched = (s: JsonTestResults['snapshot']) => s.failure === false && s.total === s.matched
+  && [s.added, s.filesAdded, s.unmatched, s.filesUnmatched, s.updated, s.filesUpdated, s.unchecked].every(n => n === 0)
+  && [s.total, s.filesRemoved].every(n => Number.isSafeInteger(n) && n >= 0);
+
 /** Validate the installed Vitest 5 JSON dialect against the pre-run inventory and actual child exit. */
 export function vitestReport(bytes: Buffer, exit: number | null, root: string, tests: ReadonlySet<string>, focus?: string) {
   try {
@@ -108,7 +113,7 @@ export function vitestReport(bytes: Buffer, exit: number | null, root: string, t
     const todo = findings.filter(f => f.message === 'todo').length;
     check(r.numTotalTests === total && r.numPassedTests === total - skipped - failed && r.numFailedTests === failed
       && r.numPendingTests === skipped - todo && r.numTodoTests === todo && r.success === !failed
-      && (r.snapshot.failure === false || (r.snapshot.failure === true && failed > 0)) && exit === (failed ? 1 : 0));
+      && (failed || allMatched(r.snapshot)) && exit === (failed ? 1 : 0));
     const json = JSON.stringify({ moeReport: 1, tool: 'vitest', complete: !focus,
       coverage: { total, checked: total - skipped, skipped }, findings });
     const report = parseDiagnosticReport(json, true);

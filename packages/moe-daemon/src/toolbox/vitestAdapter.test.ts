@@ -10,7 +10,7 @@ import { selectTest, vitestReport } from './vitestAdapter.js';
 const a = 'src/a.test.ts', b = 'src/b.test.ts', source = 'src/value.ts';
 const advisory = ['--advisory=' + a, '--changed=' + source];
 const imports = "import { describe, it, expect } from 'vitest';\n";
-const consumer = imports + "import { x } from './value.js';\nit('SECRET', () => expect(x).toBe(1))";
+const consumer = imports + "import { x } from './value.js';\nit('SECRET', () => expect(x).toMatchInlineSnapshot('1'))";
 const other = imports + "describe('nested', () => {\n  it('other', () => expect('SECRET').toBe('broken'))\n})";
 const runner = 'node_modules/vitest/vitest.mjs';
 
@@ -18,29 +18,28 @@ it.each([
   [consumer, imports + "import 'node:path'; import 'fs'", a, source, a],
   ["import './mid.js'", '', a, source, a], [consumer, '', b, source], ['', '', a, source],
   [consumer, consumer, a, source], ["import './vitest.config.js'", '', a, 'src/vitest.config.ts'],
-  ...["import './missing'", "import '@/x'", "import 'other'", "import('vitest')", 'import(name)',
+  // Vitest loads other.mts and Twin.js (on Windows) for the first two, and nothing for the next three (the last on Linux).
+  ...[...['./other', './twin.js', './missing.js', './esm.js', '.\\\\vitest.config.js', '@/x', 'other', 'child_process',
+    'cluster', 'module', 'vm', 'node:worker_threads'].map(name => `import '${name}'`), "import('vitest')", 'import(name)',
     "import /* chunk */ ('./mid.js')", 'require(name)', "require('fs')"].map(code => [consumer, code, a, source]),
   [consumer, '', a, 'src/absent.ts'], [consumer, undefined, a, source],
 ])('selects only one certain approved consumer across the entire graph %#', (...[first, second, filter, changed, expected]) => {
   const files = new Map([[a, first], [b, second ?? ''], [source, "import './mid.js'"],
-    ['src/mid.ts', "export * from './value.js'"], ['src/vitest.config.ts', '']]);
+    ['src/mid.ts', "export * from './value.js'"], ['src/vitest.config.ts', ''], ['src/other/index.ts', ''],
+    ['src/other.mts', "import('./value.js')"], ['src/twin.ts', ''], ['src/Twin.js', "import('./value.js')"], ['src/esm.mjs', '']]);
   const paths = new Set(files.keys());
   if (second === undefined) files.delete(b);
   expect(selectTest(paths, files, filter, changed)).toBe(expected);
 });
 
-it('does not let a .ts sibling hide the dynamic .js module that Vitest actually loads', () => {
-  const files = new Map([[a, consumer], [b, "import './other.js'"], [source, ''],
-    ['src/other.ts', ''], ['src/other.js', "import('./value.js')"]]);
-  expect(selectTest(new Set(files.keys()), files, a, source)).toBeUndefined();
-});
-
 const row = (status: string) => ({ title: status, fullName: status, ancestorTitles: [], status,
   failureMessages: [], location: { line: 1, column: 2 } });
 const result = (states: string[]) => ({ name: '/pkg/' + a, message: '', status: 'passed', assertionResults: states.map(row) });
+// Vitest also passes with an empty .snap file, which it counts as removed.
 const green = { numTotalTestSuites: 1, numPassedTestSuites: 1, numFailedTestSuites: 0, numPendingTestSuites: 0,
   numTotalTests: 1, numPassedTests: 1, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0, success: true,
-  snapshot: { failure: false }, testResults: [result(['passed'])] };
+  snapshot: { added: 0, failure: false, filesAdded: 0, filesRemoved: 1, filesUnmatched: 0, filesUpdated: 0, matched: 1, total: 1,
+    unchecked: 0, unmatched: 0, updated: 0 }, testResults: [result(['passed'])] };
 const raw = JSON.stringify(green);
 function convert(input: Buffer | string | object, exit = 0, files = [a]) {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(typeof input === 'string' ? input : JSON.stringify(input));
@@ -65,7 +64,9 @@ it.each([
   raw.replace('/pkg/', '/outside/'), raw.replace('"column":2', '"column":0'), raw.replace('[],"location"', '["err"],"location"'),
   raw.replace('"passed"', '"failed"'), { ...green, success: false }, { ...green, numTotalTestSuites: 2 },
   raw.replace('"status":"passed"', '"status":"failed"'), raw.replace('"status":"passed"', '"status":"unknown"'),
-  { ...green, snapshot: { failure: true } }, { ...green, numPendingTestSuites: 1, numPassedTestSuites: 0 },
+  ...[{ failure: true }, { unmatched: 1, filesUnmatched: 1 }, { unmatched: 1, filesUnmatched: 1, total: 2 }, { matched: '1', total: '1' },
+    ...Object.keys(green.snapshot).map(key => ({ [key]: -1 }))].map(bad => ({ ...green, snapshot: { ...green.snapshot, ...bad } })),
+  { ...green, numPendingTestSuites: 1, numPassedTestSuites: 0 },
   { ...green, numFailedTestSuites: 1, numPassedTestSuites: 0 }, { ...green, numTotalTests: 2 },
   { ...green, numTotalTests: 0, numPassedTests: 0, testResults: [result([])] }, { ...green, numTodoTests: 1 },
 ])('rejects unusable reporter data %#', input => expect(convert(input).status).toBe('incomplete'));
@@ -78,7 +79,7 @@ it('requires all files, exit zero and at most the byte cap for a green run', () 
 
 it('keeps snapshot assertion failures without echoing exception text', () => {
   const test = { ...row('failed'), failureMessages: ['AssertionError: SECRET\n    at /host'] };
-  const report = convert({ ...green, success: false, snapshot: { failure: true }, numFailedTests: 1, numPassedTests: 0,
+  const report = convert({ ...green, success: false, snapshot: { unmatched: 1 }, numFailedTests: 1, numPassedTests: 0,
     numFailedTestSuites: 1, numPassedTestSuites: 0, testResults: [{ ...result([]), status: 'failed', assertionResults: [test] }] }, 1);
   expect(report.findings).toMatchObject([{ severity: 'error', actual: expect.stringContaining('AssertionError') }]);
   expect(JSON.stringify(report)).not.toMatch(/SECRET|host/);
@@ -133,7 +134,7 @@ it('a green advisory focus cannot hide an unrelated failure from the native or a
     const run = node(cwd, runner, 'run', '--reporter=json', '--includeTaskLocation', '--outputFile=native.json');
     expect(run.status, run.stderr).toBe(exit);
     const native: JsonTestResults = JSON.parse(fs.readFileSync(join(cwd, 'native.json'), 'utf8'));
-    expect([native.numTotalTests, native.numTotalTestSuites, native.numFailedTests]).toEqual([2, 3, exit]);
+    expect([native.numTotalTests, native.numTotalTestSuites, native.numFailedTests, native.snapshot.matched]).toEqual([2, 3, exit, 1]);
     const full = adapter(cwd, exit);
     expect(isCleanReport(full)).toBe(!exit);
     expect(full.coverage).toEqual({ total: 2, checked: 2, skipped: 0 });
