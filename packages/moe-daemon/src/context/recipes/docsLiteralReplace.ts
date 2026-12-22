@@ -148,16 +148,21 @@ export async function prepareDocsPatch(projectRoot: string, task: Task) {
   } catch { return no('prepare-unavailable'); }
 }
 
-/** Every path that differs between two commits, or null when Git failed or printed anything unparsable. */
-async function changedPaths(projectRoot: string, base: string, post: string): Promise<string[] | null> {
+/** Changed leaves between two commits, or null when Git failed or printed anything unparsable. */
+async function changedPaths(projectRoot: string, base: string, post: string, includeTrees: boolean): Promise<string[] | null> {
   try {
     const git = await openProjectGit(projectRoot);
-    const raw = await git('diff-tree', ['diff-tree', '-r', '-z', '--raw', '--no-renames', '--no-ext-diff', '--no-textconv',
-      '--ignore-submodules=none', `${base}^{commit}`, `${post}^{commit}`], { maxBuffer: MAX_DIFF_BYTES });
+    const raw = await git('diff-tree', ['diff-tree', '-r', ...(includeTrees ? ['-t'] : []), '-z', '--raw', '--no-renames',
+      '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', `${base}^{commit}`, `${post}^{commit}`], { maxBuffer: MAX_DIFF_BYTES });
     if (raw && !raw.endsWith('\0')) return null;
     const fields = raw ? raw.slice(0, -1).split('\0') : [];
+    if (fields.length % 2 || !fields.every((field, index) => (index % 2 ? field !== '' : RAW_HEADER.test(field)))) return null;
     const paths = fields.filter((_, index) => index % 2 === 1);
-    return fields.length % 2 === 0 && fields.every((field, index) => (index % 2 ? field !== '' : RAW_HEADER.test(field))) ? paths : null;
+    if (!includeTrees) return paths;
+    // -t exposes empty subtrees as well as every enclosing tree. Drop only parents of another change:
+    // for a valid patch these can only be ancestors of the document present in both commits.
+    const parents = new Set(paths.map(p => p.slice(0, p.lastIndexOf('/') + 1)));
+    return paths.filter(p => !parents.has(`${p}/`));
   } catch { return null; }
 }
 
@@ -175,7 +180,7 @@ async function assessPostpatch(projectRoot: string, ctx: { taskId?: string; inst
     if (refusal) return refusal;
     if (!COMMIT.test(postCommit) || !COMMIT.test(instance.commit)) return no('postpatch-unavailable');
     const inputs = instance.inputs as Inputs;
-    const changed = await changedPaths(projectRoot, instance.commit, postCommit);
+    const changed = await changedPaths(projectRoot, instance.commit, postCommit, taskId === undefined);
     if (!changed) return no('postpatch-unavailable');
     const board = taskId === undefined ? undefined : `.moe/tasks/${taskId}.json`;
     const extra = changed.filter(p => p !== inputs.path && p !== board);

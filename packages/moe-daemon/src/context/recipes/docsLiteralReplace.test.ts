@@ -23,12 +23,13 @@ const INPUTS = { path: 'docs/a.md', originalSha256: sha(DOC), oldText: 'old link
 const BOARD = '.moe/tasks/task-1.json';
 const BIG_QUOTED = '\u0001'.repeat(2000);
 
-function git(...args: string[]): string {
+function runGit(args: string[], input?: string): string {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
-  return execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.hooksPath=', ...args], { cwd: h.testDir, encoding: 'utf8',
+  return execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.hooksPath=', ...args], { cwd: h.testDir, encoding: 'utf8', input,
     env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
       GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 't@example.test' } }).trim();
 }
+const git = (...args: string[]) => runGit(args);
 /** Writes the files, stages exactly them plus `extra` (a git index edit, or more paths), and commits. */
 function commit(files: Record<string, string | Buffer>, extra: string[] | (() => void) = []): string {
   for (const [file, bytes] of Object.entries(files)) {
@@ -217,6 +218,13 @@ describe('docs-literal-replace assessPostpatch (DoD3)', () => {
   const rows: [expected: object, arrange: () => string, machine?: object][] = [
     [{ ok: true }, patched],
     [{ ok: true }, () => commit({ 'docs/a.md': AFTER }, [BOARD]), extraBoard],
+    [{ ok: true }, () => {
+      // The index cannot stage an empty subtree. Add one beside the exact patched blob.
+      const post = patched();
+      const docs = runGit(['mktree'], `${git('ls-tree', `${post}:docs`)}\n040000 tree ${git('mktree')}\tspare\n`);
+      const root = runGit(['mktree'], `${git('ls-tree', post, '.moe')}\n040000 tree ${docs}\tdocs\n`);
+      return git('commit-tree', root, '-p', head, '-m', 'extra empty subtree');
+    }, refused('docs-replace-extra-edits', 'docs/spare')],
     [refused('docs-replace-extra-edits', 'docs/b.md'), () => commit({ 'docs/a.md': AFTER, 'docs/b.md': 'x\n' })],
     [refused('docs-replace-extra-edits', DEFS), () => commit({ 'docs/a.md': AFTER, [DEFS]: recipes({ ...DEF, version: 2 }) })],
     [refused('docs-replace-extra-edits', '.moe/tasks/task-2.json'), () => commit({ 'docs/a.md': AFTER, '.moe/tasks/task-2.json': '{}' })],
