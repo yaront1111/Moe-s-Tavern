@@ -14,42 +14,61 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development) with the existing real Git fixture and run() → instantiateRecipe. Pin a 100644 document with BOM, CRLF, Unicode before the match and literal $&/$1/$$ in the replacement. Change HEAD and dirty the worktree after binding. Assert the exact base, path, both hashes and independent expected Buffer, and unchanged assessSource shape.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "QA reopen on c130ef02: confirmed the existing real-Git fixture's exact pinned bytes, both hashes, path, Unicode/BOM/CRLF, literal $, changed HEAD and dirty file assertions. Isolated git archive + npm ci --offline; npx vitest run src/context/recipes/docsLiteralReplace.test.ts -t 'prepares literal UTF-8 bytes' passed 1/1. No new bytes fixture needed. Verified changedPaths at :155 uses -r only; step 2 will reproduce the missing subtree case.",
+      "startedAt": "2026-12-22T22:05:17.516Z",
+      "completedAt": "2026-12-22T22:06:00.176Z"
     },
     {
       "stepId": "step-2",
       "description": "Add refusal cases on copies of that task: missing/stale instance, unknown kind, wrong definition/version or input digest, mismatched committed source, widened step/newFiles or approvedScope, changed expected hash, other contract field, check/config or snapshot. Expect a specific refusal without bytes. Reuse postpatch fixtures for exact success, wrong bytes, executable mode via Git index, extra file and own BOARD (ordinary hook still passes the last). Compare task, refs/HEAD, index and worktree bytes around both helpers on success and refusal.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "note": "Kept existing binding, mode, bytes, scope, own BOARD and readOnly checks. Added one table row via git mktree/commit-tree for the correct replacement plus an empty docs/spare, reusing the same Git environment. Isolated Vitest -t 'checks ordinary and machine candidates: .*\\(#2\\)' RED (1 failed, 95 skipped): ordinary hook passed; prepared.verify returned {ok:true}, expected docs-replace-extra-edits with docs/spare. This reproduces the exact QA gap before the implementation.",
+      "startedAt": "2026-12-22T22:06:00.227Z",
+      "completedAt": "2026-12-22T22:07:18.919Z"
     },
     {
       "stepId": "step-3",
       "description": "Expose recipe.ts’s committed loadDefinitions internally and extract the requiredChecks mapping that appends and deduplicates RECIPE_DEFINITIONS_PATH. Use the same mapping in instantiateRecipe and preparation; keep the pre-hook binding order. No new submission or activation path.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/recipe.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Reverified both existing call sites and the implementation in recipe.ts: loadDefinitions reads RECIPE_DEFINITIONS_PATH via readRepositorySource at the pin; recipeRequiredChecks deduplicates it before runKind and is reused in preparation. Isolated Vitest recipe.test.ts -t 'R4 binds committed definitions' passed 1/1. No change to these previously landed paths is needed for the subtree defect.",
+      "startedAt": "2026-12-22T22:07:18.940Z",
+      "completedAt": "2026-12-22T22:07:45.648Z"
     },
     {
       "stepId": "step-4",
       "description": "Implement internal prepareDocsPatch(projectRoot, task) in docsLiteralReplace.ts. Use readRecipeInstance, the registered docs kind and the matching definition loaded at instance.commit. Share the postpatch identity, digest and input guards. Factor the existing assessSource calculation so preparation gets the UTF-8 bytes from the same replaceAt while assessSource still returns only its original result. Never read worktree content or accept replacement data from the caller.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Confirmed existing prepareDocsPatch uses a detached readRecipeInstance, registered kind, loadDefinitions on instance.commit, shared bindingRefusal and replacement with readRepositorySource; assessSource still exposes only the assessment. No caller-supplied data or worktree lookup added. Focused isolated Vitest on unknown kind, version, definition/input digests and changed source: 5/5 passed. The reopened issue is confined to the step 5 postcheck.",
+      "startedAt": "2026-12-22T22:07:45.672Z",
+      "completedAt": "2026-12-22T22:08:03.637Z"
     },
     {
       "stepId": "step-5",
       "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:08:03.661Z"
     },
     {
       "stepId": "step-6",
@@ -88,12 +107,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T22:04:41.082Z",
+  "updatedAt": "2026-12-22T22:08:03.661Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 11,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -105,7 +124,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [
     {
       "item": "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path.",

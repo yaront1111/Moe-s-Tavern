@@ -10,10 +10,64 @@
     "stale candidate cannot reopen current work."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Start failing tests (test-driven-development) in the existing dispatch/observe harness, real report JSON, a matching producer snapshot on openAttempt and measured protectedEntries on comparable candidates. Assert an in-plan error returns repair 1 and reopens REVIEW under the same revision. With changed trees: shifted/reordered identical errors despite different tails escalate once; changed error counts despite equal tails repair with a delta. Check same-tree and a fresh dispatch failing again on the same candidate versus a duplicate observation (no second effect).",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Cover nonzero incomplete tool-unavailable/tool-failed, malformed, skipped/zero coverage, no error, missing prerequisite, pathless/outside/protected error and comparison identity drift: specific explanation, one escalation, no reopen. Prove a failed checker doesn't spend the next code repair. Infra/timeout with partial output must still retry to the existing limit without changing task or seat. Test a late report after supersession and a new dispatch on an old producer revision: stored, no action. Assert hostile report/tail text never reaches repair diagnostics, comments, reopen reason or posts.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In decideCheckRepair keep the verified-local, authenticated same-check, current candidate and latest-run fences. Preserve R1's unapproved-plan replan; on an approved plan require the matching run revision, tree and producer revision (assertReviewedCandidateCurrent); ignore stale bindings. Pass unmetDependsOn/unmetBlockedOnTaskIds and approved file positions minus protectedPaths to the pure policy. Reuse the policy's ordered history to select the current and preceding failed candidate's run, not the most recent log line. Use EX-07 checkRunSide on the original stored runs (it calls getCheckReport); use getCheckObservation marker status to exclude incomplete/malformed checker failures from code counts without reading every report file under the mutex.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "In decideRepair preserve the existing actions, budgets and no-report classification. Escalate unmet prerequisites before repair or retry. Runner infra-failure/timeout alone use retry-infra, even with partial reports. For reported code-failure require complete, positive, unskipped coverage with errors. Escalate checker failures (EX-08/09), unusable reports and ambiguous scope via non-repairable-outcome with distinct fixed explanations. Every error must map exactly to an approved affectedFiles/newFiles entry, case-sensitive even on Windows, outside protectedPaths roots. Never infer from exit 2 alone, change the recorded outcome or use an advisory receipt.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "For reported code errors, a fresh failure on an already failed candidate or the same tree as the previous failure escalates unchanged-candidate. Replace exit/tail equality for reported pairs with EX-07 compareReports: gap-free equal error multisets (no new/resolved errors) escalate unchanged-failure; a real change uses the existing code budget. No prior failure means unknown baseline, not new; an incomparable pair escalates as ambiguous, never unchanged. For every reported decision with diagnostics replace the raw excerpt with a bounded reason and error delta (new/unchanged/resolved/unknown counts, up to three current fingerprints with numeric step/file/line hints, new first). Keep logRefs; never echo tool strings or outputTail.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify from the task worktree with executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Require exit 0, clean typecheck and all seven test files passing; use fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Use adversarial-self-review on the diff: trace late and replayed observations, mixed tool/infra/code history and forged or truncated diagnostics. Check no double activation, raw text leak, budget reset or route around approval.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -36,16 +90,53 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-22T21:59:48.508Z",
+  "updatedAt": "2026-12-22T22:05:38.599Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:59:46.214Z"
+    "firstClaimAt": "2026-12-22T21:59:46.214Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:05:06.258Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts/local-runner | tar -x -C \"$S\"; cp $D/src/delivery/repair{Activation,Activation.test,Policy}.ts \"$S/$D/src/delivery/\"; cd \"$S/$D\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/delivery/repair*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json & p=$!; r=0; LOG_LEVEL=error NO_COLOR=1 npx vitest run src/delivery/repair src/delivery/policy.roundAnchor.test.ts src/tools/recordCheckObservation.test.ts src/state/checkObservationStore.test.ts src/toolbox/comparison.test.ts src/__acceptance__/deliveryBypass.acceptance.test.ts || r=$?; wait \"$p\" && exit \"$r\")"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-04b (via EX-13) supplies report on the observation tool. EX-07 supplies checkRunSide and compareReports; use their landed signatures. Existing C1–C4, I1, R1, D, S, L pin unreported checks, budgets and transitions. No runner, protocol, readiness or advisory milestone changes. EX-24 owns the docs sweep."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "c130ef0235868c417982bfdf5c40d6003268d24c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:05:06.304Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:59:43Z",
+    "at": "2026-12-22T22:05:38.599Z"
+  }
 }
