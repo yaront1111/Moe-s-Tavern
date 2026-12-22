@@ -65,6 +65,8 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
     private val addButton = button(AccountKeys.BUTTON_ADD_CLAUDE) { addAccount() }
     private val signInButton = button(AccountKeys.BUTTON_SIGN_IN) { selected()?.let { runCli(listOf("login", it.id)) } }
     private val checkButton = button(AccountKeys.BUTTON_CHECK) { runCli(listOf("check")) }
+    /** Usage numbers arrive only from running seats, so an idle account keeps its old ones after a limit reset. */
+    private val recheckUsageButton = button(AccountKeys.BUTTON_RECHECK_USAGE) { runCli(listOf("refresh")) }
     private val signOutButton = button(AccountKeys.BUTTON_SIGN_OUT) { signOut() }
     private val renameButton = button(AccountKeys.BUTTON_RENAME) { rename() }
     private val moveUpButton = button(AccountKeys.BUTTON_MOVE_UP) { selected()?.let { service.moveAccount(it.id, -1) } }
@@ -109,7 +111,7 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
         val buttonRow = JPanel(WrapLayout(FlowLayout.LEFT, 4, 4)).apply {
             isOpaque = false
             for (button in listOf(
-                addButton, addCodexButton, signInButton, checkButton, signOutButton, renameButton, moveUpButton, moveDownButton, removeButton,
+                addButton, addCodexButton, signInButton, checkButton, recheckUsageButton, signOutButton, renameButton, moveUpButton, moveDownButton, removeButton,
                 setVmTokenButton, removeVmTokenButton
             )) {
                 add(button)
@@ -206,6 +208,7 @@ class AccountsPanel(private val project: Project) : JBPanel<AccountsPanel>(Borde
         addCodexButton.isEnabled = AccountPresentation.canAddCodex(rotation, connected)
         signInButton.isEnabled = allowed.signIn
         checkButton.isEnabled = allowed.check
+        recheckUsageButton.isEnabled = allowed.check
         signOutButton.isEnabled = allowed.signOut
         renameButton.isEnabled = allowed.rename
         moveUpButton.isEnabled = allowed.moveUp

@@ -411,7 +411,7 @@ class AccountPresentationTest {
             .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.get(null) as String }
         assertEquals("AccountKeys must not repeat a key", keys.size, keys.toSet().size)
-        assertEquals(74, keys.size)
+        assertEquals(75, keys.size)
         assertEquals(AccountKeys.COLUMNS.size, AccountKeys.COLUMNS.toSet().size)
         assertTrue(keys.containsAll(AccountKeys.COLUMNS))
 
