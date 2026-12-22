@@ -1,0 +1,151 @@
+{
+  "id": "task-2f2ba0038ff14acabb64816e3f53cf48",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-12a] Bound docs replacement bytes",
+  "description": "Recipe producer for EX-12. From the task's current recipeInstance and committed definition, prepare one docs-literal-replace edit using docsLiteralReplace's existing source assessment and replacement. Provide an internal prepareDocsPatch in context/recipes/docsLiteralReplace.ts and exact single-file post-commit verification. Reuse recipe.ts loading/check binding, not plan-text parsing. No application, activation, wire or Git writes. Verify (Git Bash on Windows): cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/context/recipes/{recipe,docsLiteralReplace,docsLiteralReplace.test}.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/context/recipes\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/context/recipes )",
+  "definitionOfDone": [
+    "Real instantiateRecipe fixture yields path, base commit, originalSha256, expectedSha256 and exact replacement bytes for a single 100644 document, including BOM/CRLF, Unicode and literal $ substitutions. Existing assessment shape stays unchanged.",
+    "Unknown/stale kind, definition or input digest, changed source or check binding, additional scope, wrong expected hash or changed generated contract refuse with no output bytes. Derive from the pinned commit, never worktree or a caller-supplied replacement.",
+    "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path.",
+    "Existing recipe suites plus the new cases pass; no task, worktree, ref or index mutation from either helper."
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development) with the existing real Git fixture and run() → instantiateRecipe. Pin a 100644 document with BOM, CRLF, Unicode before the match and literal $&/$1/$$ in the replacement. Change HEAD and dirty the worktree after binding. Assert the exact base, path, both hashes and independent expected Buffer, and unchanged assessSource shape.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "note": "Extended real Git BOM/CRLF case with Unicode, literal $&/$1/$$, prelisted protected config, then moved HEAD and dirtied worktree. In an isolated git archive after offline npm ci, NO_COLOR=1 npx vitest run src/context/recipes/docsLiteralReplace.test.ts -t 'prepares literal' exited 1 as expected (1 failed, 66 skipped): instantiation and exact assessSource passed, absent prepareDocsPatch returned undefined instead of the bound edit. Temporary optional call for RED only.",
+      "startedAt": "2026-12-22T21:41:28.849Z",
+      "completedAt": "2026-12-22T21:42:48.995Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add refusal cases on copies of that task: missing/stale instance, unknown kind, wrong definition/version or input digest, mismatched committed source, widened step/newFiles or approvedScope, changed expected hash, other contract field, check/config or snapshot. Expect a specific refusal without bytes. Reuse postpatch fixtures for exact success, wrong bytes, executable mode via Git index, extra file and own BOARD (ordinary hook still passes the last). Compare task, refs/HEAD, index and worktree bytes around both helpers on success and refusal.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "note": "24 drift/refusal rows on detached tasks, 15 post-commit rows shared with ordinary hook (explicitly stricter on BOARD), caller buffer/task tampering, and file hashes including .git before/after. RED in isolated snapshot: npx vitest run src/context/recipes/docsLiteralReplace.test.ts -t 'prepares literal|prepareDocsPatch bindings|machine:' exited 1: 40 failed (expected undefined vs bound edit, refusal or preparation success), 51 skipped. Removed temporary optional calls after RED.",
+      "startedAt": "2026-12-22T21:42:49.011Z",
+      "completedAt": "2026-12-22T21:45:19.577Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Expose recipe.ts’s committed loadDefinitions internally and extract the requiredChecks mapping that appends and deduplicates RECIPE_DEFINITIONS_PATH. Use the same mapping in instantiateRecipe and preparation; keep the pre-hook binding order. No new submission or activation path.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/recipe.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/recipe.ts"
+      ],
+      "note": "Exported existing committed loadDefinitions and recipeRequiredChecks. instantiateRecipe still binds the instance and checks before runKind. No changes to registration/submission. Isolated snapshot: NO_COLOR=1 npx vitest run src/context/recipes/recipe.test.ts, exit 0 (21 passed).",
+      "startedAt": "2026-12-22T21:45:19.592Z",
+      "completedAt": "2026-12-22T21:45:54.193Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Implement internal prepareDocsPatch(projectRoot, task) in docsLiteralReplace.ts. Use readRecipeInstance, the registered docs kind and the matching definition loaded at instance.commit. Share the postpatch identity, digest and input guards. Factor the existing assessSource calculation so preparation gets the UTF-8 bytes from the same replaceAt while assessSource still returns only its original result. Never read worktree content or accept replacement data from the caller.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ],
+      "startedAt": "2026-12-22T21:45:54.210Z"
+    },
+    {
+      "stepId": "step-5",
+      "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify from the task worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Record fresh typecheck and recipe suite output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: swap the exposed bytes, pass a tree instead of a commit and add the task’s own board edit. Check verification still uses pinned content and accepts only the exact one-file result.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-1d4aa5de3c834c12860a5b7f5bc322c2"
+  ],
+  "priority": "HIGH",
+  "order": 11.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:35:07.443Z",
+  "updatedAt": "2026-12-22T21:45:54.210Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:37:55.078Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d",
+    "worker-26ae7953"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:40:23.321Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/context/recipes/{recipe,docsLiteralReplace,docsLiteralReplace.test}.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/context/recipes\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/context/recipes )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:40:23.351Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:37:53Z",
+    "at": "2026-12-22T21:40:43.428Z"
+  },
+  "workStartedAt": "2026-12-22T21:41:28.850Z"
+}

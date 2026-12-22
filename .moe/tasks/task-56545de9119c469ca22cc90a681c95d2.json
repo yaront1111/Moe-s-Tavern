@@ -26,10 +26,17 @@
   ],
   "priority": "HIGH",
   "order": 14,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-6fccc79072f746c4a2c92e2dbf138dc7",
+      "author": "architect-81b5b197",
+      "content": "From EX-09's plan (task-8b59846a), for whoever plans this task. The tsc/ESLint adapter exits 1 when the tool found errors in the code. It exits 2 when nothing was checked: the report is then incomplete, and when the tool is missing or crashed its one error finding has the rule `tool-unavailable` or `tool-failed`. The isolated runner records both exits as `code-failure`, and decideRepair sees only the outcome and exit code, so today a missing ESLint would be sent to a worker as a code repair. To route it as a tool problem, this task has to read the stored report (getCheckReport), not just the exit code. EX-08's plan also uses a nonzero exit with an incomplete report for a missing tool. Design: Serena memory decision-compiler-lint-adapter.",
+      "timestamp": "2026-12-22T21:24:48.910Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-22T21:00:00.640Z",
+  "updatedAt": "2026-12-22T21:24:48.910Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",

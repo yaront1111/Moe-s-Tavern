@@ -10,14 +10,71 @@
     "Run all three named suites with the new rows and the Linux tool harness executing, no failures."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Read mem:decision-toolbox-standalone-owner first.\n- tool-run.mjs: before the first await, runTool turns owner exactly null into a frozen seat owner, new per run: workerId `toolbox-<32 hex>`, runner `<pid>@<16 hex>`, host localRunnerHost(). A validOwner tuple is copied (its three keys). Anything else, a missing owner or a seat identity included, rejects TOOL_OWNER_INVALID before `load`.\n- check-lifecycle.mjs parse: also accept a validSeatOwner and carry it unchanged. A null owner there stays CHECK_JOB_INPUT_INVALID.\n- seat-capacity.mjs, header comment only: check VMs never count, but a standalone toolbox VM holds a seat record, so it does.\n\nTest rows in local-runner-check.test.mjs, after TR6. The gate counts these names:\n- TR7 (toolTest, real supervisor): two null-owner runs return stdout; their ledger records are valid seat owners with this pid and host, differing workerId and runner nonce, and no attemptId; the project dir stays empty. A stored attempt tuple reaches the record unchanged, even if the caller mutates it after the call.\n- TR9 (plain test): missing, malformed and seat-shaped owners never reach `load`. runCheckJob refuses null and malformed seat owners with no provision. dispatchFocusedChecks over the real landedRunCheck, served attemptId null, stops RUNNER_CHECK_FAILED with no provision and no moe.record_check_* call.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/local-runner/check-lifecycle.mjs",
+        "scripts/local-runner/seat-capacity.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/local-runner/check-lifecycle.mjs",
+        "scripts/local-runner/seat-capacity.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "note": "RunTool snapshots attempt IDs before loading and uses only explicit null for a standalone seat, rejected shapes never load. TR7/TR9 failed before implementation for missing behavior; WSL Node filtered ^TR after implementation: 8 passed, 0 failed or skipped. TR7 uses real ledger/deleteOwned and fake provider; TR9 exercises protected dispatch with a null served attempt.",
+      "startedAt": "2026-12-22T21:39:38.844Z",
+      "completedAt": "2026-12-22T21:41:46.053Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In runCheckJob's finally, when the delete answers 'not-launched' for a seat owner, retire the reservation through the ledger (as agent-seat.mjs removeVm does) and ignore a retire failure. Otherwise an abort between reserve and launch leaves a 'reserved' seat record that uses up a host seat slot until someone runs reconcile. Require ledger.retire only for a seat owner: attempt callers pass ledgers without it. `vm` stays 'not-launched'.\n\nTest row TR8 (plain test, so it also runs on Windows), with the real ledger, deleteOwned and cleanupReport:\n- abort after launch: record 'deleted' by the same owner\n- abort between reserve and launch: ledger empty\n- delete that leaves the VM: CHECK_VM_DELETE_FAILED, stdout null, record kept. Then cleanupReport holds it as runner-alive with the default probe; with a dead probe (runnerProbe, kill throwing ESRCH) it holds a leased VM and an open seat attempt, and deletes it once unleased and gone.\n\ntoolCase needs two overrides here: its provision leaves the record 'reserved' (move it to 'owned'), and landedRunCheck passes no provider, so wrap the `remove` step to give deleteOwned a fake provider with a scratch keyDir. Without that it calls the real multipass and ~/.moe/guest-ssh.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/local-runner/check-lifecycle.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/check-lifecycle.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "note": "Unused standalone seats retire through the real ledger only when not-launched, still reserved and same-owner. Also wait for an in-flight seat reservation before cleanup: RED reproduced abort winning before the reservation name returned. TR8 covers these abort windows, abort after launch, failed-delete stdout suppression, live/lease/attempt cleanup holds, and dead gone recovery. Filtered ^TR WSL: 12 passed, 0 failed/skipped; Windows TR8/9: 5 passed.",
+      "startedAt": "2026-12-22T21:41:46.069Z",
+      "completedAt": "2026-12-22T21:43:29.618Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0, no `not ok` line, TR1 to TR9 all run. It takes about 2 minutes. While developing, `node --test --test-name-pattern='^TR' scripts/tests/local-runner-check.test.mjs` in WSL takes seconds; do not add --test-force-exit to a filtered run, it can drop tests silently. Submit the full run as complete_task verification.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] exactly via Git Bash / WSL Ubuntu-24.04 exited 0: 512 tests, 504 passed, 0 failed, 8 skipped; all nine TR rows ran. Worktree bash scripts/tests/parity-check.sh && npm run lint also exited 0.",
+      "startedAt": "2026-12-22T21:43:29.654Z",
+      "completedAt": "2026-12-22T21:45:19.039Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no value but a literal null gives a standalone run, and no path from protected dispatch can carry a seat owner; (b) the retire can only remove this run's own never-launched reservation, never a launched or foreign record; (c) an attempt-owned run behaves as before, its lingering 'reserved' record included.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed all four diffs and traced owner construction/cleanup. Protected dispatch still constructs only the served attempt tuple and must reach onReady before recording evidence; it cannot request a seat. Same-owner, reserved-phase and not-launched checks precede retirement; ledger.retire rechecks owner/phase/tries, and the launched/foreign/collision cases are not retired. Outstanding reservation waits and retire are seat-only; attempt-owned paths still accept ledgers without retire. Existing ledger compare-and-act and conservative live-PID cleanup behavior are unchanged. git diff --check clean, no review edits after green gates.",
+      "startedAt": "2026-12-22T21:45:19.055Z",
+      "completedAt": "2026-12-22T21:45:31.166Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "EX-06b depends on this row and nothing promotes a BACKLOG row on its own; the human asked at 21:00Z for all Excellence backlog rows to be in PLANNING.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -28,5 +85,101 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:03:15.418Z",
-  "updatedAt": "2026-12-22T21:03:15.418Z"
+  "updatedAt": "2026-12-22T21:46:16.235Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T21:24:10.836Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:25:52.658Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 4
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197",
+    "worker-a1cc53b6"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:38:42.081Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/local-runner/lifecycle.mjs: reserve, sameOwner, deleteOwned and retire already support validSeatOwner records; no change is needed there.",
+      "scripts/local-runner/vm-control.mjs: cleanupReport and runnerProbe already hold and reap seat records; moe.get_seat_liveness answers registered false and openAttempts 0 for an id the board never saw.",
+      "scripts/local-runner/check-dispatch.mjs: landedRunCheck passes owner through untouched and the full createLedger object, retire included."
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac && MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v2[2-9]*/bin 2>/dev/null | tail -1); T=scripts/tests/local-runner; O=$(env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap $T-check.test.mjs $T.test.mjs $T-dispatch.test.mjs); S=$?; grep -E \"^(not ok|ok [0-9]+ - TR|# (tests|pass|fail|skipped))\" <<<\"$O\"; [ $S = 0 ] && [ $(grep -E \"^ok [0-9]+ - TR[1-9] \" <<<\"$O\" | grep -vc \"# SKIP\") = 9 ]'"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "An architect prototype of steps 1 and 2 on 9c9d5d73 passed the gate (509 tests, 501 passed, 8 skipped) at about 14 net production lines and 110 test lines. Removing the retire failed TR8; letting a caller's seat owner through failed TR9.",
+    "risks": "task-99903fbe (EX-04b) edits check-dispatch.mjs and local-runner-dispatch.test.mjs at the same time. Do not touch either: the protected-dispatch row belongs in local-runner-check.test.mjs."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:38:42.108Z",
+  "approvedPlanRevision": 1,
+  "workStartedAt": "2026-12-22T21:39:38.844Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T21:39:02Z",
+    "at": "2026-12-22T21:46:16.235Z"
+  },
+  "reviewStartedAt": "2026-12-22T21:45:39.560Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac && MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v2[2-9]*/bin 2>/dev/null | tail -1); T=scripts/tests/local-runner; O=$(env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap $T-check.test.mjs $T.test.mjs $T-dispatch.test.mjs); S=$?; grep -E \"^(not ok|ok [0-9]+ - TR|# (tests|pass|fail|skipped))\" <<<\"$O\"; [ $S = 0 ] && [ $(grep -E \"^ok [0-9]+ - TR[1-9] \" <<<\"$O\" | grep -vc \"# SKIP\") = 9 ]'",
+    "exitCode": 0,
+    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\nok 49 - TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading\nok 50 - TR8 standalone reservations settle on abort; failed deletion remains recoverable\nok 51 - TR9 invalid owners cannot load tooling or provision a protected check\n# tests 512\n# pass 504\n# fail 0\n# skipped 8\n",
+    "reportedAt": "2026-12-22T21:45:39.560Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/tool-run.mjs",
+    "scripts/local-runner/check-lifecycle.mjs",
+    "scripts/local-runner/seat-capacity.mjs",
+    "scripts/tests/local-runner-check.test.mjs"
+  ],
+  "completionSummary": "EX-06a: runTool snapshots the three attempt fields before I/O, or issues a unique PID@nonce seat owner for an explicit host null. Missing/malformed/caller seat identities stop before loading. runCheckJob carries the seat unchanged, waits for an outstanding standalone reservation on abort, and retires only the same owner's still-reserved record if no VM launched. Attempt retirement behavior, protected dispatch, authorization and evidence paths are unchanged.\n\nTR7–9 exercise the real ledger and owned deletion under fake VM stages; TR7 uses the real Python supervisor. Tests cover abort before/after launch (including an outstanding reservation), failed-delete stdout suppression and recovery, and no protected dispatch/evidence without a served attempt. No live VM/certification. Fresh verbatim checkRefs[0] via Git Bash / WSL Ubuntu-24.04: exit 0; 512 tests, 504 passed, 0 failed, 8 skipped, TR1–TR9 all ran. Windows TR8/9: 5 passed. Parity/lint and diff whitespace checks clean.",
+  "commits": [
+    {
+      "sha": "b216b7d32f8ea4ae0ea5bb0fd71c871ba41eea53",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T21:39:02Z",
+      "paths": [
+        "scripts/local-runner/check-lifecycle.mjs",
+        "scripts/local-runner/seat-capacity.mjs",
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T21:46:16.235Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

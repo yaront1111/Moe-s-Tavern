@@ -10,10 +10,55 @@
     "unavailable tool named."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Create the adapter as one self-contained script: Node built-ins only, because a toolbox run can import only pinned files. CLI: `typescript|eslint [--target=<path>] [--fixable=<rule>,<rule>]`, target relative to cwd (defaults tsconfig.json and `.`). Any other argument: usage on stderr, exit 2. Stdout is exactly one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `typescript` or `eslint`.\n- Find the `tsc` or `eslint` command in the nearest node_modules/.bin from the target up to cwd: never above, never PATH, never an install. Do not resolve the `typescript` package: in moe-vscode that alias is not what `tsc` runs. The entry is a link on Linux, and on Windows or under pnpm a sh shim naming the script after `$basedir/`. Spawn that script with process.execPath in the nearest package.json's folder; pass the child's stderr on.\n- Exit 1: the tool reported an error. Exit 2: nothing was checked, or the tool could not run, with complete:false and one error finding, `tool-unavailable` (naming the command, or x from the child's `Cannot find package|module 'x'`) or `tool-failed` (also when child exit and findings disagree). Else 0.\nTests run the script on temp projects whose node_modules is a junction to moe-vscode's (unlink it before deleting the folder), and read stdout with the daemon's own parseDiagnosticReport, bundled by moe-vscode's esbuild. Rows: each command missing, a missing ESLint plugin, no ESLint config, a target outside cwd, bad arguments.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "ESLint. Run `eslint --format json <target>` with no rule, config or --fix flag, so the project's config decides. severity 2 = error, 1 = warning; a fatal message without a rule is `parse-error`. ESLint reports an ignored file as a non-fatal message with no rule and no line: count it in skipped, not as a finding. An unused disable directive also has no rule but has a line: it is a finding.\nOnly for a rule in --fixable, add `actual` (the source text in fix.range; strip a BOM first, the offsets do too) and `expected` (fix.text). The adapter never writes a file; applying is EX-12's.\nTests: a floating-promise fixture with typescript-eslint's typed rule (exact finding, exit 1, decideRepair `repair`); the same source with that rule set to warn exits 0 and isCleanReport holds; an edit appears only for the allowlisted rule although another has a fix, and the file is unchanged; an ignored target is skipped, exit 2.\nIn ci.yml add a step after `Test VS Code daemon startup` running `node --test scripts/tests/compiler-lint.test.mjs`; ci-workflows.test.mjs R7 requires it.\nIn the script's header show one required check for this repo and what it must declare: configs = the package-lock.json, tsconfig.json and ESLint config, scripts = the adapter. Without the configs, a loosened one compares as fixed (mem:decision-diagnostic-comparison). Also say a toolbox tool id must be `typescript` or `eslint`, with --fixable in its literal args.",
+      "status": "PENDING",
+      "affectedFiles": [
+        ".github/workflows/ci.yml"
+      ],
+      "newFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0, no `not ok` line. It takes about 20 s on Windows and needs Node 22.22 or later first on PATH. Submit that run as the complete_task verification.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -36,16 +81,58 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T21:13:40.143Z",
+  "updatedAt": "2026-12-22T21:25:20.092Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:13:38.809Z"
+    "firstClaimAt": "2026-12-22T21:13:38.809Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:24:38.839Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "moe-vscode/package.json: the `tsc` command comes from @typescript/native (7.0.2); its `typescript` alias (6.0.2) has only tsc6",
+      "scripts/local-runner/tool-run.mjs runTool passes dependencies: [], so inside a moe.toolbox run the adapter answers tool-unavailable today. A required check whose configs name package-lock.json does get node_modules. Do not change the runner here",
+      "packages/moe-daemon/src/delivery/repairPolicy.ts decideRepair sees only outcome and exit code, so exit 2 also reads as a code failure until EX-14 reads the report"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/compiler-lint.mjs scripts/tests/compiler-lint.test.mjs .github/workflows/ci.yml \"$S\" && cd \"$S\" && ( cd moe-vscode && npm ci --no-audit --no-fund -q >/dev/null 2>&1 ) && NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs scripts/tests/ci-workflows.test.mjs )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "An architect prototype of this design passed on Windows (Node 24.16) and WSL Ubuntu (Node 24.21) with the real tsc 7 and ESLint 10: 127 lines of script, 113 of tests. tsc 7 exits 1 on errors and tsc 6 exits 2; both print the same text format."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:24:38.873Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T21:13:36Z",
+    "at": "2026-12-22T21:25:20.092Z"
+  }
 }

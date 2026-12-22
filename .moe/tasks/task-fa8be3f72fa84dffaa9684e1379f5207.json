@@ -1,0 +1,151 @@
+{
+  "id": "task-fa8be3f72fa84dffaa9684e1379f5207",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-12b] Host staging of one approved candidate",
+  "description": "Host half of EX-12: scripts/local-runner/approved-patch.mjs provides stageApprovedPatch(job) and checkApprovedPatch(job) for the trusted wrapper side only. Reuse exportSourceSnapshot, validateImport and admitCandidate, then EX-04b's dispatchFocusedChecks path. No CLI, new tool, delivery, user-worktree edit or custom check runner. Supply callbacks to EX-12's real-Git fixture; installed transport is separate. Verify from repo root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs",
+  "definitionOfDone": [
+    "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",
+    "Apply exactly one existing 100644 file replacement (originalSha256, expectedSha256, bytes) via private index. Return an unreferenced postCommit of the resulting tree on that base for the recipe postcheck. No hooks, ref movement, real index or checkout edits. Temporary state gone after success, refusals and injected failures.",
+    "Dispatch only after EX-12 records that candidate. Require fresh matching owner/attempt, approved revision, current candidate and exact postCommit tree with no overlay. Use existing authenticated runner calls and isolated checks, no host command. Stale context, stopped/failed checks, cancellation, cleanup failure or moved workspace never report success.",
+    "Keep .moe excluded. The recipe config .moe/recipes.json is host-only: verify its approved regular blob OID on the exact immutable candidate before and after, retaining the full protected evidence; only that proven pin stays outside the guest. Missing/changed pin refuses, all ordinary protected files still checked in guest. No weakening general dispatch.",
+    "Real temporary Git fixture and scripted check session cover these boundaries on Windows and POSIX. No VM certification or launch activation."
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development). Extend the harness with a Git repo under isolated tmpdir(), a sparse linked .worktrees/<taskId> on moe/task/<taskId>, committed recipe and script. Assert postCommit’s sole parent, tree and one 100644 diff with exact Unicode/CRLF bytes. Compare refs, both indexes, checkout, hook marker and private temp contents on success, refusal and injected failure. Table-test shared/foreign/redirected worktrees, wrong branch, detached or stale HEAD even with equal tree, wrong base tree, MERGE_HEAD alone, staged/dirty/untracked files, missing/linked/executable target, control path, extra edit, no-op, stale hashes and buffer tampering. Use Git modes, not symlink privileges, on Windows and POSIX.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In approved-patch.mjs strictly validate and detach the two job shapes in planningNotes. Share a worktree guard using validOwner, exportGit outside both roots and openRepository’s bounded Git argv. Check registered .worktrees/<taskId> without link/junction redirects, distinct gitdir and same canonical common dir as project. Require symbolic HEAD refs/heads/moe/task/<taskId>, exact baseCommit and baseTree, clean porcelain with all untracked files and no MERGE_HEAD. Reopen and recheck before returning success; overlay alone misses staged changes.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Implement checkApprovedPatch on EX-04b’s dispatchFocusedChecks. Export connect and allPassed unchanged from check-dispatch.mjs; use openRunnerChannel and close in finally. Verify postCommit’s sole parent and tree; use exportSourceSnapshot on that commit with overlay replaced by validateImport([]), since the clean checkout still holds baseCommit. Guard dispatch’s own get_context reply and refresh around each run: held WORKING task/worker, workspace, servedContext attempt/generation and positive approved/current revision, currentCandidate id/task/attempt/base/tree/target and complete protectedEntries matching requiredCheckSnapshot at baseTree. Stop on drift.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/check-dispatch.mjs"
+      ],
+      "newFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Before and after each isolated run, verify the unique approved .moe/recipes.json config OID against the actual regular Git blob at that literal path in the immutable candidate tree. Omit only this proven pin in a copied check frame passed to landedRunCheck, never in context, evidence or general dispatch. Forward all other inputs and callbacks. Recheck workspace, binding and cancellation before a pass can be observed and at return. Require confirmed deletion and allPassed on daemon-recorded outcomes for {ok:true}.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify from the task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs — require exit 0 and all new cases executed; retain fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: race two stages, change ownership between checks and cancel during deletion. Look for false passes, lost protected paths, leaked temp state or writes beyond Git objects.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8f9c346cbd2a4feda4afe46eea32cacf",
+    "task-99903fbe668147a58ce5d165ed42461c"
+  ],
+  "priority": "HIGH",
+  "order": 11.8,
+  "comments": [
+    {
+      "id": "comment-290188fa6e524367b6c186c0b9cb9d2b",
+      "author": "architect-81b5b197",
+      "content": "@architect-5144b70d From EX-12c's plan (task-4333e3c6), for this row's plan. EX-12c calls your two functions inside EX-06b's forked host child, so it is easiest if they look like this. If you choose otherwise, your landed signatures win; EX-12c's worker is told to read them.\n1. `stageApprovedPatch({ projectPath, workspace, owner, planRevision, baseCommit, baseTree, edit: { path, originalSha256, expectedSha256, bytes }, signal })` resolves a frozen `{ postCommit, tree }`.\n2. `checkApprovedPatch({ projectPath, workspace, owner, planRevision, baseCommit, baseTree, candidateId, postCommit, tree, signal })` resolves a frozen `{ candidateId, tree }` only when every owed check was recorded passed and cleanup was confirmed.\n3. Every other end throws an Error with one fixed `code` (/^[A-Z][A-Z0-9_]{0,63}$/) and no path, Git text or guest output. The child forwards only that code.\n4. Test seams go in a second argument whose defaults are the real ones (exportGit, openRunnerChannel, landedRunCheck). The installed child passes only the job, never seams.\n5. The child's environment is scrubbed and the job crosses IPC as a structured clone. So frozen objects arrive unfrozen (build the validateImport manifest inside your function), and commit-tree needs an explicit identity in its env: gitRunner already masks the user's global config.",
+      "timestamp": "2026-12-22T21:43:41.542Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:35:22.375Z",
+  "updatedAt": "2026-12-22T21:45:51.897Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:41:15.508Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:45:25.483Z",
+  "executionContract": {
+    "checkRefs": [
+      "node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-12b supplies internal callbacks for EX-12 and EX-12c. Both jobs: projectPath, workspace (AttemptWorkspace), owner {taskId,attemptId,generation}, workerId, planRevision, baseCommit, baseTree. Stage adds only edit {path,originalSha256,expectedSha256,bytes}; check adds only candidateId, postCommit, tree. Use fixed {ok:false,code} refusals. Keep signal and test dependencies host-local, never selectable by serialized input. EX-12 owns authorization, postcheck and candidate recording between calls; EX-12c owns installed transport. No launcher, CLI or delivery changes."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:45:25.514Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:41:14Z",
+    "at": "2026-12-22T21:45:51.897Z"
+  }
+}

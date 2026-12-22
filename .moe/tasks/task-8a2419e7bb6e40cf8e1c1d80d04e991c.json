@@ -1,0 +1,39 @@
+{
+  "id": "task-8a2419e7bb6e40cf8e1c1d80d04e991c",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-12d] Allowlisted formatter and import fixes",
+  "description": "Second data path of EX-12 after docs: prepare a single deterministic formatter or import edit for the same approved-patch pipeline. Use project-approved versioned recipes binding one target, input/output hashes and exact transformation; use the EX-11 literal preview for a predefined import edit, not match evidence as authority. No generic patch interpreter, agent-supplied diffs or new delivery path. Verify in Git Bash: cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/{approvedPatch,formatImportPatch,formatImportPatch.test}.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/*Patch*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/approvedPatch.test.ts src/toolbox/formatImportPatch.test.ts src/toolbox/structuralRules.test.ts )",
+  "definitionOfDone": [
+    "Fixtures produce and verify exact bytes for an allowlisted single-file formatting change and an unambiguous predefined import correction through EX-12. Subsequent no-op refuses.",
+    "Both require explicit fix enablement, exact approved recipe and attempt scope. Any external producer runs only through the isolated executor with separately approved identity, config and toolchain; scanner output alone cannot authorize edits.",
+    "Missing or changed pin, stale preimage, ambiguous preview, non-allowlisted change, output mismatch, protected or extra path and missing checks all fail without a landing result or unauthorized writes.",
+    "The existing docs flow, protected checks, workspace cleanup and independent QA remain intact. No project or standalone patch invocation."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-0e7953bdc1674b5aafd77801dfc795ad",
+    "task-27fc1ec0e239401e866c5235ce4e1acc"
+  ],
+  "priority": "HIGH",
+  "order": 12.1,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:35:50.403Z",
+  "updatedAt": "2026-12-22T21:46:04.767Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:46:01.542Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

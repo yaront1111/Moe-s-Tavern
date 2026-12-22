@@ -14,7 +14,7 @@
     {
       "stepId": "step-1",
       "description": "Add one MCP tool, `moe.toolbox`, in tools/toolbox.ts: `{ action: 'search'|'describe'|'run', query?, tool? }`. Register it in tools/index.ts (import, getTools, TOOL_AUDIENCE row ALL). It writes nothing; set blocking: true, since pinTool may hash 256 MiB.\n- Every call reads `moe-toolbox.json` at state.projectPath, with no cache: bounded by MAX_MANIFEST_BYTES (export it from manifest.ts), regular file, no link. ENOENT is an empty toolbox; other failures are INVALID_INPUT.\n- One check serves all three actions: assertToolTrusted, then TOOL_NOT_CALLABLE (NOT_ALLOWED) unless triggers include on-demand and, for a patch tool, workerId is absent or workerHasRole worker.\n- search: case-insensitive id substring, query at most 64 chars, returns { total, tools: at most 20 of { id, version, outcomes } }. Omit only TOOL_DISABLED, TOOL_NOT_APPROVED and TOOL_NOT_CALLABLE; rethrow the rest.\n- describe: id, version, identity, outcomes, arguments, scope, limits.\n- run: pinTool, then INVALID_STATE TOOL_RUNNER_UNAVAILABLE naming version and identity. EX-06 adds args and execution; build no executor seam here, and never report success.\nTests in toolbox.test.ts (ToolTestHarness, table-driven): no manifest; 25 approved tools give total 25 and 20 rows; disabled and unapproved omitted and refused; patch per role, unknown id and no workerId; no on-demand trigger; malformed, oversize and directory manifest; malformed settings.toolbox refuses search; source drift; unknown action; a 500-char tool id gives a short refusal; exact describe keys.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/index.ts",
         "packages/moe-daemon/src/toolbox/manifest.ts"
@@ -22,7 +22,8 @@
       "newFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T21:27:25.932Z"
     },
     {
       "stepId": "step-2",
@@ -100,7 +101,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T21:24:02.667Z",
+  "updatedAt": "2026-12-22T21:27:25.932Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",

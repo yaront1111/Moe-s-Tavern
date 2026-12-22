@@ -10,10 +10,70 @@
     "no implicit registry fetch."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development). Use pinTool, a committed target and an EX-06 executor recording calls and returning native JSON fixtures. Match versioned ast-grep rules on TypeScript and Python, plus a local Semgrep rule and a no-hit scan. Assert argv, rule ids and one-based ranges via parseDiagnosticReport. Include the same literal in a comment beside the real hit. Assert the precise hunk, whole-file hashes and unchanged disk. No installed scanner or VM required.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add runStructuralRule(job, execute) for EX-06's executor callback using its landed types. Require a native ToolPin, diagnostics only, one .ts or .py read target, no dynamic args and one pinned .yaml config in JSON syntax. Rehash config bytes and use manifest validators including refuseRepeatedKeys. Allow ast-grep id/language/rule.pattern/severity warning with optional literal fix, or Semgrep rules with one id/languages/pattern/message/severity WARNING entry. Bind rule id to tool version, identity and config hash. Test version changes, drift, malformed config and language mismatch before execution.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Require exact pinned argv (mem:decision-toolbox-run-adapter): ast-grep: scan --rule=../tool/<config> --json=compact --custom-languages=ignore -- <target>; Semgrep: scan --config=../tool/<config> --json --metrics=off --disable-version-check --no-rewrite-rule-ids -- <target>. Test zero launches on auto, registry or URL configs, traversal, extra flags and wrong target. Use readRepositorySource at the captured commit for the entire regular UTF-8 target. Delegate the unchanged job once; no host spawn, fallback or install. Test dirty worktree, missing/truncated source and unavailable engine.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Return {result, preview}; pass only result back to EX-06. Require completed exit 0, approved environment and matching source. Bound input and EX-04 stdout by MAX_REPORT_BYTES and tool limits. Map ast-grep ruleId/file/language/range and Semgrep check_id/path/start/end (no errors, target scanned) to warnings: structural evidence, not semantic proof. Use pinned tool id and coverage by target. Test the callback through EX-06: no raw text or preview in receipts. Preserve failures; wrong source/path/id, malformed or duplicate keys, timeout and overflow must never yield a clean report or preview.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Only a pinned literal ast-grep pattern → fix may preview. Require one match; verify half-open UTF-8 byte offsets, source slice = matched text = pattern, and any replacement/offsets against the fix and span. Splice bytes once. Return path, byte span, exact before/after, commit, rule binding and originalSha256/expectedSha256 as in docsLiteralReplace. No writes (EX-12). Test Unicode + CRLF and explicit refusal for zero/multiple/overlapping hits, stale or split-byte spans, templates, no-op and injected fixes. Semgrep and match-only rules require review, never AI-derived edits.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify once with executionContract.checkRefs[0] verbatim in the worktree (Node 24, Bash; Git Bash on Windows). Require exit 0, clean typecheck and all five suites passing. Use the fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: swap rules mid-run, forge a second match and try a remote config. Check for a wrong-byte preview, unintended launch, source disclosure or escalation to edit or check authority.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,16 +89,53 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.455Z",
-  "updatedAt": "2026-12-22T21:22:02.134Z",
+  "updatedAt": "2026-12-22T21:27:22.431Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.513Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:22:00.222Z"
+    "firstClaimAt": "2026-12-22T21:22:00.222Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:26:56.091Z",
+  "executionContract": {
+    "approvedScope": [
+      "Opt-in internal EX-06 executor adapter and in-memory preview only (≤400 net lines including tests). No changes to MCP discovery, receipt format or patch application."
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && (set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD \"$D\" | tar -x -C \"$S\" && cp \"$D\"/src/toolbox/structuralRules{,.test}.ts \"$S/$D/src/toolbox/\" && cd \"$S/$D\" && npm ci --offline --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/structuralRules*.ts\"],\"exclude\":[]}' > ex11.json && { node_modules/.bin/tsc -p ex11.json & t=$!; NO_COLOR=1 node_modules/.bin/vitest run src/toolbox/{structuralRules,diagnostics,manifest,trust,invocation}.test.ts | tail -n 10; r=$?; wait \"$t\" && exit \"$r\"; })"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:26:56.137Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:21:58Z",
+    "at": "2026-12-22T21:27:22.431Z"
+  }
 }

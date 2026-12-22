@@ -1,0 +1,33 @@
+{
+  "id": "task-8af0dd2d0c5643c3befa52300996f1f9",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-06d] Locked npm dependencies for toolbox runs",
+  "description": "Found while planning EX-09 (task-8b59846a7c844de1a7644c6ae2bcd661). scripts/local-runner/tool-run.mjs runTool always passes `dependencies: []`, so a tool started by moe.toolbox run has no node_modules. Every adapter that uses the project's own npm tools (EX-08 Vitest, EX-09 tsc and ESLint, and probably EX-10, EX-11, EX-15, EX-16) can then only answer \"not installed\" on demand. They work only as required checks, where check-dispatch.mjs installs from the package-lock.json named in the check's configs.\n\nSuggested shape, not prototyped: when a pinned tool's `configs` names a package-lock.json, runTool passes that folder under source/ as a dependency dir, and refuses the run when the source copy differs from the pinned bytes. runCheckJob already builds the offline tree and puts its digest in the environment id, so the owner still approves the environment before anything runs. This needs a human decision first: it lets an approved tool have locked packages fetched by the host and installed offline in the VM.",
+  "definitionOfDone": [
+    "A tool whose approved configs name a package-lock.json runs with that lockfile's packages installed in its VM",
+    "A tool that names no lockfile runs exactly as today, with no dependency phase",
+    "A source lockfile that differs from the pinned one refuses before any VM starts",
+    "The environment id covers the dependency tree, and an unapproved id starts no tool"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8f9c346cbd2a4feda4afe46eea32cacf",
+    "task-a65a681904394f46b4fbf0bbe5fb55c1"
+  ],
+  "priority": "MEDIUM",
+  "order": 6.3,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:24:46.370Z",
+  "updatedAt": "2026-12-22T21:29:51.497Z"
+}

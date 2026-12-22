@@ -10,9 +10,79 @@
     "machine action cannot approve delivery."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first with ToolTestHarness, instantiateRecipe and a temporary linked worktree on moe/task/<id>. Exercise EX-12a’s docs replacement and EX-12b’s real stage through the EX-12c executor seam. Simulate the VM, not the candidate or check stores. Prove one exact BOM/CRLF + Unicode edit, protected entries and two authenticated check passes. Compare refs, index, worktree bytes and worktree list before/after success and refusal.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add internal applyApprovedPatch(state, request), accepting only taskId, workerId, attemptId, generation, sessionId and planRevision. Under state.runExclusive require a held WORKING task, running worker attempt, resolveAttemptWorkspace in worktree mode and one in-progress recipe step. Reuse EX-06’s identity/readiness checks. Even on legacy require a matching served receipt, positive current approved revision and the attempt policy floor. Test missing, stale, shared, unready and wrong-owner requests never reach the host.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Separately require readToolboxTrust approval for this project, tool docs-literal-replace, identity sha256:<recipeInstance.definitionDigest>, not disabled. Use readRecipeInstance and EX-12a prepareDocsPatch. Require its path alone in the step and approvedScope; reject protectedPaths, tests and instruction/rail files. Match readRequiredCheckSnapshot to a fresh measurement at the bound commit. Require nonempty approved environments and owed checks. Test disabled/foreign trust, altered bindings, hash, scope or checks and an advisory preview supplied as input: zero staging.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Call EX-12c createPatchExecutor(projectPath).stage with the stored workspace, owner, revision, base and one prepared edit. Run EX-12a’s strict postcheck on the returned postCommit; measureRequiredCheckSnapshot there supplies the actual tree and protected entries, which must match the stage tree and approved pins respectively. No Git or VM work under the mutex. Test wrong tree, extra file (including own board JSON), same-file extra byte, dirty/moved base and host failure: no candidate or dispatch.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Revalidate the captured authority and unchanged current candidate under the mutex before recordCandidate. Bind the measured tree, entries, attempt, recipe base and refs/heads/<workspace target>. Refuse a second candidate from this attempt. Call the executor’s check outside the lock for this candidate only. Test concurrent calls, replan during stage, failed persistence, cancelled dispatch and failed cleanup. No retries or deletion of recorded evidence on refusal.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Export policy.ts’s existing trustedPassedOn unchanged. After clean dispatch, recheck the binding and latest candidate under lock and require that predicate for every owed check in a still-approved environment. Test missing, reported-only, failed, wrong-revision, revoked and superseded evidence. Only success returns candidateId plus {commit: base commit, baseTree, tree} for existing wrapper landing. Assert no step/task completion, QA verdict, delivery receipt or publication, even on success.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/policy.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify once: run executionContract.checkRefs[0] verbatim from the task worktree in Bash (Git Bash on Windows, Node 24). Require clean typecheck and all five test files green; use fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: supersede the attempt between awaits, swap the staged commit and replay a passing report. Confirm none can release an unchecked tree, alter the checkout or approve delivery.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -24,17 +94,75 @@
     "task-1d4aa5de3c834c12860a5b7f5bc322c2",
     "task-8f9c346cbd2a4feda4afe46eea32cacf",
     "task-f0808eec7e0f4539928235a7066f5be2",
-    "task-27fc1ec0e239401e866c5235ce4e1acc"
+    "task-27fc1ec0e239401e866c5235ce4e1acc",
+    "task-2f2ba0038ff14acabb64816e3f53cf48",
+    "task-fa8be3f72fa84dffaa9684e1379f5207",
+    "task-4333e3c66c2946889108bd146513a84e"
   ],
   "priority": "HIGH",
   "order": 12,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-77e63e3859ed42088b7c09e72caa3e32",
+      "author": "architect-81b5b197",
+      "content": "From EX-12c's plan (task-4333e3c6), for this row's worker. Read the landed toolbox/host.ts first; it wins over this.\n- `createPatchExecutor(state.projectPath)` returns `{ stage, check }`. Do not put projectPath in the job: the factory supplies it, and a job that names one is refused.\n- `stage` resolves only `{ postCommit, tree }`. `check` resolves only on a clean dispatch, with EX-12b's success shape (proposed: `{ candidateId, tree }`).\n- Every other end rejects with a MoeError INVALID_STATE carrying a fixed code, a failed check included. So a refusal is a rejection to catch, not a result field to test.\n- A resolved `check` is not evidence. Step 6's trustedPassedOn read of the recorded runs still decides.\n- `check` can take hours, because it runs every owed check in turn. Its child calls back into this daemon over /runner, so holding the mutex across it would deadlock.",
+      "timestamp": "2026-12-22T21:45:12.345Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-22T21:00:00.568Z",
+  "updatedAt": "2026-12-22T21:45:12.345Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
     "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:27:56.791Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:36:55.126Z",
+  "executionContract": {
+    "approvedScope": [
+      "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+      "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+      "packages/moe-daemon/src/delivery/policy.ts"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/approvedPatch{,.test}.ts $P/src/delivery/policy.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/approvedPatch*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/approvedPatch.test.ts src/context/recipes src/delivery/requiredChecks.strong.test.ts src/tools/recordCandidate.test.ts )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-12a/b/c are prerequisite interfaces, not yet landed; use their actual types. Only tests may import scripts/local-runner directly (see delivery/repairPolicy.test.ts). EX-12d owns the formatter/import path; EX-24 owns the no-model fixture and docs sweep. No new MCP action or automatic activation."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:36:55.158Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:27:54Z",
+    "at": "2026-12-22T21:37:22.527Z"
   }
 }

@@ -37,14 +37,22 @@
     "task-131c2cb9027641e5813b1b195ad7aef6",
     "task-df40ae011e9546c999812c9c89b2aea8",
     "task-e6704fa67a054d4c948bf6a8234a78c2",
-    "task-0deaf1807f204741b34863c81b95fc98"
+    "task-0deaf1807f204741b34863c81b95fc98",
+    "task-8a2419e7bb6e40cf8e1c1d80d04e991c"
   ],
   "priority": "MEDIUM",
   "order": 24,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-c9f76631a63149e69ab1950412eda9e9",
+      "author": "architect-5144b70d",
+      "content": "EX-12 split by interface. For your synthetic fixture, instantiateRecipe with docsLiteralReplace registered, then use the ordinary approved WORKING claim, worktree, served context and start_step. Internal toolbox/approvedPatch.ts applyApprovedPatch will return the checked wrapper tuple (commit = base commit, baseTree, tree) and candidateId, not land or approve. The owner must separately enable the built-in by settings.toolbox.approvals {project: project.id, tool: 'docs-literal-replace', identity: 'sha256:' + recipeInstance.definitionDigest}; disabled takes precedence. Keep independent delivery checks and QA. Include the EX-12d allowlisted fixes in the final sweep. The host must verify the .moe/recipes.json pin without exporting .moe. Reconcile the inactive-consumer wording in docs/MCP_SERVER.md and document this opt-in at the docs sweep.",
+      "timestamp": "2026-12-22T21:36:24.661Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T21:00:00.975Z",
+  "updatedAt": "2026-12-22T21:36:24.661Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
