@@ -1,0 +1,34 @@
+{
+  "id": "task-b8a2484a9d8e4304b659e2d65dafcfd7",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-23a] Per-role and diagnostic tool usage attribution",
+  "description": "Extend scripts/usage-report.mjs (buildUsageReport, wholeTasks) so one task's usage is readable per model role, with diagnostic tool time beside it and never mixed into it. Two additive fields on each wholeTasks row.\n\nbyRole: aggregate() over the task's already deduplicated rows, one entry per role {role, unknownLaunchRecords, ...aggregate}. An observation that carries no role or several roles goes to one role:null entry, never to two roles.\n\ndiagnosticTools: read-only from <project>/.moe/receipts/toolbox/*.json, the EX-06 advisory invocation receipts (envelope {receipt, sha256}; receipt.key.binding.owner.taskId, key.tool, key.identity, startedAt, finishedAt). Shape {evidence:'record-only', status:'observed'|'incomplete'|'unknown', invocations, durationMs:{observedMs, unknownRecords}, tools:[{tool, identity, invocations}]}. A missing or unreadable directory is unknown (null counters), an empty one is a known 0. Standalone receipts (owner null) belong to no task.\n\nEX-23 (task-0deaf180) consumes both fields. EX-21 already depends on project, summary.coverageComplete and wholeTasks[].usage.totalTokens, so existing fields keep their shape. Verification: node --test scripts/tests/usage-report.test.mjs (about 30 s, no build).",
+  "definitionOfDone": [
+    "Each wholeTasks row has byRole with all seven token counters, records and launches per role; the entries' records add up to the task's records, and an observation with no single role is in the role:null entry only",
+    "A copied, retried or resumed session is counted once and in one byRole entry, and conflicting counters stay unknown there",
+    "diagnosticTools reports invocations and wall time per task from the toolbox receipts, separate from tokens and launches, listing each tool id with its exact identity",
+    "A missing toolbox receipt store reads as unknown, an empty one as 0, a damaged receipt as incomplete, and an unfinished invocation as an unknown duration, never 0 ms",
+    "Existing report fields are unchanged and the archived docs/baselines/cq-m04 report.json and report.md still reproduce byte for byte"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f0808eec7e0f4539928235a7066f5be2",
+    "task-c4d8965bef9f47799e4a61c7bf463fc6"
+  ],
+  "priority": "MEDIUM",
+  "order": 22.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T23:02:49.815Z",
+  "updatedAt": "2026-12-22T23:02:49.815Z"
+}

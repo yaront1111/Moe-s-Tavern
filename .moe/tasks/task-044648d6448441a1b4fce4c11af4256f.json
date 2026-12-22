@@ -77,24 +77,36 @@
     {
       "stepId": "step-5",
       "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "scripts/local-runner/tool-host.mjs"
       ],
-      "startedAt": "2026-12-22T22:55:54.985Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "scripts/local-runner/tool-host.mjs",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Validated reply shape/source/approval/Buffer and clean exit; fail closed once on send failure, malformed data, duplicate or loss. Independent hour bounds, disconnect-driven AbortController and real lifecycle cleanup. Added a per-preflight stat stamp after a regular controller swap probe went RED; no hardcoded hash. Scope: also touched host.test.ts for this probe, deadline through standalone callback and awaited bounded Windows teardown. Native Node 24.16 proved parent disconnect can suppress close; see mem:gotcha-toolbox-host-ipc. Scoped tsc -p tt.json and Vitest host.test.ts 28/28 GREEN. 399 lines total.",
+      "startedAt": "2026-12-22T22:55:54.985Z",
+      "completedAt": "2026-12-22T23:01:14.366Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the worktree on Node 24 in Bash (Git Bash + Ubuntu-24.04 WSL on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0, Linux tool rows and new bridge tests executed; save fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim in Git Bash script from worktree, exit 0 (~2 min). Full git archive + three cmp-verified overlays, npm ci added 75 packages. WSL Ubuntu-24.04 Node 24.21.0 runner: 483 tests, 475 passed, 0 failed, 8 skipped; TR1–TR9 ran. Windows Node 24.16.0 scoped tsc clean; Vitest src/toolbox: 5 files, 190 tests passed, no skips (incl. 28 bridge tests). Worktree bash scripts/tests/parity-check.sh && npm run lint: exit 0. No live VM or certification.",
+      "startedAt": "2026-12-22T23:01:14.382Z",
+      "completedAt": "2026-12-22T23:03:39.754Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a controller swap, concurrent calls and disconnect during provisioning through cleanup. Confirm no fallback, second launch, cross-owner deletion or path to protected evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:03:39.799Z"
     }
   ],
   "planRevision": 1,
@@ -134,7 +146,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T22:55:54.985Z",
+  "updatedAt": "2026-12-22T23:03:39.799Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -144,7 +156,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -158,7 +170,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:07:32.788Z",

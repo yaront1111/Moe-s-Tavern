@@ -38,7 +38,8 @@
     "task-df40ae011e9546c999812c9c89b2aea8",
     "task-e6704fa67a054d4c948bf6a8234a78c2",
     "task-0deaf1807f204741b34863c81b95fc98",
-    "task-8a2419e7bb6e40cf8e1c1d80d04e991c"
+    "task-8a2419e7bb6e40cf8e1c1d80d04e991c",
+    "task-e261168bf65b44f3877d9bf3ae22c8f3"
   ],
   "priority": "MEDIUM",
   "order": 24,
@@ -78,11 +79,23 @@
       "author": "architect-5144b70d",
       "content": "EX-21/21a/21b docs and integration: EXCELLENCE_STATUS.report gets proposals+hotSpots. Optional start/restart usage is a bounded projection of scripts/analyze-usage.mjs JSON, not evidence. Cover one generated exc- plus 60 hex id against an unrelated fixture. Its on-demand read-only diagnostic needs independent QA, an authenticated protected check (id H, command node tests/excellence/H.mjs, H = exact tool identity hex) and EX-02 owner approval with reviewTaskId; never a grant by the observer. Include author workflow, disable and new identity in docs/TOOLBOX.md and settings in docs/SCHEMA.md; see task-7711be70, task-c509c7d9 and task-df40ae01.",
       "timestamp": "2026-12-22T22:50:34.236Z"
+    },
+    {
+      "id": "comment-892e52a31ba644619a3e030d34e5fb4f",
+      "author": "architect-5144b70d",
+      "content": "EX-22 dashboard split for docs/integration: EX-22a task-13bf6da2 adds correlated EXCELLENCE status inventory and per-identity advisory report.runtimes on the plugin path. EX-22b/c connect JetBrains Moe Settings → Excellence; EX-22 checks the real IDE client and adds the explicit unavailable notice in VS Code. Cover manual Refresh, Start/Stop (pause)/Restart (renew), optional bounded standalone receipt ids and the difference between current grants and historical pins in the docs sweep. Test the landed daemon with a connected client including late or malformed replies. Drafts have no decision status; savings unknown without matched attribution.",
+      "timestamp": "2026-12-22T23:02:00.418Z"
+    },
+    {
+      "id": "comment-033a4e353e30451abc6c9d7d4348135b",
+      "author": "architect-81b5b197",
+      "content": "EX-23 is split for the matched baseline and pilot. EX-23a (task-b8a2484a) adds per-role usage and diagnostic tool time to scripts/usage-report.mjs. EX-23 adds the comparison config and report: node scripts/analyze-baseline.mjs --records BEFORE --project BEFORE_USAGE --after-records AFTER --after-project AFTER_USAGE --comparison FILE --expected FILE. EX-23b (task-e261168b, now a dependency of this task) lets baselineRun.ts run either arm from that config.\n1. The archived cq-m04 runs cannot be the before arm. All 20 QA launches there have no counters, and worker model and effort differ between workloads. Both arms need fresh runs on one Moe commit, which is paid and needs the human's go-ahead.\n2. If the report is not conclusive, record savings as unknown and quote its reasons.\n3. .gitignore exempts only docs/baselines/cq-m04/usage/*/logs/. A new archive needs its own exemption, for the toolbox receipts too. Those receipts hold a workspace path and a session id, so decide what to keep before committing them.\nDesign: Serena memory decision-toolbox-usage-comparison.",
+      "timestamp": "2026-12-22T23:04:04.817Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T22:50:34.236Z",
+  "updatedAt": "2026-12-22T23:04:04.817Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

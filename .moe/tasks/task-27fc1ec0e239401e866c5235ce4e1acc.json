@@ -14,50 +14,77 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Use pinTool, a committed target and an EX-06 executor recording calls and returning native JSON fixtures. Match versioned ast-grep rules on TypeScript and Python, plus a local Semgrep rule and a no-hit scan. Assert argv, rule ids and one-based ranges via parseDiagnosticReport. Include the same literal in a comment beside the real hit. Assert the precise hunk, whole-file hashes and unchanged disk. No installed scanner or VM required.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
       ],
-      "startedAt": "2026-12-22T22:55:50.862Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "note": "Added pinTool + real Git TS/Python fixtures for both scanners, a clean no-hit result and a Unicode CRLF byte hunk with the same literal in a comment. RED: in the isolated HEAD archive with offline npm ci, node_modules/.bin/vitest run src/toolbox/structuralRules.test.ts had 5/5 expected assertion failures against a scratch-only pass-through baseline (native JSON malformed as EX-04, preview null). No scanner or VM.",
+      "startedAt": "2026-12-22T22:55:50.862Z",
+      "completedAt": "2026-12-22T22:58:35.012Z"
     },
     {
       "stepId": "step-2",
       "description": "Add runStructuralRule(job, execute) for EX-06's executor callback using its landed types. Require a native ToolPin, diagnostics only, one .ts or .py read target, no dynamic args and one pinned .yaml config in JSON syntax. Rehash config bytes and use manifest validators including refuseRepeatedKeys. Allow ast-grep id/language/rule.pattern/severity warning with optional literal fix, or Semgrep rules with one id/languages/pattern/message/severity WARNING entry. Bind rule id to tool version, identity and config hash. Test version changes, drift, malformed config and language mismatch before execution.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "note": "Implemented native diagnostics-only admission and strict local AST/Semgrep config decoding with bounded UTF-8, manifest field and duplicate-key validators, config rehash and version/identity/hash binding. Snapshot Vitest -t 'refuses|delegates': 16 expected failures before implementation; all 15 refusal cases green now. v2 identity and delegation assertions pass; its preview.rule assertion is intentionally still RED until step 5, like the initial end-to-end fixtures.",
+      "startedAt": "2026-12-22T22:58:35.034Z",
+      "completedAt": "2026-12-22T22:59:51.251Z"
     },
     {
       "stepId": "step-3",
       "description": "Require exact pinned argv (mem:decision-toolbox-run-adapter): ast-grep: scan --rule=../tool/<config> --json=compact --custom-languages=ignore -- <target>; Semgrep: scan --config=../tool/<config> --json --metrics=off --disable-version-check --no-rewrite-rule-ids -- <target>. Test zero launches on auto, registry or URL configs, traversal, extra flags and wrong target. Use readRepositorySource at the captured commit for the entire regular UTF-8 target. Delegate the unchanged job once; no host spawn, fallback or install. Test dirty worktree, missing/truncated source and unavailable engine.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.ts",
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "note": "Admits only the exact local scanner argv and a served regular blob via readRepositorySource(workspace, captured commit); delegates the original job once, without fallback. Snapshot Vitest: 10 new argv/source refusal cases failed pre-change, all pass now incl. auto, registry, URL, traversal, altered target/flags, missing, truncated and invalid UTF-8. Unavailable engine retained. Filtered run 26 passed, 1 RED dirty-worktree hash (preview pending step 5); intermediate tsc flags only the two pending preview properties.",
+      "startedAt": "2026-12-22T22:59:51.270Z",
+      "completedAt": "2026-12-22T23:00:43.497Z"
     },
     {
       "stepId": "step-4",
       "description": "Return {result, preview}; pass only result back to EX-06. Require completed exit 0, approved environment and matching source. Bound input and EX-04 stdout by MAX_REPORT_BYTES and tool limits. Map ast-grep ruleId/file/language/range and Semgrep check_id/path/start/end (no errors, target scanned) to warnings: structural evidence, not semantic proof. Use pinned tool id and coverage by target. Test the callback through EX-06: no raw text or preview in receipts. Preserve failures; wrong source/path/id, malformed or duplicate keys, timeout and overflow must never yield a clean report or preview.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.ts",
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "note": "Added source/approved environment/exit checks, bounded duplicate-safe native decoding, one-based ranges checked against UTF-8 source positions, target coverage and bounded EX-04 warnings. Real runToolInvocation/readToolInvocation exercise advisory-only storage and exclude raw text, previews and check/delivery evidence. Snapshot Vitest: 19 new expected failures pre-change (timeout already preserved), now 50 passing including EX-06. Only 3 preview assertions and their two tsc property references remain RED for step 5.",
+      "startedAt": "2026-12-22T23:00:43.520Z",
+      "completedAt": "2026-12-22T23:02:57.486Z"
     },
     {
       "stepId": "step-5",
       "description": "Only a pinned literal ast-grep pattern → fix may preview. Require one match; verify half-open UTF-8 byte offsets, source slice = matched text = pattern, and any replacement/offsets against the fix and span. Splice bytes once. Return path, byte span, exact before/after, commit, rule binding and originalSha256/expectedSha256 as in docsLiteralReplace. No writes (EX-12). Test Unicode + CRLF and explicit refusal for zero/multiple/overlapping hits, stale or split-byte spans, templates, no-op and injected fixes. Semgrep and match-only rules require review, never AI-derived edits.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.ts",
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:02:57.512Z"
     },
     {
       "stepId": "step-6",
@@ -90,7 +117,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.455Z",
-  "updatedAt": "2026-12-22T22:55:50.862Z",
+  "updatedAt": "2026-12-22T23:02:57.512Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.513Z",
@@ -99,7 +126,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:22:00.222Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -109,7 +137,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:26:56.091Z",
   "executionContract": {

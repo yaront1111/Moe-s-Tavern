@@ -10,10 +10,41 @@
     "Ordinary project and task invocation tests, milestone exclusions, no-runner behavior and approval/disable semantics remain green. No changes to launcher, proxy, MCP schema, authority or readiness."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first, in tools/toolbox.test.ts, through EX-06c's `McpAdapter.handle` tools/call harness and its mocked host executor. Add one fixture helper in this file (the gate overlays no other test file):\n- a manifest tool with an `exc-` plus 60 hex id, on-demand, diagnostics only, empty scope.write; a precise and an overbroad version of its tiny adapter\n- a DONE qualification task with real records: openAttempt, recordCandidate, recordReview, recordCheckDispatch, recordCheckObservation. trust.test.ts (EX-21a) has the working shape. Do not mock trust or policy.\n- `tests/excellence/H.mjs` in the scratch project, run with execFile(process.execPath, [script]). Its real exit code becomes the recorded observation.\nCases:\n- precise adapter, independent review and exact owner approval with reviewTaskId: search lists it, describe returns it, one project-scope run executes once and `result` reads completed\n- owner approval without reviewTaskId, a self-review, and the overbroad adapter whose unrelated-input case fails: search omits it, describe and run refuse TOOL_NOT_APPROVED, the executor is never called and receipts/toolbox gains nothing\n- the same refusals when the caller adds reviewTaskId, review, passed or approval fields to the call\n\nThen pass the daemon's own `state` to EX-21a's check: assertToolTrusted in `assertCallable` and pinTool in the run branch (tools/toolbox.ts), and the pinned-tool re-check in admission (`admit`, toolbox/invocation.ts). That is the whole production change. Leave inputSchema, search's OMITTED list and trust.ts alone. If EX-13b's milestone path has its own trust or pin calls, give them no state: a proposal then fails closed there.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add the timing cases to tools/toolbox.test.ts with the same fixture.\n- Change during pinning: `vi.spyOn(trust, 'pinTool')` on the module namespace, call the real pinTool, make the change, then return its pin. One row removes the owner approval, one records a second candidate on the qualification task (give it a later id: records of the same millisecond sort by id). Each run is refused TOOL_NOT_APPROVED by admission, with no receipt and no execution.\n- Change in flight: start a run with the executor deferred, then supersede the qualification and drop the approval. Finish it: the executor got the original bytes and `result` still reads completed with the original identity. A new invocation id is refused.\n- Changed identity: edit the adapter and its manifest sha256, and let the owner approve the new identity with the same reviewTaskId. It stays refused until its own H check, review and observation exist.\nKeep the whole diff under 400 net lines; the ordinary-tool and milestone rows already in the suites stay unedited.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] verbatim from the task worktree, in Bash (Git Bash on Windows) with Node 24. Pass = exit 0 from the typecheck and the vitest run. On 2026-12-23 it took 37 s here on the code landed so far, all green.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) removing `state` from any one of the three call sites turns a test red, (b) no caller argument reaches the trust decision, and (c) the refusal rows fail on trust, not on a missing environment, argument or host.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,11 +61,49 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:43.106Z",
-  "updatedAt": "2026-12-22T22:56:57.682Z",
+  "updatedAt": "2026-12-22T22:58:07.531Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:55:34.863Z"
+    "firstClaimAt": "2026-12-22T22:55:34.863Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:57:51.306Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "EX-21a (not landed when planned): assertToolTrusted in packages/moe-daemon/src/toolbox/trust.ts takes an optional trailing state and pinTool an optional state option; without it an exc- proposal is refused TOOL_NOT_APPROVED",
+      "packages/moe-daemon/src/toolbox/invocation.ts readToolInvocation admits without a pin, so result makes no trust check and stays readable after revocation"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{toolbox/invocation,tools/toolbox,tools/toolbox.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/toolbox.test.ts\",\"src/toolbox/invocation.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/server/McpAdapter src/state/checkObservationStore src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "954956ad62b6d35a6365323e7feb003241dfefc1",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:57:51.337Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T22:55:33Z",
+    "at": "2026-12-22T22:58:07.531Z"
+  }
 }

@@ -1,0 +1,35 @@
+{
+  "id": "task-e261168bf65b44f3877d9bf3ae22c8f3",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-23b] Before and after arms in the baseline driver",
+  "description": "Let packages/moe-daemon/src/benchmarks/baselineRun.ts run one workload as the before or the after arm of EX-23's comparison config, so EX-24 can collect a matched pair. Tests use the existing fake CLI and daemon seams. No paid model run in this task.\n\nFacts checked on 954956ad:\n- configureDaemon sends only approvalMode and fails the run when settings.models is not empty, and nothing pins effort. The archived cq-m04 runs mixed worker models and efforts between workloads.\n- In scripts/moe-agent.sh settings.models.{role} wins over the routed model. Effort is the task's routed launch effort, else MOE_CLAUDE_DEFAULT_EFFORT, else xhigh, so a routed effort can still differ from the config.\n- After DONE the driver waits only killGraceMs (1 s) before teardown. All 20 QA launches in cq-m04 have a pending receipt and no counters, so an accepted-change comparison could never have complete usage.\n- observe() copies only logs/moe-usage, not the toolbox receipts.\n- settings.toolbox.approvals is refused by validateSettingsUpdate on purpose. Only the project owner edits it. Here the driver owns the throwaway project.\n- The driver refuses to run on Windows.",
+  "definitionOfDone": [
+    "--comparison FILE with --arm before|after is validated with EX-23's readComparisonConfig before any process starts; without the flags the driver behaves as today",
+    "Both arms request the config's exact model and effort for every role, and a launch that requested anything else fails the run with a named reason",
+    "The before arm has no toolbox approval; the after arm approves exactly the config's tool identities in the throwaway project, and a manifest identity that differs is refused before a seat starts",
+    "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown",
+    "The run's toolbox receipts are kept under usage/<id>/.moe/receipts/toolbox, with an empty directory when no tool ran",
+    "Tests cover both arms with a fake CLI and start no paid model"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-0deaf1807f204741b34863c81b95fc98",
+    "task-9c08af32cb594b95a23884588559544e"
+  ],
+  "priority": "MEDIUM",
+  "order": 23.5,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T23:02:56.942Z",
+  "updatedAt": "2026-12-22T23:02:56.942Z"
+}

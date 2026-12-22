@@ -1,0 +1,32 @@
+{
+  "id": "task-e2db11609487463d82b698df810b4350",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-22b] JetBrains Excellence request lifecycle",
+  "description": "Expose one internal requestExcellence operation on the existing project /ws connection for the settings panel. Use EX-22a's landed EXCELLENCE/EXCELLENCE_STATUS contract. Scope: moe-jetbrains services/MoeProjectService.kt, services/MoeMessageDispatcher.kt, and services/MoeProjectConnectionTest.kt. Follow the readiness request lifecycle, but mutations need per-request correlation, not readiness's fan-out. No UI, new socket, background refresh, board model, launch or settings write. Verify under the jetbrains-gradle lease from task root in Bash (Git Bash on Windows, JDK 21): cd moe-jetbrains && ./gradlew test --rerun",
+  "definitionOfDone": [
+    "Loopback tests via withConnection prove status, start, stop and restart send only EXCELLENCE with a fresh 32-hex requestId, action, ifRevision on changes, and optional maxBatches (1–32) and invocationIds (≤8 distinct inv- plus 32 lowercase hex) only for start/restart. Refuse invalid combinations without sending. No send on connect or board refresh.",
+    "Use MoeCommandSender.sendMessage. Resolve a bounded future only for the matching connection and id. A late, untagged or wrong-id response cannot complete a different call or clear a successor. Test concurrent callers, timeout then retry, and a retired socket.",
+    "Deliver only matched EXCELLENCE_STATUS payloads to the internal consumer for allowlisted rendering in EX-22c. Send refusal, disconnect, dispose, timeout, malformed envelope and EXCELLENCE error resolve unavailable, without automatic retry or retaining pending calls.",
+    "Consume Excellence-specific errors including the legacy Unknown message type: EXCELLENCE without forwarding error text to generic UI listeners. Other errors, readiness, snapshots and project isolation remain intact. Verify all with the existing live socket fixture."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-13bf6da273e048158033c523f0611988"
+  ],
+  "priority": "MEDIUM",
+  "order": 21.5,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T23:01:27.132Z",
+  "updatedAt": "2026-12-22T23:01:27.132Z"
+}

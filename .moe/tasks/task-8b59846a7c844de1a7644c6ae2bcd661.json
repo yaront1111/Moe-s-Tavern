@@ -31,25 +31,32 @@
     {
       "stepId": "step-2",
       "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
       ],
-      "startedAt": "2026-12-22T22:56:45.107Z"
+      "modifiedFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "note": "TypeScript half: 21 passed, 1 skipped, with the exact type-error finding checked on both tsc 7 (exit 1) and tsc 6 (exit 2). Two additions to the plan, both measured on tsc 6 and 7. (1) After a syntax error, a bad option or a missing `types` entry tsc skips the type check, so real type errors vanish from its output; such a report is complete:false, or EX-07 would read them as resolved. (2) `--explainFiles false`, because that tsconfig option replaces the --listFiles output. The over-the-cap row is added with step 3, since tsc has no warnings to drop.",
+      "startedAt": "2026-12-22T22:56:45.107Z",
+      "completedAt": "2026-12-22T22:59:10.573Z"
     },
     {
       "stepId": "step-3",
       "description": "ESLint. Run `eslint --format json <target>` with no rule, config or --fix flag, so the project's config decides. severity 2 = error, 1 = warning; a fatal message without a rule is `parse-error`. ESLint reports an ignored file as a non-fatal message with no rule and no line: count it in skipped, not as a finding. An unused disable directive also has no rule but has a line: it is a finding.\nOnly for a rule in --fixable, add `actual` (the source text in fix.range; strip a BOM first, the offsets do too) and `expected` (fix.text). The adapter never writes a file; applying is EX-12's.\nTests: a floating-promise fixture with typescript-eslint's typed rule (exact finding, exit 1, decideRepair `repair`); the same source with that rule set to warn exits 0 and isCleanReport holds; an edit appears only for the allowlisted rule although another has a fix, and the file is unchanged; an ignored target is skipped, exit 2.\nIn ci.yml add a step after `Test VS Code daemon startup` running `node --test scripts/tests/compiler-lint.test.mjs`; ci-workflows.test.mjs R7 requires it.\nIn the script's header show one required check for this repo and what it must declare: configs = the package-lock.json, tsconfig.json and ESLint config, scripts = the adapter. Without the configs, a loosened one compares as fixed (mem:decision-diagnostic-comparison). Also say a toolbox tool id must be `typescript` or `eslint`, with --fixable in its literal args.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:59:10.595Z"
     },
     {
       "stepId": "step-4",
@@ -89,7 +96,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T22:56:45.107Z",
+  "updatedAt": "2026-12-22T22:59:10.595Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -99,7 +106,7 @@
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -110,7 +117,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",

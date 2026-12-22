@@ -14,45 +14,71 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Round-trip duplicateUnusedReport through parseDiagnosticReport(json, true). Use compact native JSON fixtures: Knip alone (orphan file and unused export with symbol/line/column), jscpd alone (both exact ranges, also a same-file pair), then both. Assert stable fingerprints on reversed endpoints and line shifts, warning/info only, no patch, no change to frozen inputs or the synthetic source files. Include the scope, evidence and failure cases below.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
       ],
-      "startedAt": "2026-12-22T22:53:49.642Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
+      ],
+      "note": "Added 48 EX-04 round-trip tests with compact Knip and jscpd JSON, frozen inputs and temporary real source files, scope/baseline cases, caller evidence and failure tables. RED in the seat's Git Bash archive after npm ci --prefer-offline: node_modules/.bin/vitest run src/toolbox/duplicateUnused.test.ts exited 1, all 48 failed assertions against a scratch-only empty report stub (new module does not exist yet). No stub in the worktree.",
+      "startedAt": "2026-12-22T22:53:49.642Z",
+      "completedAt": "2026-12-22T22:58:15.068Z"
     },
     {
       "stepId": "step-2",
       "description": "Export a pure duplicateUnusedReport for a pinned project entry. Accept knip and jscpd as optional native JSON strings (omitted = disabled, null = requested but missing/unfinished). Emit one EX-04 JSON string, moeReport first, tool 'duplicate-unused'. Map Knip issues[].file with files and exports; jscpd duplicates[] with firstFile/secondFile name, start and end (one-based lines). Sort endpoints by project path, then range. Put the first in path/range, the full peer location in actual and a stable peer identity in the fingerprinted fields. Keep line numbers and evidence out of the fingerprint. Never include fragments, blame or raw messages.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ],
+      "note": "Added the pure duplicateUnusedReport entry and EX-04 envelope. Knip files/exports keep their positions and uncertainty; jscpd pairs sort by path and range, with the full peer path in message (not EX-04's short symbol field) and the peer range in actual. No IO, native message, fragment or blame. In archive: tsc -p ex10.json clean, 4 targeted mapping/coverage tests passed. Full new suite 34 passed, 14 still red for bounds/invalidity, scope/baselines and evidence (steps 3–5).",
+      "startedAt": "2026-12-22T22:58:15.088Z",
+      "completedAt": "2026-12-22T22:59:29.643Z"
     },
     {
       "stepId": "step-3",
       "description": "Bound native inputs and output with MAX_REPORT_BYTES. Reuse manifest validators including refuseRepeatedKeys. Count coverage in requested reports, not findings or source files. Neither requested, null, malformed JSON/shape, repeated keys, invalid or escaping paths/ranges and overflow must never yield a clean report. Return bounded incomplete diagnostics with fixed reasons, not exceptions or raw values. Table-test these, a valid empty scan, and secret sentinels in fragments and reference content. Keep the two files under 400 net lines.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts",
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
+      ],
+      "note": "Reused manifest validators and refuseRepeatedKeys; cap each UTF-8 input, intermediate finding expansion and final envelope. Invalid/unfinished reports roll back their findings and contribute only a fixed reason and skipped coverage. Extended the step-1 failure table here for multibyte input and a path format character EX-04 refuses. Scratch archive scoped tsc clean, 23 selected Vitest tests passed; full suite 41 passed/8 expected red for authorization, native baseline and caller evidence.",
+      "startedAt": "2026-12-22T22:59:29.670Z",
+      "completedAt": "2026-12-22T23:00:35.425Z"
     },
     {
       "stepId": "step-4",
       "description": "Scope both current and baseline findings identically. Validate every location with manifest.projectPath and the caller’s authorized read roots (exact file or slash descendant). Optional narrower focus keeps a pair if either end matches, retaining both; never expose an unauthorized peer. Keep Knip suppressed entries visible as baseline debt. Honor jscpd isNew only when the caller confirms the same pinned scan identity and roots for its native baseline; false alone also occurs without a baseline. Keep unknown distinct from existing and new. Record these annotations outside the fingerprint. Test src vs src2, one-end focus, out-of-focus debt, and absent/mismatched versus matching baseline. Leave cross-run comparison to EX-07.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts",
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
+      ],
+      "note": "Applied portable read authorization to every native location before focus; a pair stays intact when either end matches. Suppressed Knip records remain annotated debt. jscpd uses unknown unless the caller supplies the same SHA-256 pin and exact read-root set plus a native boolean flag. Extended the planned scope tests for reordered exact-file roots and an unauthorized peer outside focus (red before change). Archive scoped tsc and 31 scope/bounds cases passed; all 49 non-Serena-positive cases passed.",
+      "startedAt": "2026-12-22T23:00:35.443Z",
+      "completedAt": "2026-12-22T23:02:02.728Z"
     },
     {
       "stepId": "step-5",
       "description": "Join unused exports to captured context/semanticSource SemanticQuery[] and SemanticSource by commit, path, symbol and unique query id. Only served caller/references results from find_referencing_symbols count. Decode Serena’s path → kind → symbols map; normalize Windows separators, validate read scope and retain only bounded caller path and one-based enclosing symbol line from body_location, never the snippet. Test a real-shaped positive; wrong-symbol/commit, empty, truncated, unavailable and literal fallback answers mean unknown, never proof of absence. Every orphan warning must explicitly say dynamic registration or public API use remains uncertain even without visible references.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:02:02.755Z"
     },
     {
       "stepId": "step-6",
@@ -85,7 +111,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T22:53:49.642Z",
+  "updatedAt": "2026-12-22T23:02:02.755Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
@@ -94,7 +120,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:15:56.283Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -104,7 +131,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:21:04.080Z",
   "executionContract": {

@@ -1,0 +1,34 @@
+{
+  "id": "task-d1d2ee621f064252a65ce83f40b783e3",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-22c] JetBrains project dashboard in Settings",
+  "description": "Use EX-22b's project service in an Excellence tab of MoeSettingsDialog (existing form default). In moe-jetbrains com.moe.toolwindow add a headless-testable Swing ExcellencePanel plus ExcellencePanelTest, mount and dispose in MoeSettingsDialog.kt. Test actual controls on the EDT without an IntelliJ Application. EX-22 exercises this panel with the real loopback service before adding the VS Code notice. No new settings, worker/agent, task action, auto-run, approval, usage import, daemon or VS Code changes. Verify from task root in Bash (Git Bash on Windows, JDK 21) under the jetbrains-gradle lease: cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest",
+  "definitionOfDone": [
+    "Settings Save/Cancel and policy rows stay unchanged. No request until the user visits Excellence or clicks Refresh. Display project scope, status, used/max batches and zero allowed model calls. No controls in the agent menu; closing does not stop the service.",
+    "Test Start, Stop (pause), Restart (renew) with the last daemon revision. Start/restart allow a 1–32 budget (default 16) and optional ≤8 distinct project invocation ids, validated without echo. Disable duplicate or invalid changes; exhausted needs explicit restart to renew. Reflect authoritative replies, not send success; refresh status for current inventory, never poll.",
+    "Display scrollable plain text for live id/version/manifest trust including disabled, empty vs unavailable, and the last advisory report's coverage, truncation, bounded severity/fingerprint groups, per-identity elapsed ms and draft proposal ids/versions/counts. Keep historical pins distinct from current inventory. No report is not zero findings.",
+    "Mark proposals review-only, accepted/rejected unavailable and savings unknown: these are not board proposals and the wire supplies no decisions or matched attribution. Do not equate grant, disabled, missing draft, budget or usage with decisions or savings.",
+    "Test allowlisted, bounded typed rendering against malformed and oversized responses, invalid numbers, HTML, paths, hostile output, secrets and errors; never render arbitrary strings, logs, payloads or revision tokens. Malformed core status disables changes; an unavailable inventory or batch must not prevent Stop on a valid running status.",
+    "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-e2db11609487463d82b698df810b4350"
+  ],
+  "priority": "MEDIUM",
+  "order": 21.75,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T23:01:46.369Z",
+  "updatedAt": "2026-12-22T23:01:46.369Z"
+}

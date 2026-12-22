@@ -1,0 +1,40 @@
+{
+  "id": "task-13bf6da273e048158033c523f0611988",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-22a] Dashboard data in Excellence status",
+  "description": "Fill the two missing dashboard fields on the EX-20/21 plugin path, not in board snapshots or MCP. Use packages/moe-daemon/src/{server/WebSocketServer.ts,server/WebSocketServer.test.ts,toolbox/excellenceReport.ts}. EX-13b exports readManifest; EX-21 brings the live qualification check. Use the landed code. Keep one controller and its existing actions. Correlate a dashboard request without relying on response order. No new tool execution, evidence, approval, file scanner or scheduler. Verify from the task root with Bash (Git Bash on Windows), Node 24: cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{server/WebSocketServer,server/WebSocketServer.test,toolbox/excellenceReport}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/toolbox/excellenceReport.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/deliveryProjection src/__acceptance__/deliveryBypass )",
+  "definitionOfDone": [
+    "WebSocket tests: accept an optional requestId (32 lowercase hex) inside the EXCELLENCE payload, echo a valid id on the requester's EXCELLENCE_STATUS payload or fixed ERROR (operation EXCELLENCE, top-level requestId). Reject invalid ids before mutation without echo. Keep untagged clients, strict action keys and ifRevision semantics intact.",
+    "On a dashboard status request, even stopped, return inventory: up to the manifest limit of 64 {id,version,identity,trust} entries. Use readManifest, readToolboxTrust and assertToolTrusted with live state after the await. Distinguish approved, disabled and not-approved; these are manifest grants, not proof of installed bytes or run readiness. No manifest gives []; bad manifest/trust gives null, not a raw error.",
+    "Tests change manifest version and approval without reconnecting, include an unqualified exc- tool, and hold an inventory read across a lease change. Return current status, never mix projects, block the board or charge a batch. Keep control replies immediate and snapshots unchanged.",
+    "Within EX-20a's existing reads only, add report.runtimes for up to eight authorized complete project diagnostic results: {identity,durationMs} per invocation, elapsed finishedAt minus startedAt for ordered safe timestamps, else null. No raw times, task/foreign/stale results, inferred zeros or extra reads. Preserve coverage, cancellation, proposals and finding counts.",
+    "Assert exact bounded fields and hostile input omissions over /ws, including failures. No paths, arguments, approval records, source text, output or exception detail. No changes to trust, delivery or role authority."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-df40ae011e9546c999812c9c89b2aea8",
+    "task-c4d8965bef9f47799e4a61c7bf463fc6"
+  ],
+  "priority": "MEDIUM",
+  "order": 21.25,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T23:01:14.613Z",
+  "updatedAt": "2026-12-22T23:04:09.531Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T23:04:08.295Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

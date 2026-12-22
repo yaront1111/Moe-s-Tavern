@@ -106,7 +106,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T22:52:05.478Z",
+  "updatedAt": "2026-12-22T23:04:58.059Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
@@ -168,10 +168,11 @@
   "planApprovedAt": "2026-12-22T20:26:21.139Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T22:38:45Z",
-    "at": "2026-12-22T22:51:18.077Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T22:51:26Z",
+    "at": "2026-12-22T23:04:58.059Z"
   },
   "workStartedAt": "2026-12-22T22:20:50.760Z",
   "reviewStartedAt": "2026-12-22T22:49:14.216Z",
