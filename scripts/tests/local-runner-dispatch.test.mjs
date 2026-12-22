@@ -1,7 +1,8 @@
 // CQ-V04b check-dispatch.mjs, against scripted fakes: the /runner `call`, and a `runCheck` logging VM create/delete around onReady.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,8 @@ import { checkEnvironment } from '../local-runner/check-evidence.mjs';
 import { MAX_CHECK_TAIL_BYTES } from '../local-runner/check-session.mjs';
 import { GUEST_RESOURCES } from '../local-runner/guest-bootstrap.mjs';
 import { validateImport } from '../local-runner/source-snapshot.mjs';
+import { admitCandidate } from '../local-runner/admission.mjs';
+import { checkApprovedPatch, stageApprovedPatch } from '../local-runner/approved-patch.mjs';
 
 const [TASK, TREE, ENV] = ['task-0123456789abcdef0123456789abcdef', 'a'.repeat(40), `check-env-${'e'.repeat(64)}`];
 const SECRET = 'SENTINELKEYsentinelkeySENTINELKEYsentinelk';
@@ -333,7 +336,7 @@ function jobSteps(log, { remove = 'deleted', session = PASS, verify = 'intact', 
   remove: async () => {
     log.push('remove');
     await new Promise(setImmediate);
-    try { if (remove instanceof Error) throw remove; return remove; } finally { log.push('removed'); }
+    try { if (remove instanceof Error) throw remove; return typeof remove === 'function' ? await remove() : remove; } finally { log.push('removed'); }
   } };
 }
 const jobInput = (log, changes = {}) => ({ platform: {}, owner: OWNER, cacheDir: '/c', supervisor: Buffer.from('s'), credential: Buffer.alloc(32, 7),
@@ -702,5 +705,231 @@ test('S5: a second SIGINT or SIGTERM during the VM delete is ignored: the delete
     assert.deepEqual({ ...report, results: report.results.map(({ dispatchId, ...rest }) => ({ dispatchId: typeof dispatchId, ...rest })) },
       { taskId: TASK, candidateId: 'cand-1', stopped: { code: 'RUNNER_ABORTED' },
         results: [{ dispatchId: 'string', checkId: 'unit', command: 'npm test', outcome: 'infra-failure', vm: 'deleted', failure: null }] }, signals.join());
+  }
+});
+
+// EX-12b: real plumbing in a sparse linked checkout. Hash both indexes, refs, hook markers, checkout and private temp.
+const RECIPE = '.moe/recipes.json', SCRIPT = 'scripts/check.sh', GUIDE = 'guide.md';
+const sha = data => createHash('sha256').update(data).digest('hex');
+const patchState = root => readdirSync(root, { recursive: true, withFileTypes: true }).map(e => [path.join(e.parentPath, e.name), e.isFile()])
+  .filter(([file]) => !file.includes(path.join('.git', 'objects'))).sort().map(([file, regular]) => [file, regular ? sha(readFileSync(file)) : null]);
+
+function patchRepo(t, kind) {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'patch-'))), key = process.platform === 'win32' ? 'TEMP' : 'TMPDIR';
+  const prior = process.env[key], projectPath = path.join(root, 'project'), w = path.join(projectPath, '.worktrees', TASK);
+  t.after(() => {
+    if (prior === undefined) delete process.env[key]; else process.env[key] = prior;
+    return rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  process.env[key] = root;
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name))),
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' };
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@test',
+    '-c', 'core.hooksPath=/dev/null', ...args], { cwd: projectPath, env, stdio: 'pipe' }).toString();
+  const oid = spec => git('rev-parse', spec).trim(), wt = (...args) => git('-C', w, ...args);
+  const workspace = { mode: 'worktree', path: w, branch: `moe/task/${TASK}`, target: 'main' };
+  for (const [name, data] of [[GUIDE, 'old'], [SCRIPT, 'exit 0\n'], [RECIPE, '{}']]) {
+    mkdirSync(path.dirname(path.join(projectPath, name)), { recursive: true });
+    writeFileSync(path.join(projectPath, name), data);
+  }
+  git('init', '-b', 'main');
+  git('config', 'core.symlinks', 'false');
+  git('config', 'core.filemode', 'false');
+  git('add', GUIDE, RECIPE, SCRIPT);
+  if (kind === '100755' || kind === '120000') git('update-index', '--cacheinfo', kind, oid(`:${GUIDE}`), GUIDE);
+  git('commit', '-m', 'base');
+  const other = path.join(root, 'other');
+  if (kind === 'foreign') git('clone', '--local', '.', other);
+  if (kind === 'redirect') symlinkSync(mkdirSync(other, { recursive: true }), path.dirname(w), 'junction');
+  git('-C', kind === 'foreign' ? other : projectPath, 'worktree', 'add', '-b', workspace.branch, w);
+  if (kind?.startsWith('--')) {
+    wt('update-index', kind, GUIDE);
+    writeFileSync(path.join(w, GUIDE), 'dirty');
+  } else wt('sparse-checkout', 'set', '--no-cone', '/*', '!/.moe/');
+  if (kind === 'borrowed gitdir') {
+    git('worktree', 'add', '--force', other, workspace.branch);
+    git('-C', other, 'sparse-checkout', 'set', '--no-cone', '/*', '!/.moe/');
+    unlinkSync(path.join(w, '.git'));
+    writeFileSync(path.join(w, '.git'), readFileSync(path.join(other, '.git')));
+  }
+  for (const hook of ['post-index-change', 'pre-commit']) {
+    writeFileSync(path.join(projectPath, '.git/hooks', hook), '#!/bin/sh\n: > hook-ran\n', { mode: 0o755 });
+  }
+  const bytes = Buffer.from('new π\r\n'), edit = { path: GUIDE, bytes, originalSha256: sha('old'), expectedSha256: sha(bytes) };
+  const job = { projectPath, workspace, owner: { ...OWNER }, workerId: 'worker-1', planRevision: 2, baseCommit: oid('HEAD'), baseTree: oid('HEAD^{tree}'), edit };
+  return { root, git, wt, oid, job, w };
+}
+
+test('AP1 concurrent stages detach inputs, leaving only the approved objects and unsigned child commit', async t => {
+  const { root, job, git } = patchRepo(t);
+  git('config', 'commit.gpgSign', 'true');
+  const before = patchState(root), bytes = Buffer.from(job.edit.bytes);
+  const pending = [stageApprovedPatch(job), stageApprovedPatch(structuredClone(job))];
+  job.edit.bytes.fill(0);
+  job.owner.taskId = 'task-other';
+  const [first, second] = await Promise.all(pending);
+  for (const { ok, postCommit, tree } of [first, second]) {
+    assert.equal(ok, true);
+    assert.equal(git('show', '-s', '--format=%P %T', postCommit).trim(), `${job.baseCommit} ${tree}`);
+    assert.match(git('diff-tree', '--no-commit-id', '-r', job.baseCommit, postCommit), /^:100644 100644 [a-f0-9]+ [a-f0-9]+ M\tguide\.md\n$/);
+    assert.deepEqual(Buffer.from(git('cat-file', 'blob', `${postCommit}:${GUIDE}`)), bytes);
+  }
+  assert.equal(first.tree, second.tree);
+  assert.deepEqual(patchState(root), before);
+});
+
+async function stageRefused({ root, job }, changes, deps) {
+  const before = patchState(root);
+  assert.deepEqual(await stageApprovedPatch({ ...job, ...changes }, deps), { ok: false, code: 'PATCH_STAGE_REFUSED' });
+  assert.deepEqual(patchState(root), before);
+}
+
+test('AP2 one fresh replacement on an exact host job; cleanup even on admission failure', async t => {
+  const f = patchRepo(t), { workspace, edit, baseTree } = f.job;
+  for (const change of [{ mode: 'shared' }, { path: f.job.projectPath }, { branch: 'wrong' }, { target: 'bad..branch' }])
+    await stageRefused(f, { workspace: { ...workspace, ...change } });
+  for (const change of [{ planRevision: 0 }, { workerId: '' }, { owner: { ...OWNER, generation: 0 } }, { signal: null }, { edits: [edit] },
+    { baseCommit: f.git('commit-tree', baseTree, '-m', 'same tree').trim() }, { baseTree: TREE }]) await stageRefused(f, change);
+  for (const change of [{ path: 'missing' }, { path: RECIPE, originalSha256: sha('{}') }, { executable: true }, { bytes: Buffer.from('tampered') },
+    { originalSha256: sha('stale') }, { expectedSha256: sha('wrong') }, { bytes: Buffer.from('old'), expectedSha256: sha('old') }])
+    await stageRefused(f, { edit: { ...edit, ...change } });
+  await stageRefused(f, {}, { signal: AbortSignal.abort() });
+  const admit = t.mock.fn(options => admitCandidate({ ...options, baseTree: '0'.repeat(40) }));
+  await stageRefused(f, {}, { admit });
+  assert.equal(admit.mock.callCount(), 1);
+});
+
+test('AP3 merge metadata, all three kinds of dirt, a detached HEAD or another branch refuse', async t => {
+  const f = patchRepo(t), { w, wt, job } = f, merge = wt('rev-parse', '--git-path', 'MERGE_HEAD').trim();
+  for (const file of [path.resolve(w, merge), path.join(w, 'untracked'), path.join(w, GUIDE)]) {
+    writeFileSync(file, `${job.baseCommit}\n`);
+    await stageRefused(f);
+    unlinkSync(file);
+  }
+  writeFileSync(path.join(w, GUIDE), 'old'); // Only staged dirt: overlay cannot see it.
+  wt('update-index', '--cacheinfo', '100644', f.oid(`HEAD:${SCRIPT}`), GUIDE);
+  await stageRefused(f);
+  wt('restore', '--staged', GUIDE);
+  const admit = async options => { const admitted = await admitCandidate(options); wt('switch', '--detach'); return admitted; };
+  const moved = await stageApprovedPatch(job, { admit });
+  assert.deepEqual([moved.ok, readdirSync(f.root)], [false, ['project']]);
+  await stageRefused(f);
+  wt('switch', '-c', 'other');
+  await stageRefused(f);
+});
+
+const invalidCheckouts = ['100755', '120000', 'foreign', 'redirect', 'borrowed gitdir', '--assume-unchanged', '--skip-worktree'];
+for (const kind of invalidCheckouts) test(`AP4 refuses ${kind} despite clean porcelain`, async t => {
+  const f = patchRepo(t, kind);
+  assert.equal(f.wt('status', '--porcelain'), '');
+  await stageRefused(f);
+});
+
+async function recordedPatch(t) {
+  const f = patchRepo(t), { edit, ...common } = f.job, { ok, tree, postCommit } = await stageApprovedPatch(f.job);
+  assert.equal(ok, true);
+  const job = { ...common, tree, postCommit, candidateId: 'cand-1' };
+  const entries = [RECIPE, SCRIPT].map(name => ({ path: name, oid: f.oid(`HEAD:${name}`) }));
+  const defs = [UNIT, LINT].map(({ id, command }) => ({ id, command, scripts: [SCRIPT], configs: [RECIPE] }));
+  const ctx = context({ defs, envs: [JOB_ENV], gate: '', candidate: { id: job.candidateId, taskId: TASK, attemptId: OWNER.attemptId,
+    deliveryTarget: 'refs/heads/main', baseRevision: job.baseCommit, treeSha: tree, protectedEntries: structuredClone(entries) } });
+  ctx.workspace = { ...job.workspace };
+  ctx.worker = { id: job.workerId, currentTaskId: TASK, status: 'CODING' };
+  Object.assign(ctx.task, { status: 'WORKING', assignedWorkerId: job.workerId });
+  Object.assign(ctx.task.requiredCheckSnapshot, { revision: job.baseTree, entries });
+  return { ...f, job, ctx, edit };
+}
+
+const REFUSED = { ok: false, code: 'PATCH_CHECK_REFUSED' };
+async function checkPatch(t, { job, ctx }, { steps, tools, signal, runCheck } = {}) {
+  const log = [], h = harness(ctx, { tools }), count = name => log.filter(x => x === name).length;
+  const open = t.mock.fn(() => ({ call: h.call, close: () => log.push('close') }));
+  const result = await checkApprovedPatch(job, { open, loadRunCheck: () => runCheck ?? landedSeam(t, log, steps), signal });
+  assert.deepEqual([count('close'), count('removed')], [open.mock.callCount(), count('create')]);
+  if (log.length) assert.equal(log.at(-1), 'close');
+  return { result, count, h, observed: h.of('moe.record_check_observation') };
+}
+
+test('AP5 two isolated checks get only postCommit and ordinary pins; evidence and general dispatch retain all pins', async t => {
+  const f = await recordedPatch(t), { job, ctx, edit } = f, evidence = structuredClone(ctx), before = patchState(job.projectPath);
+  const report = '{"moeReport":1}', frames = [], snapshots = [];
+  const { result, count, h, observed } = await checkPatch(t, f, { steps: {
+    materialize: async ({ snapshot }) => snapshots.push(snapshot),
+    session: async ({ check, onOutput }) => { frames.push(check); onOutput('stdout', Buffer.from(report)); return PASS; },
+  } });
+  assert.deepEqual([result, count('close'), snapshots.length], [{ ok: true }, 1, 2]);
+  for (const { commit, tree, base, overlay } of snapshots) {
+    assert.deepEqual([commit, tree, overlay], [job.postCommit, job.tree, validateImport([])]);
+    assert.deepEqual(base.entries.map(entry => entry.path), [GUIDE, SCRIPT]);
+    assert.deepEqual(Buffer.from(base.entries[0].data), edit.bytes);
+  }
+  assert.deepEqual(h.of('moe.record_check_dispatch').map(d => d.candidateId), [job.candidateId, job.candidateId]);
+  assert.deepEqual(observed.map(o => [o.outcome, o.report]), times(2, () => ['passed', report]));
+  const general = harness(ctx, { environment: JOB_ENV });
+  await run(general, { snapshot: snapshots[0] });
+  for (const [i, paths] of [general.frames(), frames].entries())
+    assert.deepEqual(paths.map(c => [c.id, c.protected]), ['unit', 'lint'].map(id => [id, evidence.currentCandidate.protectedEntries.slice(i)]));
+  assert.deepEqual(ctx, evidence);
+  assert.deepEqual(patchState(job.projectPath), before);
+});
+
+test('AP6 no VM without a fresh binding, approved revision, full matching pins and exact child', async t => {
+  const f = await recordedPatch(t), { ctx, job, git } = f, orphan = git('commit-tree', job.tree, '-m', 'orphan').trim();
+  const merge = git('commit-tree', job.tree, '-p', job.baseCommit, '-p', orphan, '-m', 'merge').trim();
+  for (const change of [
+    c => delete c.currentCandidate, c => c.currentCandidate.id = 'other', c => c.currentCandidate.taskId = 'other',
+    c => c.currentCandidate.attemptId = 'old', c => c.currentCandidate.baseRevision = TREE, c => c.currentCandidate.deliveryTarget = 'other',
+    c => c.currentCandidate.treeSha = TREE, c => c.task.status = 'REVIEW', c => c.task.assignedWorkerId = 'other', c => c.worker.currentTaskId = null,
+    c => c.servedContext.attemptId = 'old', c => c.servedContext.generation++, c => c.workspace.path += 'x',
+    c => c.servedContext.planRevision++, c => c.servedContext.approvedPlanRevision = null, c => c.task.requiredCheckSnapshot.revision = TREE,
+    c => c.currentCandidate.protectedEntries.pop(), c => c.task.executionContract.requiredChecks[1].configs.pop(),
+    c => { for (const pins of [c.task.requiredCheckSnapshot.entries, c.currentCandidate.protectedEntries]) pins.shift(); },
+    c => { for (const pins of [c.task.requiredCheckSnapshot.entries, c.currentCandidate.protectedEntries]) pins.unshift(pins[0]); },
+    (_, j) => j.postCommit = orphan, (_, j) => j.postCommit = merge, (c, j) => c.currentCandidate.treeSha = j.tree = TREE, (_, j) => j.edit = f.edit,
+  ]) {
+    const copy = structuredClone({ ctx, job });
+    change(copy.ctx, copy.job);
+    const { result, count, h } = await checkPatch(t, copy);
+    assert.deepEqual([result, count('create'), h.of('moe.record_check_dispatch')], [REFUSED, 0, []], String(change));
+  }
+  for (const mode of ['missing', '100644', '120000']) {
+    git('read-tree', job.tree); // Only the fixture's main index, never the linked checkout.
+    if (mode === 'missing') git('update-index', '--force-remove', RECIPE);
+    else git('update-index', '--add', '--cacheinfo', mode, f.oid(mode === '120000' ? `HEAD:${RECIPE}` : `HEAD:${GUIDE}`), RECIPE);
+    ctx.currentCandidate.treeSha = job.tree = git('write-tree').trim();
+    job.postCommit = git('commit-tree', job.tree, '-p', job.baseCommit, '-m', mode).trim();
+    const { result, count } = await checkPatch(t, f);
+    assert.deepEqual([result, count('create')], [REFUSED, 0], mode);
+  }
+});
+
+test('AP7 drift during the session prevents a passed observation', async t => {
+  const f = await recordedPatch(t), oid = f.oid(`${f.job.tree}:.moe`);
+  for (const change of [c => c.currentCandidate.id = 'cand-new', c => c.servedContext.planRevision++,
+    () => f.wt('switch', '--detach'), () => unlinkSync(path.join(f.job.projectPath, '.git/objects', oid.slice(0, 2), oid.slice(2)))]) {
+    const ctx = structuredClone(f.ctx);
+    const { result, count, observed } = await checkPatch(t, { ...f, ctx }, { steps: { session: async () => { change(ctx); return PASS; } } });
+    assert.deepEqual([result, count('session'), observed.some(o => o.outcome === 'passed')], [REFUSED, 1, false], String(change));
+    f.wt('symbolic-ref', 'HEAD', `refs/heads/${f.job.workspace.branch}`);
+  }
+});
+
+test('AP8 no success on stop, failure, downgraded pass, lost ownership, cancellation or unconfirmed cleanup', async t => {
+  const f = await recordedPatch(t), abort = new AbortController(), firstAnswer = answer => ({ tools: { 'moe.record_check_observation': [answer] } });
+  let deletes = 0;
+  for (const [name, options, sessions] of [
+    ['dispatch refused', { tools: { 'moe.record_check_dispatch': [fail('RUNNER_TOOL_ERROR')] } }, 0],
+    ['code failure', { steps: { session: { ...PASS, outcome: 'code-failure', exitCode: 1 } } }],
+    ['downgrade', firstAnswer({ checkRun: { outcome: 'inconclusive' } })],
+    ['no cleanup report', { runCheck: harness(f.ctx, { environment: JOB_ENV }).runCheck }],
+    ['failed delete', { steps: { remove: 'gone' } }, 1],
+    ['cancel last delete', { signal: abort.signal, steps: { remove: () => { if (++deletes === 2) abort.abort(); return 'deleted'; } } }, 2],
+    ['ownership between checks', firstAnswer(() => { f.ctx.task.assignedWorkerId = 'other'; }), 1],
+  ]) {
+    const { result, count, observed } = await checkPatch(t, f, options);
+    assert.deepEqual([result, count('close')], [REFUSED, 1], name);
+    if (sessions !== undefined) assert.equal(count('session'), sessions, name);
+    if (name === 'no cleanup report') assert.deepEqual(observed, []);
+    if (name === 'cancel last delete') assert.deepEqual(observed.map(o => o.outcome), ['passed']);
   }
 });

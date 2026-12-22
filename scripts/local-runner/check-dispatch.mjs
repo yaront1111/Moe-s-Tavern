@@ -259,7 +259,7 @@ export async function landedRunCheck(projectPath, steps = {}) {
 // The /runner channel, reopened for the next call once it drops, so a same-id retry after RUNNER_DISCONNECTED can land. Closed
 // is final: a late call (a dispatch answered after runCheckJob's readiness bound) is refused, never reopened, as nothing would
 // close that socket.
-async function connect(open, projectPath) {
+export async function connect(open, projectPath) {
   let live = await open({ projectPath, timeoutMs: CALL_TIMEOUT_MS });
   let closed = false;
   const refused = () => Object.assign(new Error('The runner channel is closed.'), { code: 'RUNNER_DISCONNECTED' });
@@ -296,7 +296,7 @@ async function reportFor(input, { open, exportSnapshot, loadRunCheck, signal }) 
 }
 
 // Every owed check's last run (a re-run supersedes its infra failure) recorded 'passed', and nothing stopped.
-const allPassed = ({ results, stopped }) => !stopped && Array.isArray(results) && results.length > 0
+export const allPassed = ({ results, stopped }) => !stopped && Array.isArray(results) && results.length > 0
   && [...new Map(results.map(r => [`${r.checkId ?? ''}\n${r.command}`, r.outcome])).values()].every(outcome => outcome === 'passed');
 
 /** Prints one JSON line of fixed codes, ids, commands and outcomes; exit 0 only when the daemon recorded every owed check passed.
