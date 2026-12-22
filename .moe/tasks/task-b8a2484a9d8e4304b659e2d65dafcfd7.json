@@ -11,10 +11,49 @@
     "Existing report fields are unchanged and the archived docs/baselines/cq-m04 report.json and report.md still reproduce byte for byte"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In scripts/usage-report.mjs add byRole to each wholeTasks row: group the task's existing `entries` by role (an entry whose `roles` does not hold exactly one role goes to role null) and emit {role, unknownLaunchRecords, ...aggregate(rows)}, sorted by role with null last. unknownLaunchRecords is the number of rows with no launch id, so EX-23 can tell a known launch count from a partial one. Tests in usage-report.test.mjs: extend the existing whole-task test (architect 1 record, worker 5, qa 2; tokens 1000, 8400, 700; launches 1, 4, 2) and check all seven counters and that records add up to the task's 8; one session seen as worker and qa, and one row with no role, land only in the null entry; a resumed session with conflicting totals is one worker record with unknown counters; a record without a launchId is counted in unknownLaunchRecords.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/usage-report.mjs",
+        "scripts/tests/usage-report.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In the same file read <project>/.moe/receipts/toolbox/*.json once per report and add diagnosticTools (shape in the task description) to each wholeTasks row. EX-13b changes the receipt just before this task, so check the landed Receipt type and load() in packages/moe-daemon/src/toolbox/invocation.ts first and ignore fields you do not use. readMoeRecord does not fit: the envelope has no id.\n\nRules:\n- Any readdir error means status unknown, null counters, tools [].\n- Accept a file as load() does: key.invocationId equals the file name and sha256 is the hex digest of JSON.stringify(receipt). Also require text() tool and identity, and an owner that is null or has a taskId. Anything else is damaged and makes every row incomplete, since its owner cannot be trusted. Intact receipts still count. Add one generic warning for this case only: a missing store is normal where the toolbox is off.\n- Under incomplete, invocations and observedMs are null when the task has no intact receipt, never 0. An empty store gives 0 and 0 ms.\n- A missing or invalid finishedAt, or one before startedAt, counts in unknownRecords; observedMs is null when no duration is known.\n- tools is grouped by tool and identity, sorted, with nothing else from the receipt in the report.\n\nLeave the --json version, every existing field and the text output alone. Add two or three sentences on both fields to docs/PROMPT_CACHING.md, under Per-launch usage receipts: tool time is the sum of each run's wall time, is separate from tokens and launches, and unknown is not 0.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/usage-report.mjs",
+        "docs/PROMPT_CACHING.md"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Test diagnosticTools in usage-report.test.mjs with a helper that writes real envelopes (receipt plus its digest) and literal expected values:\n- two tasks, plus a standalone receipt (owner null) that shows up in neither;\n- one tool under two identities listed as two entries;\n- missing store, a file in place of the directory, and an empty store;\n- broken JSON, a receipt edited after its digest, and a file name that is not the invocation id, each alone making the rows incomplete, both for a task with an intact receipt and for one without;\n- an unfinished run beside a finished one, an unfinished run alone, and finishedAt before startedAt;\n- a report with receipts equals the same report without them once diagnosticTools is removed, so tokens and launches cannot move;\n- workerId, sessionId and workspace values from a receipt never reach the JSON.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/usage-report.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verify once from the task worktree on Node 24: node --test scripts/tests/usage-report.test.mjs. It takes about 40 seconds and needs no build. A pass is exit 0 with fail 0, the 35 existing tests still there and the archived cq-m04 byte-for-byte test green with no change under docs/baselines.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review of this diff: look for any path where a missing, damaged or unfinished receipt reads as 0, where one observation reaches two byRole entries, and where a receipt the daemon wrote through EX-13b's milestone path would be called damaged.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,11 +69,42 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:49.815Z",
-  "updatedAt": "2026-12-22T23:08:56.829Z",
+  "updatedAt": "2026-12-22T23:11:45.960Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:08:55.646Z"
+    "firstClaimAt": "2026-12-22T23:08:55.646Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:11:20.019Z",
+  "executionContract": {
+    "checkRefs": [
+      "node --test scripts/tests/usage-report.test.mjs"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "aa3d1f88eca8e49d36b58f60bf8907f09b7aa303",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:11:20.058Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T23:08:54Z",
+    "at": "2026-12-22T23:11:45.960Z"
+  }
 }

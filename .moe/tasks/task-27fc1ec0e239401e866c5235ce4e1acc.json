@@ -79,29 +79,43 @@
     {
       "stepId": "step-5",
       "description": "Only a pinned literal ast-grep pattern → fix may preview. Require one match; verify half-open UTF-8 byte offsets, source slice = matched text = pattern, and any replacement/offsets against the fix and span. Splice bytes once. Return path, byte span, exact before/after, commit, rule binding and originalSha256/expectedSha256 as in docsLiteralReplace. No writes (EX-12). Test Unicode + CRLF and explicit refusal for zero/multiple/overlapping hits, stale or split-byte spans, templates, no-op and injected fixes. Semgrep and match-only rules require review, never AI-derived edits.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.ts",
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
       ],
-      "startedAt": "2026-12-22T23:02:57.512Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/structuralRules.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
+      ],
+      "note": "Preview now requires one exact AST byte slice, pinned non-template and non-no-op pattern/fix, congruent scanner replacement if present and a re-readable postimage. No patch authority. Added post-Git rechecks (Buffers remain mutable), dropped all unrecognized executor fields and tested both with failures first. Snapshot node_modules/.bin/tsc -p ex11.json and Vitest structuralRules.test.ts: exit 0, 81/81 passed. Scratch removal of delegation guards made all four binding-mutation cases fail; restored snapshot 6/6 in-flight mutation checks passed. Two new files, 392 lines including tests.",
+      "startedAt": "2026-12-22T23:02:57.512Z",
+      "completedAt": "2026-12-22T23:09:13.576Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify once with executionContract.checkRefs[0] verbatim in the worktree (Node 24, Bash; Git Bash on Windows). Require exit 0, clean typecheck and all five suites passing. Use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim once from the worktree in Git Bash with Node v24.16.0. Fresh git archive + two-file overlay and offline npm ci: exit 0 (10.6 s), scoped tsc clean, Vitest 5/5 files and 243/243 tests passed, 0 skipped. Worktree qualityGate `bash scripts/tests/parity-check.sh && npm run lint` also exit 0.",
+      "startedAt": "2026-12-22T23:09:13.599Z",
+      "completedAt": "2026-12-22T23:09:59.616Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: swap rules mid-run, forge a second match and try a remote config. Check for a wrong-byte preview, unintended launch, source disclosure or escalation to edit or check authority.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read both new-file diffs; no new code required. Seven extra scratch-only Vitest probes passed: concurrent v1/v2 pins stayed distinct, forced extra/shifted hits and bad ranges refused, six remote/extra-config variants never launched, host failure opaque, advisory multi-hit coverage, six EX-06 retries -> one launch and no disclosure, edit or check authority. A pinned scanner supplies structural membership, not semantics; the adapter verifies coordinates, exact bytes and the configured hunk, never writes. Gate unchanged: checkRefs[0] exit 0, scoped tsc clean, 243/243 across 5 suites; parity and lint exit 0. cmp confirmed both paths byte-identical to the probe snapshot.",
+      "startedAt": "2026-12-22T23:09:59.644Z",
+      "completedAt": "2026-12-22T23:11:15.219Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -117,7 +131,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.455Z",
-  "updatedAt": "2026-12-22T23:02:57.512Z",
+  "updatedAt": "2026-12-22T23:12:07.191Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.513Z",
@@ -127,7 +141,7 @@
     "firstClaimAt": "2026-12-22T21:22:00.222Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -141,7 +155,10 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:26:56.091Z",
@@ -167,11 +184,41 @@
   "planApprovedAt": "2026-12-22T21:26:56.137Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:21:58Z",
-    "at": "2026-12-22T21:27:22.431Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T22:54:58Z",
+    "at": "2026-12-22T23:12:07.190Z"
   },
-  "workStartedAt": "2026-12-22T22:55:50.862Z"
+  "workStartedAt": "2026-12-22T22:55:50.862Z",
+  "reviewStartedAt": "2026-12-22T23:11:44.116Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD \"$D\" | tar -x -C \"$S\" && cp \"$D\"/src/toolbox/structuralRules{,.test}.ts \"$S/$D/src/toolbox/\" && cd \"$S/$D\" && npm ci --offline --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/structuralRules*.ts\"],\"exclude\":[]}' > ex11.json && { node_modules/.bin/tsc -p ex11.json & t=$!; NO_COLOR=1 node_modules/.bin/vitest run src/toolbox/{structuralRules,diagnostics,manifest,trust,invocation}.test.ts | tail -n 10; r=$?; wait \"$t\" && exit \"$r\"; })",
+    "exitCode": 0,
+    "outputTail": " Test Files  5 passed (5)\n      Tests  243 passed (243)\n   Start at  01:09:29\n   Duration  6.88s (tests 81%, transform 15%, import 4%)",
+    "reportedAt": "2026-12-22T23:11:44.116Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/structuralRules.test.ts",
+    "packages/moe-daemon/src/toolbox/structuralRules.ts"
+  ],
+  "completionSummary": "EX-11: added the opt-in runStructuralRule(job, execute) adapter and 81 tests, 392 net lines across two new files. Exact native diagnostic pins only: one strict JSON .yaml config and one committed TypeScript or Python target. Only the prescribed local ast-grep/Semgrep argv can reach EX-06's injected executor. Source, pin bytes, environment, output limits and positions are checked. EX-04 warnings are structural evidence, not semantic proof. Only a unique exact literal ast-grep pattern/fix can produce a separate in-memory hunk with version/identity/config hash, byte offsets and whole-file hashes. No edits, network, installer, new authority, discovery or receipt changes. Only result goes back to EX-06. EX-12 owns authorization and application.\n\nFresh checkRefs[0] verbatim (Git Bash, Node 24.16.0, offline archive + overlay): exit 0, clean scoped tsc, 5 files / 243 tests passed, no skips. Worktree parity-check.sh and npm run lint exit 0. Seven additional scratch probes passed, including simultaneous old/new rule versions, forged matches, remote configs and six EX-06 requests with one launch and no raw text or preview in receipts. Real Git and pinTool with injected native scanner JSON per plan; no live scanner or VM certification.",
+  "commits": [
+    {
+      "sha": "b053690767a9d46f6ec5f8a490300a0d725267ef",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T22:54:58Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/structuralRules.test.ts",
+        "packages/moe-daemon/src/toolbox/structuralRules.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T23:12:07.190Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

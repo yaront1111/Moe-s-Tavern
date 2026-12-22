@@ -15,19 +15,26 @@
     {
       "stepId": "step-1",
       "description": "Start test-driven-development with parseExcellenceSources(raw). Return a fresh list: undefined or [] selects none; accept up to 8 distinct EX-06 ids (inv- plus 32 lowercase hex). Reuse the landed validator if exported, otherwise manifest.ts text and invalidInput. Test 8 vs 9, duplicates, null, sparse lists, bad case/length and a valid prefix followed by a task or seat object. Reject the whole list without echoing input.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
         "packages/moe-daemon/src/toolbox/excellenceReport.ts"
       ],
-      "startedAt": "2026-12-22T23:08:47.781Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "note": "EX-06 checks invocationId inline (no validator export); used its exact pattern with manifest.text and invalidInput. Copy all entries by index so sparse elements are checked. Git Bash/Node 24 git archive snapshot, npm ci --prefer-offline then npx vitest run src/toolbox/excellenceReport.test.ts: 11/11 failed on the empty scratch-only export, 11/11 passed with the parser.",
+      "startedAt": "2026-12-22T23:08:47.781Z",
+      "completedAt": "2026-12-22T23:10:00.574Z"
     },
     {
       "stepId": "step-2",
       "description": "In excellenceReport.test.ts use two loaded ToolTestHarness roots, even with the same project id. Assert exact empty and populated board numbers, including totalRejectCount and avgReopenCount with a stale metrics mirror. Follow invocation.test.ts to create real project and task receipts via runToolInvocation with a controlled executor. Test a mixed batch: only authorized complete results count; task, foreign, missing, policy-stale, corrupt, pending and incomplete sources each add one unavailable, no findings. Include an incomplete report that still holds findings.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:10:00.594Z"
     },
     {
       "stepId": "step-3",
@@ -77,11 +84,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T23:08:47.781Z",
+  "updatedAt": "2026-12-22T23:10:00.594Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -91,7 +99,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:41:28.463Z",
   "executionContract": {
