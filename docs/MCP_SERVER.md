@@ -3327,6 +3327,62 @@ Block until this task's lease on a shared resource is granted (or the timeout fi
 
 ---
 
+## Project Toolbox
+
+A project can declare its own tools in a manifest, `moe-toolbox.json` in the project root, and its owner approves each exact version in `settings.toolbox` (see the `toolbox` row in `docs/CONFIGURATION.md`). `moe.toolbox` is the only way to reach them.
+
+### moe.toolbox
+
+Find a project tool, read how to call it, and run it. Every role sees this one tool in `tools/list`.
+
+**Parameters:**
+```typescript
+{
+  action: 'search' | 'describe' | 'run',
+  query?: string,     // search: part of a tool id, in any case; at most 64 characters
+  tool?: string,      // Required for describe and run: a tool id
+  workerId?: string   // Injected by moe-proxy; decides the caller's role
+}
+```
+
+**Returns:**
+```typescript
+// search: the tools this caller can use, in manifest order
+{ total: number, tools: [{ id, version, outcomes }] }   // tools holds at most 20; total counts every match
+// describe
+{ id, version, identity, outcomes, arguments: [{ name, type, required }], scope: { read, write }, limits: { timeoutMs, maxOutputBytes, maxCpuSeconds } }
+```
+
+`run` returns nothing yet. It checks the tool's approval and its files, then refuses with `TOOL_RUNNER_UNAVAILABLE` until the daemon has a tool runner.
+
+**Who can use a tool:**
+- The tool must be in the manifest, approved for this project at its current identity, and not disabled.
+- Its `triggers` must include `on-demand`.
+- A tool whose `outcomes` include `patch` is only for a worker seat, or for a caller with no `workerId` (a human, the IDE, `moe-call.sh`). Like the other role gates this guards the workflow and is not a security boundary, because a caller can name any `workerId`.
+
+`search` leaves out a tool that fails one of these rules. `describe` and `run` refuse it, also when the caller remembers its id from an earlier `search`.
+
+**Refusals:**
+
+| `codeName` | Code | When |
+|---|---|---|
+| `INVALID_INPUT` | `-32602` | A bad argument; a manifest that is malformed, over 256 KiB, a link or not a regular file; or a malformed `settings.toolbox`. `search` refuses these too, so a broken setup never looks like an empty toolbox |
+| `TOOL_UNKNOWN` | `-32001` | The manifest has no such tool, or the project has no manifest |
+| `TOOL_DISABLED` | `-32003` | The owner disabled it |
+| `TOOL_NOT_APPROVED` | `-32003` | Its current identity is not approved. The message holds the entry the owner would add |
+| `TOOL_NOT_CALLABLE` | `-32003` | It has no `on-demand` trigger, or it produces a patch and the caller is a seat that is not a worker |
+| `TOOL_SOURCE_DRIFT` | `-32003` | `run` only: a declared file is missing, a link, or does not match its `sha256` in the manifest |
+| `TOOL_RUNNER_UNAVAILABLE` | `-32002` | `run` only: every check passed, but this daemon cannot run the tool. The message names its version and identity |
+
+**Notes:**
+- **Live reload.** Every call reads the manifest from the daemon's project root, never from a task worktree, and uses the current `settings.toolbox`, which the file watcher reloads. A tool that was just committed, approved, changed or disabled is therefore seen on the next call of a session that is already open, with no daemon, proxy or agent restart. A changed tool is refused until its new identity is approved; the older version is not offered in its place.
+- **`tools/list` never names a project tool**, and approving one does not change it or send a list-changed notification. An open session reaches a new tool only through `search`, `describe` and `run`.
+- A project without a manifest has an empty toolbox: `search` returns `{ total: 0, tools: [] }`.
+- A manifest caught half-written is `INVALID_INPUT` for that call only.
+- It writes no state and does not refresh the worker's heartbeat. `blocking: true`: it runs outside the state mutex, because `run` may hash up to 256 MiB of declared files.
+
+---
+
 ## Liveness & Diagnostics
 
 ### moe.get_activity_log

@@ -78,6 +78,7 @@ import { recordDeliveryReceiptTool } from './recordDeliveryReceipt.js';
 import { declareFilesTool } from './declareFiles.js';
 import { setTaskDependenciesTool } from './setTaskDependencies.js';
 import { setTaskPriorityTool } from './setTaskPriority.js';
+import { toolboxTool } from './toolbox.js';
 
 export interface ToolCallContext {
   /** Connection lifetime check for asynchronous setup before a long poll parks. */
@@ -181,6 +182,7 @@ export function getTools(state: StateManager): ToolDefinition[] {
     declareFilesTool(state),
     setTaskDependenciesTool(state),
     setTaskPriorityTool(state),
+    toolboxTool(state),
   ];
 }
 
@@ -270,6 +272,7 @@ export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>
   'moe.declare_files': [W],
   'moe.set_task_dependencies': [A],
   'moe.set_task_priority': [],
+  'moe.toolbox': ALL,
 };
 
 /** The tools/list a caller of this role should see. No role (IDE, moe-call.sh, humans) → every tool. */

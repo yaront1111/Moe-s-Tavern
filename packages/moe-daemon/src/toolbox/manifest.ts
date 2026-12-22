@@ -13,7 +13,7 @@ import { snapshotPathRefusal } from '../context/snapshotManifest.js';
 import { invalidInput } from '../util/errors.js';
 
 const PROTOCOL = 1;
-const MAX_MANIFEST_BYTES = 262_144;
+export const MAX_MANIFEST_BYTES = 262_144;
 const MAX_KEY_ECHO = 64;
 
 const RUNTIMES = ['node', 'python3'] as const;
