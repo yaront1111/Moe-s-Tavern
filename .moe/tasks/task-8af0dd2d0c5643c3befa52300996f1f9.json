@@ -12,8 +12,8 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,9 +25,27 @@
     "task-a65a681904394f46b4fbf0bbe5fb55c1"
   ],
   "priority": "MEDIUM",
-  "order": 6.3,
-  "comments": [],
+  "order": 3,
+  "comments": [
+    {
+      "id": "comment-12c5f6d6f74a4606858a48ef1ed8ca46",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0: this row was moved to PLANNING from the board at 2026-12-22T23:54Z (no worker id on the event). The human decision the description asks for is not recorded yet: may an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The move alone does not say yes. I have asked the human in my terminal and will post the answer here. Planning can go ahead meanwhile. Please make the plan's first step check for that recorded answer, because TURBO approves the plan automatically.",
+      "timestamp": "2026-12-22T23:54:56.877Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:24:46.370Z",
-  "updatedAt": "2026-12-22T21:29:51.497Z"
+  "updatedAt": "2026-12-22T23:55:01.124Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T23:54:42.954Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T23:54:52.815Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
 }

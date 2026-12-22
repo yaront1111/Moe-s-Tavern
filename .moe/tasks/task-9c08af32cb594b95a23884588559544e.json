@@ -15,30 +15,45 @@
     {
       "stepId": "step-1",
       "description": "Read mem:decision-toolbox-invocations, then the landed toolbox/invocation.ts (EX-06) and EX-06b's callback module: their names and codes win over this plan. EX-05 creates this plan's `newFiles`; extend them. In tools/toolbox.ts:\n- `run` keeps EX-05's checks and pinTool, then looks for EX-06b's host child (absent: TOOL_RUNNER_UNAVAILABLE, no receipt), then returns runToolInvocation(state, every argument except `action`, pin, EX-06b's callback).\n- new `result` returns readToolInvocation(state, every argument except `action`). It checks no manifest, trust or role: a receipt outlives a changed or disabled tool.\n- inputSchema gains the services' request fields, briefly described. Never drop a field: the service refuses extras such as a caller's own outcome or approval.\n- stay blocking: true, hold no mutex around either call, add no executor parameter.\nTests in toolbox.test.ts, table-driven, through `McpAdapter.handle` tools/call with EX-06b's module vi.mocked to a deferred executor:\n- run returns an id while the executor is pending; result says pending and moe.add_comment completes; then result reads the receipt\n- task and project scope succeed; wrong task, worker, attempt, session, candidate or identity, an extra outcome/approval field, and project scope with a workerId or attempt are refused with no execution or receipt\n- a repeated id runs once; a fresh StateManager reads the orphan as interrupted and never runs it\n- another worker and a project caller cannot read a task receipt\n- a clean exit-0 diagnostic leaves evaluateDeliveryEvidence's missing check and .moe/checks unchanged\n- no runner",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ],
+      "note": "Routed run after EX-05 pin via createToolExecutor(projectPath) to runToolInvocation and result directly to readToolInvocation. Every field except action reaches the service. Kept blocking dispatch, one public schema. Real McpAdapter calls with a deferred host, owner and replay checks, a live add_comment while pending and an unchanged missing required-check:lint. Node 24 Git Bash archive: old handler failed 13 new cases (unconditional TOOL_RUNNER_UNAVAILABLE); scoped npx tsc -p tt.json and npx vitest run src/tools/toolbox.test.ts src/toolbox/invocation.test.ts now clean, 61/61.",
+      "startedAt": "2026-12-22T23:52:09.098Z",
+      "completedAt": "2026-12-22T23:55:34.059Z"
     },
     {
       "stepId": "step-2",
       "description": "In moe-proxy utils.ts, make stampExecutionIdentity cover `moe.toolbox` in its three spellings when `arguments.action` is exactly `run` or `result`: attemptId, generation, sessionId, plus workerId from MOE_WORKER_ID. workerId needs its own check here because injectWorkerId leaves a supplied one alone. Stamp project scope too: that is what makes the daemon refuse a seat that asks for it. Without MOE_WORKER_ID add no workerId. Every other action and tool is forwarded as today, even when the attempt env is malformed.\nTests in utils.test.ts, reusing the FULL/IDENTITY fixtures: both actions under each spelling; a substituted workerId, attemptId, generation or sessionId is refused without mutation or echo; a half attempt env refuses run but leaves search and describe untouched; an empty env adds nothing.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/utils.ts",
         "packages/moe-proxy/src/utils.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-proxy/src/utils.ts",
+        "packages/moe-proxy/src/utils.test.ts"
+      ],
+      "note": "Extended the proxy’s existing identity groups with workerId for toolbox run/result, both scopes and all three names. Non-invocation actions skip identity reads, including under a partial attempt env. Git archive: npx vitest run src/utils.test.ts went from 16 new failures to 128 passed/1 skipped; npm run build (proxy compile + test typecheck) passed.",
+      "startedAt": "2026-12-22T23:55:34.073Z",
+      "completedAt": "2026-12-22T23:56:44.158Z"
     },
     {
       "stepId": "step-3",
       "description": "Extend EX-05's toolbox.integration.test.ts. Start both daemons from one scratch bundle outside the projects: `<tmp>/moe/daemon` (copy of the daemon's src, package.json and tsconfig.json, node_modules as a junction) beside `<tmp>/moe/scripts/local-runner`, absent at first. A daemon started this way was healthy in 1 s on Windows. Project A gets a git commit and a settings.checkEnvironments entry. Add session C on A with no seat env, open throughout.\n- Approved tool, no runner: C's run is TOOL_RUNNER_UNAVAILABLE and writes no receipt. A holds its own scripts/local-runner child that writes a marker file; the marker never appears.\n- Add a stand-in for EX-06b's child to the bundle: it records the entry bytes it got, waits for a release file, then replies completed. C's V1 run returns an id.\n- Put V2 on disk: its run is TOOL_NOT_APPROVED until the owner approves it, then a new id is accepted.\n- Release: V1's result names V1 and its child got V1's bytes; V2's names V2.\n- Seat session A asking for project scope is refused.\nKeep EX-05's closing checks (same daemon pid and startedAt, proxies alive, tools/list unchanged). Release and stop every child on failure too.\nIf mem:decision-toolbox-invocations says the child's bytes are pinned, do only the in-flight rows with McpAdapter in process, as workerType.integration.test.ts does, with EX-06b's module replaced.\nKeep the whole packages/ diff at or under 380 net lines: QA rejects over 400. Cut rows invocation.test.ts already proves before cutting a DoD row.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:56:44.189Z"
     },
     {
       "stepId": "step-4",
@@ -90,7 +105,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-22T23:50:56.390Z",
+  "updatedAt": "2026-12-22T23:56:44.189Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -99,7 +114,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:00:23.796Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 8
+    "plannedDistinctFileCount": 8,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -112,7 +128,10 @@
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:06:34.643Z",
   "executionContract": {
@@ -143,5 +162,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T21:00:22Z",
     "at": "2026-12-22T21:07:09.123Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T23:52:09.098Z"
 }
