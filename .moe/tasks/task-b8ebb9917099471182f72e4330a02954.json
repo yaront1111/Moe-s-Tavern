@@ -10,10 +10,51 @@
     "Real fork fixture with temporary Git and simulated VM covers edited, new and deleted files, link/control exclusions, wrong tree, change between calls and cancellation during provision/run. Prove no ref, index or worktree changes. No milestone input selectable by ordinary toolbox/patch messages or vice versa; existing host tests pass on Windows and POSIX."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Child half. EX-06b, EX-12b and EX-12c create these files; extend them, and their landed names win. Read mem:decision-toolbox-milestones and mem:decision-toolbox-patch-executor.\n- tool-host.mjs: two more constant fork arguments, 'measure' and 'milestone', with exact keys each. measure takes { owner, workspace, commit, tree? } (tree = the candidate's); milestone takes { input: EX-06's execute input, measurement: { commit, tree, digest } }.\n- One function builds the source for both: exportGit, exportSourceSnapshot at commit, workspaceEntries(snapshot).digest. With a candidate tree, snapshot.tree must equal it and the overlay becomes validateImport([]), even in a dirty checkout. Without one it is a preview, and only for a worktree workspace.\n- Preview and worktree candidate: check the workspace with EX-12b's guard in approved-patch.mjs. Export its identity part (registered .worktrees/<taskId>, same repository, branch moe/task/<taskId>, HEAD at commit) apart from its clean-checkout part; EX-12b's callers keep both. A shared candidate needs the project root with HEAD at commit. Check before and after the export.\n- milestone rebuilds, compares commit, tree and digest with the measurement, then hands that same snapshot to runTool once. measure never loads runTool.\n- For a preview, tree is the commit's own tree, so say in a comment that only digest names the previewed bytes.\n- Refuse a null owner.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/tool-host.mjs",
+        "scripts/local-runner/approved-patch.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Host half: createMilestoneExecutor(projectPath) in host.ts returns a frozen { measure(job, signal), run(input, measurement, signal) } on the private lookup and one-child exchange, which gains an optional signal.\n- measure resolves exactly { commit, tree, digest } and rejects like EX-12c's stage: INVALID_STATE with a fixed code.\n- run settles as EX-06b's execute does (same result type, same mapping of refusals and loss), so EX-13b can pass it to EX-06's finalization.\n- An abort before launch forks nothing. A later abort disconnects the child, and the promise settles only once the child has exited, because EX-13 holds its slot on it. Never kill the child: that would strand its VM.\n- After an abort any reply is ignored, even one already received. measure rejects with CHECK_ABORTED; run resolves outcome 'cancelled', failure 'CHECK_ABORTED', stdout null, as runTool does.\n- Keep EX-06b's one-hour watchdog. Remove the abort listener on every end.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Tests in host.test.ts, written before each half, on the existing scratch installation with a real fork, temporary Git and simulated VM.\n- Preview: a linked worktree with an edited, a new and a deleted file, dirty .moe and .claude files, and other dirt in the shared checkout. The digest matches an independent validateImport, and the VM gets exactly those bytes within the tool's scope.\n- Candidate: a dirty checkout still runs only the committed bytes; a wrong tree is refused, with no preview instead.\n- Zero VM sessions for: a file edited between the calls, HEAD moved (also to a commit with the same tree), another task's or project's worktree, wrong branch, shared preview, null owner, altered measurement, extra keys, and a committed 120000 entry (made with update-index --cacheinfo, so it runs on Windows).\n- Each operation refuses the others' messages: tool run, stage, check, measure, milestone.\n- Abort before launch: no fork. Abort during measure, provision and run: still pending while cleanup is held, then cancelled, simulated VM removed, recorded child pid gone, late reply ignored.\n- After success and after refusal, every file under the project's .git (it holds the linked index and HEAD) and every worktree file is byte-identical.\nKeep the whole diff under 380 net lines: QA rejects over 400.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: run executionContract.checkRefs[0] verbatim once from the task worktree in Bash (Git Bash on Windows, Node 24). On Windows it runs the same checks in Windows and in Ubuntu-24.04 WSL at the same time. Pass = exit 0, no tsc output, and host.test.ts plus both local-runner suites green on each system. It extends the description's command with EX-12b's dispatch suite, because approved-patch.mjs changes. Submit that output with complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review of this diff: can an edit or commit between the guard and the export reach the VM unmeasured; can a promise settle while its child or VM is alive, or never settle after an abort; can a preview be taken for a candidate's tree; does splitting the guard weaken EX-12b's clean-checkout check.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,11 +70,51 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-22T21:54:20.096Z",
+  "updatedAt": "2026-12-22T22:00:14.790Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:54:18.697Z"
+    "firstClaimAt": "2026-12-22T21:54:18.697Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:59:32.258Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/local-runner/source-export.mjs exportSourceSnapshot({repoDir, commit, git}) is read-only, omits control paths, refuses links, and takes a commit id only, never a tree id",
+      "scripts/local-runner/snapshot-transfer.mjs workspaceEntries(snapshot).digest covers paths, modes, deletes and bytes of the merged view",
+      "scripts/local-runner/tool-run.mjs runTool filters the snapshot to the pinned scope and answers an aborted run with cancelled / CHECK_ABORTED",
+      "packages/moe-daemon/src/state/validators.ts resolveAttemptWorkspace gives {mode, path, branch, target}; a worktree branch is moe/task/<taskId>"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && P=packages/moe-daemon && T=$(echo scripts/tests/local-runner-{snapshot,dispatch}.test.mjs) && git archive HEAD $P scripts/local-runner $T | tar -x -C \"$S\" && cp --parents $P/src/toolbox/host{,.test}.ts scripts/local-runner/{tool-host,approved-patch}.mjs \"$S\" && cd \"$S\" && echo '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host*.ts\"],\"exclude\":[]}' > $P/tt.json && tar -cf \"$S.tar\" . && R=\"[[ \\$(node -v) = v24.* ]] && cd $P && npm ci --no-audit --no-fund && { npx tsc -p tt.json & a=\\$!; npx vitest run src/toolbox/host.test.ts & b=\\$!; (cd ../.. && node --test $T) & c=\\$!; wait \\$a && wait \\$b && wait \\$c; }\" && { [ $(uname) = Linux ] || MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -e bash -c \"PATH=\\$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1):/usr/bin:/bin; cd \\$(mktemp -d) && tar -x && $R\" < \"$S.tar\" & w=$!; bash -c \"$R\"; r=$?; wait $w && exit $r; } )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "c130ef0235868c417982bfdf5c40d6003268d24c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:59:32.292Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T21:54:11Z",
+    "at": "2026-12-22T22:00:14.790Z"
+  }
 }

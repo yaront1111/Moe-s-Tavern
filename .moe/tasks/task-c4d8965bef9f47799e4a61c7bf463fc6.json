@@ -11,10 +11,79 @@
     "Vitest with deferred host exercises identity and approval refusals, auto-only versus on-demand, duplicate and changed keys, supersession and cancellation while pending, hostile report, committed versus preview source and no protected credit. Existing invocation and comparison tests stay green."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first in invocation.test.ts using EX-06's real receipt path and a deferred EX-13a host. Assert no reservation or launch for a wrong holder, phase, attempt/generation, served session, revision, candidate, policy/readiness or environment, including legacy. Cover both milestone triggers, disabled, drifted, unapproved, patch, summary-only and required-argument tools. Prove auto-only cannot run publicly, on-demand-only cannot run automatically, and public run rejects internal fields.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Export the existing readManifest in tools/toolbox.ts. In invocation.ts add internal runMilestoneInvocation(state, binding, trigger, toolId, signal) sharing EX-06 admission. Match the captured task/worker, WORKING status, running attempt/generation, served session and positive planRevision against live state, approval and context receipt even on legacy. Keep all owner, policy, readiness and environment checks. Read the current manifest and pinTool; allow only an approved enabled diagnostic matching after-step or before-review, without patch or required arguments. Use pinned literal argv and {}. Keep automatic inputs out of MCP and the public on-demand guard intact.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Match the binding's latest candidate (id/tree or absence) against listCandidatesForTask order. Use only this attempt's latest current candidate; never downgrade a mismatched or superseded candidate to preview. Only if this attempt has none allow a preview, requiring workspaceMode 'worktree'. Capture HEAD via capturePlanSourceBasis on the stored workspace. Call EX-13a createMilestoneExecutor(projectPath).measure with the stored job and signal outside the mutex before reservation. Test exact committed tree vs isolated preview, shared refusal, failed measurement and a candidate change during measure.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Use EX-06's atomic reservation and replay checks. Derive inv- plus 32 lowercase hex from a domain-separated SHA-256 of a fixed tuple: project/task, attempt/generation, approved revision, tagged candidate id/tree or preview commit/digest, tool identity, args digest and sorted unique approved environments. Exclude step and trigger. Store the automatic origin and source binding on the original receipt; a public id collision is not a replay. Test one launch across steps, triggers, concurrent duplicates, terminal and restart replays (including orphan pending), reordered environments, and new ids on changed source, revision, tool or environment set.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Share EX-06's launch/finalize promise. Public run still returns immediately. The winning milestone awaits EX-13a run(input, measurement, signal), host cleanup and terminal persistence; no polling or board lock across host work. Recheck authorization, candidate, live pin, environments, signal and source around awaits; remeasure after execution. Finalize only the original reservation and check currency again before returning. Test unrelated runExclusive progress, delayed cleanup/write, abort, preview edits, supersession, trust loss and write failures. No stale findings or success, early release, rebinding or retry.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Return a fresh authorized terminal receipt with transient hints, a distinct replay without findings, or a fixed refusal/failure state. Derive hints only from EX-06's validated, retained diagnostics, keyed by severity + fingerprint. Match paths exactly, first in plan order; number steps and files from 1 (affectedFiles then newFiles then modifiedFiles), with optional range.startLine. Test exact ordinals, duplicate and unmatched paths, hostile output and wrong tool: no raw text or paths returned or stored, no persisted hints. Prove owner-only result, EX-07 invocationSide compatibility and unchanged protected evidence even on clean exit.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and all three suites passing. Record fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -28,14 +97,58 @@
   ],
   "priority": "HIGH",
   "order": 12.8,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-bbc077ed08794bb48c91cab1c05cbf01",
+      "author": "architect-81b5b197",
+      "content": "From EX-13a's plan (task-b8ebb991), for whoever plans this task. Planned, not landed; the landed toolbox/host.ts wins.\n- `createMilestoneExecutor(projectPath)` returns `{ measure(job, signal), run(input, measurement, signal) }`.\n- `measure({ owner, workspace, commit, tree? })` resolves `{ commit, tree, digest }`. Pass `tree` only for the attempt's current candidate. Without it the source is a preview, and `tree` is then the commit's own tree, so the source binding for a preview needs `digest`.\n- `measure` rejects with INVALID_STATE and a fixed code. `run` takes EX-06's execute input and settles exactly as EX-06b's execute does, so `input => run(input, measurement, signal)` can be passed to EX-06's finalization.\n- On abort both settle only after the host child has exited, so awaiting them covers cleanup. `measure` rejects with CHECK_ABORTED; `run` resolves outcome `cancelled`, failure CHECK_ABORTED.\n- `run` refuses if HEAD moved or the previewed bytes changed since `measure`. In shared mode a peer's commit between the two calls also refuses it.\nDesign: Serena memory decision-toolbox-milestone-executor.",
+      "timestamp": "2026-12-22T21:59:55.744Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-22T21:54:54.335Z",
+  "updatedAt": "2026-12-22T21:59:55.744Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:54:51.009Z"
+    "firstClaimAt": "2026-12-22T21:54:51.009Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:58:41.307Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-06 creates both newFiles before this task runs; extend them, do not recreate them. Use the landed EX-06/06c, EX-07 and EX-13a types. EX-13 owns scheduling and notification. Reuse EX-06 fixtures and table-driven cases to stay within 400 net lines including tests."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "c130ef0235868c417982bfdf5c40d6003268d24c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:58:41.344Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:54:46Z",
+    "at": "2026-12-22T21:59:11.407Z"
+  }
 }

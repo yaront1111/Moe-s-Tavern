@@ -14,105 +14,63 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development) with the existing real Git fixture and run() → instantiateRecipe. Pin a 100644 document with BOM, CRLF, Unicode before the match and literal $&/$1/$$ in the replacement. Change HEAD and dirty the worktree after binding. Assert the exact base, path, both hashes and independent expected Buffer, and unchanged assessSource shape.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "note": "Extended real Git BOM/CRLF case with Unicode, literal $&/$1/$$, prelisted protected config, then moved HEAD and dirtied worktree. In an isolated git archive after offline npm ci, NO_COLOR=1 npx vitest run src/context/recipes/docsLiteralReplace.test.ts -t 'prepares literal' exited 1 as expected (1 failed, 66 skipped): instantiation and exact assessSource passed, absent prepareDocsPatch returned undefined instead of the bound edit. Temporary optional call for RED only.",
-      "startedAt": "2026-12-22T21:41:28.849Z",
-      "completedAt": "2026-12-22T21:42:48.995Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Add refusal cases on copies of that task: missing/stale instance, unknown kind, wrong definition/version or input digest, mismatched committed source, widened step/newFiles or approvedScope, changed expected hash, other contract field, check/config or snapshot. Expect a specific refusal without bytes. Reuse postpatch fixtures for exact success, wrong bytes, executable mode via Git index, extra file and own BOARD (ordinary hook still passes the last). Compare task, refs/HEAD, index and worktree bytes around both helpers on success and refusal.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "note": "24 drift/refusal rows on detached tasks, 15 post-commit rows shared with ordinary hook (explicitly stricter on BOARD), caller buffer/task tampering, and file hashes including .git before/after. RED in isolated snapshot: npx vitest run src/context/recipes/docsLiteralReplace.test.ts -t 'prepares literal|prepareDocsPatch bindings|machine:' exited 1: 40 failed (expected undefined vs bound edit, refusal or preparation success), 51 skipped. Removed temporary optional calls after RED.",
-      "startedAt": "2026-12-22T21:42:49.011Z",
-      "completedAt": "2026-12-22T21:45:19.577Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Expose recipe.ts’s committed loadDefinitions internally and extract the requiredChecks mapping that appends and deduplicates RECIPE_DEFINITIONS_PATH. Use the same mapping in instantiateRecipe and preparation; keep the pre-hook binding order. No new submission or activation path.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/recipe.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/recipe.ts"
-      ],
-      "note": "Exported existing committed loadDefinitions and recipeRequiredChecks. instantiateRecipe still binds the instance and checks before runKind. No changes to registration/submission. Isolated snapshot: NO_COLOR=1 npx vitest run src/context/recipes/recipe.test.ts, exit 0 (21 passed).",
-      "startedAt": "2026-12-22T21:45:19.592Z",
-      "completedAt": "2026-12-22T21:45:54.193Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Implement internal prepareDocsPatch(projectRoot, task) in docsLiteralReplace.ts. Use readRecipeInstance, the registered docs kind and the matching definition loaded at instance.commit. Share the postpatch identity, digest and input guards. Factor the existing assessSource calculation so preparation gets the UTF-8 bytes from the same replaceAt while assessSource still returns only its original result. Never read worktree content or accept replacement data from the caller.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ],
-      "note": "Factored replacement() to produce the checked Buffer and its SHA from the existing slice operation. assessSource exposes only its original result. Preparation decodes the current instance, committed definition and shared postpatch guards, failing closed pending step 5's contract checks. Scoped Vitest (binding through changed source and postpatch overrides/never throws) in archive: exit 0, 20 passed, 71 skipped.",
-      "startedAt": "2026-12-22T21:45:54.210Z",
-      "completedAt": "2026-12-22T21:47:07.239Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "note": "Regenerate from assessed inputs and protected checks, then compare the current instance, one step's scope, full contract and measured snapshot after the last Git read. Return exact bytes and a verifier with no board exemption, detached from caller task/buffer. Touched the planned test file too for fs.readdirSync's string overload, overlong plan regeneration and a revision change in flight. Scoped snapshot tsc clean; 40 targeted tests passed, then 2 added guards failed as intended on a scratch mutant removing them and passed with the real code (3/3); after pre-hook check ordering, targeted 8/8 passed.",
-      "startedAt": "2026-12-22T21:47:07.261Z",
-      "completedAt": "2026-12-22T21:51:38.463Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Record fresh typecheck and recipe suite output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Git Bash from the task worktree at 9c9d5d73 + the three overlays, executionContract.checkRefs[0] verbatim: exit 0 (90 s). Isolated git archive, offline install, npx tsc -p tt.json silent, Vitest 5.1.2: Test Files 2 passed (2); Tests 114 passed (114); Duration 78.47s. Also ran bash scripts/tests/parity-check.sh && npm run lint: exit 0, parity PASS and all three role docs OK. git diff --check clean.",
-      "startedAt": "2026-12-22T21:51:38.487Z",
-      "completedAt": "2026-12-22T21:53:28.763Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: swap the exposed bytes, pass a tree instead of a commit and add the task’s own board edit. Check verification still uses pinned content and accepts only the exact one-file result.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/context/recipes/recipe.ts",
-        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
-      ],
-      "note": "Reviewed the full diff. Scratch probes: two concurrent preparations, mutation and replacement of the edit Buffer/path/hash, deletion of the caller's instance, dirty worktree and moved HEAD. Exact commit still passed; wrong bytes, its tree ID, BOARD and .moe/tasks/undefined.json refused. Found malformed equal plan revisions could still expose bytes. Within the planned recipe.ts/test scope, readRecipeInstance now uses isVersion (only PLAN_SUBMITTED stamps an instance, first revision 1). Two RED cases for 0 and 1.5; both and scratch probes incl. -1 passed after the fix (4/4). Final checkRefs[0] rerun: tsc clean, 116/116 tests in 2 files, exit 0; recipe-filtered e2e 29 passed (48 skipped), parity-check.sh, npm run lint and git diff --check exit 0. No writes or approval checks added; consumer still owns authorization and trusted check evidence.",
-      "startedAt": "2026-12-22T21:53:28.797Z",
-      "completedAt": "2026-12-22T21:57:24.434Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "DoD 3 failed: verify(postCommit) accepted a second committed path change. Reproduced on c130ef02 (candidate tree 5ec98541, +199/-39) in an isolated Git fixture. Used git mktree to give the base a docs/spare empty tree beside docs/a.md. Ran instantiateRecipe and prepareDocsPatch, passed only the prepared file through validateImport + scripts/local-runner/admission.mjs admitCandidate, then commit-tree on that base. The private index dropped docs/spare. git diff-tree -r -t --raw showed D docs/spare and M docs/a.md (plus M docs), but verify returned {ok:true}. Adding an empty tree beside the exact patch also passed. Pinned Git Bash checkRefs[0] itself passed (tsc clean, 116/116); recipe E2E 29 passed / 48 skipped, parity, lint and diff --check passed.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -130,31 +88,31 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T21:58:20.510Z",
+  "updatedAt": "2026-12-22T22:04:41.082Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
-    "worker-26ae7953"
+    "worker-a1cc53b6",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path.",
+      "rejectedAt": "2026-12-22T22:04:32.030Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:40:23.321Z",
   "executionContract": {
     "checkRefs": [
@@ -175,10 +133,11 @@
   "planApprovedAt": "2026-12-22T21:40:23.351Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T21:40:47Z",
-    "at": "2026-12-22T21:58:20.510Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T21:58:59Z",
+    "at": "2026-12-22T22:04:41.082Z"
   },
   "workStartedAt": "2026-12-22T21:41:28.850Z",
   "reviewStartedAt": "2026-12-22T21:57:57.216Z",
@@ -213,5 +172,37 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-22T22:04:32.030Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path."
+    ],
+    "issues": [
+      {
+        "file": "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+        "line": 155,
+        "type": "other",
+        "description": "changedPaths uses git diff-tree -r, which omits empty 040000 tree entries. Include tree changes in machine verification (e.g. -r -t), permitting only the necessary modified ancestor trees of the document. Retain ordinary board exemption and existing extra-file behavior. Add one real-Git regression for an extra empty tree added or removed; no host change needed."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD 3 failed: verify(postCommit) accepted a second committed path change. Reproduced on c130ef02 (candidate tree 5ec98541, +199/-39) in an isolated Git fixture. Used git mktree to give the base a docs/spare empty tree beside docs/a.md. Ran instantiateRecipe and prepareDocsPatch, passed only the prepared file through validateImport + scripts/local-runner/admission.mjs admitCandidate, then commit-tree on that base. The private index dropped docs/spare. git diff-tree -r -t --raw showed D docs/spare and M docs/a.md (plus M docs), but verify returned {ok:true}. Adding an empty tree beside the exact patch also passed. Pinned Git Bash checkRefs[0] itself passed (tsc clean, 116/116); recipe E2E 29 passed / 48 skipped, parity, lint and diff --check passed.",
+      "rejectedAt": "2026-12-22T22:04:32.030Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path."
+      ],
+      "issues": [
+        {
+          "file": "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+          "line": 155,
+          "type": "other",
+          "description": "changedPaths uses git diff-tree -r, which omits empty 040000 tree entries. Include tree changes in machine verification (e.g. -r -t), permitting only the necessary modified ancestor trees of the document. Retain ordinary board exemption and existing extra-file behavior. Add one real-Git regression for an extra empty tree added or removed; no host change needed."
+        }
+      ]
+    }
+  ]
 }
