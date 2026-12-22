@@ -10,10 +10,46 @@
     "network disabled unless separately approved."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add the drift tool to examples/native-starters: drift.mjs (Node built-ins, about 50 lines), its pinned definitions drift.json, and a `drift` entry in the moe-toolbox.json that EX-18 and EX-19a leave there. A new project check is a new row in drift.json, never code. Two kinds of row:\n- parity `{id, left: {path, pattern}, right: {path, pattern}}`: compare the names each regex captures in group 1. A name on one side only is an error finding with the name as symbol, on the file that lacks it.\n- generated `{id, generator, inputs, output}`: run the pinned generator at `../tool/<generator>` with process.execPath and an empty env, and compare its stdout with the committed output. A difference is an error finding at its first line.\nA row that cannot run counts in coverage.skipped with a warning finding: missing file, failing generator, or a pattern that matches nothing (two empty sets are equal and would look clean). Compare text with LF endings. Exit 0 clean, 1 error findings, 2 only skipped rows. Ship one parity row; show a generated row in the header comment.\nTests go in a new contracts.test.mjs, run for real in the runner's layout (cwd source/, pinned files in ../tool/), with reports read by the daemon's parseDiagnosticReport and isCleanReport: the drift fixture (code reads SHOP_KEY, config/settings.env lacks it), a clean project, each skip cause, a generated file that matches and one that differs.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/drift.mjs",
+        "examples/native-starters/drift.json",
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/contracts.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add contracts.py beside native.py with three manifest entries: `buf-lint`, `buf-breaking` (buf 1.76.0) and `oasdiff` (1.46.0). Import native.py's version probe, bounded run and report functions and pin native.py as a config; do not copy them. Exact commands, exit codes and captured output are in mem:decision-toolbox-check-packs; use them as they are.\n- The baseline is a manifest config read from `../tool/<path>`, not a file in scope.read, so only the owner's approval moves it. It belongs to the project, so ship an all-zero sha256, which Moe refuses until the author pins a real file. Say that in the header, with the `buf build` command that makes the image.\n- An in-tree .oasdiff.yaml or buf.yaml can hide a breaking change, so always pass the --config from the memory.\n- Trust the exit code before the JSON, and refuse a pair that disagrees. Exit codes and incomplete reports follow native.py.\n- Offline only: accept project paths, never a URL or git ref, and offer no network option. scope.write is empty.\nTests replay the captures through native.test.mjs's stub of the native process: the breaking-contract fixture (DELETE /orders removed, required `shop` parameter added), the int64 to string proto field, the lint finding, clean output, exit 102 and exit 1 with empty stdout, a missing binary and another version (both incomplete), and a URL as source (refused before any process starts). Assert the exact argv of each tool, and that the source files keep their bytes. Also check that parseToolboxManifest accepts the manifest and every sha256 of a shipped file matches.\nKeep the task's whole diff at or under 380 net lines: QA rejects over 400.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/contracts.py",
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/contracts.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0 with every test file in examples/native-starters run and none skipped. A dry run with a stand-in took 5 s. If it stops right after printing file names, those files have CRLF line endings.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no skipped row, missing tool, empty output or disagreeing exit code gives a clean report; (b) the fixtures' tests fail when the parity comparison or the `--config` argument is removed; (c) only examples/native-starters changed.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -39,16 +75,61 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-22T22:40:42.495Z",
+  "updatedAt": "2026-12-22T22:41:29.487Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:25:34.536Z"
+    "firstClaimAt": "2026-12-22T22:25:34.536Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:41:05.796Z",
+  "executionContract": {
+    "reuse": [
+      "examples/native-starters/native.py from EX-18 (task-011ff596): version probe, bounded run, report and exit codes",
+      "The native-process stub in examples/native-starters/native.test.mjs from EX-18"
+    ],
+    "sourceAssumptions": [
+      "scripts/local-runner/tool-run.mjs buildJob: cwd is source/, pinned files are at ../tool/<path>, and python3 starts without -I, so a pinned sibling module can be imported",
+      "packages/moe-daemon/src/toolbox/trust.ts pinTool: a config whose bytes differ from its sha256 is refused as TOOL_SOURCE_DRIFT",
+      "packages/moe-daemon/src/toolbox/diagnostics.ts isCleanReport: one skipped item or one error finding makes a report not clean"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && E=examples/native-starters && git archive HEAD $D | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && ! grep -rlU $'\\r' \"$S/$E\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null && node --import tsx --test ../../$E/*.test.mjs )"
+    ]
+  },
+  "planningNotes": {
+    "risks": "The other half of the original description (ShellCheck, actionlint, PowerShell analyzer, OSV scanner) is EX-19a, which lands first; do not add it here. The runner's VM image has none of these binaries, so an unavailable report is the normal result there until the owner approves an image that has them."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "12c1a97b14689fc19adad88555027e1a99a1d50e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:41:05.878Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T22:25:32Z",
+    "at": "2026-12-22T22:41:29.486Z"
+  }
 }

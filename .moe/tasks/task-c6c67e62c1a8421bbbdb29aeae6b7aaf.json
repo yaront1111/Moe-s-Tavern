@@ -11,10 +11,57 @@
     "Tests show no board/ownership or evidence writes, tool execution or model calls."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Start test-driven-development with parseExcellenceSources(raw). Return a fresh list: undefined or [] selects none; accept up to 8 distinct EX-06 ids (inv- plus 32 lowercase hex). Reuse the landed validator if exported, otherwise manifest.ts text and invalidInput. Test 8 vs 9, duplicates, null, sparse lists, bad case/length and a valid prefix followed by a task or seat object. Reject the whole list without echoing input.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In excellenceReport.test.ts use two loaded ToolTestHarness roots, even with the same project id. Assert exact empty and populated board numbers, including totalRejectCount and avgReopenCount with a stale metrics mirror. Follow invocation.test.ts to create real project and task receipts via runToolInvocation with a controlled executor. Test a mixed batch: only authorized complete results count; task, foreign, missing, policy-stale, corrupt, pending and incomplete sources each add one unavailable, no findings. Include an incomplete report that still holds findings.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Implement async readExcellenceReport(state, ids, signal) in excellenceReport.ts. Revalidate and copy all ids before any read. Use computeMetricsAggregate on this StateManager’s tasks, returning only fixed numeric fields; fail closed on nonfinite or nonnumeric values. Read sequentially with readToolInvocation(state, {scope:'project', invocationId}); use EX-06 as landed. Check abort at entry, before and after each await including rejection, and before return; on abort discard everything and return null. Report coverage {selected, complete, unavailable} as counts, not a pass/fail verdict. Collapse read errors to unavailable.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "In excellenceReport.ts and its test, require completed diagnostics, status complete, checked > 0 and no skips; keep error findings regardless of exit code. A clipped EX-06 projection (findingCount > findings.length) is unavailable and sets truncated. Count distinct invocations per (pinned identity, severity, fingerprint). Return {board, coverage, groups, truncated}; each group has just that tuple and invocationCount. Sort by count descending then tuple, keep 32 and flag overflow. Test duplicates within vs across ids, severity/version splits, skipped or zero coverage, 32/33 groups and EX-06’s 64/65 finding boundary.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "In excellenceReport.test.ts prove invalid lists and pre-abort read nothing. Abort during a deferred read on both resolve and reject: null, no next call. Spy after fixture setup on project-only requests, writes, execution, process launch and model/network calls; snapshot held task, worker, attempt and evidence before/after. Assert zero side effects and no task text, paths, settings, keys, diagnostic strings or thrown details in serialized output.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify from the task worktree in Git Bash with Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and new tests passing; use fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: race cancellation with the last read, mix same-id projects, and check that neither a truncated prefix nor repeated rows can manufacture recurrence or leak data.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,11 +76,45 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T22:38:39.191Z",
+  "updatedAt": "2026-12-22T22:41:56.086Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:38:37.911Z"
+    "firstClaimAt": "2026-12-22T22:38:37.911Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:41:28.463Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/excellenceReport{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/excellenceReport.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/util/metrics.test.ts )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "12c1a97b14689fc19adad88555027e1a99a1d50e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:41:28.496Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T22:38:36Z",
+    "at": "2026-12-22T22:41:56.086Z"
+  }
 }

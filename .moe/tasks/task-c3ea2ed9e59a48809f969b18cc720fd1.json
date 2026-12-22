@@ -15,39 +15,60 @@
     {
       "stepId": "step-1",
       "description": "Write the two tools, the rules file and the manifest under examples/toolbox (about 65 lines). EX-17's approved plan uses these names, so keep them: `tap-summary` (argument `log`, scope.read `logs`) and `orders-schema` (argument `data`, scope.read `data`, config `tools/orders.schema.json`). In the manifest each argument has type path and is required, the entries use runtime node, outcomes are `diagnostics`, the trigger is `on-demand`, and both Linux environments are listed.\nEach tool prints one moeReport 1 object (packages/moe-daemon/src/toolbox/diagnostics.ts) and sets process.exitCode; process.exit() can cut off piped output.\n- tap-summary reads the output of `node --test --test-reporter=tap`. Each `not ok` line, nested or not, is an error finding with the test name as `rule`. A SKIP or TODO line counts as skipped, not failed; node writes a `#` inside a name as `\\#`. `complete` is true only when there is a test and the top-level plan line `1..N` equals the number of unindented test lines, so a log cut short is incomplete too. Exit codes: 0 no failures, 1 failures, 2 incomplete.\n- orders-schema finds its rules through import.meta.url, not the working directory. The rules file is `{\"id\":\"string\",\"total\":\"number\"}`. Each broken rule is one finding with symbol `[index]`, expected and actual type; a null record breaks every rule. A file that is not a JSON array throws, so nothing is printed.\nThe sha256 values are of LF bytes, which .gitattributes gives on every checkout. See mem:gotcha-serena-edit-rewrites-crlf-on-windows.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/toolbox/moe-toolbox.json",
         "examples/toolbox/tools/tap-summary.mjs",
         "examples/toolbox/tools/orders-schema.mjs",
         "examples/toolbox/tools/orders.schema.json"
-      ]
+      ],
+      "modifiedFiles": [
+        "examples/toolbox/tools/tap-summary.mjs",
+        "examples/toolbox/moe-toolbox.json"
+      ],
+      "note": "Reproduced with Node 24.16.0 --test --test-reporter=tap on a two-test file plus an import failure (ok 1, ok 2, not ok 2, 1..3). The scratch assertion failed before the fix (2, false, 1 finding). Removed the ordinal check/capture while retaining numeric result syntax and plan counts at each depth. Same reproduction now gives exit 1, complete:true, only imp.test.mjs; deleting one pass gives exit 2, complete:false. Repinned LF bytes, confirmed all three SHA-256s via Get-FileHash. Landed orders tool/config unchanged.",
+      "startedAt": "2026-12-22T22:41:48.915Z",
+      "completedAt": "2026-12-22T22:42:38.615Z"
     },
     {
       "stepId": "step-2",
       "description": "Write examples/toolbox/tools.test.mjs with node:test (about 70 lines). Authors copy this file, so it imports nothing from Moe. A small helper takes a tool object from the manifest, the arguments and a map of source files, and repeats what scripts/local-runner/tool-run.mjs does without the VM: check each pinned file's sha256 (the failure names the file), copy it to tool/<path>, always create source/ even when no file is in scope, copy only files under scope.read into it, and spawn process.execPath there with an empty env and the tool's timeoutMs. Pass the manifest's literal args, then one `--name=value` token per supplied argument in name order, because the daemon's parser sorts them. Throw on a spawn error or timeout. `args`, `configs` and `arguments` are optional in a manifest.\nTests:\n- tap-summary: a log with a pass, a failure, a SKIP and a failing TODO gives the exact report and exit 1.\n- tap-summary: incomplete with exit 2 for a log with no tests, `1..0`, no plan line, and a plan larger than the tests present.\n- orders-schema: one good and one bad record give one finding; text that is not JSON gives no report.\n- A file outside scope.read is not there for the tool.\n- A copy of a tool with an old config sha256 fails with that file's name.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/toolbox/tools.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "examples/toolbox/tools.test.mjs"
+      ],
+      "note": "Replaced the invalid ‘missing result number’ expectation with Node’s complete 1,2,2 import-failure log, asserting status 1, complete:true, all 3 checked and exactly one error for imp.test.mjs. Running the new test against an archived HEAD with its original manifest and script failed with 2 !== 1; node --test --test-name-pattern='file import failure|short log|short nested plan|missing nested plan' examples/toolbox/tools.test.mjs on the fix passed 4/4.",
+      "startedAt": "2026-12-22T22:42:38.632Z",
+      "completedAt": "2026-12-22T22:42:59.841Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0, the example's tests green on Windows and again in WSL, and a last line `manifest ok: tap-summary orders-schema`. A prototype took 12 s. If it stops right after printing file names, those files have CRLF line endings.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh executionContract.checkRefs[0] verbatim via Git Bash in a mktemp snapshot: exit 0 (11.5 s). No CR bytes. node --test examples/toolbox/tools.test.mjs: 18/18 Windows, 18/18 WSL Ubuntu-24.04, zero failures/skips on both. Last line from daemon parser: manifest ok: tap-summary orders-schema.",
+      "startedAt": "2026-12-22T22:42:59.858Z",
+      "completedAt": "2026-12-22T22:43:23.807Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no log with a missing or unread test gives `complete: true`; (b) the scope and old-sha256 tests fail when the helper's filter or hash check is removed; (c) only examples/toolbox changed and every import is a `node:` one.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review: diff restricted to 3 LF files under examples/toolbox; imports all node:, git diff --check clean. In fresh scratch copies, disabling scope filtering failed the sibling test (0 !== 1), and deleting pin validation failed the stale-config test (missing expected exception). 10/10 extra probes: a complete nested 1,2,2 log, each of its 7 lines deleted individually, malformed result, truncated YAML. Only the intact log was complete. No shared state or new I/O; this trusted-fixture example counts results against plans, not a general TAP validator for forged logs. checkRefs[0]: 18/18 each Windows and WSL, manifest parsed. bash scripts/tests/parity-check.sh && npm run lint exited 0.",
+      "startedAt": "2026-12-22T22:43:23.825Z",
+      "completedAt": "2026-12-22T22:44:16.522Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -65,23 +86,29 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:19:07.618Z",
-  "updatedAt": "2026-12-22T22:41:04.869Z",
+  "updatedAt": "2026-12-22T22:44:56.689Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:20:29.140Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4,
+    "executedStepCount": 8,
     "rejectCount": 1,
     "reopenCount": 1
   },
   "contextFetchedBy": [
-    "qa-d3526356"
+    "qa-d3526356",
+    "worker-79284a81"
   ],
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [
     {
       "item": "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report",
@@ -114,29 +141,26 @@
   "planApprovedAt": "2026-12-22T22:24:30.368Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T22:37:24Z",
-    "at": "2026-12-22T22:41:04.869Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T22:41:09Z",
+    "at": "2026-12-22T22:44:56.689Z"
   },
   "workStartedAt": "2026-12-22T22:25:22.380Z",
-  "reviewStartedAt": "2026-12-22T22:35:23.203Z",
+  "reviewStartedAt": "2026-12-22T22:44:37.517Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( E=examples/toolbox; T=\"$E/tools.test.mjs\"; S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && cd \"$S\" && ! grep -rlU $'\\r' $E && node --test $T && case $(uname -s) in Linux) ;; *) MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -e bash -c \"PATH=\\$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1):\\$PATH node --test $T\";; esac && cd packages/moe-daemon && npm ci --no-audit --no-fund --loglevel=error >/dev/null && npx tsx -e 'import { readFileSync } from \"node:fs\"; import { parseToolboxManifest } from \"./src/toolbox/manifest.ts\"; console.log(\"manifest ok:\", parseToolboxManifest(readFileSync(\"../../examples/toolbox/moe-toolbox.json\", \"utf8\")).tools.map(t => t.id).join(\" \"));' )",
     "exitCode": 0,
-    "outputTail": "t results (4575.7541ms)\n✔ incomplete TAP: zero plan (3486.0431ms)\n✔ incomplete TAP: missing plan (6225.6636ms)\n✔ incomplete TAP: short log (7907.915ms)\n✔ incomplete TAP: short nested plan (9846.5739ms)\n✔ incomplete TAP: missing nested plan (9099.9593ms)\n✔ incomplete TAP: missing result number (2559.6191ms)\n✔ incomplete TAP: misplaced plan (8389.2599ms)\n✔ incomplete TAP: duplicate plan (7234.7078ms)\n✔ order checker reports field type errors at the record index (9642.0711ms)\n✔ a null order breaks every pinned rule (9389.0265ms)\n✔ order checker rejects not json without a report (7769.3892ms)\n✔ order checker rejects {} without a report (8213.1234ms)\n✔ a sibling of a scope.read root is not copied (7676.3609ms)\n✔ a stale config pin names the refused file (1.9715ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 120067.7898\n✔ TAP findings include nested failures but not SKIP or TODO (37.71529ms)\n✔ a complete passing TAP log exits zero (33.862726ms)\n✔ TAP text inside a diagnostic block is not a result (38.20122ms)\n✔ incomplete TAP: no test results (37.934847ms)\n✔ incomplete TAP: zero plan (33.543403ms)\n✔ incomplete TAP: missing plan (36.600797ms)\n✔ incomplete TAP: short log (36.42136ms)\n✔ incomplete TAP: short nested plan (45.281842ms)\n✔ incomplete TAP: missing nested plan (32.77334ms)\n✔ incomplete TAP: missing result number (68.643523ms)\n✔ incomplete TAP: misplaced plan (44.194391ms)\n✔ incomplete TAP: duplicate plan (46.600852ms)\n✔ order checker reports field type errors at the record index (45.728392ms)\n✔ a null order breaks every pinned rule (37.201919ms)\n✔ order checker rejects not json without a report (34.119779ms)\n✔ order checker rejects {} without a report (31.680508ms)\n✔ a sibling of a scope.read root is not copied (31.401024ms)\n✔ a stale config pin names the refused file (7.564678ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 795.183606\nmanifest ok: tap-summary orders-schema\n",
-    "reportedAt": "2026-12-22T22:35:23.203Z",
+    "outputTail": "3.4667ms)\n✔ incomplete TAP: no test results (164.386ms)\n✔ incomplete TAP: zero plan (291.818ms)\n✔ incomplete TAP: missing plan (168.4603ms)\n✔ incomplete TAP: short log (493.6705ms)\n✔ incomplete TAP: short nested plan (478.1779ms)\n✔ incomplete TAP: missing nested plan (257.8795ms)\n✔ incomplete TAP: misplaced plan (371.3971ms)\n✔ incomplete TAP: duplicate plan (636.6306ms)\n✔ order checker reports field type errors at the record index (508.5095ms)\n✔ a null order breaks every pinned rule (274.2718ms)\n✔ order checker rejects not json without a report (384.0697ms)\n✔ order checker rejects {} without a report (158.5188ms)\n✔ a sibling of a scope.read root is not copied (157.5182ms)\n✔ a stale config pin names the refused file (1.5889ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5185.3759\n✔ TAP findings include nested failures but not SKIP or TODO (31.672948ms)\n✔ a complete passing TAP log exits zero (30.390624ms)\n✔ a file import failure can repeat a TAP result number in a complete run (31.06093ms)\n✔ TAP text inside a diagnostic block is not a result (29.260632ms)\n✔ incomplete TAP: no test results (29.335517ms)\n✔ incomplete TAP: zero plan (29.410498ms)\n✔ incomplete TAP: missing plan (32.016226ms)\n✔ incomplete TAP: short log (31.480526ms)\n✔ incomplete TAP: short nested plan (28.289236ms)\n✔ incomplete TAP: missing nested plan (28.465218ms)\n✔ incomplete TAP: misplaced plan (28.151714ms)\n✔ incomplete TAP: duplicate plan (28.730241ms)\n✔ order checker reports field type errors at the record index (31.088032ms)\n✔ a null order breaks every pinned rule (31.947905ms)\n✔ order checker rejects not json without a report (29.284141ms)\n✔ order checker rejects {} without a report (29.445964ms)\n✔ a sibling of a scope.read root is not copied (27.836456ms)\n✔ a stale config pin names the refused file (7.809906ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 583.696323\nmanifest ok: tap-summary orders-schema\n",
+    "reportedAt": "2026-12-22T22:44:37.517Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "examples/toolbox/moe-toolbox.json",
     "examples/toolbox/tools/tap-summary.mjs",
-    "examples/toolbox/tools/orders-schema.mjs",
-    "examples/toolbox/tools/orders.schema.json",
+    "examples/toolbox/moe-toolbox.json",
     "examples/toolbox/tools.test.mjs"
   ],
-  "completionSummary": "Delivered five files under examples/toolbox only: a protocol-1 manifest with three LF byte pins, tap-summary, orders-schema with pinned rules, and the built-ins-only author test harness. TAP parsing distinguishes SKIP/TODO from escaped names, checks nested/top-level plans, and excludes YAML diagnostic bodies. The harness reproduces cwd, pinned files, scoped reads and literal argv for trusted fixtures (not VM isolation). Fresh checkRefs[0]: exit 0, 18/18 each on Windows and WSL, LF scan clean, final line “manifest ok: tap-summary orders-schema”. Scope and stale-pin tests independently killed their scratch mutants. Parity-check and npm run lint passed. EX-17 owns the guide and live-daemon reload verification.",
+  "completionSummary": "EX-17a QA repair for d8e4484c: tap-summary counts numeric result lines against each TAP plan without enforcing sequential ordinals. Repinned that entry’s LF bytes and replaced the incorrect ‘missing result number’ case with an exact report assertion for the 1,2,2 import failure. No changes outside examples/toolbox. Reproduced on Node 24.16.0 with two passes and a file failing to import: before exit 2/incomplete, after exit 1/complete with only imp.test.mjs reported. Removing a passing line still gives exit 2/incomplete. Regression test fails against the original script and pin. Fresh checkRefs[0] verbatim exit 0: 18/18 Windows and 18/18 WSL, no skips or failures, LF clean, manifest ok: tap-summary orders-schema. All 3 file pins matched. Ten additional completeness probes passed; scope-filter and stale-pin tests killed their respective scratch mutants. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed.",
   "commits": [
     {
       "sha": "d8e4484cfaf6801a35dccad2cb53d2af79da2e00",
@@ -153,6 +177,22 @@
       ],
       "recordedBy": "worker-26ae7953",
       "recordedAt": "2026-12-22T22:37:17.748Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "3f01095b64695578f9ac9266bed574ba49400dfa",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T22:41:09Z",
+      "paths": [
+        "examples/toolbox/moe-toolbox.json",
+        "examples/toolbox/tools.test.mjs",
+        "examples/toolbox/tools/tap-summary.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T22:44:56.689Z",
       "status": "REVIEW",
       "pushed": true
     }
