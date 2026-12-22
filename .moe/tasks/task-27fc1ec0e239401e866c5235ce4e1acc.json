@@ -114,8 +114,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -131,7 +131,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.455Z",
-  "updatedAt": "2026-12-22T23:25:00.419Z",
+  "updatedAt": "2026-12-22T23:40:12.187Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.513Z",
@@ -141,7 +141,9 @@
     "firstClaimAt": "2026-12-22T21:22:00.222Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-22T23:40:12.182Z",
+    "wallClockMs": 8291960
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -221,5 +223,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T23:40:12.182Z",
+  "reviewCompletedAt": "2026-12-22T23:40:12.182Z",
+  "reviewSummary": "Reviewed b0536907 (tree = candidate tree, parent = candidate base, on origin/moe/work-2026-10-24). Two new files, 392 net lines (157 source, 235 tests), under the 400 cap.\n\nRE-RUN: checkRefs[0] verbatim (Git Bash, Node 24.16.0): exit 0, tsc clean, 5 files / 243 tests. Also 243/243 on a snapshot of the exact commit and on Linux under Node 22.23.4 and 24.21.0. Full-package tsc, daemonGitDocs, parity-check and lint pass.\n\nDOD\n1. Multi-language: ast-grep on TypeScript and Python, Semgrep on Python.\n2. Precise diff: 48 random files (BOM, CRLF, emoji, repeated literals) matched an independent byte/column model, both hashes included; one coordinate off by one was refused every time.\n3. Refusal: zero, multiple, overlapping, shifted, template and injected-fix cases refuse. EX-06 stores a refused scan as failed, never clean.\n4. No registry fetch: only the exact local argv launches; auto, p/..., URL and traversal configs give zero launches.\n\nNOT VERIFIED: no live ast-grep, Semgrep or VM ran, as the plan allows. Flags and JSON fields were checked against public docs only. The policy behind --custom-languages first appears in ast-grep's 0.50.0 changelog, so pin 0.50.0 or later.\n\nTEST GAPS, not blocking: the committed tests catch 56 of 83 QA mutants. 13 survivors are redundant or unreachable with a real pin. 14 are boundaries the code enforces (QA probes pass on it and fail on each mutant) but no committed test pins, among them two read targets, target extension, unknown top-level config keys and invalid UTF-8 inside a string. Full list in mem:gotcha-toolbox-structural-rules; add rows when this file is next edited.\n\nCOMPLEXITY: redundant guards at structuralRules.ts L28 (!write.length), L31 (size, repeated in decode), L131 and L134 (mode). net: -2 lines possible.",
+  "requiredCheckAtDone": null
 }

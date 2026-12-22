@@ -107,15 +107,19 @@
     {
       "stepId": "step-7",
       "description": "Verify from the task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs — require exit 0 and all new cases executed; retain fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:37:56.448Z"
+      "modifiedFiles": [],
+      "note": "From task worktree root: node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs -> exit 0, 68 tests / 66 passed / 0 failed / 2 pre-existing Windows skips (S5 signals, E6 symlinks/FIFO), 58.2s. All 13 AP cases ran. bash scripts/tests/parity-check.sh && npm run lint -> exit 0. Linux cross-check is running as further review evidence.",
+      "startedAt": "2026-12-22T23:37:56.448Z",
+      "completedAt": "2026-12-22T23:39:14.821Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race two stages, change ownership between checks and cancel during deletion. Look for false passes, lost protected paths, leaked temp state or writes beyond Git objects.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:39:14.839Z"
     }
   ],
   "planRevision": 1,
@@ -143,12 +147,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:37:56.448Z",
+  "updatedAt": "2026-12-22T23:39:14.839Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -164,7 +168,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",
