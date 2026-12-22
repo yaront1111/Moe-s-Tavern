@@ -5,11 +5,12 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { ToolTestHarness } from '../../tools/toolTestHarness.js';
 import { clearAllSpeedModeTimeouts } from '../../tools/submitPlan.js';
+import { requiredCheckGit } from '../../delivery/requiredChecks.js';
 import {
   instantiateRecipe, readRecipeInstance, recipeDefinitionDigest, recipeInputsDigest, recipeKinds, RECIPE_DEFINITIONS_PATH as DEFS,
 } from './recipe.js';
-import { docsLiteralReplace as kind } from './docsLiteralReplace.js';
-import type { RecipeDefinition, RecipeInstance } from '../../types/schema.js';
+import { docsLiteralReplace as kind, prepareDocsPatch } from './docsLiteralReplace.js';
+import type { RecipeDefinition, RecipeInstance, Task } from '../../types/schema.js';
 
 // CQ-C09 DoD on real temporary repos: committed bytes, C08's instantiation flow and the post-patch commit diff.
 const h = new ToolTestHarness();
@@ -20,6 +21,7 @@ const DEF: RecipeDefinition = { id: 'docs-fix', kind: 'docs-literal-replace', ve
   requiredChecks: [{ id: 'docs', command: 'npm run lint' }], params: { allowedPaths: ['docs'] } };
 const INPUTS = { path: 'docs/a.md', originalSha256: sha(DOC), oldText: 'old link', newText: 'new link' };
 const BOARD = '.moe/tasks/task-1.json';
+const BIG_QUOTED = '\u0001'.repeat(2000);
 
 function git(...args: string[]): string {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -46,6 +48,19 @@ const refused = (reason: string, detail?: string) => ({ ok: false, reason, ...(d
 const symlinkAt = (file: string) => () => {
   git('update-index', '--add', '--cacheinfo', `120000,${git('rev-parse', `HEAD:${file}`)},${file}`);
 };
+
+/** All fixture files, including .git/HEAD, refs and the index, and the task passed to preparation. */
+async function readOnly<T>(t: Task, call: () => Promise<T>): Promise<T> {
+  const snapshot = () => ({
+    task: structuredClone(t),
+    files: fs.readdirSync(h.testDir, { recursive: true, encoding: 'utf8' }).map(f => path.join(h.testDir, f))
+      .filter(f => fs.statSync(f).isFile()).sort().map(f => [f, sha(fs.readFileSync(f))]),
+  });
+  const before = snapshot();
+  const result = await call();
+  expect(snapshot()).toStrictEqual(before);
+  return result;
+}
 
 let head = '';
 beforeEach(async () => {
@@ -76,16 +91,29 @@ describe('docs-literal-replace instantiation', () => {
       planRevision: t.planRevision });
   });
 
-  it('keeps BOM and CRLF bytes exact', async () => {
-    const doc = '\ufeffTitle\r\nold link\r\n';
-    const at = commit({ 'docs/a.md': doc });
-    expect(await kind.assessSource(h.testDir, at, { ...INPUTS, originalSha256: sha(doc) })).toEqual({ ok: true,
-      assessment: { oid: git('rev-parse', 'HEAD:docs/a.md'), offset: 8, expectedSha256: sha('\ufeffTitle\r\nnew link\r\n') } });
+  it('prepares literal UTF-8 bytes from the pinned commit, preserving BOM and CRLF', async () => {
+    const doc = '\ufeffRésumé 💡\r\nold link\r\n';
+    const inputs = { ...INPUTS, originalSha256: sha(doc), newText: '$&/$1/$$ links' };
+    const bytes = Buffer.from('\ufeffRésumé 💡\r\n$&/$1/$$ links\r\n');
+    const checks = [{ ...DEF.requiredChecks[0], configs: ['lint.json', DEFS] }];
+    const at = commit({ [DEFS]: recipes({ ...DEF, requiredChecks: checks }), 'lint.json': '{}', [INPUTS.path]: doc });
+    expect(await run(inputs)).toMatchObject({ instantiated: true });
+    expect(await kind.assessSource(h.testDir, at, inputs)).toStrictEqual({ ok: true,
+      assessment: { oid: git('rev-parse', 'HEAD:docs/a.md'), offset: 12, expectedSha256: sha(bytes) } });
     expect(await kind.assessSource(h.testDir, 'f'.repeat(40), INPUTS)).toEqual(refused('docs-replace-source-unavailable'));
+
+    commit({ [DEFS]: recipes(DEF), [INPUTS.path]: 'later commit' });
+    fs.writeFileSync(path.join(h.testDir, INPUTS.path), 'dirty worktree');
+    const t = structuredClone(task());
+    t.implementationPlan[0].description = 'Do not parse this for replacement text.';
+    t.executionContract = Object.fromEntries(Object.entries(t.executionContract!).reverse());
+    expect(await readOnly(t, () => prepareDocsPatch(h.testDir, t))).toStrictEqual({
+      ok: true, baseCommit: at, verify: expect.any(Function),
+      edit: { path: INPUTS.path, originalSha256: sha(doc), expectedSha256: sha(bytes), bytes },
+    });
   });
 
   const { newText: _newText, ...withoutNew } = INPUTS;
-  const big = '\u0001'.repeat(2000);
   type Row = [reason: string, arrange: () => unknown, inputs?: Record<string, unknown>];
   const rows: Row[] = [
     // DoD1: committed bytes only, and exactly one (possibly overlapping) occurrence.
@@ -114,12 +142,66 @@ describe('docs-literal-replace instantiation', () => {
       { ...INPUTS, path: 'docs/\u0007.md' }].map((inputs): Row => ['docs-replace-inputs-invalid', () => undefined, inputs]),
     ...['other/a.md', 'docsx/a.md', '.moe/a.md', 'docs/a.txt', 'docs/a.MD'].map((p): Row => ['docs-replace-path-not-allowed', () => undefined, { ...INPUTS, path: p }]),
     // Refuse rather than truncate a step that cannot hold the quoted literal.
-    ['docs-replace-plan-too-large', () => commit({ 'docs/a.md': big }), { ...INPUTS, originalSha256: sha(big), oldText: big }],
+    ['docs-replace-plan-too-large', () => commit({ 'docs/a.md': BIG_QUOTED }),
+      { ...INPUTS, originalSha256: sha(BIG_QUOTED), oldText: BIG_QUOTED }],
   ];
   it.each(rows)('falls back to ordinary planning with %s', async (reason, arrange, inputs) => {
     await arrange();
     expect(await run(inputs)).toEqual(fellBack(reason));
     expect([task().status, task().implementationPlan, task().recipeInstance]).toEqual(['PLANNING', [], undefined]);
+  });
+});
+
+describe('prepareDocsPatch bindings', () => {
+  const rebindText = (newText: string) => (t: Task) => {
+    const instance = t.recipeInstance!;
+    instance.inputs.newText = newText;
+    instance.inputsDigest = recipeInputsDigest(DEF, instance.inputs);
+  };
+  type Row = [name: string, reason: string, alter: (t: Task) => void];
+  const rows: Row[] = [
+    ['missing instance', 'instance-unavailable', t => delete t.recipeInstance],
+    ['stale revision', 'instance-unavailable', t => t.planRevision = t.planRevision! + 1],
+    ['unsubmitted revision', 'instance-unavailable', t => t.planRevision = t.recipeInstance!.planRevision = 0],
+    ['fractional revision', 'instance-unavailable', t => t.planRevision = t.recipeInstance!.planRevision = 1.5],
+    ['unknown kind', 'recipe-mismatch', t => t.recipeInstance!.kind = 'other'],
+    ['unregistered kind', 'recipe-mismatch', () => vi.spyOn(recipeKinds, 'get').mockReturnValue(undefined)],
+    ['wrong recipe', 'recipe-mismatch', t => t.recipeInstance!.recipeId = 'other'],
+    ['wrong version', 'recipe-mismatch', t => t.recipeInstance!.recipeVersion++],
+    ['definition digest', 'recipe-mismatch', t => t.recipeInstance!.definitionDigest = sha('other')],
+    ['unreadable commit', 'definition-unavailable', t => t.recipeInstance!.commit = 'f'.repeat(40)],
+    ['malformed definitions', 'definition-unavailable', t => t.recipeInstance!.commit = commit({ [DEFS]: '{}' })],
+    ['input digest', 'inputs-changed', t => t.recipeInstance!.inputs.newText = 'changed'],
+    ['invalid inputs even with matching digest', 'inputs-changed', rebindText(INPUTS.oldText)],
+    ['changed source', 'hash-mismatch', t => t.recipeInstance!.commit = commit({ [INPUTS.path]: 'changed' })],
+    ['overlong regenerated step', 'plan-too-large', rebindText(BIG_QUOTED)],
+    ['extra step', 'scope-mismatch', t => t.implementationPlan.push({ ...t.implementationPlan[0], stepId: 'step-2' })],
+    ['extra affected file', 'scope-mismatch', t => t.implementationPlan[0].affectedFiles.push('other.md')],
+    ['new file', 'scope-mismatch', t => t.implementationPlan[0].newFiles = ['new.md']],
+    ['wider scope', 'contract-mismatch', t => t.executionContract!.approvedScope!.push('other.md')],
+    ['expected hash', 'contract-mismatch', t => t.executionContract!.acceptanceCriteria![0] =
+      t.executionContract!.acceptanceCriteria![0].replace(sha(AFTER), sha('other'))],
+    ['additional field', 'contract-mismatch', t => t.executionContract!.invariants = ['new requirement']],
+    ['changed check', 'contract-mismatch', t => t.executionContract!.requiredChecks![0].command = 'other'],
+    ['removed config', 'contract-mismatch', t => delete t.executionContract!.requiredChecks![0].configs],
+    ['missing snapshot', 'snapshot-mismatch', t => delete t.requiredCheckSnapshot],
+    ['wrong tree', 'snapshot-mismatch', t => t.requiredCheckSnapshot!.revision = head],
+    ['wrong protected blob', 'snapshot-mismatch', t => t.requiredCheckSnapshot!.entries[0].oid = head],
+    ['measurement failed', 'prepare-unavailable', () => vi.spyOn(requiredCheckGit, 'run').mockRejectedValue(new Error('offline'))],
+  ];
+  it.each(rows)('refuses %s without exposing bytes', async (_, reason, alter) => {
+    expect(await run()).toMatchObject({ instantiated: true });
+    const t = structuredClone(task());
+    alter(t);
+    expect(await readOnly(t, () => prepareDocsPatch(h.testDir, t))).toStrictEqual(refused(`docs-replace-${reason}`));
+  });
+
+  it('refuses a revision change during Git reads', async () => {
+    expect(await run()).toMatchObject({ instantiated: true });
+    const t = structuredClone(task());
+    const preparing = prepareDocsPatch(h.testDir, t);
+    t.planRevision = t.planRevision! + 1;
+    expect(await preparing).toStrictEqual(refused('docs-replace-instance-unavailable'));
   });
 });
 
@@ -130,23 +212,39 @@ describe('docs-literal-replace assessPostpatch (DoD3)', () => {
   const assess = (postCommit: string, ctx: Ctx = {}) =>
     kind.assessPostpatch(h.testDir, { taskId: 'task-1', instance, definition: DEF, postCommit, ...ctx });
   const patched = () => commit({ 'docs/a.md': AFTER });
-  type Row = [expected: object, arrange: () => string, ctx?: () => Ctx];
-  const rows: Row[] = [
+  const wrong = AFTER.replace('new', 'bad');
+  const extraBoard = refused('docs-replace-extra-edits', BOARD);
+  const rows: [expected: object, arrange: () => string, machine?: object][] = [
     [{ ok: true }, patched],
-    [{ ok: true }, () => commit({ 'docs/a.md': AFTER }, [BOARD])],
+    [{ ok: true }, () => commit({ 'docs/a.md': AFTER }, [BOARD]), extraBoard],
     [refused('docs-replace-extra-edits', 'docs/b.md'), () => commit({ 'docs/a.md': AFTER, 'docs/b.md': 'x\n' })],
     [refused('docs-replace-extra-edits', DEFS), () => commit({ 'docs/a.md': AFTER, [DEFS]: recipes({ ...DEF, version: 2 }) })],
     [refused('docs-replace-extra-edits', '.moe/tasks/task-2.json'), () => commit({ 'docs/a.md': AFTER, '.moe/tasks/task-2.json': '{}' })],
     [refused('docs-replace-extra-edits', 'docs/b.md'), () => commit({ 'docs/b.md': 'x\n' })],
-    [refused('docs-replace-postpatch-mismatch'), () => commit({ 'docs/a.md': `${AFTER}more\n` })],
+    [refused('docs-replace-postpatch-mismatch'), () => commit({ 'docs/a.md': wrong })],
     [refused('docs-replace-postpatch-mismatch'), () => commit({ 'docs/a.md': AFTER }, () => git('update-index', '--chmod=+x', 'docs/a.md'))],
     [refused('docs-replace-postpatch-mismatch'), () => commit({ 'docs/a.md': AFTER }, symlinkAt('docs/a.md'))],
     [refused('docs-replace-postpatch-mismatch'), () => commit({}, () => git('rm', '-q', '--cached', 'docs/a.md'))],
     [refused('docs-replace-patch-missing'), () => commit({})],
-    [refused('docs-replace-patch-missing'), () => commit({}, [BOARD])],
+    [refused('docs-replace-patch-missing'), () => commit({}, [BOARD]), extraBoard],
     [refused('docs-replace-postpatch-unavailable'), () => 'f'.repeat(40)],
     [refused('docs-replace-postpatch-unavailable'), () => 'HEAD'],
-    [refused('docs-replace-postpatch-unavailable'), () => git('rev-parse', 'HEAD^{tree}')],
+    [refused('docs-replace-postpatch-unavailable'), () => git('rev-parse', `${patched()}^{tree}`)],
+  ];
+  it.each(rows)('checks ordinary and machine candidates: %o (#%#)', async (expected, arrange, machine = expected) => {
+    const post = arrange();
+    expect(await assess(post)).toEqual(expected);
+    const t = structuredClone(task());
+    const prepared = await readOnly(t, () => prepareDocsPatch(h.testDir, t));
+    if (!prepared.ok) throw new Error(prepared.reason);
+    // Neither a mutable Buffer nor the caller's task can redefine what the verifier accepts.
+    Buffer.from(wrong).copy(prepared.edit.bytes);
+    t.recipeInstance!.inputs.newText = 'bad link';
+    expect(await readOnly(t, () => prepared.verify(post))).toStrictEqual(machine);
+  });
+
+  type Row = [expected: object, arrange: () => string, ctx: () => Ctx];
+  const overrides: Row[] = [
     [refused('docs-replace-inputs-changed'), patched, () => ({ instance: { ...instance, inputs: { ...instance.inputs, newText: 'newer link' } } })],
     [refused('docs-replace-inputs-changed'), patched, () => ({ instance: { ...instance, inputsDigest: 'a'.repeat(64) } })],
     // A record whose inputs (digest included) no longer describe its own commit.
@@ -157,8 +255,8 @@ describe('docs-literal-replace assessPostpatch (DoD3)', () => {
     ...[{ ...DEF, version: 2 }, { ...DEF, id: 'other' }, { ...DEF, kind: 'other' }, { ...DEF, params: { allowedPaths: ['docs', 'guides'] } }]
       .map((definition): Row => [refused('docs-replace-recipe-mismatch'), patched, () => ({ definition })]),
   ];
-  it.each(rows)('answers %o', async (expected, arrange, ctx) => {
-    expect(await assess(arrange(), ctx?.())).toEqual(expected);
+  it.each(overrides)('answers %o', async (expected, arrange, ctx) => {
+    expect(await assess(arrange(), ctx())).toEqual(expected);
   });
 
   it('never throws', async () => {

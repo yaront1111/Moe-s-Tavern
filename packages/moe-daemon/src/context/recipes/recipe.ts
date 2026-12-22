@@ -75,11 +75,12 @@ export function readRecipeInstance(task: Pick<Task, 'recipeInstance' | 'planRevi
   try {
     const v: unknown = task.recipeInstance;
     if (!plain(v) || Object.keys(v).length !== INSTANCE_KEYS.length || !INSTANCE_KEYS.every(k => Object.keys(v).includes(k))) return null;
-    const { recipeId, kind, recipeVersion, definitionDigest, commit, inputsDigest } = v;
+    const { recipeId, kind, recipeVersion, definitionDigest, commit, inputsDigest, planRevision } = v;
+    // Only PLAN_SUBMITTED stamps an instance; the first submission advances revision 0 to 1.
+    if (!isVersion(planRevision) || planRevision !== task.planRevision) return null;
     const inputs = flatInputs(v.inputs);
-    const planRevision = task.planRevision ?? 0;
     return v.version === 1 && isId(recipeId) && isId(kind) && isVersion(recipeVersion) && isHex(definitionDigest)
-      && isHex(inputsDigest) && isHex(commit, /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/) && inputs && v.planRevision === planRevision
+      && isHex(inputsDigest) && isHex(commit, /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/) && inputs
       ? { version: 1, recipeId, kind, recipeVersion, definitionDigest, commit, inputs, inputsDigest, planRevision } : null;
   } catch { return null; }
 }
@@ -107,7 +108,7 @@ function decodeDefinitions(text: string): RecipeDefinition[] | Refusal {
   }
   return defs;
 }
-async function loadDefinitions(projectRoot: string, commit: string): Promise<RecipeDefinition[] | Refusal> {
+export async function loadDefinitions(projectRoot: string, commit: string): Promise<RecipeDefinition[] | Refusal> {
   let item;
   try {
     [item] = (await readRepositorySource(projectRoot, commit,
@@ -118,6 +119,12 @@ async function loadDefinitions(projectRoot: string, commit: string): Promise<Rec
   if (item.status !== 'served' || item.content === undefined) return { reason: 'recipe-definitions-refused', detail: item.reason ?? item.status };
   return decodeDefinitions(item.content);
 }
+
+/** Protect the committed recipe definitions alongside each check's own configuration. */
+export function recipeRequiredChecks(def: RecipeDefinition) {
+  return def.requiredChecks.map(check => ({ ...check, configs: [...new Set([...check.configs ?? [], RECIPE_DEFINITIONS_PATH])] }));
+}
+
 /** The kind's hooks in order: a refusal stops them and passes verbatim; a throw or malformed result is recipe-kind-failed. */
 async function runKind(kind: RecipeKind, root: string, commit: string, inputs: RecipeInputs, def: RecipeDefinition):
   Promise<{ steps: RecipePlanStep[]; executionContract?: Record<string, unknown> } | Refusal> {
@@ -163,7 +170,7 @@ export async function instantiateRecipe(state: StateManager, request: RecipeRequ
     // Bound before the hooks run, so a kind cannot alter what the record and the checks name.
     const instance = { recipeId, kind: def.kind, recipeVersion: def.version, definitionDigest: recipeDefinitionDigest(def),
       commit: basis.commit, inputs: { ...inputs }, inputsDigest: recipeInputsDigest(def, inputs) };
-    const requiredChecks = def.requiredChecks.map(check => ({ ...check, configs: [...new Set([...check.configs ?? [], RECIPE_DEFINITIONS_PATH])] }));
+    const requiredChecks = recipeRequiredChecks(def);
     const plan = await runKind(kind, state.projectPath, basis.commit, inputs, def);
     if ('reason' in plan) return fallback(plan);
     const submitted = await submitRecipePlan(state, { taskId, steps: plan.steps,

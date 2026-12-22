@@ -5,12 +5,17 @@
  * Importing this module registers the kind.
  */
 import { createHash } from 'node:crypto';
-import type { RecipeDefinition, RecipeInstance } from '../../types/schema.js';
+import { isDeepStrictEqual } from 'node:util';
+import { measureRequiredCheckSnapshot, readRequiredCheckSnapshot } from '../../delivery/requiredChecks.js';
+import type { RecipeDefinition, RecipeInstance, Task } from '../../types/schema.js';
 import { normalizeAffectedFile } from '../../util/affectedFiles.js';
 import { openProjectGit } from '../../util/cachedPlanPaths.js';
 import { MAX_STEP_DESCRIPTION_CHARS } from '../../util/planSize.js';
 import { readRepositorySource, SOURCE_LIMITS, type SourceItem } from '../repositorySource.js';
-import { recipeDefinitionDigest, recipeInputsDigest, recipeKinds, type RecipeInputs, type RecipeKind } from './recipe.js';
+import {
+  loadDefinitions, readRecipeInstance, recipeDefinitionDigest, recipeInputsDigest, recipeKinds, recipeRequiredChecks,
+  type RecipeInputs, type RecipeKind,
+} from './recipe.js';
 
 type Inputs = { path: string; originalSha256: string; oldText: string; newText: string };
 type Assessment = { oid: string; offset: number; expectedSha256: string };
@@ -24,7 +29,7 @@ const RAW_HEADER = /^:[0-7]{6} [0-7]{6} (?:[0-9a-f]{40} [0-9a-f]{40}|[0-9a-f]{64
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const no = (reason: string, detail?: string): Refusal =>
   ({ ok: false, reason: `docs-replace-${reason}`, ...(detail === undefined ? {} : { detail }) });
-const sha256 = (text: string) => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
+const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const wellFormed = (text: string) => Buffer.from(text, 'utf8').toString('utf8') === text;
 const isMoe = (p: string) => /^\.moe(?:\/|$)/i.test(p);
 const replaceAt = (content: string, offset: number, { oldText, newText }: Inputs) =>
@@ -51,8 +56,8 @@ async function readDoc(projectRoot: string, commit: string, path: string): Promi
 const textOf = (item: SourceItem | null) =>
   item?.status === 'served' && item.mode === '100644' && typeof item.content === 'string' ? item.content : null;
 
-async function assessSource(projectRoot: string, commit: string, raw: RecipeInputs):
-  Promise<{ ok: true; assessment: Assessment } | Refusal> {
+async function replacement(projectRoot: string, commit: string, raw: RecipeInputs):
+  Promise<{ ok: true; assessment: Assessment; bytes: Buffer } | Refusal> {
   const inputs = raw as Inputs;
   const item = await readDoc(projectRoot, commit, inputs.path);
   const content = textOf(item);
@@ -63,10 +68,16 @@ async function assessSource(projectRoot: string, commit: string, raw: RecipeInpu
   if (offset < 0) return no('old-text-missing');
   // From offset + 1, so an overlapping repeat ('aa' in 'aaa') counts too.
   if (content.indexOf(inputs.oldText, offset + 1) >= 0) return no('old-text-ambiguous');
-  const patched = replaceAt(content, offset, inputs);
+  const bytes = Buffer.from(replaceAt(content, offset, inputs), 'utf8');
   // The post-patch check must be able to read the whole patched file.
-  if (Buffer.byteLength(patched) > SOURCE_LIMITS.maxFileBytes) return no('source-unavailable');
-  return { ok: true, assessment: { oid: item.oid, offset, expectedSha256: sha256(patched) } };
+  if (bytes.length > SOURCE_LIMITS.maxFileBytes) return no('source-unavailable');
+  return { ok: true, assessment: { oid: item.oid, offset, expectedSha256: sha256(bytes) }, bytes };
+}
+
+async function assessSource(projectRoot: string, commit: string, raw: RecipeInputs):
+  Promise<{ ok: true; assessment: Assessment } | Refusal> {
+  const result = await replacement(projectRoot, commit, raw);
+  return result.ok ? { ok: true, assessment: result.assessment } : result;
 }
 
 function instantiate(raw: RecipeInputs, def: RecipeDefinition, assessment: unknown, commit: string) {
@@ -91,6 +102,52 @@ function instantiate(raw: RecipeInputs, def: RecipeDefinition, assessment: unkno
   } };
 }
 
+function bindingRefusal(instance: RecipeInstance, definition: RecipeDefinition): Refusal | null {
+  if (definition.kind !== docsLiteralReplace.name || instance.kind !== definition.kind || instance.recipeId !== definition.id
+      || instance.recipeVersion !== definition.version || instance.definitionDigest !== recipeDefinitionDigest(definition)) {
+    return no('recipe-mismatch');
+  }
+  if (instance.inputsDigest !== recipeInputsDigest(definition, instance.inputs)
+      || docsLiteralReplace.validateInputs(instance.inputs, definition) !== null) return no('inputs-changed');
+  return null;
+}
+
+/** Prepare from the bound commit only. This is neither plan approval nor verification evidence. */
+export async function prepareDocsPatch(projectRoot: string, task: Task) {
+  try {
+    const instance = readRecipeInstance(task);
+    if (!instance) return no('instance-unavailable');
+    if (recipeKinds.get(instance.kind) !== docsLiteralReplace) return no('recipe-mismatch');
+    const definitions = await loadDefinitions(projectRoot, instance.commit);
+    if (!Array.isArray(definitions)) return no('definition-unavailable');
+    const definition = definitions.find(d => d.id === instance.recipeId);
+    if (!definition) return no('recipe-mismatch');
+    const requiredChecks = recipeRequiredChecks(definition);
+    const refusal = bindingRefusal(instance, definition);
+    if (refusal) return refusal;
+    const source = await replacement(projectRoot, instance.commit, instance.inputs);
+    if (!source.ok) return source;
+    const plan = instantiate(instance.inputs, definition, source.assessment, instance.commit);
+    if (!plan.ok) return plan;
+    const measured = await measureRequiredCheckSnapshot(projectRoot, requiredChecks, instance.commit);
+
+    // Check the task together after the last Git read. Step text is not an input to the patch.
+    if (!isDeepStrictEqual(readRecipeInstance(task), instance)) return no('instance-unavailable');
+    const [step] = task.implementationPlan;
+    if (task.implementationPlan.length !== 1 || !isDeepStrictEqual(step?.affectedFiles, plan.steps[0].affectedFiles)
+        || (step.newFiles !== undefined && !isDeepStrictEqual(step.newFiles, []))) return no('scope-mismatch');
+    if (!isDeepStrictEqual(task.executionContract, { ...plan.executionContract, requiredChecks })) return no('contract-mismatch');
+    if (!isDeepStrictEqual(readRequiredCheckSnapshot(task), measured)) return no('snapshot-mismatch');
+
+    const { path, originalSha256 } = instance.inputs as Inputs;
+    return {
+      ok: true as const, baseCommit: instance.commit,
+      edit: { path, originalSha256, expectedSha256: source.assessment.expectedSha256, bytes: source.bytes },
+      verify: (postCommit: string) => assessPostpatch(projectRoot, { instance, definition, postCommit }),
+    };
+  } catch { return no('prepare-unavailable'); }
+}
+
 /** Every path that differs between two commits, or null when Git failed or printed anything unparsable. */
 async function changedPaths(projectRoot: string, base: string, post: string): Promise<string[] | null> {
   try {
@@ -107,23 +164,21 @@ async function changedPaths(projectRoot: string, base: string, post: string): Pr
 /**
  * The candidate postCommit against the bound instance. postCommit must hold only this task's changes on top of
  * instance.commit: two exact commits are compared, never a range, so interleaved peer commits fail closed as extra
- * edits. Only the task's own board record (.moe/tasks/<taskId>.json, which the wrapper lands with it) is ignored.
+ * edits. Only the ordinary hook supplies a taskId to exempt its wrapper-landed board record. A machine candidate
+ * must contain the document edit alone.
  */
-async function assessPostpatch(projectRoot: string, ctx: { taskId: string; instance: RecipeInstance; definition: RecipeDefinition;
+async function assessPostpatch(projectRoot: string, ctx: { taskId?: string; instance: RecipeInstance; definition: RecipeDefinition;
   postCommit: string }): Promise<{ ok: true } | Refusal> {
   try {
     const { taskId, instance, definition, postCommit } = ctx;
-    if (definition.kind !== docsLiteralReplace.name || instance.kind !== definition.kind || instance.recipeId !== definition.id
-        || instance.recipeVersion !== definition.version || instance.definitionDigest !== recipeDefinitionDigest(definition)) {
-      return no('recipe-mismatch');
-    }
-    if (instance.inputsDigest !== recipeInputsDigest(definition, instance.inputs)
-        || docsLiteralReplace.validateInputs(instance.inputs, definition) !== null) return no('inputs-changed');
+    const refusal = bindingRefusal(instance, definition);
+    if (refusal) return refusal;
     if (!COMMIT.test(postCommit) || !COMMIT.test(instance.commit)) return no('postpatch-unavailable');
     const inputs = instance.inputs as Inputs;
     const changed = await changedPaths(projectRoot, instance.commit, postCommit);
     if (!changed) return no('postpatch-unavailable');
-    const extra = changed.filter(p => p !== inputs.path && p !== `.moe/tasks/${taskId}.json`);
+    const board = taskId === undefined ? undefined : `.moe/tasks/${taskId}.json`;
+    const extra = changed.filter(p => p !== inputs.path && p !== board);
     if (extra.length) return no('extra-edits', extra.slice(0, 20).join(', '));
     if (!changed.includes(inputs.path)) return no('patch-missing');
     const original = await assessSource(projectRoot, instance.commit, inputs);
