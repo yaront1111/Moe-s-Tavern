@@ -1,0 +1,33 @@
+{
+  "id": "task-c509c7d9ce5349af87d34964207cc0de",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-21b] Qualified proposal discovery and invocation",
+  "description": "Use EX-21a's qualification in the existing on-demand path only. In packages/moe-daemon/src/tools/toolbox.ts and toolbox/invocation.ts pass the server's own state into the shared trust check at discovery, pin and admission. In tools/toolbox.test.ts exercise the connected path with EX-06c's harness and real authority records. No new action, runner or observer access; no second way to authorize a tool. Verify from task root, Node 24 and Git Bash: cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{toolbox/invocation,tools/toolbox,tools/toolbox.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/toolbox.test.ts\",\"src/toolbox/invocation.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/server/McpAdapter src/state/checkObservationStore src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )",
+  "definitionOfDone": [
+    "Through MCP, a real exc- plus 60 hex tool with owner approval alone, self-review or failed unrelated fixture is omitted from search, refused for describe/run, and never executed or reserved. Caller-supplied review, pass or grant fields cannot help.",
+    "Use a tiny test adapter and a protected fixture in a scratch project. Exercise positive and unrelated inputs: an overbroad adapter fails, a precise one passes. Test observations go through the check store; only the independently qualified exact identity and owner approval together yield discovery, describe and one successful run.",
+    "Test revocation or supersession during pinning refuses at EX-06 admission before reservation. A later change leaves the in-flight pin and authorized result readable; a changed identity needs its own qualification.",
+    "Ordinary project and task invocation tests, milestone exclusions, no-runner behavior and approval/disable semantics remain green. No changes to launcher, proxy, MCP schema, authority or readiness."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-7711be701b19460c808c0ba815266cb0",
+    "task-9c08af32cb594b95a23884588559544e"
+  ],
+  "priority": "MEDIUM",
+  "order": 20.6,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T22:48:43.106Z",
+  "updatedAt": "2026-12-22T22:48:43.106Z"
+}

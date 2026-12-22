@@ -72,11 +72,17 @@
       "author": "architect-5144b70d",
       "content": "For the epic docs and integration pass: cover EX-20's /ws EXCELLENCE → EXCELLENCE_STATUS in docs/ARCHITECTURE.md (Plugin ↔ Daemon), explicit opt-in, revision-fenced controls, local-only budget, project-only report coverage, stop/daemon restart and unchanged board. Exercise 2 projects and a late report after stop. EX-20a owns the read-only report, EX-20 the service, EX-22 the IDE. No live model dispatch or extra worker role. Check the landed field names.",
       "timestamp": "2026-12-22T22:36:44.606Z"
+    },
+    {
+      "id": "comment-702bcdd8fa1340ce94e52ac1e89a43d8",
+      "author": "architect-5144b70d",
+      "content": "EX-21/21a/21b docs and integration: EXCELLENCE_STATUS.report gets proposals+hotSpots. Optional start/restart usage is a bounded projection of scripts/analyze-usage.mjs JSON, not evidence. Cover one generated exc- plus 60 hex id against an unrelated fixture. Its on-demand read-only diagnostic needs independent QA, an authenticated protected check (id H, command node tests/excellence/H.mjs, H = exact tool identity hex) and EX-02 owner approval with reviewTaskId; never a grant by the observer. Include author workflow, disable and new identity in docs/TOOLBOX.md and settings in docs/SCHEMA.md; see task-7711be70, task-c509c7d9 and task-df40ae01.",
+      "timestamp": "2026-12-22T22:50:34.236Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T22:36:44.606Z",
+  "updatedAt": "2026-12-22T22:50:34.236Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

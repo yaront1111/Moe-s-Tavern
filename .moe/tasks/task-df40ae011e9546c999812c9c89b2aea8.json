@@ -10,10 +10,77 @@
     "tool must pass unrelated negative fixture before enablement."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first with EX-20’s connectAndCollect and controlled report batches. One occurrence → no proposal; two distinct invocations with the same (identity, severity, fingerprint) → one. Assert the exact draft and a stable id across replay, reorder, a higher count, reconnect and restart. Split changed identities, severities and fingerprints. Include an EX-10 duplicate pattern, ties and the cap; stale, incomplete or inaccessible sources must not manufacture recurrence.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Extend EX-20’s excellence.ts (listed new only because it hasn't landed). Derive report.proposals from EX-20a groups with invocationCount ≥2, including repeated duplicate findings as opaque signatures. Keep one per tuple, never add counts on replay. Follow the report’s count-descending then tuple order; take eight and signal omitted results without losing source truncation. Proposed tool id = exc- plus the first 60 lowercase hex of SHA-256 over JSON.stringify([project.id, identity, severity, fingerprint]); no counts, timestamps or lease ids. Use a fresh snapshot, not an append-only queue.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Make each draft reviewable: tool id, version 1.0.0, source tuple and count, and a concrete on-demand read-only diagnostic for flagging that exact pattern once in a scoped findings export. State expected benefit (less repeat triage), tests and rollback (disable id). Require normal human intake, independent QA, then exact owner approval. Specify EX-21a’s protected node tests/excellence/H.mjs check: H is the implemented tool identity’s 64 hex digits, NOT the proposal digest. Check pinned bytes, one hit for matching duplicates, none for unrelated input. Do not generate commands from findings, fabricate H or mark a draft qualified.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "For token ranking allow only start/restart to take an optional usage projection from the JSON output of scripts/analyze-usage.mjs: {project, coverageComplete, rows:[{taskId, observedTokens, unknownRecords}]}, from summary.coverageComplete and wholeTasks[].usage.totalTokens. Treat it as operator-reported, never evidence. Validate and copy before changing lease: ≤4096-character absolute project path matching state.projectPath via isSameProjectPath (Windows/WSL/POSIX), boolean, ≤32 distinct current task IDs, safe nonnegative counters (observedTokens may be null). Reject extra keys, foreign roots, bad counts and duplicates without echo or renewal. Test these boundaries. No daemon log scan, script import or new polling.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.ts",
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Inside the existing fenced batch, add report.hotSpots: rank per-task counts separately for repeated moe.search_tasks and moe.chat_search calls (metrics.agentToolBreakdown, ≥2 per tool), repair load (metrics.rejectCount and canonical reopenCount separately, not summed; positive counts only) and observed tokens. Return top five per list, descending then task id, bounded valid ids and numbers only. Recheck membership; keep missing usage unknown, carry unknownRecords and coverageComplete, never infer identical queries or savings. Test literal ranks, ties, stale reopen mirror, deleted tasks, missing, zero and partial usage. No task text, arbitrary metric keys, paths or raw reports.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Publish only with the current successful report; test replacement, failure, stop and overlapping late reads with two projects. Reject approval, activation, pass claims and proposal injection through EXCELLENCE even under TURBO. Assert no board, trust, runner, recipe or review writes. Use a generated id with an ordinary owner approval to prove it still hits EX-21a’s refusal; EX-21b owns the live positive and unrelated-fixture cases. Keep this diff under 400 net lines.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify once: run executionContract.checkRefs[0] verbatim from the task worktree in Bash (Git Bash on Windows), Node 24. Require exit 0 with new cases and both qualification suites passing; record fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: replay a draft after a lease change, swap signatures or roots, and try to turn supplied telemetry into an approval or bypass the unrelated negative fixture.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -24,7 +91,8 @@
     "task-9fa8425a94484e6eaaf993f1e84de9b2",
     "task-2fee202f8c5545aca32e880607c9ed83",
     "task-5867ee25471f4fe18483fede4ad06bcf",
-    "task-56545de9119c469ca22cc90a681c95d2"
+    "task-56545de9119c469ca22cc90a681c95d2",
+    "task-c509c7d9ce5349af87d34964207cc0de"
   ],
   "priority": "MEDIUM",
   "order": 21,
@@ -38,16 +106,53 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-22T22:42:30.743Z",
+  "updatedAt": "2026-12-22T22:51:25.100Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:42:29.616Z"
+    "firstClaimAt": "2026-12-22T22:42:29.616Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:50:38.023Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/server/{excellence,WebSocketServer,WebSocketServer.test}.ts \"$S\" && cd \"$S\" && node --test scripts/tests/usage-report.test.mjs && cd \"$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/server/excellence.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/{deliveryProjection,checkObservationStore} src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-20 is the only publisher; its landed field names win. EX-20a counts distinct standalone invocations, not occurrences. The Claude hook forwards only Moe tool names. EX-21a (task-7711be70) owns independent qualification; EX-21b (task-c509c7d9) gates discovery and admission. Neither delegates trust to the observer. EX-22 owns the dashboard; EX-24 the docs sweep."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "3f01095b64695578f9ac9266bed574ba49400dfa",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:50:38.065Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T22:42:27Z",
+    "at": "2026-12-22T22:51:25.100Z"
+  }
 }

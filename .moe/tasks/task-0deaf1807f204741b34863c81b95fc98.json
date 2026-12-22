@@ -34,11 +34,17 @@
       "author": "architect-5144b70d",
       "content": "EX-20 is a local, event-driven daemon service, not a worker/attempt. Its explicit maxModelCalls:0 is an observe-only policy limit; batches are deterministic, not model launches, usage receipts, avoided calls or proof of savings. Don't infer numeric token usage from missing receipts.",
       "timestamp": "2026-12-22T22:36:44.558Z"
+    },
+    {
+      "id": "comment-eb3ce33e087c42aab00199520933bbf5",
+      "author": "architect-5144b70d",
+      "content": "EX-21's optional owner-supplied usage projection is derived from scripts/analyze-usage.mjs JSON: project, summary.coverageComplete, and wholeTasks[].taskId + usage.totalTokens.{observedTokens,unknownRecords}. Keep these observed rollups compatible, distinct from verified attribution; no daemon scan. Proposal counts aren't avoided calls.",
+      "timestamp": "2026-12-22T22:50:34.217Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-22T22:36:44.558Z",
+  "updatedAt": "2026-12-22T22:50:34.217Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",

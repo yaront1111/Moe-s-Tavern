@@ -15,31 +15,44 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development with separate scratch install and project fixtures. Export synchronous createToolExecutor(projectPath) in host.ts returning EX-06’s execute callback. On every call derive the root from the real module URL only: daemon/toolbox/host.js or packages/moe-daemon/dist/toolbox/host.js. Require a regular, unredirected scripts/local-runner/tool-host.mjs under that root. Mirror executionReadiness’s real-path disjointness and pathKey casing. Test both layouts, missing then installed, links/junctions, src, node_modules neighbours and project-local copies. Unsafe or absent throws MoeError INVALID_STATE / TOOL_RUNNER_UNAVAILABLE before launch. Mock module location only in tests; no path override.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
       ],
-      "startedAt": "2026-12-22T22:46:51.016Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Verified EX-06 ToolExecutor/perform and executionReadiness's real path checks. createToolExecutor preflights from the module URL each time, allowing only the two installed layouts with a regular unredirected host outside project/.moe. Snapshot (git archive HEAD + overlays; npm ci --prefer-offline), npx vitest run src/toolbox/host.test.ts: 7 RED on scratch-only missing behavior, 7 GREEN. Execution remains unavailable until step 3; no production path override.",
+      "startedAt": "2026-12-22T22:46:51.016Z",
+      "completedAt": "2026-12-22T22:48:57.763Z"
     },
     {
       "stepId": "step-2",
       "description": "Add tool-host.mjs, private IPC only. Accept one EX-06 input, no argv or options from the project. Use exportGit against projectPath, then exportSourceSnapshot with that git, stored workspace as repoDir and the captured commit. Match snapshot.commit and any bound candidate tree before provisioning; replace overlay with validateImport([]). Pass only this snapshot, projectPath, pin, literal args, pinned environments, stored owner (explicit null for EX-06a standalone) and local abort signal to runTool once. Reply only with measured commit/tree and bounded EX-06 result fields (stdout capped before send); no outputTail, exception text or host paths.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "note": "Added a single-message child: exportGit(projectPath) then exportSourceSnapshot(workspace, captured commit) with its own Git guard, candidate and commit check, empty validateImport overlay, explicit runTool fields only. No dispatch or host details. Node 24 scratch IPC probe with real Git, disposable stand-in runTool: RED without controller, then 3/3 passed (binary pin and committed bytes only, wrong tree, oversized stdout). Source entries are Uint8Arrays, decoded via Buffer.from in the probe. Disconnect handling follows step 5.",
+      "startedAt": "2026-12-22T22:48:57.786Z",
+      "completedAt": "2026-12-22T22:51:14.780Z"
     },
     {
       "stepId": "step-3",
       "description": "In host.ts recheck the installation against the bound project and execution workspace at launch. fork the fixed child with process.execPath, trusted cwd, execArgv: [], ignored standard streams and one IPC channel (serialization: 'advanced'). Allowlist only needed host paths and platform/ledger context; exclude project executables, secrets and Node overrides. Send the pin including Buffers in one message. In host.test.ts use a real fork, child, Git repo and runTool with fake VM stages in the installed fixture. Assert binary pin and literal args, scrubbed env/flags, fixed base despite dirt or moved HEAD, measured identity and zero VM calls on wrong commit/tree.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:51:14.807Z"
     },
     {
       "stepId": "step-4",
@@ -108,7 +121,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T22:46:51.016Z",
+  "updatedAt": "2026-12-22T22:51:14.807Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -117,7 +130,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -127,7 +141,10 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:07:32.788Z",
   "executionContract": {

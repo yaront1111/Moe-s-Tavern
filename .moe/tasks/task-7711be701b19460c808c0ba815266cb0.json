@@ -1,0 +1,33 @@
+{
+  "id": "task-7711be701b19460c808c0ba815266cb0",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-21a] Independent qualification for proposed tools",
+  "description": "EX-21's enablement rule belongs to EX-02, not the observer. Extend packages/moe-daemon/src/toolbox/trust.ts and trust.test.ts. Only proposal ids matching ^exc-[0-9a-f]{60}$ require an owner approval with reviewTaskId pointing to an independently reviewed qualification task, in addition to project, tool and identity. Extend assertToolTrusted and pinTool to take the live StateManager for that decision; fail closed without it. EX-21b wires the on-demand callers. EX-12 exports trustedPassedOn. No new evidence, runner, approval writer, board mutation, service or activation endpoint. Verify from task root, Node 24 and Git Bash: cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/trust{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/trust.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/state/{checkObservationStore,validators} src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )",
+  "definitionOfDone": [
+    "Tests preserve ordinary EX-02 approvals, disable and drift. A proposal must be on-demand only, diagnostics only, read-only. Missing state, missing or foreign qualification and an ordinary exact owner approval alone cannot enable it.",
+    "Require the named project's DONE qualification task, current candidate and producer attempt, latest independent approving review of that candidate (not Excellence or producer), satisfied delivery policy and current approved revision. Reopened, rejected, stale and self-reviewed do not count.",
+    "Require the existing protected check with id H (the 64 lowercase hex digits of the tool's exact identity), command node tests/excellence/H.mjs, protecting that script. The independently reviewed script must check pinned bytes, a positive match and no match on unrelated input. Require intact snapshot and matching candidate protected entries; authenticate the pass via trustedPassedOn and approvedCheckEnvironments.",
+    "Positive store-backed test passes lookup and pinning; a failed negative fixture, spoofed result, no trusted observation, other identity/tree/revision, changed fixture or revoked environment refuses. Nothing executes in trust.ts; no extra evidence store or change to readiness."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-0e7953bdc1674b5aafd77801dfc795ad",
+    "task-9fa8425a94484e6eaaf993f1e84de9b2"
+  ],
+  "priority": "MEDIUM",
+  "order": 20.3,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T22:48:29.739Z",
+  "updatedAt": "2026-12-22T22:48:29.739Z"
+}

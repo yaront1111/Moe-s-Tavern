@@ -72,14 +72,17 @@
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no output, however large, binary or chunked, can throw out of onOutput or grow memory past the cap; (b) no path prints passed or exits 0 unless the daemon recorded passed, and a retried observation resends the same id and report; (c) a check that prints no report sends the same observation as before, key for key.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:45:45.716Z"
+      "modifiedFiles": [],
+      "note": "Adversarial review of both rounds (+200/-20 across 6 paths): parseGuestFrame supplies Buffers; the nonfatal decoder and fixed 262145-byte capture are per run, scratch decoding is limited to 4096 bytes at a time. No report content is parsed, used for outcomes or added to CLI output. settle retries the same observation; connect closes replaced channels. 294 extra runDispatchCli probes under a 64 MiB JS heap passed, including 1-byte chunks, binary, 16 MiB whitespace, concurrent dispatches, exact non-report keys and two same-id/report retries each. Four scratch mutations (stopping at the cap, accepting whitespace inside the key, no decoder streaming, smaller cap) all failed DR1. WSL Ubuntu Node 24.21.0: node --test --test-reporter=tap scripts/tests/local-runner-dispatch.test.mjs 32 passed/0 skipped. Node syntax checks, git diff --check clean. No live VM. checkRefs[0] on the unchanged final files: exit 0, 300 Vitest + 89 node passed, 31 Windows skips, tsc clean; parity and lint passed.",
+      "startedAt": "2026-12-22T22:45:45.716Z",
+      "completedAt": "2026-12-22T22:48:49.750Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -103,12 +106,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T22:45:45.716Z",
+  "updatedAt": "2026-12-22T22:51:18.077Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 9,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -127,7 +130,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [
     {
@@ -163,30 +167,28 @@
   "planApprovedAt": "2026-12-22T20:26:21.139Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-22T22:31:39Z",
-    "at": "2026-12-22T22:38:41.746Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T22:38:45Z",
+    "at": "2026-12-22T22:51:18.077Z"
   },
   "workStartedAt": "2026-12-22T22:20:50.760Z",
-  "reviewStartedAt": "2026-12-22T22:30:10.653Z",
+  "reviewStartedAt": "2026-12-22T22:49:14.216Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && F=packages/moe-daemon/src/tools/recordCheckObservation && T=scripts/tests/local-runner && git archive HEAD | tar -x -C \"$S\" && cp --parents $F{,.test}.ts scripts/local-runner/check-dispatch.mjs $T-dispatch.test.mjs docs/{MCP_SERVER,SCHEMA}.md \"$S\" && cd \"$S\" && { NO_COLOR=1 node --test --test-force-exit --test-reporter=tap $T-{dispatch,check}.test.mjs > n.log 2>&1 & n=$!; cd packages/moe-daemon && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/recordCheckObservation.test.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; NO_COLOR=1 npx vitest run src/tools/recordCheck src/state/check src/util/{daemonGit,executionContract}Docs; r=$?; wait $t || r=1; wait $n || r=1; grep -E '^(not ok|# (pass|fail|skipped))' ../../n.log; exit $r; }; } )",
     "exitCode": 0,
-    "outputTail": " Test Files  6 passed (6)\n      Tests  298 passed (298)\n   Start at  00:27:52\n   Duration  3.13s (tests 56%, transform 37%, import 7%)\n\n# pass 89\n# fail 0\n# skipped 31",
-    "reportedAt": "2026-12-22T22:30:10.653Z",
+    "outputTail": " Test Files  6 passed (6)\n      Tests  300 passed (300)\n   Start at  00:45:12\n   Duration  3.18s (tests 56%, transform 36%, import 7%)\n\n# pass 89\n# fail 0\n# skipped 31\n",
+    "reportedAt": "2026-12-22T22:49:14.216Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "scripts/local-runner/check-dispatch.mjs",
     "scripts/tests/local-runner-dispatch.test.mjs",
-    "packages/moe-daemon/src/tools/recordCheckObservation.ts",
     "packages/moe-daemon/src/tools/recordCheckObservation.test.ts",
     "docs/MCP_SERVER.md",
     "docs/SCHEMA.md"
   ],
-  "completionSummary": "A check that prints a diagnostic report now has it sent with its observation, and the dispatch CLI believes only the outcome the daemon recorded.\n\n- Runner (check-dispatch.mjs): keeps at most 262145 bytes of stdout (the daemon's cap plus one) and sends them unparsed as `report` when they start with {\"moeReport\":. Any other output sends the same observation as before, key for key. An answer without checkRun counts as inconclusive. runCheckJob is unchanged.\n- Daemon (moe.record_check_observation): optional string `report`. A non-string, null included, is INVALID_INPUT and writes nothing; the store alone would have recorded it as malformed.\n- Docs: MCP_SERVER.md and SCHEMA.md. ARCHITECTURE.md is left to the epic's docs sweep, as planned.\n\nDoD evidence: DR1-DR3 in local-runner-dispatch.test.mjs, and T8 in recordCheckObservation.test.ts, which runs the real runDispatchCli against the real handlers. T8 covers 200 failures with the first one outside the tail, the exact cap, one byte past it, nothing checked, plain text, and a non-string report. Six mutations of the runner code each fail a DR row; shrinking the runner's cap fails T8.\n\nVerification: checkRefs[0] exit 0. Daemon 298/298; runner 89 pass, 0 fail, 31 skipped (supervisor/KVM rows on Windows). parity-check and lint exit 0.\n\nWider daemon run (tools/index, server, util, repair, acceptance): 1257 passed, 24 skipped, 2 FAILED. Both are gitExecutable.test.ts. They fail the same at HEAD without my files and pass with TEMP on C: (already filed: task-124632e5).\n\nFor QA:\n- Test-only edits to existing rows: the scripted daemon now answers checkRun.outcome, and the CD5 and CD7 seams drop onOutput because they call runCheckJob directly.\n- Not exercised on a real VM: the VM session, export and get_context are fakes in every new row.",
+  "completionSummary": "Fixed QA’s DoD 3 failure from 3891dc79. The runner now recognizes the literal report prefix across stdout frames even when whitespace pushes the opening brace, key or colon past the capture limit. It retains at most 262145 raw bytes, decodes bounded windows only until the prefix matches or fails, and forwards the captured bytes without parsing the report. Ordinary stdout still adds no key. Only the daemon's recorded outcome controls the CLI.\n\nReproduced the exact delayed-colon T8 case in an archive with the original runner: [0, passed, passed, undefined]. With the fix: [2, inconclusive, inconclusive, incomplete]. A non-report with the same captured bytes but '=' after the key still exits 0 without a report. DR1 also checks a prefix entirely after the cap, a different key and split UTF-8 whitespace. Clarified both contract docs. No daemon implementation or protocol changes on this retry.\n\nVerification on the final files: checkRefs[0] verbatim (Windows Git Bash, Node 24.16.0) exit 0: tsc clean, 300 Vitest passed; 89 node passed, 0 failed, 31 platform skips. bash scripts/tests/parity-check.sh && npm run lint, node --check and git diff --check passed. WSL Node 24.21.0 dispatch suite 32/32 passed. 294 extra CLI probes covered binary, huge and one-byte frames, exact non-report observations, cleanup and retries with identical ids and report bytes. DR1 caught four deliberate mutations in a scratch snapshot. No live VM; T8 uses real CLI and handlers with simulated VM, export and context.",
   "commits": [
     {
       "sha": "3891dc79c41ab5d78509d967933b983fd41ffa73",
@@ -204,6 +206,24 @@
       ],
       "recordedBy": "worker-66e0abfe",
       "recordedAt": "2026-12-22T22:31:00.663Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "0c6cf66e7588665a568782592cb31197789f308e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T22:38:45Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "packages/moe-daemon/src/tools/recordCheckObservation.test.ts",
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T22:51:12.660Z",
       "status": "REVIEW",
       "pushed": true
     }

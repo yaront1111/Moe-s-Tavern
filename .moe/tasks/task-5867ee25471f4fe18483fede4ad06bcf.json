@@ -14,29 +14,43 @@
     {
       "stepId": "step-1",
       "description": "Add the pure `compareReports(base, candidate)` in toolbox/comparison.ts. A side is `{ identity: string | null, exitCode: number | null, report: { status, coverage, findings } | null }`, generic over findings with `fingerprint` and `severity`, so check reports and EX-06 receipts both fit. It returns `{ gaps: string[], coverage: { base, candidate }, new, unchanged, resolved, unknown: { base, candidate } }`. Every input finding comes back whole in exactly one list; gaps are fixed phrases with no tool text.\nRules:\n- Match on severity plus fingerprint, by count: identical findings share a fingerprint, and a warning that became an error is new.\n- Identities null or unequal: match nothing, all findings unknown.\n- A side is partial when its report is null or not complete, checked nothing, skipped anything, or exited nonzero with no error finding. A match stays unchanged; an extra candidate finding is new only if base is not partial; a missing base finding is resolved only if candidate is not partial and checked at least as many items as base. Otherwise unknown.\n- Each of these causes adds a gap. The header comment says a comparison is advisory and one with gaps is never green.\nTests: one fixture with pre-existing, shifted, new (in a file the change never touched) and resolved findings; duplicate counts; raised severity; each partial cause on each side; empty gaps for two clean reports.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/comparison.ts",
         "packages/moe-daemon/src/toolbox/comparison.test.ts"
       ],
-      "startedAt": "2026-12-22T22:46:43.985Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/comparison.ts",
+        "packages/moe-daemon/src/toolbox/comparison.test.ts"
+      ],
+      "note": "Added the advisory comparator; unchanged entries pair original base and candidate objects so neither input is lost. Multiplicity, severity and fixed gaps preserve unmatched findings and lower candidate coverage. Scratch snapshot: 9 assertion failures without behavior, then 9/9 passed, exit 0.",
+      "startedAt": "2026-12-22T22:46:43.985Z",
+      "completedAt": "2026-12-22T22:49:18.685Z"
     },
     {
       "stepId": "step-2",
       "description": "In the same module, build the two sides from stored records, so no caller invents an identity.\n- `checkRunSide(state, run)`: report from getCheckReport; identity from the report's tool, run.command, the dispatch's checkId, run.environment (it covers toolchain and dependency versions) and the candidate's protectedEntries (the config files). Null when the report has no tool or protectedEntries is absent.\n- `invocationSide(receipt)`: read EX-06's landed toolbox/invocation.ts first; its names win. Identity from the pinned tool identity (it covers version and configs), the args digest and the environment; null when no environment was recorded. If the receipt cuts its finding list, a cut list must count as partial.\nTests: through the real store, as checkObservationStore.test.ts sets it up (two candidates, a few ms apart because currency follows createdAt), a changed environment, command, checkId or protected oid, absent protectedEntries and an edited copy of a run each classify nothing. For receipts, a new tool version, other args and another environment do the same, and equal ones compare. Aim for at most 260 net lines in the whole task.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/comparison.ts",
         "packages/moe-daemon/src/toolbox/comparison.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/comparison.ts",
+        "packages/moe-daemon/src/toolbox/comparison.test.ts"
+      ],
+      "note": "Built sides from authenticated stored check reports and EX-06 receipt fields. Check identity pins tool/command/check ID/environment/protected entries; invocation pins tool identity/args/environment. A bounded finding list remains partial. Real-store and receipt fixture suite: 12 expected assertion failures with no fingerprinting/cut logic, then 23/23 passed, exit 0.",
+      "startedAt": "2026-12-22T22:49:18.704Z",
+      "completedAt": "2026-12-22T22:51:22.652Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify once in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim from the task worktree. Pass = exit 0 with a clean typecheck and every test file passing; about 11 s here. Use that output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T22:51:22.673Z"
     },
     {
       "stepId": "step-4",
@@ -70,7 +84,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.395Z",
-  "updatedAt": "2026-12-22T22:46:43.985Z",
+  "updatedAt": "2026-12-22T22:51:22.673Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.380Z",
@@ -79,7 +93,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:07:41.991Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -89,7 +104,10 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:12:20.306Z",
   "executionContract": {
