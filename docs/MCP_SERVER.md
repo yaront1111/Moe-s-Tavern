@@ -3366,7 +3366,7 @@ Find a project tool, read how to call it, and run it. Every role sees this one t
 
 | `codeName` | Code | When |
 |---|---|---|
-| `INVALID_INPUT` | `-32602` | A bad argument; a manifest that is malformed, over 256 KiB, a link or not a regular file; or a malformed `settings.toolbox`. `search` refuses these too, so a broken setup never looks like an empty toolbox |
+| `INVALID_INPUT` | `-32602` | A bad argument; a manifest that is malformed, not UTF-8, over 256 KiB, a link or not a regular file; or a malformed `settings.toolbox`. `search` refuses these too, so a broken setup never looks like an empty toolbox |
 | `TOOL_UNKNOWN` | `-32001` | The manifest has no such tool, or the project has no manifest |
 | `TOOL_DISABLED` | `-32003` | The owner disabled it |
 | `TOOL_NOT_APPROVED` | `-32003` | Its current identity is not approved. The message holds the entry the owner would add |
@@ -3377,7 +3377,7 @@ Find a project tool, read how to call it, and run it. Every role sees this one t
 **Notes:**
 - **Live reload.** Every call reads the manifest from the daemon's project root, never from a task worktree, and uses the current `settings.toolbox`, which the file watcher reloads. A tool that was just committed, approved, changed or disabled is therefore seen on the next call of a session that is already open, with no daemon, proxy or agent restart. A changed tool is refused until its new identity is approved; the older version is not offered in its place.
 - **`tools/list` never names a project tool**, and approving one does not change it or send a list-changed notification. An open session reaches a new tool only through `search`, `describe` and `run`.
-- A project without a manifest has an empty toolbox: `search` returns `{ total: 0, tools: [] }`.
+- A project without a manifest has an empty toolbox: `search` returns `{ total: 0, tools: [] }`, or `INVALID_INPUT` while `settings.toolbox` is malformed.
 - A manifest caught half-written is `INVALID_INPUT` for that call only.
 - It writes no state and does not refresh the worker's heartbeat. `blocking: true`: it runs outside the state mutex, because `run` may hash up to 256 MiB of declared files.
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_MANIFEST_BYTES, parseToolboxManifest } from '../toolbox/manifest.js';
 import { CURRENT_SCHEMA_VERSION } from '../types/schema.js';
 import { toolboxTool } from './toolbox.js';
@@ -14,7 +14,6 @@ const spec = (id: string, over: object = {}) => ({
   environments: ['linux-x64'], arguments: [{ name: 'target', type: 'path' }], outcomes: ['diagnostics'], triggers: ['on-demand'],
   scope: { read: ['src'], write: [] }, limits: { timeoutMs: 60_000, maxOutputBytes: 65_536, maxCpuSeconds: 60 }, ...over,
 });
-const PATCH = { outcomes: ['patch'], scope: { read: ['src'], write: ['src'] } };
 const manifest = (...tools: object[]): string => JSON.stringify({ protocol: 1, tools });
 
 const h = new ToolTestHarness();
@@ -41,7 +40,7 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(h.testDir, ENTRY), SOURCE);
   await h.state.load();
 });
-afterEach(() => h.cleanup());
+afterEach(() => { vi.restoreAllMocks(); h.cleanup(); });
 
 describe('moe.toolbox', () => {
   it('a project without a manifest has an empty toolbox', async () => {
@@ -77,7 +76,7 @@ describe('moe.toolbox', () => {
   it.each([
     [undefined, true], ['worker-1', true], ['architect-1', false], ['qa-1', false], ['governor-1', false], ['someone', false], ['', false],
   ])('a patch tool for workerId %j: callable %s', async (workerId, callable) => {
-    declare([spec('fix', PATCH)]);
+    declare([spec('fix', { outcomes: ['patch'], scope: { read: ['src'], write: ['src'] } })]);
     expect(await call({ action: 'search', workerId })).toEqual({ total: callable ? 1 : 0, tools: callable ? [row('fix', ['patch'])] : [] });
     expect(await refusal({ action: 'describe', tool: 'fix', workerId })).toMatch(callable ? /^accepted$/ : /^\[TOOL_NOT_CALLABLE\]/);
     expect(await refusal({ action: 'run', tool: 'fix', workerId })).toMatch(callable ? /^\[TOOL_RUNNER_UNAVAILABLE\]/ : /^\[TOOL_NOT_CALLABLE\]/);
@@ -95,6 +94,7 @@ describe('moe.toolbox', () => {
 
   it.each<[string, () => void, string]>([
     ['malformed', () => fs.writeFileSync(manifestFile(), '{'), 'manifest: not valid JSON'],
+    ['not UTF-8', () => fs.writeFileSync(manifestFile(), manifest(spec('lint', { args: ['\xe9'] })), 'latin1'), 'moe-toolbox.json: must be UTF-8 text'],
     ['oversize', () => fs.writeFileSync(manifestFile(), manifest(spec('lint')).padEnd(MAX_MANIFEST_BYTES + 1)), 'manifest: larger than'],
     ['unreadable', () => { Object.assign(h.state, { projectPath: `${h.testDir}\0` }); }, 'moe-toolbox.json: cannot be read (ERR_INVALID_ARG_VALUE)'],
     ['directory', () => fs.mkdirSync(manifestFile()), 'moe-toolbox.json: must be a regular file, not a link'],
@@ -106,10 +106,29 @@ describe('moe.toolbox', () => {
     expect(await refusal({ action: 'search' })).toContain(`[INVALID_INPUT] Invalid ${reason}`);
   });
 
-  it('a malformed settings.toolbox refuses search, even one that would match nothing', async () => {
+  it('short reads neither pass an oversize manifest nor cut a valid one', async () => {
+    declare([spec('lint', { args: ['\ufffd'] })]);
+    const probe = await fs.promises.open(manifestFile());
+    await probe.close();
+    const handles = Object.getPrototypeOf(probe) as { read: (data: Buffer, offset: number, length: number, position?: number) => Promise<unknown> };
+    const { read } = handles;
+    const spy = vi.spyOn(handles, 'read').mockImplementation(function (this: unknown, data, offset, length, position) {
+      return read.call(this, data, offset, Math.min(length, 1000), position);
+    });
+    // The last byte is not UTF-8, so reading past the first byte too many would give another reason.
+    fs.writeFileSync(manifestFile(), `${manifest(spec('lint')).padEnd(MAX_MANIFEST_BYTES + 1)}\xff`, 'latin1');
+    expect(await refusal({ action: 'search' })).toContain('[INVALID_INPUT] Invalid manifest: larger than');
+    fs.writeFileSync(manifestFile(), manifest(spec('lint', { args: ['\ufffd'] })).padStart(MAX_MANIFEST_BYTES - 2)); // U+FFFD is 3 bytes
+    expect(await call({ action: 'search' })).toEqual({ total: 1, tools: [row('lint')] });
+    expect(new Set(spy.mock.contexts.map((handle) => (handle as fs.promises.FileHandle).fd))).toEqual(new Set([-1])); // both closed
+  });
+
+  it('a malformed settings.toolbox refuses search, even one that would match nothing or has no manifest', async () => {
     declare([spec('lint')]);
     setToolbox({ approvals: 'all' });
     expect(await refusal({ action: 'search', query: 'zzz' })).toContain('[INVALID_INPUT] Invalid toolbox.approvals');
+    fs.rmSync(manifestFile());
+    expect(await refusal({ action: 'search' })).toContain('[INVALID_INPUT] Invalid toolbox.approvals');
   });
 
   it.each([

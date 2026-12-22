@@ -3,12 +3,14 @@
  * session reaches a newly approved one on its next call. The manifest is read on every call from the daemon's project root,
  * not from .moe/: a worktree landing never carries a .moe/ path, so a tool change there could not be reviewed and landed.
  */
+import { isUtf8 } from 'node:buffer';
 import { constants } from 'node:fs';
-import { lstat, open, type FileHandle } from 'node:fs/promises';
+import { lstat, open } from 'node:fs/promises';
 import path from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import type { StateManager } from '../state/StateManager.js';
 import { MAX_MANIFEST_BYTES, TOOL_ID, oneOf, parseToolboxManifest, text, type ToolboxManifest, type ToolboxTool } from '../toolbox/manifest.js';
-import { assertToolTrusted, pinTool } from '../toolbox/trust.js';
+import { assertToolTrusted, pinTool, readToolboxTrust } from '../toolbox/trust.js';
 import type { Project } from '../types/schema.js';
 import { MoeError, MoeErrorCode, invalidInput, invalidState } from '../util/errors.js';
 import { workerHasRole } from '../util/workerRole.js';
@@ -24,22 +26,21 @@ const OMITTED = ['TOOL_DISABLED', 'TOOL_NOT_APPROVED', 'TOOL_NOT_CALLABLE'];
 /** The project's manifest; a project without one has no tools. Any other doubt about the file is INVALID_INPUT. */
 async function readManifest(projectRoot: string): Promise<ToolboxManifest> {
   const file = path.join(projectRoot, MANIFEST_FILE);
-  let handle: FileHandle | undefined;
   try {
     if (!(await lstat(file)).isFile()) throw invalidInput(MANIFEST_FILE, 'must be a regular file, not a link');
     // If the file is swapped now: no link followed, and no wait for a FIFO's writer.
-    handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
-    const buffer = Buffer.alloc(MAX_MANIFEST_BYTES + 1); // the spare byte makes the parser refuse a larger file
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    return parseToolboxManifest(buffer.toString('utf8', 0, bytesRead));
+    const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    // One read may stop short. The stream reads on to the end, or to one byte too many, which the parser refuses, and closes the handle.
+    const bytes = await buffer(handle.createReadStream({ end: MAX_MANIFEST_BYTES }));
+    // Decoding would turn an invalid byte into U+FFFD, which may be the text that was approved.
+    if (!isUtf8(bytes)) throw invalidInput(MANIFEST_FILE, `must be UTF-8 text of at most ${MAX_MANIFEST_BYTES} bytes`);
+    return parseToolboxManifest(bytes.toString('utf8'));
   } catch (error) {
     if (error instanceof MoeError) throw error;
     const { code } = error as NodeJS.ErrnoException;
     if (code === 'ENOENT') return { protocol: 1, tools: [] };
     // The code only: the system's message names absolute host paths.
     throw invalidInput(MANIFEST_FILE, `cannot be read (${code ?? 'unknown error'})`);
-  } finally {
-    await handle?.close().catch(() => undefined);
   }
 }
 
@@ -86,7 +87,7 @@ export function toolboxTool(_state: StateManager): ToolDefinition {
       if (!project) throw invalidState('Project', 'not loaded', 'loaded');
 
       if (action === 'search') {
-        // The query filters last, so a malformed setting refuses even a search that would match nothing.
+        readToolboxTrust(project.settings); // a malformed setting refuses even a search that has no tool to check
         const found = manifest.tools.flatMap(({ id }) => {
           try {
             return [assertCallable(state, project, manifest, id, workerId)];
