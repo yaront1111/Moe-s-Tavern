@@ -47,29 +47,42 @@
     {
       "stepId": "step-3",
       "description": "In host.ts recheck the installation against the bound project and execution workspace at launch. fork the fixed child with process.execPath, trusted cwd, execArgv: [], ignored standard streams and one IPC channel (serialization: 'advanced'). Allowlist only needed host paths and platform/ledger context; exclude project executables, secrets and Node overrides. Send the pin including Buffers in one message. In host.test.ts use a real fork, child, Git repo and runTool with fake VM stages in the installed fixture. Assert binary pin and literal args, scrubbed env/flags, fixed base despite dirt or moved HEAD, measured identity and zero VM calls on wrong commit/tree.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
       ],
-      "startedAt": "2026-12-22T22:51:14.807Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Added launch-time binding/project/workspace checks and fork with absolute execPath, clean execArgv, trusted cwd, advanced IPC, ignored streams and a minimal path/platform/ledger env. Pin buffers and argv survive to the real runTool + ledger in a disposable install. Git repo moves HEAD and has dirty source; fixture sees only captured base. Tree/commit refusals leave the ledger empty. Snapshot Vitest host.test.ts went RED (unavailable vs completed), then 10/10 passed; scoped tsc -p tt.json clean. Node fork propagates NODE_V8_COVERAGE even on a clean env unless explicitly overridden; covered.",
+      "startedAt": "2026-12-22T22:51:14.807Z",
+      "completedAt": "2026-12-22T22:54:36.139Z"
     },
     {
       "stepId": "step-4",
       "description": "Add failing tests for both owner modes across IPC: stored tuple unchanged; standalone reservation records the child PID and no attempt, then same-owner cleanup. Assert exact advisory stdout and no tails, host diagnostics or check writes. Exercise unapproved environment, failed deletion, child loss, malformed/oversized or duplicate replies, repeated input and disconnect/deadline during a run. Count executions and observe cleanup; use controllable clocks and fixture children, never a live VM.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Snapshot Vitest host.test.ts: 13 expected RED (malformed/oversized/wrong source or environment/duplicate messages accepted, deadline failed to abort before session); 15 passed incl. real ledger owner shapes + deletion, double input/one session, unapproved VM, failed remove and controller loss/abnormal exit. No live VM. Proceeding directly to step 5 to make these green.",
+      "startedAt": "2026-12-22T22:54:36.165Z",
+      "completedAt": "2026-12-22T22:55:54.957Z"
     },
     {
       "stepId": "step-5",
       "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:55:54.985Z"
     },
     {
       "stepId": "step-6",
@@ -121,7 +134,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T22:51:14.807Z",
+  "updatedAt": "2026-12-22T22:55:54.985Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -131,7 +144,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -143,7 +156,9 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:07:32.788Z",

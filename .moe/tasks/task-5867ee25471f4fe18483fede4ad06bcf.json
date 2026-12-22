@@ -69,7 +69,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -93,7 +93,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.395Z",
-  "updatedAt": "2026-12-22T22:54:23.854Z",
+  "updatedAt": "2026-12-22T22:57:09.458Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.380Z",
@@ -103,11 +103,14 @@
     "firstClaimAt": "2026-12-22T21:07:41.991Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-22T22:56:47.085Z",
+    "wallClockMs": 6545094
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-a1cc53b6"
+    "worker-a1cc53b6",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -147,10 +150,11 @@
   "planApprovedAt": "2026-12-22T21:12:20.341Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-22T22:46:09Z",
-    "at": "2026-12-22T22:54:23.854Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T22:54:49Z",
+    "at": "2026-12-22T22:57:09.458Z"
   },
   "workStartedAt": "2026-12-22T22:46:43.985Z",
   "reviewStartedAt": "2026-12-22T22:54:06.551Z",
@@ -183,5 +187,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T22:56:47.085Z",
+  "reviewCompletedAt": "2026-12-22T22:56:47.085Z",
+  "reviewSummary": "Reviewed recorded completion 954956ad62b6d35a6365323e7feb003241dfefc1 on moe/work-2026-10-24, matched its tree to the candidate, and verified +250/-0 across only the two planned files (git show --check clean). Re-ran task.verification/checkRefs[0] verbatim in Git Bash against the clean landed revision: scoped npx tsc -p tt.json clean; npx vitest run src/toolbox src/state/checkObservationStore.test.ts passed 259/259 across 6 files (23 comparison cases); gate exit 0. Verified shifted/pre-existing findings match by count, a new out-of-edit error stays visible, version/config drift invalidates classification, and missing/partial baseline evidence yields unknown rather than new for unmatched findings. Cut reports and narrower candidate coverage cannot imply resolution. Advisory only, no change to delivery or MCP.",
+  "requiredCheckAtDone": null
 }

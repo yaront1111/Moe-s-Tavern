@@ -14,23 +14,30 @@
     {
       "stepId": "step-1",
       "description": "Create the adapter as one self-contained script: Node built-ins only, because a toolbox run can import only pinned files. CLI: `typescript|eslint [--target=<path>] [--fixable=<rule>,<rule>]`, target relative to cwd (defaults tsconfig.json and `.`). Any other argument: usage on stderr, exit 2. Stdout is exactly one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `typescript` or `eslint`.\n- Find the `tsc` or `eslint` command in the nearest node_modules/.bin from the target up to cwd: never above, never PATH, never an install. Do not resolve the `typescript` package: in moe-vscode that alias is not what `tsc` runs. The entry is a link on Linux, and on Windows or under pnpm a sh shim naming the script after `$basedir/`. Spawn that script with process.execPath in the nearest package.json's folder; pass the child's stderr on.\n- Exit 1: the tool reported an error. Exit 2: nothing was checked, or the tool could not run, with complete:false and one error finding, `tool-unavailable` (naming the command, or x from the child's `Cannot find package|module 'x'`) or `tool-failed` (also when child exit and findings disagree). Else 0.\nTests run the script on temp projects whose node_modules is a junction to moe-vscode's (unlink it before deleting the folder), and read stdout with the daemon's own parseDiagnosticReport, bundled by moe-vscode's esbuild. Rows: each command missing, a missing ESLint plugin, no ESLint config, a target outside cwd, bad arguments.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/toolbox/compiler-lint.mjs",
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "note": "Adapter CLI, tool lookup, child run and failure routes. RED first (module missing), then 14 passed, 1 skipped (the SIGTERM row needs POSIX). Every test run also asserts that the project is unchanged and its temp folder is empty; that caught ESLint 10 leaving node-compile-cache in the system temp folder, so the child now gets the private folder as TMPDIR/TEMP/TMP. Bad arguments print usage only; a target outside cwd (also through a link) gives a tool-failed report.",
+      "startedAt": "2026-12-22T22:46:41.174Z",
+      "completedAt": "2026-12-22T22:56:45.088Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
       "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
       ],
-      "startedAt": "2026-12-22T22:46:41.174Z"
-    },
-    {
-      "stepId": "step-2",
-      "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "scripts/toolbox/compiler-lint.mjs",
-        "scripts/tests/compiler-lint.test.mjs"
-      ]
+      "startedAt": "2026-12-22T22:56:45.107Z"
     },
     {
       "stepId": "step-3",
@@ -82,7 +89,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T22:46:41.175Z",
+  "updatedAt": "2026-12-22T22:56:45.107Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -91,7 +98,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -101,7 +109,9 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
   "executionContract": {

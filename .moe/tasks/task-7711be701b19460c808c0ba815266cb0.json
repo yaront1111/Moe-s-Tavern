@@ -10,10 +10,66 @@
     "Positive store-backed test passes lookup and pinning; a failed negative fixture, spoofed result, no trusted observation, other identity/tree/revision, changed fixture or revoked environment refuses. Nothing executes in trust.ts; no extra evidence store or change to readiness."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development): extend ToolTestHarness with a parsed proposal and a legacy DONE task in its project. Use openAttempt with a revision snapshot, recordCandidate, recordReview, recordCheckDispatch and recordCheckObservation, not mocked policy. In the scratch project protect a tiny test-owned script that verifies pinned bytes, a positive hit and zero hits on unrelated input. Run only this fixture from the test (Node argv, no shell); bind its result to its own identity. Assert exact lookup and pinned bytes for the precise adapter and refusal for a separately pinned overbroad one that fails only the unrelated case.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Vary one fact per case. Cover ordinary and near-miss ids, malformed grants, approval alone, split grants, disabled/drift, missing state, foreign project/epic, missing task and mixed triggers/outcomes or writes. From the passing fixture deny reopen, supersession, missing/foreign producer, stale revision, producer/Excellence review, later rejection and unmet delivery. Isolate wrong H, command, script, snapshot/entry drift, wrong tree or dispatch, no observation, reported-only success and live environment revocation. Check refusal codes, not generic throws.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Reserve only ^exc-[0-9a-f]{60}$. Allow an optional reviewTaskId only on those approvals (validateEntityId); an absent id decodes but cannot qualify. Add optional trailing state: StateManager to assertToolTrusted and optional state to pinTool's options; forward before copying the pin. Preserve ordinary EX-02 behavior. Proposals require a matching live project, only on-demand, only diagnostics, empty scope.write and one live approval binding project, tool, exact identity and qualification together. Keep disable precedence; refuse unqualified as TOOL_NOT_APPROVED so search omits it, without suggesting a three-field grant suffices. EX-21b wires callers.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Resolve reviewTaskId exactly via state.getTask; require DONE and state.getEpic(task.epicId).projectId matching the project. Require positive current approved plan revision, listCandidatesForTask’s last candidate and its own same-task producer via getAttempt, not the reviewer’s open attempt. Use assertReviewedCandidateCurrent for the producer revision. Require the last listReviewsForTask decision for that candidate to approve, with a nonblank reviewer distinct from the producer and not Excellence (including seat variants). Reject evidence predating the latest reopen/rejection. Require evaluateDeliveryEvidence(...).satisfied; unreadable evidence denies.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Even on legacy, derive H from all 64 hex digits after sha256:, not the proposal id. Require readRequiredCheckSnapshot, the requiredChecks definition id H with exact command node tests/excellence/H.mjs and that path in scripts and snapshot entries. Compare all entries to candidate.protectedEntries (isDeepStrictEqual); the snapshot tree need not equal the candidate tree. Require EX-12’s trustedPassedOn(state, task, candidate, {checkId: H, command}, approvedCheckEnvironments(liveSettings)). Comment why script semantics belong to independent review. No execution, new evidence, writes or readiness changes.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review: replay a valid observation after a same-revision reopen, swap a grant or revoke an environment between calls, and check that no stale or malformed proof qualifies. Keep the two-file diff under 400 net lines.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts",
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Run executionContract.checkRefs[0] verbatim from the task worktree with Node 24 and Git Bash (Bash on Unix). Require exit 0 from the snapshot typecheck and focused Vitest gate; record fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,11 +85,45 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-22T22:52:35.342Z",
+  "updatedAt": "2026-12-22T22:55:59.535Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:52:23.760Z"
+    "firstClaimAt": "2026-12-22T22:52:23.760Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:55:35.081Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/trust{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/trust.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/state/{checkObservationStore,validators} src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "954956ad62b6d35a6365323e7feb003241dfefc1",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:55:35.123Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T22:52:04Z",
+    "at": "2026-12-22T22:55:59.535Z"
+  }
 }

@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Use pinTool, a committed target and an EX-06 executor recording calls and returning native JSON fixtures. Match versioned ast-grep rules on TypeScript and Python, plus a local Semgrep rule and a no-hit scan. Assert argv, rule ids and one-based ranges via parseDiagnosticReport. Include the same literal in a comment beside the real hit. Assert the precise hunk, whole-file hashes and unchanged disk. No installed scanner or VM required.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/structuralRules.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:55:50.862Z"
     },
     {
       "stepId": "step-2",
@@ -73,7 +74,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -89,7 +90,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.455Z",
-  "updatedAt": "2026-12-22T21:27:22.431Z",
+  "updatedAt": "2026-12-22T22:55:50.862Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.513Z",
@@ -101,7 +102,8 @@
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-a1cc53b6"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -137,5 +139,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:21:58Z",
     "at": "2026-12-22T21:27:22.431Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T22:55:50.862Z"
 }
