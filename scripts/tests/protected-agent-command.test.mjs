@@ -808,6 +808,14 @@ for (const engine of ENGINES) {
     assert.equal(r.code, 0, show(r));
     assert.equal(ranText(fx), 'trusted agy GEMINI\n', show(r));
   });
+  test(name('the protected governor uses its private project scratch even outside Git'), opts, async (t) => {
+    const fx = fixture(t);
+    typedStub(fx, fx.trusted, 'agy', 'trusted');
+    const r = await run(engine, fx, { command: 'gemini', role: 'governor', pathEntries: [nodeBin(fx), fx.trusted, ...TAIL, ...(GIT_DIR ? [GIT_DIR] : [])], env: { MOE_NODE_COMMAND: undefined, MOE_REPO_SCRATCH: '1' } });
+    assert.equal(r.code, 0, show(r));
+    assert.equal(ranText(fx), 'trusted agy GEMINI\n', show(r));
+    assert.equal(readdirSync(path.join(fx.project, '.scratch', 'governor-protected-cmd')).filter(dir => dir.startsWith('tmp-')).length, 1);
+  });
   test(name('AG6 gemini mode: under the marker with no trusted agy the launcher refuses'), opts, async (t) => {
     const fx = fixture(t);
     typedStub(fx, fx.trusted, 'gemini', 'trusted');

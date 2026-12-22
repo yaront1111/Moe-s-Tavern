@@ -93,6 +93,7 @@ if (-not $global:MoeWrapperSupervised -and $PSCommandPath) {
     } catch {} }
     $moePass = $PSCommandPath
     $moeReloaded = $false
+    $moeOriginalTemp = @($env:TEMP, $env:TMP, $env:TMPDIR, $env:GIT_CEILING_DIRECTORIES)
     try {
         do {
             $global:MoeWrapperReload = $false; $global:MoeWrapperReloadPin = $null; $global:LASTEXITCODE = 0
@@ -111,6 +112,7 @@ if (-not $global:MoeWrapperSupervised -and $PSCommandPath) {
         throw
     } finally {
         & $moeDropPin $moePass; & $moeDropPin $global:MoeWrapperReloadPin
+        $env:TEMP, $env:TMP, $env:TMPDIR, $env:GIT_CEILING_DIRECTORIES = $moeOriginalTemp
         $global:MoeWrapperSupervised = $false; $global:MoeWrapperSourcePath = $null; $global:MoeWrapperReloadPin = $null
     }
     exit $moeRc
@@ -656,6 +658,35 @@ if ($script:MoeRuntimeProtected) {
     # Gemini mode runs Antigravity only: the trusted lookup takes agy, never the Gemini CLI.
     $Command = Resolve-MoeProtectedCli $(if ($Command -ceq 'gemini') { 'agy' } else { $Command })
     $script:MoeProtectedCli = $Command
+}
+
+# Operator preference, outside project settings. Set all three before MCP,
+# preflight and landing so native CLIs and .NET use the same private folder.
+# Keep the control project as the anchor when a task changes the working dir.
+$moeScratchProfile = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$moeSeatTemp = $null
+if ($env:MOE_REPO_SCRATCH -ceq '1' -or (-not $env:MOE_REPO_SCRATCH -and $moeScratchProfile -and
+    (Test-Path -LiteralPath (Join-Path $moeScratchProfile '.moe/use-repo-scratch') -PathType Leaf))) {
+    $moeTempHelper = Join-Path $script:MoeScriptRoot 'moe-agent-scratch.mjs'
+    $moeEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+        $moeSeatTemp = & node $moeTempHelper $projectPath.ProviderPath $WorkerId
+        if ($LASTEXITCODE -ne 0 -or -not $moeSeatTemp -or -not (Test-Path -LiteralPath $moeSeatTemp -PathType Container)) {
+            throw 'MOE_AGENT_SCRATCH_FAILED: refusing to start without the selected project temp directory'
+        }
+    } finally { [Console]::OutputEncoding = $moeEncoding }
+    $env:TEMP = $env:TMP = $env:TMPDIR = $moeSeatTemp
+    # A plain export must not discover the control repository above .scratch.
+    # A nested worktree with its own .git still works. Keep any caller limits.
+    $moeCeiling = [IO.Directory]::GetParent($moeSeatTemp).Parent.FullName
+    $moeSeparator = [IO.Path]::PathSeparator
+    if (-not $env:GIT_CEILING_DIRECTORIES) {
+        $env:GIT_CEILING_DIRECTORIES = $moeCeiling
+    } elseif ($env:GIT_CEILING_DIRECTORIES.Split($moeSeparator) -cnotcontains $moeCeiling) {
+        $env:GIT_CEILING_DIRECTORIES = "$moeCeiling$moeSeparator$env:GIT_CEILING_DIRECTORIES"
+    }
+    Write-Host "[OK] Moe agent temp: $moeSeatTemp"
 }
 
 # Graceful deregister, fired from multiple exit paths. The top-level `finally`
@@ -9710,9 +9741,13 @@ try {
     fs.writeFileSync(path.join(root, "env.json"), JSON.stringify(added), { mode: 0o600 });
     fs.writeFileSync(path.join(root, "env"), Object.entries(added).map(([k,v]) => k+"="+v+"\0").join(""), { mode: 0o600 });
     process.stdout.write(root);
-} catch {
+} catch (error) {
     try { if (root) fs.rmSync(root, { recursive: true, force: true }); } catch {}
-    process.stderr.write('MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI\n'); process.exit(1);
+    // Report only known storage errors. Never echo a path, command or child output.
+    const detail = error?.code === 'ENOSPC' || error?.code === 'EDQUOT'
+        ? ' (' + error.code + ') Insufficient temporary storage. Check space and quota, or point TEMP and TMP on Windows or TMPDIR in Bash to a private folder with space.'
+        : '';
+    process.stderr.write('MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI' + detail + '\n'); process.exit(1);
 }
 '@
     # Under MOE_RUNTIME_PROTECTED=1 the program gets git's absolute path, from an absolute PATH entry outside the
@@ -11142,6 +11177,9 @@ do {
     $roleDoc = Get-RoleDoc
     $systemAppend = $systemAppendPre
     $systemAppend += "`n`n$roleDoc"
+    if ($moeSeatTemp) {
+        $systemAppend += "`n`nProject-local temp is enabled. Use a fresh subfolder of the inherited TEMP (PowerShell) or TMPDIR (Bash) for temporary exports, whole-tree copies and large intermediate files. The launcher points both to this seat under .scratch in the control project. Do not hard-code a drive or temp path. For source snapshots, prefer git archive of a pinned revision. Never recursively copy .scratch into itself. Keep deliverables at their planned paths."
+    }
     $dynamicContext = ""
     $dynamicContext += $systemAppendPost
     # A headless loop may launch without a claim solely to answer routed

@@ -14,7 +14,7 @@ const nightly = read('nightly.yml');
 
 // About 2 min on ubuntu-latest, 5-6 min under the two Windows PowerShells: Linux runs this pair per push,
 // Windows only in the nightly.
-const AGENT_GUARDS = 'node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/protected-agent-command.test.mjs';
+const AGENT_GUARDS = 'node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/agent-scratch.test.mjs scripts/tests/protected-agent-command.test.mjs';
 // [command, the runner.os it runs on]
 const LONG = [
   [AGENT_GUARDS, 'Windows'],
