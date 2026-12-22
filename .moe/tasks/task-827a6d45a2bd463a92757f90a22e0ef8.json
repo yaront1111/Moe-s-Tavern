@@ -11,10 +11,45 @@
     "parseToolboxManifest accepts examples/native-starters/moe-toolbox.json with the four new entries, and only files under examples/native-starters change"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add build_checks.py beside native.py, with manifest entries `shellcheck` (0.9.0) and `actionlint` (1.7.12) in moe-toolbox.json. Commands, exit codes and captures are in mem:decision-toolbox-check-packs; use them as they are.\nShared rules for all four tools:\n- Import native.py's version probe, bounded run and report functions, and pin native.py as a config. If one lacks something needed here, extend it there and refresh its sha256 pins. Exit codes and incomplete reports follow native.py.\n- Walk the working directory for the tool's files (`*.sh`; `.github/workflows/*.yml` and `*.yaml`) and pass each as `./path`, so a name starting with `-` is not an option. Coverage counts files. No file found is incomplete.\n- Trust the exit code before the JSON, and refuse a pair that disagrees.\n- ShellCheck: code 1071 makes that file skipped, with a warning finding. Style maps to info.\n- actionlint: every finding is an error; leave out a column of 0; accept a leading `v` in the version.\nTests in a new build-checks.test.mjs reuse native.test.mjs's stub of the native process and read reports with parseDiagnosticReport and isCleanReport. Per tool: clean, finding and corrupted output, missing binary, other version, exact argv (`--norc`, `-config-file`). Also a zsh script next to a good one, ShellCheck's exit 2 with `{\"comments\":[]}`, and no matching file.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/build_checks.py",
+        "examples/native-starters/build-checks.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add `psscriptanalyzer` (module 1.25.0 on pwsh 7.7.1) and `osv-scanner` (2.8.1) to the same three files, under the same rules.\n- PSScriptAnalyzer: one constant -Command script for `*.ps1` and `*.psm1`. File names go in as JSON in an environment variable, never in the command text. It imports the module from one fixed path and returns both versions plus the findings per file; another version, or a file missing from the answer, is incomplete. Pass `-Settings @{}`: without it a PSScriptAnalyzerSettings.psd1 beside a script hides findings (reproduced). Severity 0 is info, 1 warning, 2 and 3 error.\n- OSV: every `package-lock.json`, npm only, always `--offline`. The database is the config `osv-db/osv-scalibr/npm/all.zip`, found next to the script. It belongs to the project, so ship an all-zero sha256, which Moe refuses until the author pins a real file. The header says so, and that a pinned database gets old. One error finding per package and advisory: rule = advisory id, symbol = package, path = lockfile.\nTests per tool: the same cases as step 1, plus a missing module, a script name with `$(x)` and `;` that reaches pwsh only as data, and OSV exit 127 with its clean-looking package list (incomplete). Also check that parseToolboxManifest accepts the manifest, every sha256 of a shipped file matches, all four entries have an empty scope.write, and no argv has a download or install option.\nKeep the task's whole diff at or under 380 net lines: QA rejects over 400.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/build_checks.py",
+        "examples/native-starters/build-checks.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0 with every test file in examples/native-starters run and none skipped. If it stops right after printing file names, those files contain CR bytes: CRLF line endings, or a `__pycache__` folder to delete.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no missing tool, module or database, empty output or disagreeing exit code gives a clean report; (b) a test fails when `--norc`, `-config-file`, OSV's `--config` or `-Settings @{}` is removed; (c) only examples/native-starters changed.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,11 +64,50 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:40:34.687Z",
-  "updatedAt": "2026-12-22T22:42:04.468Z",
+  "updatedAt": "2026-12-22T22:54:22.392Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:42:02.781Z"
+    "firstClaimAt": "2026-12-22T22:42:02.781Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:54:22.358Z",
+  "executionContract": {
+    "reuse": [
+      "examples/native-starters/native.py from EX-18 (task-011ff596): version probe, bounded run, report and exit codes",
+      "The native-process stub in examples/native-starters/native.test.mjs from EX-18"
+    ],
+    "sourceAssumptions": [
+      "scripts/local-runner/tool-run.mjs buildJob: cwd is source/ with only the scope.read files, pinned files are at ../tool/<path>, and python3 starts without -I, so a pinned sibling module can be imported",
+      "packages/moe-daemon/src/toolbox/trust.ts pinTool: a config whose bytes differ from its sha256 is refused as TOOL_SOURCE_DRIFT",
+      "packages/moe-daemon/src/toolbox/diagnostics.ts: a column below 1 makes the whole report malformed, and one skipped file or one error finding makes it not clean"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && E=examples/native-starters && git archive HEAD $D | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && ! grep -rlU $'\\r' \"$S/$E\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null && node --import tsx --test ../../$E/*.test.mjs )"
+    ]
+  },
+  "planningNotes": {
+    "risks": "EX-19 (task-131c2cb9) lands after this one and adds drift.mjs, contracts.py and their entries to the same manifest; do not add them here. The runner's VM image has none of these tools except where the owner approves an image with them, so an unavailable report is the normal result there."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "0c6cf66e7588665a568782592cb31197789f308e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:54:22.392Z",
+  "approvedPlanRevision": 1
 }

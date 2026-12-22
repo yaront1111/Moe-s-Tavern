@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Round-trip duplicateUnusedReport through parseDiagnosticReport(json, true). Use compact native JSON fixtures: Knip alone (orphan file and unused export with symbol/line/column), jscpd alone (both exact ranges, also a same-file pair), then both. Assert stable fingerprints on reversed endpoints and line shifts, warning/info only, no patch, no change to frozen inputs or the synthetic source files. Include the scope, evidence and failure cases below.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:53:49.642Z"
     },
     {
       "stepId": "step-2",
@@ -68,7 +69,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -84,7 +85,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T21:21:27.270Z",
+  "updatedAt": "2026-12-22T22:53:49.642Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
@@ -96,7 +97,8 @@
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-26ae7953"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -132,5 +134,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:15:55Z",
     "at": "2026-12-22T21:21:27.270Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T22:53:49.642Z"
 }

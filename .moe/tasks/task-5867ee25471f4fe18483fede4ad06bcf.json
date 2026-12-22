@@ -48,20 +48,29 @@
     {
       "stepId": "step-3",
       "description": "Verify once in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim from the task worktree. Pass = exit 0 with a clean typecheck and every test file passing; about 11 s here. Use that output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:51:22.673Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/comparison.test.ts"
+      ],
+      "note": "First full run exposed strict typing on the partial-fixture rows, corrected their tuple type. Re-ran checkRefs[0] verbatim in Git Bash snapshot: exit 0, no TypeScript errors, 6 files/259 tests passed. Worktree quality gate (parity-check.sh && npm run lint) also exited 0.",
+      "startedAt": "2026-12-22T22:51:22.673Z",
+      "completedAt": "2026-12-22T22:53:15.957Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Look for any input where an error in the candidate, or a failed or partial run, ends with empty `gaps` and is missing from new, unchanged and unknown; and for a base finding called resolved because the candidate looked at less.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial self-review: candidate findings partition into new/unchanged/unknown; base findings into resolved/unchanged/unknown. Missing, partial, failed-without-error or mismatched reports leave fixed gaps. Less candidate coverage never resolves a base finding. Scratch exhaustive probe over 83,521 side pairs passed, including no omitted/duplicated findings, no new from partial base and no resolution from an incomplete or narrower candidate. No writes or shared mutations; existing authentication/report verification handles missing or altered files. Counts do not establish identical per-path scope. git diff --check clean.",
+      "startedAt": "2026-12-22T22:53:15.973Z",
+      "completedAt": "2026-12-22T22:53:46.178Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -84,7 +93,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.395Z",
-  "updatedAt": "2026-12-22T22:51:22.673Z",
+  "updatedAt": "2026-12-22T22:54:23.854Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.380Z",
@@ -94,7 +103,7 @@
     "firstClaimAt": "2026-12-22T21:07:41.991Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -106,7 +115,9 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:12:20.306Z",
@@ -136,11 +147,41 @@
   "planApprovedAt": "2026-12-22T21:12:20.341Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T21:07:40Z",
-    "at": "2026-12-22T21:13:05.797Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T22:46:09Z",
+    "at": "2026-12-22T22:54:23.854Z"
   },
-  "workStartedAt": "2026-12-22T22:46:43.985Z"
+  "workStartedAt": "2026-12-22T22:46:43.985Z",
+  "reviewStartedAt": "2026-12-22T22:54:06.551Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/comparison{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & p=$!; NO_COLOR=1 npx vitest run src/toolbox src/state/checkObservationStore.test.ts | tail -n 12; r=$?; wait $p && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": "added 75 packages in 9s\n\n Test Files  6 passed (6)\n      Tests  259 passed (259)\n   Start at  00:53:08\n   Duration  2.33s (tests 55%, transform 35%, import 8%, worker 1%)",
+    "reportedAt": "2026-12-22T22:54:06.551Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/comparison.ts",
+    "packages/moe-daemon/src/toolbox/comparison.test.ts"
+  ],
+  "completionSummary": "EX-07 adds advisory base/candidate comparison and stored-record adapters in two new files (250 lines). Severity+fingerprint matching preserves duplicate counts and both original findings in each unchanged pair. New errors outside edited files remain visible. Identity drift, absent baseline, incomplete or cut reports, skips, and less candidate coverage cannot silently hide unmatched findings; no delivery or MCP surfaces changed. Counts do not prove identical per-path scope; consumers must select the actual baseline and candidate. Invocation comparison takes the private receipt key, not the bounded readToolInvocation reply (which omits argsDigest).\nFresh checkRefs[0] verbatim in Git Bash archive snapshot: exit 0, scoped tsc clean, 6 files/259 tests passed, including 23 comparison tests. Worktree parity-check.sh and npm run lint passed, whitespace check clean. Scratch adversarial matrix checked 83,521 side pairs for complete partitioning and no resolution on weaker evidence.",
+  "commits": [
+    {
+      "sha": "954956ad62b6d35a6365323e7feb003241dfefc1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T22:46:09Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/comparison.test.ts",
+        "packages/moe-daemon/src/toolbox/comparison.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T22:54:23.854Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
