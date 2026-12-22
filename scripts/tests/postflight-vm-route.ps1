@@ -186,7 +186,7 @@ function Invoke-CopilotRows {
         foreach ($s in @('Copilot mode: interactive', 'Interactive mode: polling disabled', 'Loop: False')) { if (-not $r.Text.Contains($s)) { Stop-Vmr $r $s } }
         $script:VmrLoop = @('-NoLoop', '-PollInterval', '0'); $script:VmjExtraArgs = @('-Interactive:$false')
         $r = Invoke-VmrRow CP-AN architect copilot '' off; Assert-CopilotRow $r headless; $script:VmjExtraArgs = @()
-        $env:FAKE_CLAIM_MODE = 'resume'; $env:FAKE_TASK_STATUS = 'WORKING'; $env:FAKE_CLAIM_LAUNCH = '{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5","codex":{"effort":"low"}}'
+        $env:FAKE_CLAIM_MODE = 'resume'; $env:FAKE_TASK_STATUS = 'WORKING'; $env:FAKE_CLAIM_LAUNCH = '{"tier":"standard","effort":"xhigh","model":"claude-opus-5-6","codex":{"effort":"low"}}'
         $r = Invoke-VmrRow CP-route worker copilot '' off; Assert-CopilotRow $r worker $project '' xhigh
         $env:MOE_COPILOT_MODEL = 'env-model'; $env:MOE_COPILOT_EFFORT = 'max'
         $r = Invoke-VmrRow CP-env worker copilot '' off; Assert-CopilotRow $r worker $project env-model max
@@ -245,7 +245,7 @@ function Invoke-CopilotAuthRows {
             $fatal = $mode -in @('fatal','two'); $count = if ($mode -eq 'two') { 2 } else { 1 }
             $env:FAKE_CP_LOG = if ($mode -eq 'fatal') { 'auth' } else { $mode }; $env:FAKE_CP_EXIT = if ($mode -eq 'auth') { '0' } else { '1' }
             if ($fatal) { $script:VmrLoop = @('-PollInterval','1') }
-            if ($mode -eq 'two') { $env:FAKE_CLAIM_ONCE='1'; $env:FAKE_MENTION='1'; $env:FAKE_CLAIM_MODE='resume'; $env:FAKE_TASK_STATUS='WORKING'; $env:FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}' }
+            if ($mode -eq 'two') { $env:FAKE_CLAIM_ONCE='1'; $env:FAKE_MENTION='1'; $env:FAKE_CLAIM_MODE='resume'; $env:FAKE_TASK_STATUS='WORKING'; $env:FAKE_CLAIM_LAUNCH='{"tier":"standard","effort":"xhigh","model":"claude-opus-5-6"}' }
             $r = Invoke-VmrRow "CP-log-$mode" worker copilot '' off; $all = @(Get-Content "$rec.copilot" | ConvertFrom-Json); $runs = @($all | Where-Object kind -eq run)
             $msg = @(Get-Content $calls | ConvertFrom-Json | Where-Object { $_.tool -eq 'chat_send' -and $_.args.content.Contains('MOE_COPILOT_SIGNED_OUT') -and $_.args.channel -eq 'chan-general' })
             if ($r.Code -ne [int]$fatal -or $runs.Count -ne $count -or @($all | Where-Object kind -eq probe).Count -ne 1 -or $msg.Count -ne [int]$fatal -or [regex]::Matches($r.Text,'MOE_COPILOT_SIGNED_OUT').Count -ne [int]$fatal -or $r.Tools -notcontains 'deregister_worker') { Stop-Vmr $r 'auth lifecycle' }
@@ -333,7 +333,7 @@ function Invoke-CopilotEffortRows {
     $keys = @('FAKE_CP_EFFORT_REJECT', 'FAKE_CP_STDERR', 'FAKE_CP_EXIT', 'FAKE_CLAIM_MODE', 'FAKE_TASK_STATUS', 'FAKE_CLAIM_LAUNCH', 'MOE_COPILOT_EFFORT'); $saved = @{}
     foreach ($k in $keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k) }
     try {
-        $env:FAKE_CLAIM_MODE = 'resume'; $env:FAKE_TASK_STATUS = 'WORKING'; $env:FAKE_CLAIM_LAUNCH = '{"tier":"standard","effort":"xhigh","model":"claude-opus-5-5"}'; $env:FAKE_CP_EFFORT_REJECT = '1'
+        $env:FAKE_CLAIM_MODE = 'resume'; $env:FAKE_TASK_STATUS = 'WORKING'; $env:FAKE_CLAIM_LAUNCH = '{"tier":"standard","effort":"xhigh","model":"claude-opus-5-6"}'; $env:FAKE_CP_EFFORT_REJECT = '1'
         $r = Invoke-VmrRow CP-EFF worker copilot '' off; Assert-CopilotEffort $r 2 'xhigh' $true
         $env:MOE_COPILOT_EFFORT = 'max'
         $r = Invoke-VmrRow CP-EFF-env worker copilot '' off; Assert-CopilotEffort $r 2 'max' $true

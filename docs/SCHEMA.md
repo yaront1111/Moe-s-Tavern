@@ -238,7 +238,7 @@ interface ProjectSettings {
   routing?: {
     enabled?: boolean;           // default: true
     // Custom models in preference order per provider. The first eligible model wins.
-    // Built-in Claude fallback is Opus 5.5. Codex uses GPT-6 Luna for light tasks,
+    // Built-in Claude fallback is Opus 5.6. Codex uses GPT-6 Luna for light tasks,
     // GPT-6.2 Sol for standard work and GPT-6.3 Astra for heavy work.
     models?: { id: string; provider?: 'claude' | 'codex'; use?: string; tiers?: ('light' | 'standard' | 'heavy')[] }[];
     efforts?: Effort[];          // allowed levels; default ['high', 'xhigh', 'max']

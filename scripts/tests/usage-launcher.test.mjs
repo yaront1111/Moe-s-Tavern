@@ -31,8 +31,8 @@ function run(t, ext, engine, body, options = {}) {
   const text = source(ext);
   const block = between(text, ext === 'ps1' ? 'function Start-MoeUsageReceipt' : 'start_moe_usage_receipt() {',
     ext === 'ps1' ? '# End usage receipt helpers.' : '# End usage receipt helpers.');
-  const setup = ext === 'ps1' ? `\ufeff$ErrorActionPreference='Stop'\n$global:OutputEncoding=[Text.UTF8Encoding]::new($false)\n[Console]::OutputEncoding=$global:OutputEncoding\n$projectPath=$env:MOE_TEST_DIR\n$promptCacheHelper=Join-Path $env:MOE_TEST_SCRIPTS 'prompt-cache.mjs'\n$preflightTaskId='task-A'\n$WorkerId='worker-A'\n$Role='worker'\n$script:MoeAttemptId='attempt-A'\n$resolvedModel='claude-opus-5-5'\n`
-    : `set -e\nPROJECT=${quote(dir.replaceAll('\\', '/'))}\nSCRIPT_DIR=${quote(scripts.replaceAll('\\', '/'))}\nPROMPT_CACHE_HELPER="$SCRIPT_DIR/prompt-cache.mjs"\nNODE_CMD=${quote(process.execPath.replaceAll('\\', '/'))}\nPYTHON_CMD=${process.platform === 'win32' ? 'python' : 'python3'}\nPREFLIGHT_TASK_ID=task-A\nWORKER_ID=worker-A\nROLE=worker\nMOE_ATTEMPT_ID=attempt-A\nRESOLVED_MODEL=claude-opus-5-5\n`;
+  const setup = ext === 'ps1' ? `\ufeff$ErrorActionPreference='Stop'\n$global:OutputEncoding=[Text.UTF8Encoding]::new($false)\n[Console]::OutputEncoding=$global:OutputEncoding\n$projectPath=$env:MOE_TEST_DIR\n$promptCacheHelper=Join-Path $env:MOE_TEST_SCRIPTS 'prompt-cache.mjs'\n$preflightTaskId='task-A'\n$WorkerId='worker-A'\n$Role='worker'\n$script:MoeAttemptId='attempt-A'\n$resolvedModel='claude-opus-5-6'\n`
+    : `set -e\nPROJECT=${quote(dir.replaceAll('\\', '/'))}\nSCRIPT_DIR=${quote(scripts.replaceAll('\\', '/'))}\nPROMPT_CACHE_HELPER="$SCRIPT_DIR/prompt-cache.mjs"\nNODE_CMD=${quote(process.execPath.replaceAll('\\', '/'))}\nPYTHON_CMD=${process.platform === 'win32' ? 'python' : 'python3'}\nPREFLIGHT_TASK_ID=task-A\nWORKER_ID=worker-A\nROLE=worker\nMOE_ATTEMPT_ID=attempt-A\nRESOLVED_MODEL=claude-opus-5-6\n`;
   const script = path.join(dir, `run.${ext}`);
   writeFileSync(script, setup + guard(ext, text) + block + '\n' + body);
   const fake = path.join(dir, 'fake-provider.mjs');
@@ -65,7 +65,7 @@ const cliEnv = dir => JSON.parse(readFileSync(path.join(dir, 'cli-env.json'), 'u
 const NO_PAIR = { receipt: null, context: null };
 const claudeFake = withResult => `${cliPrelude('claude')}import assert from 'node:assert/strict';
 const args=process.argv.slice(2);
-assert.equal(args[args.indexOf('--model')+1], 'claude-opus-5-5');
+assert.equal(args[args.indexOf('--model')+1], 'claude-opus-5-6');
 assert.equal(args[args.indexOf('--effort')+1], 'max');
 ${withResult ? `console.log(JSON.stringify({type:'result',subtype:'success',session_id:'session-fixture',uuid:'result-fixture',usage:{input_tokens:100,cache_read_input_tokens:900,cache_creation_input_tokens:0,output_tokens:80}}));` : ''}
 process.exitCode=23;`;
@@ -97,7 +97,7 @@ for (const [ext, engine] of engines) {
     assert.deepEqual(claude.map(receipt => receipt.launchMode).sort(), ['headless', 'interactive']);
     for (const receipt of claude) {
       assert.equal(receipt.taskId, 'task-A'); assert.equal(receipt.attemptId, 'attempt-A');
-      assert.equal(receipt.requestedModel, 'claude-opus-5-5'); assert.equal(receipt.requestedEffort, 'max');
+      assert.equal(receipt.requestedModel, 'claude-opus-5-6'); assert.equal(receipt.requestedEffort, 'max');
       assert.equal(receipt.coverage, 'pending'); assert.equal(receipt.usage.totalTokens, null);
     }
     const codex = r.receipts.find(receipt => receipt.provider === 'codex');

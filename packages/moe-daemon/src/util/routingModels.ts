@@ -4,10 +4,10 @@ type Settings = Pick<ProjectSettings, 'routing'>;
 export const TIERS: readonly TaskTier[] = ['light', 'standard', 'heavy'];
 export const PROVIDERS: readonly ModelProvider[] = ['claude', 'codex'];
 export const DEFAULT_MODELS: readonly RoutingModel[] = [
-  { id: 'claude-opus-5-5', use: 'Default. Complex or open-ended work that needs sustained judgment.' },
+  { id: 'claude-opus-5-6', use: 'Default. Complex or open-ended work that needs sustained judgment.' },
   {
-    id: 'claude-sonnet-5-5',
-    use: 'Well-scoped everyday tasks and bug fixes; about half the cost of Opus 5.5.',
+    id: 'claude-sonnet-5-6',
+    use: 'Well-scoped everyday tasks and bug fixes; cheaper than Opus 5.6.',
     tiers: ['light', 'standard'],
   },
   { id: 'claude-fable-5-2', use: 'Demanding reasoning and long-running tasks where Fable is available.' },

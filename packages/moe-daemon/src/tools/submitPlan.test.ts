@@ -250,17 +250,17 @@ describe('SPEED mode timeout cancellation', () => {
     createEpic();
     createTask({ id: 'task-sized' });
     createTask({ id: 'task-retry', tier: 'standard', reopenCount: 1, effort: 'xhigh',
-      model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra', order: 2 });
+      model: 'claude-opus-5-6', codexModel: 'gpt-6.3-astra', order: 2 });
     await state.load();
     const tool = submitPlanTool(state);
     const steps = Array.from({ length: 4 }, (_, i) => ({ description: 'Step ' + i }));
     const first = await tool.handler({ taskId: 'task-sized', tier: 'light', steps }, state);
     expect(first).toMatchObject({ launch: { tier: 'standard', codex: { model: 'gpt-6.2-sol', effort: 'xhigh' } } });
-    const retry = await tool.handler({ taskId: 'task-retry', steps, model: 'claude-sonnet-5-5',
+    const retry = await tool.handler({ taskId: 'task-retry', steps, model: 'claude-sonnet-5-6',
       codexModel: 'gpt-6.2-sol', effort: 'high' }, state);
-    expect(retry).toMatchObject({ launch: { tier: 'standard', model: 'claude-opus-5-5',
+    expect(retry).toMatchObject({ launch: { tier: 'standard', model: 'claude-opus-5-6',
       codex: { model: 'gpt-6.3-astra', effort: 'xhigh' } } });
-    expect(state.getTask('task-retry')).toMatchObject({ model: 'claude-opus-5-5', codexModel: 'gpt-6.3-astra' });
+    expect(state.getTask('task-retry')).toMatchObject({ model: 'claude-opus-5-6', codexModel: 'gpt-6.3-astra' });
   });
 
   it('stores the planner effort and models: validated per provider and tier, effort raised to the allowed minimum', async () => {
@@ -274,19 +274,19 @@ describe('SPEED mode timeout cancellation', () => {
 
     // Both picks stored; the response previews the launch for both CLIs.
     const ok = await tool.handler({
-      taskId: 'task-m1', steps: step, effort: 'xhigh', model: 'claude-sonnet-5-5', codexModel: 'gpt-6-luna',
+      taskId: 'task-m1', steps: step, effort: 'xhigh', model: 'claude-sonnet-5-6', codexModel: 'gpt-6-luna',
     }, state) as { launch: unknown; effortRaised?: unknown };
     expect(ok.effortRaised).toBeUndefined();
     expect(ok.launch).toEqual({
-      tier: 'light', effort: 'xhigh', model: 'claude-sonnet-5-5', codex: { model: 'gpt-6-luna', effort: 'xhigh' },
+      tier: 'light', effort: 'xhigh', model: 'claude-sonnet-5-6', codex: { model: 'gpt-6-luna', effort: 'xhigh' },
     });
-    expect(state.getTask('task-m1')).toMatchObject({ effort: 'xhigh', model: 'claude-sonnet-5-5', codexModel: 'gpt-6-luna' });
+    expect(state.getTask('task-m1')).toMatchObject({ effort: 'xhigh', model: 'claude-sonnet-5-6', codexModel: 'gpt-6-luna' });
 
     // Not in the catalog, or not allowed at the tier: rejected with the allowed ids.
     await expect(tool.handler({ taskId: 'task-m2', steps: step, model: 'claude-made-up' }, state))
-      .rejects.toThrow(/allowed claude models: claude-opus-5-5, claude-sonnet-5-5/);
-    await expect(tool.handler({ taskId: 'task-m3', steps: step, tier: 'heavy', model: 'claude-sonnet-5-5' }, state))
-      .rejects.toThrow(/heavy task; allowed claude models: claude-opus-5-5\b/);
+      .rejects.toThrow(/allowed claude models: claude-opus-5-6, claude-sonnet-5-6/);
+    await expect(tool.handler({ taskId: 'task-m3', steps: step, tier: 'heavy', model: 'claude-sonnet-5-6' }, state))
+      .rejects.toThrow(/heavy task; allowed claude models: claude-opus-5-6\b/);
     await expect(tool.handler({ taskId: 'task-m4', steps: step, tier: 'standard', codexModel: 'gpt-6-luna' }, state))
       .rejects.toThrow(/allowed codex models: gpt-6.3-astra, gpt-6.2-astra/);
 
