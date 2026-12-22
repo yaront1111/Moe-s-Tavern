@@ -15,12 +15,13 @@
     {
       "stepId": "step-1",
       "description": "Start test-driven-development with parseExcellenceSources(raw). Return a fresh list: undefined or [] selects none; accept up to 8 distinct EX-06 ids (inv- plus 32 lowercase hex). Reuse the landed validator if exported, otherwise manifest.ts text and invalidInput. Test 8 vs 9, duplicates, null, sparse lists, bad case/length and a valid prefix followed by a task or seat object. Reject the whole list without echoing input.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
         "packages/moe-daemon/src/toolbox/excellenceReport.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:08:47.781Z"
     },
     {
       "stepId": "step-2",
@@ -61,7 +62,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -76,14 +77,15 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T22:41:56.086Z",
+  "updatedAt": "2026-12-22T23:08:47.781Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-79284a81"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -116,5 +118,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T22:38:36Z",
     "at": "2026-12-22T22:41:56.086Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T23:08:47.781Z"
 }

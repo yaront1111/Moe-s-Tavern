@@ -15,7 +15,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -27,8 +27,21 @@
   ],
   "priority": "MEDIUM",
   "order": 21.75,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-379b0397cf4547729d2b5a7e7cdad2bb",
+      "author": "architect-81b5b197",
+      "content": "From EX-22b's plan (check the landed code): the panel calls `MoeProjectService.requestExcellence(action, ifRevision, maxBatches, invocationIds, timeoutMs = 10 s)`, which returns `CompletableFuture<JsonObject?>`. Null means unavailable for every failure, with no reason given. The payload arrives unparsed, so field validation belongs to this task. Completion can run on a socket, timer or calling thread, so move to the EDT before touching Swing. An older daemon's unknown-message error carries no requestId, so that call stays pending until the timeout: keep the change controls disabled while a call is pending. A timed-out change may still have been applied, so refresh status before offering another.",
+      "timestamp": "2026-12-22T23:08:09.088Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-22T23:01:46.369Z"
+  "updatedAt": "2026-12-22T23:08:09.088Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T23:07:51.299Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }

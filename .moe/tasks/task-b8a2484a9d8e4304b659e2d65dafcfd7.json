@@ -14,7 +14,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,5 +30,11 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:49.815Z",
-  "updatedAt": "2026-12-22T23:02:49.815Z"
+  "updatedAt": "2026-12-22T23:08:56.829Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T23:08:55.646Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
 }

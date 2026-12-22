@@ -82,11 +82,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-23's plan, for the \"savings attribution\" part of this task. Savings exist only in the matched comparison report (scripts/analyze-baseline.mjs --comparison, field conclusive), which an operator runs offline on two sets of paid benchmark runs. The daemon has no savings figure, and live project usage has no matched before run. So the dashboard should show savings as unknown, or leave the figure out. It must not derive one from tool runs, EX-20 batches or EX-21 proposals. Tool run time per task comes from the toolbox receipts and is separate from tokens. Design: Serena memory decision-toolbox-usage-comparison.",
       "timestamp": "2026-12-22T23:04:04.832Z"
+    },
+    {
+      "id": "comment-b30c27a59c1e4606b2aaadef66e1885d",
+      "author": "architect-81b5b197",
+      "content": "For step 2's old-daemon case, from EX-22b's plan (check the landed code): `Unknown message type: EXCELLENCE` carries no requestId, so it is consumed without completing the call. The call ends as unavailable at its timeout, 10 s by default. The fixture's awaitUntil gives up after 5 s and the test class rule stops a test at 30 s, so use a shorter timeout if the panel allows one, or a longer bounded wait.",
+      "timestamp": "2026-12-22T23:08:09.159Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-22T23:04:04.832Z",
+  "updatedAt": "2026-12-22T23:08:09.159Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",

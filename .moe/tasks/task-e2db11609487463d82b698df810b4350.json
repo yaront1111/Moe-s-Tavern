@@ -10,10 +10,51 @@
     "Consume Excellence-specific errors including the legacy Unknown message type: EXCELLENCE without forwarding error text to generic UI listeners. Other errors, readiness, snapshots and project isolation remain intact. Verify all with the existing live socket fixture."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Read EX-22a's landed EXCELLENCE contract at PluginMessage in packages/moe-daemon/src/server/WebSocketServer.ts first; it wins over names here. In MoeProjectService add `internal fun requestExcellence(action: String, ifRevision: String? = null, maxBatches: Int? = null, invocationIds: List<String>? = null, timeoutMs: Long = EXCELLENCE_TIMEOUT_MS): CompletableFuture<JsonObject?>`. Null means unavailable, the future never fails, and the default timeout is 10 s. EX-22c calls this signature. Send through commandSender.sendMessage, without ensureConnected, so a refused call publishes no status. requestId is a UUID without dashes; omit unset keys. Refuse without sending: an unknown action, a change with no ifRevision, any extra argument on status, maxBatches or invocationIds on stop, and values outside the DoD limits.\nTests in MoeProjectConnectionTest: exact payload for each action, distinct ids across calls, limits 1/32 against 0/33, 8 against 9 ids, duplicate and uppercase ids, and each refused combination sending no frame. No EXCELLENCE frame after connect and the next 3 s GET_STATE refresh.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Keep pending calls in a map from requestId to its WebSocketClient and future. Check the connection, register and send under wsLock, so a change never goes out on a socket that replaced the one checked. Complete futures outside the lock. Every completion, timeout included, removes the entry.\nFail pending calls by client, not all at once as failPendingReadiness does: onClose, onError and disconnect() clean up after releasing wsLock, when a successor may already have calls. openClient also needs it for the oldClient it swaps out, because that client's onClose is then ignored as stale. dispose() is covered by disconnect().\nTests: never connected, send refusal, client error, server close, disconnect and dispose each give null and leave the map empty. Swapping the client with fixture.startConnection while a call is pending resolves that call. A retired client's onClose, or its onMessage carrying the successor's id, leaves the successor pending until its own reply.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In MoeMessageDispatcher add a defaulted callback `onExcellence: (requestId: String, payload: JsonObject?) -> Unit` (five test classes construct the dispatcher). EXCELLENCE_STATUS takes the id from its object payload and passes that payload on unparsed; EX-22c owns field checks. ERROR with operation EXCELLENCE takes the top-level id and passes null. Test for it before isReadinessError, whose message match could otherwise claim it. Also consume an ERROR with no operation whose message is exactly `Unknown message type: EXCELLENCE`. Read ids with stringOrNull. Never log or publish the error text.\nDecision: a frame with no usable id, the legacy error included, completes nothing. Its call ends as unavailable at its timeout.\nTests: two concurrent calls answered in reverse order each get their own payload; a call times out, then its late reply leaves the retry pending; untagged, wrong-id, numeric-id and array-payload frames followed by the right reply on the same socket (frame order avoids a sleep); a tagged error gives null at once; the legacy error gives null after a short timeout. In the error cases onError and onDaemonError stay silent, a later STATE_SNAPSHOT still applies, a GET_STATE error still reaches listeners, and a pending readiness call is unaffected. With two fixtures, one service's reply never completes the other's call.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verify once from the task worktree root in Bash (Git Bash on Windows, JDK 21), holding the jetbrains-gradle lease (mem:convention-jetbrains-gradle-lease): `cd moe-jetbrains && ./gradlew test --rerun`. Require exit 0 with the new MoeProjectConnectionTest cases in build/test-results. Release the lease even on failure.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review of this task's diff: a disconnect landing between register and send, a delayed cleanup of the old socket after a new one opened, and a consumer callback that calls the service again. Confirm no completion runs under wsLock and no path sends a change twice.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -28,11 +69,49 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-22T23:05:12.302Z",
+  "updatedAt": "2026-12-22T23:08:22.853Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:05:06.391Z"
+    "firstClaimAt": "2026-12-22T23:05:06.391Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:07:56.869Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "At 954956ad packages/moe-daemon/src/server/WebSocketServer.ts answers an unknown type with {type: ERROR, message} only: no operation and no requestId. EX-22a had not landed at planning.",
+      "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt onMessage already drops frames from a client that is not wsClient; onOpen already sends under wsLock."
+    ],
+    "checkRefs": [
+      "cd moe-jetbrains && ./gradlew test --rerun"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "6087d511622d15d67879ff1a2685e7a1c21dc333",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:07:56.902Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T23:04:56Z",
+    "at": "2026-12-22T23:08:22.853Z"
+  }
 }

@@ -99,14 +99,17 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: try a reversed cross-scope clone, stale caller evidence and concurrent scans with different baselines. Check for false certainty, disclosure, edits or any path to protected proof.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:06:50.004Z"
+      "modifiedFiles": [],
+      "note": "Read both new-file diffs end to end and checked whitespace (358 lines). No IO, analyzer launch, patch, check or receipt path in the adapter; the caller supplies pinned roots/identity and original queries. In a byte-matched snapshot, Node/tsx assertions passed: 12 reversed/forward cross-scope pairs roll back without disclosure; stale/escaping/wrong-id references stay unknown; long peer paths stay distinct; 13,000 expanded exports stay bounded. 128 Promise.all scans kept one stable fingerprint; 3 barrier-synchronized worker threads × 100 scans preserved independent existing/new/unknown annotations. No edits since the 4-file/202-test gate; parity and lint passed.",
+      "startedAt": "2026-12-22T23:06:50.004Z",
+      "completedAt": "2026-12-22T23:08:12.920Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -122,7 +125,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T23:06:50.005Z",
+  "updatedAt": "2026-12-22T23:09:06.223Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
@@ -132,7 +135,7 @@
     "firstClaimAt": "2026-12-22T21:15:56.283Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -148,7 +151,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:21:04.080Z",
@@ -174,11 +178,41 @@
   "planApprovedAt": "2026-12-22T21:21:04.118Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:15:55Z",
-    "at": "2026-12-22T21:21:27.270Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T22:52:16Z",
+    "at": "2026-12-22T23:09:06.223Z"
   },
-  "workStartedAt": "2026-12-22T22:53:49.642Z"
+  "workStartedAt": "2026-12-22T22:53:49.642Z",
+  "reviewStartedAt": "2026-12-22T23:08:45.959Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD \"$P\" | tar -x -C \"$S\" && cp \"$P\"/src/toolbox/duplicateUnused{,.test}.ts \"$S/$P/src/toolbox/\" && cd \"$S/$P\" && npm ci --no-audit --no-fund -q >/dev/null && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/duplicateUnused*.ts\"],\"exclude\":[]}' > ex10.json && { node_modules/.bin/tsc -p ex10.json & t=$!; NO_COLOR=1 node_modules/.bin/vitest run src/toolbox/duplicateUnused.test.ts src/toolbox/diagnostics.test.ts src/toolbox/manifest.test.ts src/context/semanticSource.test.ts; r=$?; wait \"$t\" && exit \"$r\"; })",
+    "exitCode": 0,
+    "outputTail": " Test Files  4 passed (4)\n      Tests  202 passed (202)\n   Start at  01:06:02\n   Duration  6.50s (tests 89%, transform 8%, import 3%, worker 1%)",
+    "reportedAt": "2026-12-22T23:08:45.959Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts",
+    "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+  ],
+  "completionSummary": "EX-10 adds the pure duplicateUnusedReport adapter and 58 tests (197 + 161 = 358 new lines). It consumes optional native Knip and jscpd JSON and emits bounded advisory EX-04 diagnostics. Pairs retain both ranges and a stable peer fingerprint. Authorization precedes focus, including suppressed debt. jscpd isNew needs the same caller-confirmed SHA-256 scan pin and read roots. Same-commit captured Serena caller references can add one authorized enclosing-symbol location; unknown evidence is never proof of absence, and dynamic/public use remains uncertain. Invalid or unfinished scans are incomplete. No analyzer launch, edits, MCP registration, or protected evidence path.\ncheckRefs[0] verbatim in Git Bash, Node 24.16.0, git archive: exit 0, scoped tsc clean, 4 files and 202 tests passed, 0 skipped/failed. Existing semanticSource exception fixtures produce three warnings. Verified archive byte matches. Worktree parity-check.sh and npm run lint passed. Additional snapshot probes passed for reversed cross-scope clones, stale evidence, long paths, 13,000 exports, 128 queued scans and 3 simultaneous worker threads × 100 calls with different baselines.",
+  "commits": [
+    {
+      "sha": "aa3d1f88eca8e49d36b58f60bf8907f09b7aa303",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T22:52:16Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts",
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T23:09:06.223Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
