@@ -121,9 +121,10 @@ function fakeCli() {
   const fixture = JSON.parse(process.env.LITERAL_FIXTURE), joined = argv.join(' ');
   const promptIndex = argv.indexOf('--append-system-prompt-file');
   const contextPaths = [...joined.matchAll(/session context file at (.+?\.md)\. /g)];
+  const stdinPrompt = argv.includes('--print') ? fs.readFileSync(0, 'utf8') : '';
   write(fixture.result, JSON.stringify({ cwd: process.cwd(), projectEnv: process.env.MOE_PROJECT_PATH, argv,
     systemPrompt: promptIndex < 0 ? '' : read(argv[promptIndex + 1]),
-    context: joined + contextPaths.map(match => read(match[1])).join('\n') }));
+    context: [joined, stdinPrompt, ...contextPaths.map(match => read(match[1]))].join('\n') }));
   write(path.join(fixture.project, 'owned.txt'), 'literal edit');
 }
 function fakeDaemon() {
@@ -171,10 +172,11 @@ function fixture(t, cli) {
   if (cli === 'claude') f.env.MOE_DAEMON_PATH = source;
   f.cli = path.join(root, `${cli}.ps1`);
   if (cli === 'gemini') f.env.MOE_AGY_COMMAND = f.cli; // gemini mode runs agy: point it at the fake, never the machine's real Antigravity
-  write(f.cli, `\ufeff& ${psquote(process.execPath)} ${psquote(source)} cli @args\nexit $LASTEXITCODE\n`);
+  const pipePrompt = cli === 'claude' ? '$input | ' : '';
+  write(f.cli, `\ufeff${pipePrompt}& ${psquote(process.execPath)} ${psquote(source)} cli @args\nexit $LASTEXITCODE\n`);
   return f;
 }
-function launch(f, cli, engine) {
+function launch(f, cli, engine, fallbackShare) {
   const args = [path.join(scripts, 'moe-agent.ps1'), '-Project', f.project, '-WorkerId', 'worker-literal',
     '-Role', 'worker', '-Team', 'Literal', '-NoLoop', '-Command', f.cli];
   if (cli !== 'claude') args.push('-NoStartDaemon');
@@ -183,7 +185,10 @@ function launch(f, cli, engine) {
   const driver = path.join(f.root, 'driver.ps1');
   // PS 5.1 itself starts in $PSHOME when its inherited cwd contains brackets.
   // Establish the promised FileSystem location before exercising the wrapper.
-  write(driver, `\ufeffSet-Location -LiteralPath ${psquote(f.project)}\n$global:MoeWrapperSupervised=$true; & ` + args.map(arg => arg.startsWith('-') ? arg : psquote(arg)).join(' '));
+  const hold = fallbackShare
+    ? `$guard=[IO.File]::Open(${psquote(path.join(f.project, '.codex/agent-instructions.md'))}, 'Open', 'Read', '${fallbackShare}')\nif (!$guard) {throw 'lock failed'}\n`
+    : '';
+  write(driver, `\ufeffSet-Location -LiteralPath ${psquote(f.project)}\n${hold}$global:MoeWrapperSupervised=$true; & ` + args.map(arg => arg.startsWith('-') ? arg : psquote(arg)).join(' '));
   return run(engine, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', driver], f.project, f.env);
 }
 function assertCli(f, cli, result, output) {
@@ -200,7 +205,12 @@ function assertCli(f, cli, result, output) {
     assert.ok(fs.existsSync(path.join(f.project, '.codex/agent-instructions.md')));
   } else if (cli === 'gemini') {
     assert.equal(JSON.parse(read(path.join(f.project, '.gemini/settings.json'))).mcpServers.moe.env.MOE_PROJECT_PATH, result.projectEnv);
-    assert.match(read(path.join(f.project, '.gemini/GEMINI.md')), /ROLE-DOC-SENTINEL/);
+    assert.equal(read(path.join(f.project, '.gemini/GEMINI.md')), 'Project instructions');
+    const prompt = result.argv[result.argv.indexOf('--print') + 1];
+    const file = /^First read the private session context file at (.+?\.md)\. It contains/.exec(prompt)?.[1];
+    assert.ok(file && !fs.existsSync(file), 'a private Gemini prompt is removed after the CLI exits');
+    assert.doesNotMatch(prompt, /ROLE-DOC-SENTINEL|<claimed_task_context>/);
+    assert.match(result.context, /ROLE-DOC-SENTINEL[\s\S]*<claimed_task_context>[\s\S]*Task task-postflight is claimed/);
   } else {
     assert.ok(read(path.join(f.project, '.grok/config.toml')).includes(slashProject));
     assert.equal(result.argv[result.argv.indexOf('--cwd') + 1], result.projectEnv);
@@ -209,11 +219,35 @@ function assertCli(f, cli, result, output) {
 function windowsTests() {
   const win = process.platform === 'win32';
   const pwsh = win && spawnSync('where.exe', ['pwsh'], { encoding: 'utf8', timeout: 10000 }).status === 0;
+  for (const engine of ['powershell.exe', 'pwsh.exe']) {
+    for (const idle of [true, false]) test(`${engine} Codex shared fallback: ${idle ? 'idle under exclusive lock' : 'launch with concurrent reader'}`, {
+      skip: !win || (engine === 'pwsh.exe' && !pwsh),
+    }, t => {
+      const f = fixture(t, 'codex');
+      const file = path.join(f.project, '.codex/agent-instructions.md');
+      const neutral = 'Moe role instructions are supplied by the launcher. Follow the user message for this session context.';
+      write(file, neutral);
+      f.env.TEMP = f.root;
+      if (idle) Object.assign(f.env, { FAKE_CLAIM_MODE: 'idle', MOE_TASKLESS_WAIT_SEC: '5' });
+      const result = launch(f, 'codex', engine, idle ? 'None' : 'Read');
+      const output = result.stdout + result.stderr;
+      assert.equal(result.status, 0, output);
+      assert.equal(read(file), neutral);
+      assert.equal(fs.existsSync(f.result), !idle, output);
+      if (idle) {
+        assert.match(output, /MOE_TASKLESS_NO_LAUNCH reason=idle/);
+        assert.doesNotMatch(output, /Agent instructions written to/);
+        assert.deepEqual(fs.readdirSync(f.root).filter(name => /^moe-codex-(context|instructions)-/.test(name)), []);
+      }
+    });
+  }
   const cases = ['claude', 'codex', 'gemini', 'grok'].map(cli => ['powershell.exe', cli]).concat([['pwsh.exe', 'claude']]);
   for (const [engine, cli] of cases) test(`${engine} ${cli}: literal project launch and completion`, {
     skip: !win ? 'needs Windows PowerShell' : engine === 'pwsh.exe' && !pwsh ? 'pwsh not on PATH' : false,
   }, t => {
-    const f = fixture(t, cli), launched = launch(f, cli, engine);
+    const f = fixture(t, cli);
+    if (cli === 'gemini') write(path.join(f.project, '.gemini/GEMINI.md'), 'Project instructions');
+    const launched = launch(f, cli, engine);
     const output = (launched.stdout || '') + (launched.stderr || '');
     assert.equal(launched.status, 0, `${launched.error || ''}\n${output}`);
     assert.doesNotMatch(output, /wildcard path|Project path not found|not initialized for Moe|Daemon failed to start/i);

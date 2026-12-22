@@ -1399,9 +1399,9 @@ export class MoeDaemonClient implements vscode.Disposable {
     // =========================================================================
 
     /** A blank or missing label is left off the frame; the daemon picks a default. */
-    addAccount(label?: string): boolean {
+    addAccount(label?: string, provider?: 'codex'): boolean {
         const trimmed = typeof label === 'string' ? label.trim() : '';
-        return this.sendMessage('ADD_ACCOUNT', trimmed ? { label: trimmed } : {});
+        return this.sendMessage('ADD_ACCOUNT', { ...(trimmed ? { label: trimmed } : {}), ...(provider ? { provider } : {}) });
     }
 
     removeAccount(accountId: string): boolean {

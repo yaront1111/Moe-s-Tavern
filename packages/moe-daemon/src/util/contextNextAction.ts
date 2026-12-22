@@ -4,6 +4,9 @@ import { effectiveStepDescription } from './planAmendments.js';
 import { recommendSkillFor } from './recommendSkill.js';
 import { resolveWorkerRole } from './workerRole.js';
 
+// VM seats start from get_context without the host wrapper's role document.
+const codeQuality = 'Reuse sound code. Migrate callers and remove dead code in the same change. No speculative legacy paths. Check indirect consumers, preserve required contracts and test the surviving behavior.';
+
 /** Reading a peer's task is oversight, not a claim or a change of role. */
 export function contextNextAction(state: StateManager, task: Task | null, workerId: string) {
   if (resolveWorkerRole(state, workerId) === 'governor') {
@@ -31,6 +34,7 @@ export function contextNextAction(state: StateManager, task: Task | null, worker
       : '';
     return {
       tool: 'moe.submit_plan',
+      codeQuality,
       args: { taskId: task.id, workerId: workerId || undefined },
       reason: `Plan this task and submit for approval.${railNote}`,
       recommendedSkill: recommendSkillFor('architect', 'planning_entry'),
@@ -62,6 +66,7 @@ export function contextNextAction(state: StateManager, task: Task | null, worker
         // start_step accepts only PENDING; mirror complete_step's own hint.
         return {
           tool: 'moe.complete_step',
+          codeQuality,
           args: { taskId: task.id, stepId: nextStep.stepId, workerId: workerId || undefined },
           reason: `Finish in-progress step ${nextStep.stepId}: ${description}`,
           recommendedSkill: reopenedSkill
@@ -73,6 +78,7 @@ export function contextNextAction(state: StateManager, task: Task | null, worker
       );
       return {
         tool: 'moe.start_step',
+        codeQuality,
         args: { taskId: task.id, stepId: nextStep.stepId, workerId: workerId || undefined },
         reason: `Begin step: ${description}`,
         // A reopen outranks the phase skill; otherwise the first step gets
@@ -84,6 +90,7 @@ export function contextNextAction(state: StateManager, task: Task | null, worker
     }
     return {
       tool: 'moe.complete_task',
+      codeQuality,
       args: { taskId: task.id, workerId: workerId || undefined },
       reason: 'All steps complete; hand task off to QA.',
       // QA may reject without resetting steps; retain the rejection-reading hint.
@@ -96,6 +103,7 @@ export function contextNextAction(state: StateManager, task: Task | null, worker
   if (task.status === 'REVIEW') {
     return {
       tool: 'moe.qa_approve',
+      codeQuality: 'Reject proven duplication, dead code or unnecessary legacy paths left by this change. Cite the symbol and caller evidence. Check indirect uses and required contracts.',
       args: { taskId: task.id, workerId: workerId || undefined },
       reason: 'Verify DoD + rails; re-run the verification command from task.verification yourself; confirm a completion commit is recorded in task.commits (`git show <sha>`) before approving; approve or moe.qa_reject with actionable issues.',
       recommendedSkill: recommendSkillFor('qa', 'review_entry'),

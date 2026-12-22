@@ -1157,6 +1157,25 @@ class MoeJsonTest {
     }
 
     @Test
+    fun `account rotation preserves Codex support and legacy Claude rows together`() {
+        val state = parseState(
+            """
+            {
+              "project": { "id": "proj-1", "name": "Moe" }, "epics": [], "tasks": [],
+              "accountRotation": {
+                "registryFile": "accounts.json", "supportsCodex": true,
+                "accounts": [{"id":"acct-1"}, {"id":"codex.1","provider":"codex","signIn":"subscription"}]
+              }
+            }
+            """.trimIndent()
+        )
+        val rotation = requireNotNull(state.accountRotation)
+        assertTrue(rotation.supportsCodex)
+        assertEquals(listOf("claude", "codex"), rotation.accounts.map { it.provider })
+        assertEquals("codex.1", rotation.accounts.single { it.signIn == "subscription" }.id)
+    }
+
+    @Test
     fun `a snapshot from a daemon without account rotation parses to null`() {
         for (member in listOf("", ",\"accountRotation\": null", ",\"accountRotation\": []", ",\"accountRotation\": {}")) {
             val state = parseState("""{ "project": { "id": "proj-1", "name": "Moe" }, "epics": [], "tasks": [] $member }""")

@@ -226,6 +226,20 @@ cat .moe/daemon.json
 
 ---
 
+### PowerShell reports that MOE_DAEMON_PATH is not recognized
+
+The line beginning with `MOE_DAEMON_PATH=...` uses Bash syntax. For an immediate retry in that terminal,
+run `wsl.exe --exec /bin/bash -i` first, then paste the original line at the Bash prompt.
+Check the board before retrying to avoid starting a duplicate agent.
+
+With **Run Agents in WSL** enabled, updated JetBrains plugins use an existing WSL shell profile or open
+a dedicated WSL Bash tab for agents and account actions. Ordinary terminals keep their configured shell.
+Dedicated tabs use the Windows default distribution. To choose one for Moe, add
+`moe.wsl.distribution=Ubuntu-24.04` (using a name from `wsl.exe --list --verbose`) under **Help → Edit Custom Properties**
+and restart the IDE. Check `node --version` and your agent CLI inside that distribution.
+On older IDEs without per-tab shell selection, set the Terminal shell path to `wsl.exe -d Ubuntu-24.04`
+or update the IDE. Changing the Moe WSL toggle restarts the daemon and can interrupt active workers.
+
 ### WSL agents cannot reach the Windows daemon
 
 **Solution:** Start the Windows daemon with `--host wsl` (or `MOE_BIND_HOST=wsl`). This binds loopback plus the IPv4 addresses of its WSL adapters, not every interface. In NAT mode agents reach it through the WSL gateway, which is the Windows adapter address; mirrored networking uses loopback. Without a WSL adapter, only loopback is bound.
@@ -494,14 +508,10 @@ what the installed version accepts.
 JetBrains on Windows `.\scripts\install-all.ps1 -BuildPlugin -InstallPlugin -IdeVersion <IDE folder, e.g. PyCharm2026.1>`;
 JetBrains on macOS/Linux `scripts/install-mac.sh --with-plugin`; VS Code/Antigravity `cd moe-vscode && npm run package`
 (re-bundles `scripts/`) and reinstall the `.vsix`. Then restart the affected agent terminals (a running
-wrapper keeps the argv it parsed at start). Since 2026-09-07 the headless launch is
-`codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> --sandbox <mode>` with `mode` from
-`MOE_CODEX_SANDBOX` (default `danger-full-access` since the fix below; `inherit` drops the flag so the merged `~/.codex` +
-`<project>/.codex` `sandbox_mode` decides — read-only when neither sets it; on Windows `workspace-write`
-needs `[windows] sandbox = "unelevated"` in `~/.codex/config.toml`, see `MOE_CODEX_SANDBOX` in
-CONFIGURATION.md). `codex exec` already runs with `approval_policy = never`, and the reviewer pin keeps
-that override even when the operator's config says `approvals_reviewer = "auto_review"` — together they
-carry what `--full-auto` meant. The launch-failure line now names this case
+wrapper keeps the argv it parsed at start). The default headless launch uses
+`codex -c <seat overrides> -c approvals_reviewer=user exec --json -C <project> --yolo --skip-git-repo-check`.
+Use [`MOE_CODEX_SANDBOX`](CONFIGURATION.md#agent-scripts) to override the default.
+The launch-failure line names this case
 (`… or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand)`),
 and `scripts/tests/parity-check.{sh,ps1}` fail if `--full-auto` ever comes back. The wrapper also probes its own
 argv once per process (`… --help`) before the first headless launch: a codex that rejects a flag now stops the
@@ -532,13 +542,11 @@ cannot execute a Microsoft Store (MSIX) PowerShell 7 — the `WindowsApps\pwsh.e
 `codex sandbox -- "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe" -NoProfile -Command exit` reproduces it with no
 model call; `codex sandbox -- cmd /c exit` (and System32 `powershell.exe`, `node`, `git`) succeeds.
 
-**Fix:** rebuild and reinstall the plugin (see above). Since this fix the headless default is
-`--sandbox danger-full-access` and the config writer pins `default_tools_approval_mode = "approve"` on the `moe`
-and `serena` servers in `<project>/.codex/config.toml`. Interim, with an older wrapper: launch with
-`MOE_CODEX_SANDBOX=danger-full-access` (or `inherit`), or use the interactive TUI (`-Interactive` / `--interactive`).
+Rebuild and reinstall the plugin as described above. The launchers default to `--yolo` for Codex.
+They also set `default_tools_approval_mode = "approve"` on the `moe` and `serena` servers in
+`<project>/.codex/config.toml` so an explicit sandbox still allows Moe calls.
 To keep a real sandbox on Windows, install the MSI PowerShell 7 (`winget install --id Microsoft.PowerShell --source winget`)
-so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`. Codex seats are interactive (TUI) by default again since 0.8.0; headless
-stays opt-in via `-CodexExec` / `--codex-exec`.
+so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`.
 
 ### Codex exec session ends long after codex exits, or prints `MOE_CLI_ORPHANS_ENDED`
 
@@ -606,6 +614,13 @@ exit 0 is PASS, and exit 3 is BLOCKED with the same line. `ps1` and the WSL prof
   - correct `MOE_COPILOT_EFFORT`.
 
   `MOE_DISABLE_ARGV_PROBE=1` skips this check, but then the launch itself fails.
+
+A `[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: …` line does not stop the seat. The Copilot model takes no reasoning
+effort (an organization can force the model `auto`), so copilot exited nonzero with
+`does not support reasoning effort configuration`. From then on the seat launches copilot without
+`--reasoning-effort`, also when `MOE_COPILOT_EFFORT` is set. That exit is not a launch failure: the next launch
+starts at once, with no backoff and no launch outage. No fix is necessary. A seat that restarts launches once more
+with the effort and gets the same line.
 
 ---
 
@@ -820,6 +835,7 @@ Each dirty path is classified once per landing, in this order: **BOARD** (own ta
 | `MOE_ATTR_ASSERTED_FOREIGN` | Asserted by this task only through its history (`filesModified`, a completed step's `modifiedFiles`/`affectedFiles`, an earlier commit, an earlier session's tool writes; never `moe.declare_files`), but the bytes were already dirty when the landing session's pre-flight ran and are untouched since, so this task did not produce them. A crash recovery compares against the dead session's own pre-flight. The 2026-09-30 shape: someone's uncommitted edit to a file a task delivered days earlier | Find who made the edit (`git diff -- <path>`, chat, the other live tasks). If those bytes really are this task's, `moe.declare_files { taskId, paths }` and the next exit lands them; otherwise leave the path for its owner. The task's next edit to the path also lands it (whole file, including the existing hunks). |
 | `MOE_ATTR_MISSING` | An asserted path exists neither on disk nor in HEAD (renamed / deleted / edited in a worktree), or is gitignored | Fix the path or the plan's `affectedFiles`. Deletions of tracked files stage naturally and never hit this. |
 | `MOE_ATTR_CONCURRENT` | The staged blob no longer matched the snapshot — a peer wrote the file between the snapshot and `add` | Nothing — retried at the next exit. |
+| `MOE_ATTR_MERGE_IN_PROGRESS` | An otherwise landable path is unmerged in the shared index (`git ls-files -u`), or holds a line starting `<<<<<<< ` or `>>>>>>> ` while a merge, rebase, cherry-pick or revert is in progress in the shared checkout (a bare `=======` is no marker). Its bytes and index entries are left as they were; the landing also prints `MOE_MERGE_IN_PROGRESS_HELD task=<id>: <paths…>`, which `moe.record_commit` posts to the task channel and `#governors` | Whoever started the operation resolves the paths and concludes it (`git commit`, `git rebase --continue`, …) or aborts it; the task's next exit re-checks them. Never hand-land a path that still holds conflict markers. |
 | `MOE_ATTRIBUTION_UNRESOLVED` | Changed since the baseline, not asserted, not planned, not tool-written, and `attribution.undeclared` forbade a MEASURED commit (default `solo` while another worker is live) | Persisted in `task.unattributedPaths` and shown to the resuming session. Claim it with `moe.declare_files { taskId, paths }` (governor or worker) so the next exit lands it — or set `attribution.undeclared: "always"` on a single-seat project. |
 
 With `commitHooks: true`, `hooked-commit-config-mismatch` means the private commit context
@@ -1171,8 +1187,8 @@ the session only answered notifications. An interrupted turn (Esc) keeps the ses
 is refused, so the task goes to the fresh session.
 
 **Fix:** none needed. To keep such a TUI open, run the seat with `--no-auto-claim`, or set
-`MOE_DISABLE_ACCOUNT_SWITCH_MOD=1`, which also stops its account switching. A codex, gemini or grok TUI has no mod:
-exit it by hand.
+`MOE_DISABLE_ACCOUNT_SWITCH_MOD=1`, which also stops its account switching. Codex architects use a fresh
+`codex exec` process per plan by default. An explicitly interactive Codex session, Gemini TUI or Grok TUI needs a manual exit.
 
 ### `MOE_ACCOUNT_WAIT retry_in=…`
 

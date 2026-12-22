@@ -8,6 +8,11 @@ import {
   taskSummary,
 } from '../util/taskPayload.js';
 import { unmetDependsOn } from '../state/dependencyUnblock.js';
+import { invalidInput } from '../util/errors.js';
+import { resolveTaskRef } from '../util/taskRef.js';
+
+/** Tasks one `ids` read may name. */
+const MAX_TASK_IDS = 50;
 
 export function listTasksTool(_state: StateManager): ToolDefinition {
   return {
@@ -18,6 +23,11 @@ export function listTasksTool(_state: StateManager): ToolDefinition {
       properties: {
         epicId: { type: 'string' },
         status: { type: 'array', items: { type: 'string' } },
+        ids: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Return only these tasks: 1 to 50 task ids, full or short ("task-1a2b3c4d", at least 8 hex characters). The state of a few named tasks in one call, ARCHIVED ones included; an id that names no task is listed in idsMissing. Use it in place of reading .moe/tasks files.',
+        },
         includeArchived: {
           type: 'boolean',
           description: 'Include ARCHIVED tasks in the returned list (default false). ARCHIVED tasks are shelved out of context unless explicitly requested.',
@@ -37,7 +47,24 @@ export function listTasksTool(_state: StateManager): ToolDefinition {
       additionalProperties: false
     },
     handler: async (args, state) => {
-      const params = (args || {}) as { epicId?: string; status?: string[]; includeArchived?: boolean; limit?: number; offset?: number };
+      const params = (args || {}) as { epicId?: string; status?: string[]; ids?: unknown; includeArchived?: boolean; limit?: number; offset?: number };
+
+      // Named tasks: resolved first, so a bad or ambiguous id is refused before anything is listed.
+      let named: Set<string> | null = null;
+      const idsMissing: string[] = [];
+      if (params.ids !== undefined) {
+        const ids = params.ids;
+        if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_TASK_IDS
+          || ids.some((id) => typeof id !== 'string' || id.length < 1 || id.length > 80)) {
+          throw invalidInput('ids', `must be 1 to ${MAX_TASK_IDS} task ids such as "task-1a2b3c4d"`);
+        }
+        named = new Set();
+        for (const id of ids as string[]) {
+          const task = resolveTaskRef(state, id, 'ids');
+          if (task) named.add(task.id);
+          else idsMissing.push(id);
+        }
+      }
 
       // ARCHIVED tasks stay out of the returned list (and therefore out of agent
       // context) unless the caller opts in — either explicitly via
@@ -62,8 +89,9 @@ export function listTasksTool(_state: StateManager): ToolDefinition {
       );
 
       const tasks = Array.from(state.tasks.values()).filter((task) => {
+        if (named && !named.has(task.id)) return false;
         if (params.epicId && task.epicId !== params.epicId) return false;
-        if (task.status === 'ARCHIVED' && !showArchived) return false;
+        if (task.status === 'ARCHIVED' && !showArchived && !named) return false;
         if (statusFilter) {
           return statusFilter.includes(task.status);
         }
@@ -100,6 +128,7 @@ export function listTasksTool(_state: StateManager): ToolDefinition {
         epicTitle: string | null;
         epicStatus: string | null;
         tasks: Array<ReturnType<typeof taskSummary>>;
+        idsMissing?: string[];
         counts: typeof counts;
         pagination: {
           limit: number;
@@ -113,6 +142,7 @@ export function listTasksTool(_state: StateManager): ToolDefinition {
         epicTitle: epic?.title ?? null,
         epicStatus: epic?.status ?? null,
         tasks: pagedTasks.map((t) => taskSummary(t, { dependsOnUnmet: unmetDependsOn(state, t).length })),
+        ...(idsMissing.length > 0 ? { idsMissing } : {}),
         counts,
         pagination: {
           limit,

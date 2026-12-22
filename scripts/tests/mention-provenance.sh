@@ -151,7 +151,7 @@ run_mode() {
     --role worker \
     --no-start-daemon \
     --command "$CAPTURE_CMD" \
-    --loop \
+    --no-loop \
     --poll-interval 0 \
     >"$wrapper_out" 2>&1
   local rc=$?

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 // Pull requests run ci.yml's fast set; nightly.yml calls ci.yml with full: true, which adds the long suites.
@@ -129,6 +132,50 @@ test('R6: PR CI runs this file', () => {
   assert.deepEqual(all.filter((step) => step.commands.includes('node --test scripts/tests/ci-workflows.test.mjs')).map((step) => [step.job, step.guard]),
     [['build-typescript', '']]);
 });
+
+test('setup-gradle owns the plugin cache and plugin tests run separately', () => {
+  const plugin = jobs['build-plugin'];
+  assert.match(plugin, /uses: gradle\/actions\/setup-gradle@/);
+  assert.doesNotMatch(plugin, /^\s*cache: ['"]?gradle['"]?\s*$/m);
+  assert.deepEqual(steps(plugin).find((step) => step.name === 'Run plugin tests').commands, ['./gradlew test']);
+});
+
+test('plugin build retries only Maven Central throttling and preserves the last exit code',
+  { skip: process.platform !== 'linux' }, (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'moe-gradle-ci-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const build = steps(jobs['build-plugin']).find((step) => step.name === 'Build plugin');
+    const command = ['sleep() { echo "delay $1"; }', ...build.commands].join('\n');
+    writeFileSync(join(cwd, 'gradlew'), `#!/bin/bash
+[[ "$*" == buildPlugin ]] || exit 90
+echo build
+read -r code < replies
+sed -i '1d' replies
+case "$code" in
+  ok) exit 0 ;;
+  compile) echo 'Compilation error'; exit 37 ;;
+  limited|other)
+    host=repo.maven.apache.org
+    if [[ "$code" == other ]]; then host=other.invalid; fi
+    echo "> Could not GET 'https://$host/maven2/org/example.jar'." >&2
+    echo '> Received status code 429 from server: Too Many Requests' >&2
+    exit 42 ;;
+  *) exit 91 ;;
+esac
+`);
+    function run(sequence, status, expected) {
+      writeFileSync(join(cwd, 'replies'), sequence.join('\n') + '\n');
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', command], { cwd, encoding: 'utf8', timeout: 5000 });
+      assert.equal(result.status, status, result.stdout + result.stderr);
+      assert.deepEqual(result.stdout.split('\n').filter((line) => /^(build$|delay )/.test(line)), expected);
+    }
+    run(['ok'], 0, ['build']);
+    run(['compile'], 37, ['build']);
+    run(['other'], 42, ['build']);
+    run(['limited', 'ok'], 0, ['build', 'delay 30', 'build']);
+    run(['limited', 'compile'], 37, ['build', 'delay 30', 'build']);
+    run(['limited', 'limited', 'limited'], 42, ['build', 'delay 30', 'build', 'delay 90', 'build']);
+  });
 
 // A file SKIP names runs in no workflow: file name -> why, plus its fix row (task-...) when the suite is broken.
 const SKIP = {};

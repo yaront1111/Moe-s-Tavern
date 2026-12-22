@@ -24,12 +24,13 @@ if(process.argv[2]==='cli'){
   if(process.argv.includes('--version')){console.log('0.0.0-fake');process.exit(0);}
   fs.appendFileSync(path.join(process.env.MOE_PROJECT_PATH,'.moe','wt-cli.log'),process.cwd()+'\n');
   // WT_CLI_RECORD: one JSON line per launch (cwd, argv, the four worktree env values, --mcp-config text,
-  // and the prompt: the last argv, or the private session context file it points at).
+  // and the prompt: last argv, private session context file, or Windows --print stdin).
   const argv=process.argv.slice(3),at=argv.indexOf('--mcp-config'),last=argv[argv.length-1]||'',
-    ctx=/private session context file at (.+?)\. It contains/.exec(last);
+    ctx=/private session context file at (.+?)\. It contains/.exec(argv.join(' '));
   if(process.env.WT_CLI_RECORD)fs.appendFileSync(process.env.WT_CLI_RECORD,JSON.stringify({cwd:process.cwd(),argv,
     env:Object.fromEntries(['MOE_PROJECT_PATH','MOE_WORKTREE_PATH','MOE_TASK_BRANCH','MOE_LAND_TARGET'].map(k=>[k,process.env[k]??null])),
-    mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):last})+'\n');
+    mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):
+      last==='--verbose'&&argv.includes('--print')&&!process.stdin.isTTY?fs.readFileSync(0,'utf8'):last})+'\n');
   // WT_CLI_WRITE: {path: bytes}; a relative path is under W (MOE_WORKTREE_PATH), else the cwd.
   for(const [f,b] of Object.entries(JSON.parse(process.env.WT_CLI_WRITE||'{}')))write(path.resolve(process.env.MOE_WORKTREE_PATH||process.cwd(),f),b);
   process.exit(0);
@@ -390,6 +391,12 @@ async function halfMade(){
   if(git(p.W,'ls-files')!=='')throw new Error('fixture: the half-made W has a non-empty index');
   provisioned(p,await launch(p,'half-made'),'reused',before,revOf(p.top,'refs/heads/main'));
 }
+// A completion on an epic branch (2026-12-17: a release head pushed to refs/heads/epic/<slug>, by
+// design no ancestor of the target) and a completion on the target, as task.commits rows at HH:MM.
+const epicRow=(p,at)=>({kind:'completion',sha:p.foreign,ref:'refs/heads/epic/x',pushed:true,recordedAt:`2026-12-17T${at}:00.000Z`});
+const landedRow=(p,at)=>({kind:'completion',sha:revOf(p.top,'refs/heads/main'),ref:'refs/heads/main',pushed:false,recordedAt:`2026-12-17T${at}:00.000Z`});
+const epicHead=p=>{p.foreign=commitOn(p,'refs/heads/epic/x',{'src/e.txt':'epic head\n'});
+  return (p,r)=>assert.ok(r.log.includes(`task commit ${p.foreign} on refs/heads/epic/x is not in main`),'the refusal does not name the epic head'+tail(r.log));};
 // [case, code, knobs(p), setup(p) returning an extra check(p,r), repo options].
 // Every refusal also leaves W unregistered and, but for dir-exists, absent.
 const refusals=[
@@ -404,6 +411,9 @@ const refusals=[
   ['mismatch','MOE_WORKTREE_MODE_MISMATCH',
     p=>({FAKE_CTX_COMMITS:JSON.stringify([{kind:'checkpoint',sha:p.foreign,ref:'moe/work-2026-10-24'}])}),
     p=>{p.foreign=commitOn(p,'refs/heads/moe/work-2026-10-24',{'src/w.txt':'shared-mode bytes\n'});}],
+  // Only a completion on the target recorded AFTER a foreign row supersedes it (the superseded case launches).
+  ['foreign-unlanded','MOE_WORKTREE_MODE_MISMATCH',p=>({FAKE_CTX_COMMITS:JSON.stringify([epicRow(p,'13:44')])}),epicHead],
+  ['foreign-after-landing','MOE_WORKTREE_MODE_MISMATCH',p=>({FAKE_CTX_COMMITS:JSON.stringify([landedRow(p,'13:40'),epicRow(p,'13:44')])}),epicHead],
   ['dir-exists','MOE_WORKTREE_CREATE_FAILED',()=>({}),p=>{
     write(path.join(p.W,'marker.txt'),'keep\n');
     return ()=>assert.deepEqual([present(p.W)&&fs.readdirSync(p.W),readOr(path.join(p.W,'marker.txt'))],[['marker.txt'],'keep\n'],
@@ -445,6 +455,15 @@ async function sharedLanded(){
   assert.ok(same(serenaOf(win?rec.mcpConfig.replace(/^﻿/,''):cfgText(path.join(p.dir,'.mcp.json'))),p.dir),'shared mode no longer roots Serena at the project');
   controlSame(p,before);
   assert.equal(r.code,0,`exit code ${r.code}`+tail(r.log));
+}
+// 2026-12-17: an epic head's completion, then the task's completion on the target. The delivery landed, so
+// the earlier foreign row is no stranded shared-mode bytes: no MOE_WORKTREE_MODE_MISMATCH, and W is created.
+async function superseded(){
+  const p=repo('superseded');epicHead(p);
+  const before=control(p.top),main=revOf(p.top,'refs/heads/main');
+  const r=await launch(p,'superseded',{FAKE_CTX_COMMITS:JSON.stringify([epicRow(p,'13:44'),landedRow(p,'13:46')])});
+  assert.ok(!r.log.includes('MOE_WORKTREE_MODE_MISMATCH'),'a superseded foreign row refused'+tail(r.log));
+  provisioned(p,r,'created',before,main);
 }
 // task-31187ec1, shape 1: a resume (no workspace on the claim) whose get_context read fails, answers {}
 // or answers for another task, on moe/control, refuses: no W, no task branch, the control untouched.
@@ -570,7 +589,9 @@ function wtCase(name,type){
     MOE_SERENA_PATH:process.execPath,...k},{type,args:type==='claude'?[]:[execFlag(type)]})};
 }
 async function launchAs(type){
-  const c=wtCase('launch-'+type,type),{p}=c,r=await c.run();
+  const c=wtCase('launch-'+type,type),{p}=c;
+  if(type==='gemini')write(path.join(p.dir,'.moe','roles','worker.md'),'Worker role sentinel');
+  const r=await c.run();
   assert.equal(r.code,0,`exit code ${r.code}`+tail(r.log));
   const recs=rows(c.record),rec=recs[0];
   assert.equal(recs.length,1,`${recs.length} CLI launches recorded, expected 1`+tail(r.log));
@@ -591,7 +612,14 @@ async function launchAs(type){
     assert.ok(same(serenaOf(t,toml),p.W),`${what} roots Serena at ${serenaOf(t,toml)}, not W`);
   }
   for(const f of ctl)assert.ok(same(serenaOf(cfgText(path.join(p.dir,f)),f.endsWith('.toml')),p.dir),`the control's ${f} no longer roots Serena at the control`);
-  for(const f of {codex:['.codex/agent-instructions.md'],gemini:['.gemini/GEMINI.md']}[type]||[])assert.ok(present(inW(f)),`W/${f} is missing`);
+  if(type==='codex')assert.ok(present(inW('.codex/agent-instructions.md')),'W/.codex/agent-instructions.md is missing');
+  if(type==='gemini'){
+    assert.ok(!present(inW('.gemini/GEMINI.md')),'Gemini launch wrote shared instructions');
+    const prompt=rec.argv[rec.argv.indexOf('--print')+1];
+    const file=/^First read the private session context file at (.+?)\. It contains/.exec(prompt)?.[1];
+    assert.ok(file&&!present(file),'expected a private Gemini prompt removed after CLI exit');
+    assert.match(rec.context,/Worker role sentinel[\s\S]*<claimed_task_context>[\s\S]*Task task-postflight is claimed/);
+  }
   // Each writer wrote the control once (the pre-flight) and W once: never the control twice.
   for(const [b,rel] of (win?[]:[['Wrote project MCP config:','.mcp.json']]).concat(BANNERS[type]?[BANNERS[type]]:[])){
     const n=!win&&type==='gemini'&&rel==='.gemini/settings.json'?2:1,count={W:0,control:0,other:0};
@@ -916,6 +944,22 @@ async function wtReplay(){
   assert.deepEqual([mainOf(p),parents(p.top,c),present(journal(p)),done(p),finals(p)],[c,[main],false,row,[['landed',c]]],
     'main moved again, the journal stayed, the replayed row differs, or no landed finalize'+tail(r.log));
 }
+// Another seat can finish replaying this journal before finalize_attempt returns.
+async function wtReplayPeer(action){
+  const p=repo('wt-replay-peer-'+action,{settings:LANDS}),main=mainOf(p);
+  await landRun(p,'wt-peer-seed',{'src/a.txt':'done\n'},{...REVIEW,FAKE_EVIDENCE_MODE:'finalize_attempt-refuse'});
+  const c=mainOf(p),row=done(p),file=journal(p),saved=read(file);
+  const r=await landRun(p,'wt-peer-'+action,{},{FAKE_ATTEMPT_PHASE:'finalizing',FAKE_EVIDENCE_MODE:'finalize-peer-'+action});
+  assert.deepEqual([mainOf(p),parents(p.top,c),done(p),finals(p),readOr(file+'.peer')],
+    [c,[main],row,[['landed',c]],saved],'peer cleanup changed the landing or did not run'+tail(r.log));
+  if(action==='replace'){
+    const next=JSON.parse(saved);
+    assert.deepEqual(JSON.parse(readOr(file)||'null'),{...next,attemptId:'attempt-next',generation:next.generation+1},
+      'replay removed the next attempt journal'+tail(r.log));
+  }else assert.equal(present(file),false);
+  assert.doesNotMatch(r.log,/PathNotFound|ItemNotFoundException|Cannot find path|receipt journal .* kept:/i,
+    'a peer already removed the replayed journal'+tail(r.log));
+}
 // WT-09 (§2.6): a replay drops a remote journal whose C can never apply (origin moved past B without it), but never
 // one rewritten while its reconcile ran (a live lander's next round; WT_GIT_SWAP rewrites it at that fetch).
 async function wtReplayRemote(){
@@ -1005,7 +1049,8 @@ const rpcs=p=>rows(path.join(p.dir,'.moe','evidence-rpcs.jsonl')),leases=p=>rpcs
 function gateCmd(){
   const f=path.join(root,'gate.cjs'),fwd=s=>win?s:s.replace(/\\/g,'/');
   if(!present(f))write(f,"const fs=require('fs'),cp=require('child_process'),e=process.env,rd=f=>fs.existsSync(f)?fs.readFileSync(f,'utf8'):null,\n"+
-    "  g=a=>cp.execFileSync('git',a,{encoding:'utf8'}).trim();\nfs.appendFileSync(e.WT_GATE_LOG,JSON.stringify({tree:g(['rev-parse','HEAD^{tree}']),"+
+    "  g=a=>cp.execFileSync('git',a,{encoding:'utf8'}).trim();\n"+
+    "fs.writeSync(1,'gate started\\n');\nfs.appendFileSync(e.WT_GATE_LOG,JSON.stringify({tree:g(['rev-parse','HEAD^{tree}']),"+
     "parent:g(['rev-parse','HEAD^']),a:rd('src/a.txt'),peer:rd('src/peer.txt'),moe:fs.existsSync('.moe')})+'\\n');\n"+
     "if(e.WT_GATE_MOE){fs.mkdirSync('.moe');fs.writeFileSync('.moe/x','x\\n');}\n"+
     "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,Number(e.WT_GATE_SLEEP_MS||0));process.exit(Number(e.WT_GATE_EXIT||0));\n");
@@ -1142,6 +1187,7 @@ async function wtGateInterrupt(){
   assert.equal(rows(log).length,1,'the gate runs'+tail(r.log));
   assert.equal(cand.length,1,'the frozen candidates'+tail(r.log));
   assert.deepEqual(runs.map(x=>[x.args.outcome,x.args.candidateId,x.args.treeSha]),[['infra-failure',cand[0].args.id,m]],'the interrupted gate check run'+tail(r.log));
+  assert.match(runs[0].args.outputTail,/gate started/,'the interrupted gate lost its log');
   assert.deepEqual([mainOf(p),git(p.top,'show',t+':src/a.txt'),present(journal(p))],[main,'done\n',false],'main, T bytes or journal'+tail(r.log));
   assert.deepEqual([finals(p),phase(p)],[[['failed',undefined]],'closed'],'the one failed finalize'+tail(r.log));
   assert.equal(rpcs(p).filter(x=>x.tool==='deregister_worker').length,1,'the seat deregister'+tail(r.log));
@@ -1589,6 +1635,7 @@ async function wtBoard(){
 // lets the registered-W copy launch; 'true', ' 1' and '0' keep the refusal.
 async function wtGuard(){
   const p=repo('wt-guard'),g=p.top+'/.worktrees/task-guard',src=path.dirname(wrapper),alias=path.join(root,'wt-guard alias');
+  write(path.join(p.dir,'.moe','roles','worker.md'),'Worker role sentinel');
   const copy=d=>{
     fs.mkdirSync(d,{recursive:true});
     for(const f of fs.readdirSync(src,{withFileTypes:true}))if(f.isFile())fs.copyFileSync(path.join(src,f.name),path.join(d,f.name));
@@ -1750,11 +1797,35 @@ async function wtFollowLock(){
     }finally{if(name!=='other')fs.rmSync(lock,{force:true});}
   }
 }
-// WT-13 §6.4: a QA claim in the control checkout launches only once the task's recorded completion C
-// (get_context task.landing.lastCompletion, never its checkpoint) is in the control HEAD after the follow;
-// otherwise MOE_CONTROL_CHECKOUT_BEHIND, one report_blocked and no CLI: the row is parked and the seat goes on
-// (qaParked) when the miss is a fact about the row, and the seat stops (refused) when its control checkout did not
-// follow. The prompt names C's own diff, since HEAD may be later. A QA seat off moe/control (shared mode) has no gate.
+// The daemon distinguishes an explicit no-change completion from an empty
+// ledger. The wrapper must still check the synced target and every checkpoint.
+async function wtQaNoChange(){
+  const p=repo('wt-qa-no-change'), base=mainOf(p);
+  const tip=commitOn(p,'refs/heads/main',{'src/next.txt':'next\n'});
+  const run=(name,landing)=>qaRun(p,name,{FAKE_CLAIM_ONCE:'1',FAKE_CTX_LANDING:JSON.stringify(landing)});
+  for(const [name,shas] of [['verify',[]],['checkpoints',[base,tip]]]){
+    const r=await run('wt-qa-no-change-'+name,{noChangeReview:shas});
+    assert.ok(r.code===0&&r.cliRan&&r.blocked.length===0,name+tail(r.log));
+    assert.ok(r.prompt.includes('No-change review')&&r.prompt.includes(tip)&&!r.prompt.includes('Review commit '),r.prompt);
+    for(const sha of shas)assert.ok(r.prompt.includes(sha),'missing checkpoint '+sha);
+  }
+  for(const [name,landing] of [
+    ['bad-list',{noChangeReview:'no'}],['bad-sha',{noChangeReview:['oops']}],
+    ['bad-completion',{lastCompletion:{sha:'bad'},noChangeReview:[]}],
+    ['missing',{noChangeReview:['1'.repeat(40),tip]}],
+    ['off-target',{noChangeReview:[git(p.top,'commit-tree','HEAD^{tree}','-m','unrelated').trim(),tip]}],
+  ]){
+    const r=await run('wt-qa-no-change-'+name,landing);
+    qaParked(p,r,/no recorded completion commit|checkpoint/);
+    assert.ok(!r.cliRan,name+' must not launch');
+  }
+  write(path.join(p.top,'src','a.txt'),'local edit\n');
+  commitOn(p,'refs/heads/main',{'src/a.txt':'new target\n'});
+  refused(await run('wt-qa-no-change-behind',{noChangeReview:[]}),'MOE_CONTROL_CHECKOUT_BEHIND');
+}
+// WT-13 §6.4: without the explicit exception, the recorded completion C
+// must be in the control HEAD after the follow. A row miss parks that row;
+// a failed follow stops the seat. Shared mode has no gate.
 async function wtQaGate(){
   const run=qaRun;
   const reviewed=(r,c,head)=>{
@@ -1945,7 +2016,7 @@ function codes(){
 }
 
 const cases={lifecycle,resume,'half-made':halfMade,
-  ...Object.fromEntries(refusals.map(c=>[c[0],()=>refusal(...c)])),'shared-landed':sharedLanded,
+  ...Object.fromEntries(refusals.map(c=>[c[0],()=>refusal(...c)])),'shared-landed':sharedLanded,superseded,
   'wt-config-lock':wtConfigLock,'wt-config-lock-exhausted':wtConfigLockExhausted,'wt-config-other':wtConfigOther,'wt-config-preset':wtConfigPreset};
 Object.assign(cases,{'resume-unread':resumeUnread,'resume-dirty':resumeDirty,'resume-shared-unread':resumeSharedUnread});
 Object.assign(cases,{'wt-hooks-sparse':wtHooksSparse,'wt-gate-interrupt':wtGateInterrupt,'wt-moe-post':wtMoePost});
@@ -1953,10 +2024,11 @@ for(const t of ['claude','codex','gemini','grok'])cases['launch-'+t]=()=>launchA
 Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link-partial':linkPartial,'project-yml':projectYml,'serena-outside':serenaOutside,
   'wt-checkpoint':wtCheckpoint,'wt-deny':wtDeny,'wt-recover':wtRecover,'wt-recover-moe':wtRecoverMoe,'wt-control-seats':wtControlSeats,
   'wt-stray':wtStray,'wt-push':wtPush,'wt-completion':wtCompletion,'wt-hooks':wtHooks,'wt-replay':wtReplay,'wt-replay-remote':wtReplayRemote,'wt-sync':wtSync,'wt-fails':wtFails,
+  'wt-replay-peer':()=>wtReplayPeer('cleanup'),'wt-replay-replace':()=>wtReplayPeer('replace'),
   'wt-serena-yml':wtSerenaYml,'serena-ignore':serenaIgnore,'serena-ignore-off':serenaIgnoreOff,'serena-ignore-wt':serenaIgnoreWt,
   'wt-contention':wtContention,'lease-units':leaseUnits,'lease-retry':leaseRetry,'wt-gate':wtGate,'wt-lease-fails':wtLeaseFails,'wt-lease-signal':wtLeaseSignal,
   'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
-  'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-park':wtQaPark,codes});
+  'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-no-change':wtQaNoChange,'wt-qa-park':wtQaPark,codes});
 cases['wt-follow-lock']=wtFollowLock;
 cases['wt-settings']=wtSettings;
 cases['wt-recover-strong']=wtRecoverStrong;

@@ -27,7 +27,7 @@ assert.ok(fs.existsSync(proxyEntry), 'Build moe-proxy first');
 if (bundle) {
   const cacheHelper = path.join(bundle, 'scripts/prompt-cache.mjs');
   for (const file of ['prompt-cache.mjs', 'prompt-cache-policy.mjs', 'prompt-cache-usage.mjs',
-    'usage-receipt.mjs', 'usage-session.mjs', 'usage-report.mjs', 'analyze-usage.mjs', 'moe-account-lease.mjs',
+    'usage-receipt.mjs', 'usage-session.mjs', 'usage-report.mjs', 'analyze-usage.mjs', 'moe-account-lease.mjs', 'codex-account.mjs',
     'local-runner/certified-provider.json', 'local-runner/multipass.mjs', 'local-runner/doctor.mjs', 'local-runner/cli.mjs',
     'local-runner/vm-control.mjs']) {
     assert.ok(fs.existsSync(path.join(bundle, 'scripts', file)), `Missing bundled ${file}`);
@@ -176,9 +176,61 @@ async function stop() {
   }
 }
 
+// Exercise the packaged CLI and the same MCP connection that a Codex seat
+// uses. Only the provider itself is simulated. No login or model call occurs.
+async function checkCodexGovernor(call, taskId) {
+  const workerId = 'governor-onboarding';
+  const { team } = await call('create_team', { name: 'Governor', role: 'governor' });
+  await call('join_team', { teamId: team.id, workerId, workerType: 'CODEX' });
+  const redirect = await call('claim_next_task', {
+    workerId, workerType: 'CODEX', statuses: ['PLANNING'], taskId, requiresCodexAccount: true,
+  });
+  assert.equal(redirect.hasNext, false);
+  assert.equal(redirect.nextAction.tool, 'moe.enter_governance');
+  const entry = await call('enter_governance', { workerId });
+  assert.equal(entry.status, 'GOVERNING');
+  const channel = entry.channels.find(c => c.name === 'governors');
+  assert.deepEqual(entry.nextAction.args.channels, [channel.id]);
+
+  const mock = path.join(profile, 'mock-codex.mjs');
+  fs.writeFileSync(mock, `import assert from 'node:assert/strict';
+    import path from 'node:path';
+    assert.equal(path.basename(path.dirname(process.env.CODEX_HOME)), 'codex-accounts');
+    assert.ok(process.argv.includes('cli_auth_credentials_store=file'));
+    assert.equal(process.env.OPENAI_API_KEY, undefined);
+    if (process.argv.includes('status')) console.error('Logged in using ChatGPT');
+  `);
+  const account = (...args) => execFileSync(process.execPath, [daemonEntry, 'accounts', ...args], {
+    env: { ...env, MOE_CODEX_BIN: mock, OPENAI_API_KEY: 'fixture' },
+    encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+  const lease = () => call('lease_account', { workerId, provider: 'codex' });
+  assert.deepEqual(await lease(), { provider: 'codex', rotation: false, reason: null });
+  const first = account('add', '--provider', 'codex', '--label', 'First');
+  const second = account('add', '--provider', 'codex', '--label', 'Second');
+  assert.equal((await lease()).needsSignIn, true);
+  for (const id of [first, second]) account('login', id);
+  assert.equal((await lease()).accountId, first);
+  account('use', second);
+  assert.equal((await lease()).accountId, second);
+  const usage = await call('report_account_usage', {
+    workerId, accountId: second,
+    windows: { five_hour: { percent: 93, resetsAt: Math.floor(Date.now() / 1000) + 3600 } },
+  });
+  assert.ok(usage.recorded && usage.blockedUntil);
+  assert.equal((await lease()).accountId, first);
+  await call('chat_send', { channel: '#workers', workerId: 'onboarding-architect', content: '@governors review the handoff' });
+  const poll = await call('chat_wait', { ...entry.nextAction.args, timeoutMs: 1000 });
+  assert.ok(poll.messages.some(m => m.content === '@governors review the handoff'));
+  const governor = (await call('list_workers')).workers.find(w => w.workerId === workerId);
+  assert.equal(governor.status, 'GOVERNING');
+  assert.equal(governor.currentTaskId, null);
+  console.log('PASS Codex accounts and governor: sign-in, selection, quota handoff, cross-channel mention, no task claimed');
+}
+
 try {
   const info = await start();
-  const rpc = connectProxy();
+  let rpc = connectProxy();
   const initialized = await rpc('initialize', {
     protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'onboarding-smoke', version: '1.0.0' },
   });
@@ -204,14 +256,22 @@ try {
   await call('set_task_status', { taskId: task.id, status: 'PLANNING' });
   const { team } = await call('create_team', { name: 'First architect', role: 'architect' });
   await call('join_team', { teamId: team.id, workerId: 'onboarding-architect' });
+  await checkCodexGovernor(call, task.id);
   const claim = await call('claim_next_task', {
     workerId: 'onboarding-architect', statuses: ['PLANNING'], taskId: task.id,
   });
   assert.equal(claim.task.id, task.id);
-  await call('get_context', { taskId: task.id, workerId: 'onboarding-architect' });
-  await call('submit_plan', { taskId: task.id, workerId: 'onboarding-architect', steps: [{
+  const { routing } = await call('get_context', { taskId: task.id, workerId: 'onboarding-architect' });
+  const defaults = routing.tierDefaults.light;
+  assert.equal(defaults.codexModel, 'gpt-6-luna');
+  assert.equal(defaults.model, 'claude-opus-5-6');
+  const { launch } = await call('submit_plan', { taskId: task.id, workerId: 'onboarding-architect', steps: [{
     description: 'Write project overview', affectedFiles: ['README.md'], newFiles: ['README.md'],
   }] });
+  assert.deepEqual(launch, {
+    tier: 'light', model: defaults.model, effort: defaults.effort,
+    codex: { model: defaults.codexModel, effort: defaults.effort },
+  });
   let context = await call('get_context', { taskId: task.id });
   assert.equal(context.task.status, 'AWAITING_APPROVAL', 'CONTROL must wait for approval');
   board = new WebSocket(`ws://127.0.0.1:${info.port}/ws`);
@@ -229,12 +289,16 @@ try {
   assert.ok(doctor.length > 0);
   await stop();
   await start();
-  const restarted = connectProxy();
-  const result = await restarted('tools/call', { name: 'moe.get_context', arguments: { taskId: task.id } });
-  const persisted = JSON.parse(result.content.find(item => item.type === 'text').text);
+  rpc = connectProxy();
+  const persisted = await call('get_context', { taskId: task.id });
   assert.equal(persisted.task.id, task.id);
   assert.equal(persisted.task.status, 'WORKING');
-  console.log('PASS onboarding: fresh init, health, MCP, epic/task, architect claim, plan approval, doctor, restart persistence');
+  const workerId = 'onboarding-worker';
+  const worker = await call('create_team', { name: 'First worker', role: 'worker' });
+  await call('join_team', { teamId: worker.team.id, workerId, workerType: 'CODEX' });
+  const work = await call('claim_next_task', { workerId, statuses: ['WORKING'], taskId: task.id, workerType: 'CODEX' });
+  assert.deepEqual(work.launch, launch, 'The approved plan and worker claim must agree after restart');
+  console.log('PASS onboarding: fresh init, health, MCP, epic/task, architect claim, plan approval, doctor, restart persistence, worker model and effort');
 } catch (error) {
   console.error('Fixture daemon/proxy diagnostics:', diagnostics || '(none)');
   throw error;

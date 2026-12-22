@@ -34,7 +34,7 @@ function cliMode(){
   const e=process.env,argv=process.argv.slice(3),last=argv[argv.length-1]||'',W=e.MOE_WORKTREE_PATH||process.cwd();
   const ctx=/private session context file at (.+?)\. It contains/.exec(last);
   const marked=f=>/^(<<<<<<< |>>>>>>> |=======$)/m.test((readOr(path.join(W,f))||'').replace(/\r/g,''));
-  fs.appendFileSync(e.E2E_CLI_RECORD,JSON.stringify({cwd:process.cwd(),worktree:W,argv,context:ctx?readOr(ctx[1]):last,
+  fs.appendFileSync(e.E2E_CLI_RECORD,JSON.stringify({cwd:process.cwd(),worktree:W,argv,context:ctx?readOr(ctx[1]):argv.includes('--print') && last==='--verbose'?fs.readFileSync(0,'utf8'):last,
     mergeHead:cp.spawnSync('git',['-C',W,'rev-parse','-q','--verify','MERGE_HEAD']).status===0,
     markers:Object.fromEntries(String(e.E2E_CLI_EXPECT_MARKERS||'').split(',').filter(Boolean).map(f=>[f,marked(f)]))})+'\n');
   for(const [f,b] of Object.entries(JSON.parse(e.E2E_CLI_WRITE||'{}')))write(path.join(W,f),b);

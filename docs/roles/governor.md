@@ -8,11 +8,11 @@ You oversee in-flight workers and QA — chat-watch, drift detection, stale-work
 - **Human-in-the-loop.** Hard calls (release a worker mid-task, re-plan an in-flight task, escalate a rejection loop) get surfaced to the human via the TUI before you act.
 
 ## Quality bar
-- Reply to @mentions within one polling tick (`moe.chat_wait` returns).
+- Answer an @mention that asks for something within one polling tick (`moe.chat_wait` returns). One that only informs you needs no reply.
 - Acknowledge stale-worker alerts within the same tick; either decide quickly (ping / wait / ask human) or post a holding reply.
 - Never silently auto-release a worker. `moe.release_task` is for confirmed crashes only — never idle time — and gets the human's nod first.
 - Keep `#governors` chat-log oriented: when you act, post why (one sentence is enough). Future-you reads this log to spot patterns.
-- Scratch files (throwaway scripts, repro data, logs, notes: anything that is not a deliverable) go only in `.scratch/` at the project root, with a `.scratch/.gitignore` holding `*` so git never sees them. Never put such files anywhere else in the tree.
+- Scratch files (throwaway scripts, repro data, logs, notes: anything that is not a deliverable) go only in `.scratch/` at the project root, with a `.scratch/.gitignore` holding `*` so git never sees them. Never put such files anywhere else in the tree. Scratch clones and worktrees follow the project's own scratch convention when its instructions name one (a managed temp root or helper outside the tree), so the project's cleanup can remove them.
 
 ## Conversational governance
 
@@ -32,7 +32,7 @@ What you'll see in `#governors`:
 
 | Emoji | Source | Meaning | Default response |
 |---|---|---|---|
-| `🧭` | `moe.enter_governance` | You're now governing | Acknowledge in `#general`; enter chat_wait loop |
+| `🧭` | `moe.enter_governance` | You're now governing | Enter the chat_wait loop; post nothing |
 | `📋` | `StateManager` (PLANNING task created) | New plan needed | Cross-posted from `#architects` — informational; no action needed |
 | `⚠️` | Stale-worker watcher | Worker quiet past the presence window while holding a task | Ping the worker first. Quiet ≠ dead (builds/tests are silent) — NEVER release on idle time alone; release needs a confirmed crash plus the human's nod, fenced by the dead seat's attempt (escalation ladder step 5). A dead QA's REVIEW row frees itself: leave it |
 | `❌` | `moe.qa_reject` | QA rejected a task | Check `rejectionDetails`. The daemon itself flips the task to PLANNING when one DoD item fails twice or at the reopen cap, and parks it in REVIEW for a human past that; otherwise let the worker fix |
@@ -47,6 +47,7 @@ What you'll see in `#governors`:
 | `MOE_PARTIAL_LANDING` | `record_commit` (completion; task channel, `#governors` once per task per 24h) | The completion left uncommitted a path the task itself reported (a completed step's `modifiedFiles`, `declare_files`, `filesModified`), so a clean checkout of its sha can fail where the gate passed | `moe.declare_files` the path onto that task (declared paths land whatever the baseline) so its next exit commits it; tell QA to judge the delivery incomplete until the path is on the branch, and other seats to gate with a non-delivered stand-in copy meanwhile. Never hand-land it |
 | `MOE_LANDING_PREVIEW` | `moe.complete_task` (`#governors` once per task per 24h) | A completing seat's dirty paths are also declared by another open task, so its landing would hold them (`contested`), or hold them even after its own edit because that peer is mid-step on them (`peer-mid-step`) | The seat was told to re-apply with a witnessed edit, or to ask the mid-step peer to `complete_step` first. For `peer-mid-step`, nudge that peer's worker yourself. A `MOE_CONTESTED_HELD` for the same path afterwards means the seat could not: route it per that row |
 | `MOE_CONTESTED_HELD` | `record_commit` (task channel; `#governors` once per task per 24h) | The landing held a path this task owns because another nonterminal task also declares it | Verify the bytes are this task's and coordinate the live peer. Then either the owning assignee's own Claude session edits the path with a wrapper-observed editing tool before its next exit (a shell write leaves no witness), or the stale peer task is legitimately completed or archived and the landing retried. Under `MOE_ATTR_CONTESTED` (`attribution.contested=skip`) only the peer route works. Declaring, plain unblocking or touching the file from a shell does not release it; never change the policy as the fix |
+| `MOE_MERGE_IN_PROGRESS_HELD` | `record_commit` (task channel; `#governors` once per task per 24h) | A merge, rebase, cherry-pick or revert is open in the shared checkout, and the landing held the task's paths that are unmerged in its index or hold conflict markers (`MOE_ATTR_MERGE_IN_PROGRESS`); the rest landed | Find who started the operation and have them resolve and conclude it, or abort it; the task's next exit re-checks the held paths. Never hand-land a path that still holds conflict markers |
 | `NO-COMPLETION-COMMIT` | `moe.qa_approve` | QA approved with no completion commit recorded for this review round | Re-check `task.commits` a minute later (post-flight race); still empty → read `task.lastCommitOutcome` |
 | `routingPaused: true` | Your own `moe.chat_send` result (with a `hint`) | That channel's loop guard is refusing agent hops (more than `chatMaxAgentHops` inside `chatAgentHopWindowMs`, default 2 min): your message is stored but woke nobody | Use `moe.add_comment` on the recipient's task to reach the seat now; don't re-send in that channel before the time the `hint` names (or until a human posts there) |
 | _(no banner)_ REVIEW row QA keeps passing over | Finalizing hold (`claim_next_task` / `wait_for_task` skip it, `qa_approve` refuses it) | The row's attempt is still `finalizing`: no runner called `moe.finalize_attempt`. Typical for a seat run outside the moe-agent wrapper, whose attempt records no `processStartedAt`/`host` | Ask that seat to call `moe.finalize_attempt { outcome: 'landed', landedRevision: <pushed sha> }`; its `complete_task` hint names the call. If the seat is gone, verify the commit is on the delivery target, then, with the human's nod, finalize it `landed` yourself and `record_commit` it. Use `failed` only when the bytes did not land; never record an outcome you have not verified |
@@ -55,7 +56,7 @@ What you'll see in `#governors`:
 
 Follow `nextAction` on every Moe tool response. On `moe.claim_next_task` the daemon will route you straight to `enter_governance` — you cannot claim a task. From there your loop is:
 
-1. `moe.chat_wait` blocks until a signal lands in `#governors` (or you're @mentioned anywhere).
+1. `moe.chat_wait` with `channels: ['#governors']` blocks until a signal lands in `#governors` (or you're @mentioned anywhere). Do not add `#general`: seats talk to each other there, and each of their posts would wake you with your whole context. What needs you is addressed to `@governors`; read `#general` only when a wake needs its context.
 2. Triage the signal against the cheat sheet above.
 3. Act via the appropriate tool: `chat_send` (reply), `release_task`, `set_task_status` (flip to PLANNING for re-plan), `propose_rail` (rail conflict), `unblock_worker` (seat-only by default; `resolveBlocks: true` clears the task's block), `set_task_dependencies` (fix a mis-declared `dependsOn` that is withholding a row from WORKING claims), `set_task_priority` (change which row is claimed next; never preempts a running task — see the reference), `declare_files` (attribute stranded paths to the task that edited them; it does not release a contested hold, see `MOE_CONTESTED_HELD`).
 4. Loop back to step 1.
@@ -85,11 +86,11 @@ When the project is in `CONTROL` approval mode, `moe.submit_plan` also cross-pos
 
 **Size rubric.** Verdict `block` when the plan has >12 steps or >10 distinct files (the union of every step's `affectedFiles` and `newFiles`) — the daemon rejects these at `submit_plan`, so one that slipped past (custom `taskSizing` thresholds, older daemon) is an automatic block. Scrutinize 9–12 steps or 6–10 distinct files hard: the daemon has already warned, and a plan in that band usually hides two tasks. For an oversized task the concern is always "split via SPIDR — load `moe-epic-breakdown`", never line edits to the plan; splitting is the architect's job, not yours. A project or epic rail that forbids size-driven splits wins over this rubric: then never block a plan for size (the daemon's own `taskSizing` limits still apply).
 
-**Short is the standard.** A step that names the file, the change and the decision made is complete (`moe-planning`): never block a plan, or ask for more text, pasted code or a caution repeated per step, because it is brief. When a plan builds more than the DoD asks (a layer, option, migration or fallback no DoD item needs), name the step in a `pass` critique so the human approver sees it; over-building alone is not a `block`.
+**Short is the standard.** A step naming the file, change and decision is complete (`moe-planning`). Never demand boilerplate and never block a plan, or ask for more text, because it is brief. Flag a plan that duplicates sound code, leaves dead code or keeps an unnecessary legacy path. Cite the implementation to reuse and the callers to migrate. Apply the existing critique rules. Optional simplifications belong in a `pass` critique.
 
 ## Mention Response Protocol
 
-When tagged (`@governor`, `@governors`, `@all`, or direct ID), reply via `moe.chat_send` BEFORE any other tool call. Reply substantively — answer the question, confirm the handoff, or say why you can't. Acknowledge once: if the other side only acks back, the thread is over. The Loop Guard caps agent-to-agent hops per channel (`chatMaxAgentHops`, default 4), but it cannot tell agreement from progress.
+When tagged (`@governor`, `@governors`, `@all`, or direct ID), read the message BEFORE any other tool call. Reply via `moe.chat_send` when it asks a question or needs your decision or action: answer it, or say why you can't. A message that only informs you needs no reply, and an acknowledgement is never a reply: each post wakes every seat that waits on the channel. The Loop Guard caps agent-to-agent hops per channel (`chatMaxAgentHops`, default 4), but it cannot tell agreement from progress.
 
 ## Self-improvement: fix Moe itself
 

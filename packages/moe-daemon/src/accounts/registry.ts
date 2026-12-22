@@ -1,6 +1,6 @@
 // =============================================================================
-// Claude account registry: the machine-level list of Claude subscription
-// accounts that Moe rotates claude launches across.
+// Machine-local subscription registries. Claude keeps its original filename,
+// schema and id space. Codex uses a separate file and isolated CODEX_HOME folders.
 // =============================================================================
 //
 // One JSON file per machine (MOE_ACCOUNTS_FILE, else ~/.moe/claude-accounts.json),
@@ -25,12 +25,15 @@
 // Pure fs and no logger, so cli.ts can import this module and run under any
 // node, including WSL's node over a /mnt path.
 
+import type { ModelProvider } from '../types/schema.js';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { escapeJsonForFile } from '../util/atomicWrite.js';
 
 export const ACCOUNT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+// A dot was never legal in a Claude id, including hand-configured ids like "codex-1".
+export const CODEX_ACCOUNT_ID_RE = /^codex\.[1-9][0-9]{0,57}$/;
 export const MAX_ACCOUNTS = 32;
 export const MAX_LABEL_LENGTH = 64;
 export const DEFAULT_SWITCH_AT_PERCENT = 90;
@@ -41,6 +44,17 @@ export type SignInState = (typeof SIGN_IN_STATES)[number];
 export const TOKEN_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'] as const;
 /** Cloud-provider switches: with one set, claude ignores logins entirely. */
 export const PROVIDER_ENV = ['CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'] as const;
+
+// Keep Codex in a sibling file. Older daemons never see a Codex login as a Claude subscription.
+// The generated id namespace also lets an old id-only wrapper report reach the right store.
+export function accountProvider(id: string): ModelProvider {
+  return CODEX_ACCOUNT_ID_RE.test(id) ? 'codex' : 'claude';
+}
+
+export function providerFile(file: string, provider: ModelProvider): string {
+  if (provider === 'claude') return file;
+  return path.basename(file) === 'claude-accounts.json' ? path.join(path.dirname(file), 'codex-accounts.json') : file + '.codex.json';
+}
 
 export interface RegistryAccount {
   id: string;
@@ -82,17 +96,17 @@ export function registryFilePath(env: NodeJS.ProcessEnv = process.env): string {
 
 /** The account's Claude config directory. Moe creates it and passes its path to claude; it never reads inside it (only the wrapper's scripts/moe-account-lease.mjs touches .claude.json, for an interactive seat's folder trust, and its vm-credential reads .credentials.json read-only for a VM seat's access token, never the refresh token). */
 export function accountConfigDir(registryFile: string, id: string): string {
-  return path.join(path.dirname(registryFile), 'claude-accounts', id);
+  return path.join(path.dirname(registryFile), accountProvider(id) + '-accounts', id);
 }
 
 /** Usage numbers the daemons learned for the account (state/accountStore.ts). No credential, no path. */
 export function accountUsageFile(registryFile: string, id: string): string {
-  return path.join(path.dirname(registryFile), 'claude-usage', `${id}.json`);
+  return path.join(path.dirname(registryFile), accountProvider(id) + '-usage', `${id}.json`);
 }
 
 /** The account's long-lived token for Moe VM jobs (accounts/vmTokens.ts): beside the registry, outside every Claude config folder. */
 export function vmTokenFile(registryFile: string, id: string): string {
-  if (!ACCOUNT_ID_RE.test(id)) throw new RegistryError('MOE_ACCOUNT_UNKNOWN', 'not a valid account id');
+  if (!ACCOUNT_ID_RE.test(id) || accountProvider(id) !== 'claude') throw new RegistryError('MOE_ACCOUNT_UNKNOWN', 'not a valid account id');
   return path.join(path.dirname(registryFile), 'claude-vm-tokens', `${id}.token`);
 }
 
@@ -109,7 +123,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Unknown keys make the file invalid: a stray "dir" or "token" must surface, not ride along. */
-export function validateRegistry(raw: unknown, file: string): Registry {
+export function validateRegistry(raw: unknown, file: string, provider: ModelProvider = 'claude'): Registry {
   if (!isPlainObject(raw)) throw invalid(file, 'must be a JSON object');
   const extra = Object.keys(raw).find((key) => !REGISTRY_KEYS.has(key));
   if (extra !== undefined) throw invalid(file, `unknown key "${extra}"`);
@@ -127,8 +141,9 @@ export function validateRegistry(raw: unknown, file: string): Registry {
     const extraKey = Object.keys(entry).find((key) => !ACCOUNT_KEYS.has(key));
     if (extraKey !== undefined) throw invalid(file, `accounts[${index}] has unknown key "${extraKey}"`);
     const id = entry.id;
-    if (typeof id !== 'string' || !ACCOUNT_ID_RE.test(id)) {
-      throw invalid(file, `accounts[${index}].id must be 1-64 letters, digits, "_" or "-"`);
+    const pattern = provider === 'codex' ? CODEX_ACCOUNT_ID_RE : ACCOUNT_ID_RE;
+    if (typeof id !== 'string' || !pattern.test(id)) {
+      throw invalid(file, `accounts[${index}].id is not a valid ${provider} account id`);
     }
     if (seen.has(id)) throw invalid(file, `duplicate account id "${id}"`);
     seen.add(id);
@@ -152,7 +167,8 @@ export function validateRegistry(raw: unknown, file: string): Registry {
 }
 
 /** null when the file does not exist; throws RegistryError when it exists but cannot be used. */
-export function readRegistry(file: string): Registry | null {
+export function readRegistry(file: string, provider: ModelProvider = 'claude'): Registry | null {
+  file = providerFile(file, provider);
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -166,7 +182,7 @@ export function readRegistry(file: string): Registry | null {
   } catch (error) {
     throw invalid(file, `not valid JSON (${(error as Error).message})`);
   }
-  return validateRegistry(raw, file);
+  return validateRegistry(raw, file, provider);
 }
 
 function sleepSync(ms: number): void {
@@ -210,16 +226,17 @@ export function writeJsonAtomic(file: string, value: unknown): void {
 }
 
 /** Read fresh, apply one change, write back. `change` returns false to skip the write (nothing changed). */
-export function updateRegistry(file: string, change: (registry: Registry) => boolean | void): Registry {
-  const registry = readRegistry(file) ?? emptyRegistry();
+export function updateRegistry(file: string, change: (registry: Registry) => boolean | void, provider: ModelProvider = 'claude'): Registry {
+  const registry = readRegistry(file, provider) ?? emptyRegistry();
   if (change(registry) === false) return registry;
-  writeJsonAtomic(file, validateRegistry(registry, file));
+  const target = providerFile(file, provider);
+  writeJsonAtomic(target, validateRegistry(registry, target, provider));
   return registry;
 }
 
 export function findAccount(registry: Registry, id: string): RegistryAccount {
   const account = registry.accounts.find((entry) => entry.id === id);
-  if (!account) throw new RegistryError('MOE_ACCOUNT_UNKNOWN', `no Claude account "${id}" is registered`);
+  if (!account) throw new RegistryError('MOE_ACCOUNT_UNKNOWN', `no ${accountProvider(id) === 'codex' ? 'Codex' : 'Claude'} account "${id}" is registered`);
   return account;
 }
 
@@ -243,7 +260,8 @@ export function normalizeLabel(label: unknown, fallback: string): string {
  * config directory does not exist yet (an existence check only), so a new
  * account never inherits the login a removed account left behind.
  */
-export function addAccount(file: string, label?: unknown): RegistryAccount {
+export function addAccount(file: string, label?: unknown, provider: ModelProvider = 'claude'): RegistryAccount {
+  const prefix = provider === 'codex' ? 'codex.' : 'acct-';
   let added: RegistryAccount | null = null;
   updateRegistry(file, (registry) => {
     if (registry.accounts.length >= MAX_ACCOUNTS) {
@@ -251,13 +269,13 @@ export function addAccount(file: string, label?: unknown): RegistryAccount {
     }
     const taken = new Set(registry.accounts.map((account) => account.id));
     let n = 1;
-    while (taken.has(`acct-${n}`) || fs.existsSync(accountConfigDir(file, `acct-${n}`))) n++;
-    const id = `acct-${n}`;
+    while (taken.has(`${prefix}${n}`) || fs.existsSync(accountConfigDir(file, `${prefix}${n}`))) n++;
+    const id = `${prefix}${n}`;
     added = { id, label: normalizeLabel(label, id), signIn: 'signed_out', signInCheckedAt: null };
     fs.rmSync(accountUsageFile(file, id), { force: true });
-    fs.rmSync(vmTokenFile(file, id), { force: true });
+    if (accountProvider(id) === 'claude') fs.rmSync(vmTokenFile(file, id), { force: true });
     registry.accounts.push(added);
-  });
+  }, provider);
   return added!;
 }
 
@@ -267,29 +285,29 @@ export function removeAccount(file: string, id: string): RegistryAccount {
   updateRegistry(file, (registry) => {
     removed = findAccount(registry, id);
     registry.accounts = registry.accounts.filter((account) => account.id !== id);
-  });
+  }, accountProvider(id));
   fs.rmSync(accountUsageFile(file, id), { force: true });
-  fs.rmSync(vmTokenFile(file, id), { force: true });
+  if (accountProvider(id) === 'claude') fs.rmSync(vmTokenFile(file, id), { force: true });
   return removed!;
 }
 
-/** Move an account one place up (-1) or down (+1) in the fill order. */
-export function moveAccount(file: string, id: string, offset: -1 | 1): void {
+/** Move an account up, down or to the front of its provider's list. */
+export function moveAccount(file: string, id: string, offset: -1 | 1 | 'first'): void {
   updateRegistry(file, (registry) => {
     findAccount(registry, id);
     const from = registry.accounts.findIndex((account) => account.id === id);
-    const to = from + offset;
-    if (to < 0 || to >= registry.accounts.length) return false;
+    const to = offset === 'first' ? 0 : from + offset;
+    if (to === from || to < 0 || to >= registry.accounts.length) return false;
     const [account] = registry.accounts.splice(from, 1);
     registry.accounts.splice(to, 0, account);
-  });
+  }, accountProvider(id));
 }
 
 export function renameAccount(file: string, id: string, label: unknown): void {
   updateRegistry(file, (registry) => {
     const account = findAccount(registry, id);
     account.label = normalizeLabel(label, id);
-  });
+  }, accountProvider(id));
 }
 
 export function setSwitchAtPercent(file: string, percent: number): void {
@@ -307,6 +325,6 @@ export function recordSignIn(file: string, id: string, signIn: SignInState, nowM
     account.signIn = signIn;
     account.signInCheckedAt = new Date(nowMs).toISOString();
     updated = { ...account };
-  });
+  }, accountProvider(id));
   return updated;
 }

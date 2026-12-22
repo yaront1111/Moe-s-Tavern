@@ -391,9 +391,10 @@ class MoeCommandSender(
      * labels the account with its id. The daemon answers this connection with
      * ACCOUNT_ADDED, then broadcasts ACCOUNTS_UPDATED.
      */
-    fun addAccount(label: String?) {
+    fun addAccount(label: String?, codex: Boolean = false) {
         if (!ensureConnected()) return
         val payload = JsonObject().apply {
+            if (codex) addProperty("provider", "codex")
             val trimmed = label?.trim()
             if (!trimmed.isNullOrEmpty()) addProperty("label", trimmed)
         }

@@ -1,10 +1,10 @@
 // =============================================================================
-// Plugin edits of the machine's Claude account list (the IDE's Accounts tab)
+// Plugin edits of the machine's Claude and Codex account lists
 // =============================================================================
 //
 // The list is machine-level (accounts/registry.ts), so an edit made through
 // one project's daemon reaches every daemon on the machine through its account
-// watch. Signing in and out is not here: the daemon never runs claude, so the
+// watch. Signing in and out is not here: the daemon never runs either CLI, so the
 // IDE runs the `accounts` CLI in a terminal for that.
 
 import type { StateManager } from '../state/StateManager.js';
@@ -42,7 +42,10 @@ export function applyAccountMessage(state: StateManager, type: AccountMessageTyp
   let reply: AccountAddedReply | null = null;
   switch (type) {
     case 'ADD_ACCOUNT':
-      reply = { type: 'ACCOUNT_ADDED', payload: { accountId: addAccount(file, body.label).id } };
+      if (body.provider !== undefined && body.provider !== 'claude' && body.provider !== 'codex') {
+        throw invalidInput('provider', 'must be claude or codex');
+      }
+      reply = { type: 'ACCOUNT_ADDED', payload: { accountId: addAccount(file, body.label, body.provider).id } };
       break;
     case 'REMOVE_ACCOUNT':
       removeAccount(file, accountId());

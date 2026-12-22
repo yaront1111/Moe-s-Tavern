@@ -1,17 +1,17 @@
 // =============================================================================
-// Account store — which Claude subscription account each claude launch uses
+// Account store — isolated Claude and Codex subscription pools
 // =============================================================================
 //
 // The registry (accounts/registry.ts) is the machine's account list; this
 // module adds what the daemon learns at run time: usage per account, which
 // account is active, and which seat runs on which account. Usage comes from
-// the claude CLI's own reports (moe.report_account_usage) and is kept next to
-// the registry in claude-usage/<id>.json, so every project's daemon on the
+// each CLI's own reports (moe.report_account_usage) and is kept next to
+// the registry in <provider>-usage/<id>.json, so every project's daemon on the
 // machine sees the same numbers.
 //
-// Fill-first and sticky: a launch gets the active account while it is
-// eligible, else the first eligible account in registry order. Eligible means
-// signed in with a subscription, no live usage window at or past
+// Claude keeps the active account while eligible. Codex uses the first
+// eligible account in registry order so a change of preference takes effect
+// at the next launch. Eligibility requires a subscription, no usage window at or past
 // switchAtPercent (default 90), no blocking status and no pending refusal. A
 // spent account comes back on its own when its window resets.
 //
@@ -24,17 +24,19 @@
 // wrapper's loop relaunches it. Everyone else moves at their next launch.
 //
 // The daemon never runs claude and never opens a file inside a Claude config
-// directory: it reads the registry and the usage files, and hands the wrapper
-// a directory path.
+// directory. The same applies to codex and CODEX_HOME. The daemon passes
+// directory paths to the wrapper and reads only registry and usage data.
 
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import type { StateManager } from './StateManager.js';
-import type { AccountRotationView, AccountView } from '../types/schema.js';
+import type { AccountRotationView, AccountView, ModelProvider } from '../types/schema.js';
 import { logger } from '../util/logger.js';
 import {
   DEFAULT_SWITCH_AT_PERCENT,
   accountConfigDir,
+  accountProvider,
+  providerFile,
   accountUsageFile,
   readRegistry,
   recordSignIn,
@@ -71,16 +73,17 @@ const CLI_SCRIPT = fileURLToPath(new URL('../accounts/cli.js', import.meta.url))
 const WATCH_INTERVAL_MS = 2_000;
 
 export type AccountLease =
-  | { rotation: false; reason: string | null }
+  | { rotation: false; provider?: ModelProvider; reason: string | null }
   | {
       rotation: true;
+      provider?: ModelProvider;
       accountId: string;
       label: string;
       configDir: string;
       peakPercent: number | null;
       switchAtPercent: number;
     }
-  | { rotation: true; accountId: null; retryAt: string; retryInSec: number; switchAtPercent: number };
+  | { rotation: true; provider?: ModelProvider; accountId: null; retryAt: string; retryInSec: number; switchAtPercent: number; needsSignIn?: boolean };
 
 export interface AccountReport {
   workerId?: string;
@@ -98,6 +101,7 @@ export interface AccountReportResult {
 }
 
 export interface AccountSwitch {
+  provider?: ModelProvider;
   from: string;
   fromLabel: string;
   to: string;
@@ -113,12 +117,12 @@ interface RegistryRead {
 }
 
 interface Fleet {
-  registry: { key: string; value: RegistryRead } | null;
+  registries: Map<string, { key: string; value: RegistryRead }>;
   usage: Map<string, { key: string; value: AccountUsage | null }>;
   /** The account launches stick to while it is eligible. */
-  active: string | null;
+  active: Partial<Record<ModelProvider, string>>;
   /** The "every account is spent" alert was posted this episode. */
-  alerted: boolean;
+  alerted: Set<ModelProvider>;
   /**
    * Account each seat's current launch runs on: leased by this daemon process,
    * or learned back from the seat's own usage report after a restart. Drives
@@ -133,7 +137,7 @@ const fleets = new WeakMap<StateManager, Fleet>();
 function fleetOf(state: StateManager): Fleet {
   let fleet = fleets.get(state);
   if (!fleet) {
-    fleet = { registry: null, usage: new Map(), active: null, alerted: false, leases: new Map(), lastViewKey: null };
+    fleet = { registries: new Map(), usage: new Map(), active: {}, alerted: new Set(), leases: new Map(), lastViewKey: null };
     fleets.set(state, fleet);
   }
   return fleet;
@@ -168,12 +172,14 @@ function statKey(file: string): string {
   }
 }
 
-function loadRegistry(fleet: Fleet, file: string): RegistryRead {
+function loadRegistry(fleet: Fleet, base: string, provider: ModelProvider = 'claude'): RegistryRead {
+  const file = providerFile(base, provider);
   const key = `${file}|${statKey(file)}`;
-  if (fleet.registry?.key === key) return fleet.registry.value;
+  const cached = fleet.registries.get(file);
+  if (cached?.key === key) return cached.value;
   let value: RegistryRead;
   try {
-    value = { registry: readRegistry(file), error: null };
+    value = { registry: readRegistry(base, provider), error: null };
   } catch (error) {
     value = { registry: null, error: (error as Error).message };
     // An I/O failure (EACCES, EBUSY, EMFILE, EIO) clears without changing the
@@ -182,7 +188,7 @@ function loadRegistry(fleet: Fleet, file: string): RegistryRead {
     // A content error (bad JSON, failed validation) stays cached.
     if (error instanceof RegistryError && error.readFailed) return value;
   }
-  fleet.registry = { key, value };
+  fleet.registries.set(file, { key, value });
   return value;
 }
 
@@ -232,19 +238,43 @@ function isEligible(fleet: Fleet, file: string, account: RegistryAccount, thresh
 }
 
 /** The account the next lease picks: the active one while eligible, else the first eligible in fill order. */
-function choose(fleet: Fleet, file: string, registry: Registry, nowMs: number): string | null {
+function choose(fleet: Fleet, file: string, registry: Registry, nowMs: number, provider: ModelProvider): string | null {
   const eligible = (account: RegistryAccount) => isEligible(fleet, file, account, registry.switchAtPercent, nowMs);
-  const active = fleet.active === null ? undefined : registry.accounts.find((account) => account.id === fleet.active);
+  // Codex follows operator order on each new launch, so Move up can switch the next seat.
+  const active = provider === 'codex' ? undefined : registry.accounts.find((account) => account.id === fleet.active[provider]);
   if (active && eligible(active)) return active.id;
   return registry.accounts.find(eligible)?.id ?? null;
+}
+
+// One switch percentage in the existing settings. A broken provider registry never supplies
+// accounts to the other provider. Codex has a separate list even on older Claude-only machines.
+function pool(fleet: Fleet, file: string, provider: ModelProvider): RegistryRead {
+  const base = loadRegistry(fleet, file);
+  if (provider === 'claude') return base;
+  const codex = loadRegistry(fleet, file, provider);
+  if (!codex.registry) return codex;
+  return { registry: { ...codex.registry, switchAtPercent: base.registry?.switchAtPercent ?? DEFAULT_SWITCH_AT_PERCENT }, error: null };
+}
+
+export function accountPoolSpent(state: StateManager, provider: ModelProvider): boolean {
+  const fleet = fleetOf(state);
+  const file = registryFilePath();
+  const { registry, error } = pool(fleet, file, provider);
+  if (!registry?.accounts.length) return provider === 'codex' && error !== null;
+  return (provider === 'codex' || registry.accounts.some(account => account.signIn === 'subscription'))
+    && choose(fleet, file, registry, Date.now(), provider) === null;
 }
 
 export function accountRotationView(state: StateManager, nowMs: number = Date.now()): AccountRotationView & { accounts: AccountViewWithVmToken[] } {
   const fleet = fleetOf(state);
   const file = registryFilePath();
-  const { registry, error } = loadRegistry(fleet, file);
+  const { registry, error } = pool(fleet, file, 'claude');
+  const codex = pool(fleet, file, 'codex');
   const threshold = registry?.switchAtPercent ?? DEFAULT_SWITCH_AT_PERCENT;
-  const next = registry ? choose(fleet, file, registry, nowMs) : null;
+  const next = new Set([
+    registry && choose(fleet, file, registry, nowMs, 'claude'),
+    codex.registry && choose(fleet, file, codex.registry, nowMs, 'codex'),
+  ]);
   const seats = new Map<string, string[]>();
   for (const worker of state.workers.values()) {
     if (worker.status === 'DEAD' || !worker.accountId) continue;
@@ -252,23 +282,26 @@ export function accountRotationView(state: StateManager, nowMs: number = Date.no
   }
   return {
     registryFile: file,
+    supportsCodex: true,
     switchAtPercent: threshold,
-    error,
+    error: error ?? codex.error,
     cli: { node: process.execPath, script: CLI_SCRIPT },
-    accounts: (registry?.accounts ?? []).map((account): AccountViewWithVmToken => {
+    accounts: [...(registry?.accounts ?? []), ...(codex.registry?.accounts ?? [])].map((account): AccountViewWithVmToken => {
+      const provider = accountProvider(account.id);
       const usage = loadUsage(fleet, file, account.id);
       const until = usage ? blockedUntilMs(usage, threshold, nowMs) : null;
       return {
         id: account.id,
+        ...(provider === 'codex' ? { provider } : {}),
         label: account.label,
         signIn: account.signIn,
         signInCheckedAt: account.signInCheckedAt,
         windows: usage ? liveWindows(usage, nowMs) : {},
         peakPercent: usage ? peakPercent(usage, nowMs) : null,
         blockedUntil: until === null ? null : iso(until),
-        active: account.id === next,
+        active: next.has(account.id),
         seats: (seats.get(account.id) ?? []).sort(),
-        vmToken: hasVmToken(file, account.id),
+        vmToken: provider === 'claude' && hasVmToken(file, account.id),
       };
     }),
   };
@@ -305,7 +338,7 @@ export function startAccountWatch(state: StateManager, intervalMs: number = WATC
 
 /** Forget the cached registry, so the next read sees a write this process just made. */
 export function invalidateAccountRegistry(state: StateManager): void {
-  fleetOf(state).registry = null;
+  fleetOf(state).registries.clear();
 }
 
 async function postGovernors(state: StateManager, message: string): Promise<void> {
@@ -343,21 +376,30 @@ async function settleLease(state: StateManager, fleet: Fleet, workerId: string, 
 }
 
 /**
- * Pick the account this seat's next claude launch runs under. rotation:false
- * means "launch the way you always did" (no accounts, none signed in, or an
- * unusable registry); accountId null means every signed-in account is spent.
+ * Pick the account this seat's next host launch runs under. rotation:false
+ * means the provider is unconfigured or Claude rotation is unavailable.
+ * A null accountId means wait for capacity or a configured Codex login.
  */
-export async function leaseAccount(state: StateManager, workerId: string, nowMs: number = Date.now()): Promise<AccountLease> {
+export async function leaseAccount(state: StateManager, workerId: string, nowMs: number = Date.now(), provider: ModelProvider = 'claude'): Promise<AccountLease> {
   const fleet = fleetOf(state);
   const file = registryFilePath();
-  const { registry, error } = loadRegistry(fleet, file);
+  const { registry, error } = pool(fleet, file, provider);
+  const name = provider === 'codex' ? 'Codex' : 'Claude';
+  // Leave legacy Claude replies untouched. Codex launchers require confirmation even when unconfigured.
+  const identity = provider === 'codex' ? { provider } : {};
+  // Once configured, a Codex seat may never silently use the operator's personal login.
+  if (provider === 'codex' && (error || (registry?.accounts.length && !registry.accounts.some(a => a.signIn === 'subscription')))) {
+    await settleLease(state, fleet, workerId, null, nowMs);
+    return { ...identity, rotation: true, accountId: null, retryAt: iso(nowMs + 30_000), retryInSec: 30,
+      switchAtPercent: registry?.switchAtPercent ?? DEFAULT_SWITCH_AT_PERCENT, needsSignIn: true };
+  }
   if (error !== null) {
     await settleLease(state, fleet, workerId, null, nowMs);
     return { rotation: false, reason: `the Claude account list cannot be used (${error})` };
   }
   if (!registry || registry.accounts.length === 0) {
     await settleLease(state, fleet, workerId, null, nowMs);
-    return { rotation: false, reason: null };
+    return { ...identity, rotation: false, reason: null };
   }
   const threshold = registry.switchAtPercent;
   const signedIn = registry.accounts.filter((account) => account.signIn === 'subscription');
@@ -369,31 +411,31 @@ export async function leaseAccount(state: StateManager, workerId: string, nowMs:
     };
   }
 
-  const chosen = choose(fleet, file, registry, nowMs);
+  const chosen = choose(fleet, file, registry, nowMs, provider);
   if (chosen === null) {
     const retryAtMs = Math.min(...signedIn.map((account) => usageBlockedUntil(fleet, file, account, threshold, nowMs) ?? nowMs));
     const retryAt = iso(retryAtMs);
     const retryInSec = Math.max(1, Math.ceil((retryAtMs - nowMs) / 1000));
-    fleet.active = null;
-    if (!fleet.alerted) {
-      fleet.alerted = true;
+    delete fleet.active[provider];
+    if (!fleet.alerted.has(provider)) {
+      fleet.alerted.add(provider);
       const ids = signedIn.map((account) => account.id);
       state.appendActivity('ACCOUNTS_EXHAUSTED', { workerId, accounts: ids, retryAt, switchAtPercent: threshold });
-      await postGovernors(state, `⏸️ Every signed-in Claude account (${ids.map((id) => labelOf(registry, id)).join(', ')}) is at its usage limit (switch at ${threshold}%). Claude seats wait until ${retryAt}.`);
+      await postGovernors(state, `⏸️ Every signed-in ${name} account (${ids.map((id) => labelOf(registry, id)).join(', ')}) is at its usage limit (switch at ${threshold}%). ${name} seats wait until ${retryAt}.`);
     }
     await settleLease(state, fleet, workerId, null, nowMs);
-    return { rotation: true, accountId: null, retryAt, retryInSec, switchAtPercent: threshold };
+    return { ...identity, rotation: true, accountId: null, retryAt, retryInSec, switchAtPercent: threshold };
   }
 
-  fleet.alerted = false;
-  const previous = fleet.active;
-  fleet.active = chosen;
-  if (previous !== null && previous !== chosen) {
+  fleet.alerted.delete(provider);
+  const previous = fleet.active[provider];
+  fleet.active[provider] = chosen;
+  if (previous && previous !== chosen && !registry.accounts.some(a => a.id === previous && isEligible(fleet, file, a, threshold, nowMs))) {
     const fromUsage = loadUsage(fleet, file, previous);
     const fromPeak = fromUsage ? peakPercent(fromUsage, nowMs) : null;
     const reason = switchReason(fleet, file, registry, previous, nowMs);
     state.appendActivity('ACCOUNT_SWITCHED', { workerId, from: previous, to: chosen, fromPeakPercent: fromPeak, switchAtPercent: threshold, reason });
-    await postGovernors(state, `🔁 Claude seats move from ${labelOf(registry, previous)} to ${labelOf(registry, chosen)}: ${
+    await postGovernors(state, `🔁 ${name} seats move from ${labelOf(registry, previous)} to ${labelOf(registry, chosen)}: ${
       reason === 'usage' ? `${previous} reached ${fromPeak ?? '?'}% (switch at ${threshold}%)`
         : reason === 'limit' ? `${previous} hit its usage limit`
           : reason === 'signed_out' ? `${previous} is no longer signed in with a subscription`
@@ -405,6 +447,7 @@ export async function leaseAccount(state: StateManager, workerId: string, nowMs:
   await settleLease(state, fleet, workerId, chosen, nowMs);
   return {
     rotation: true,
+    ...identity,
     accountId: chosen,
     label: account.label,
     configDir: accountConfigDir(file, chosen),
@@ -417,7 +460,8 @@ export async function leaseAccount(state: StateManager, workerId: string, nowMs:
 export async function recordAccountReport(state: StateManager, report: AccountReport, nowMs: number = Date.now()): Promise<AccountReportResult> {
   const fleet = fleetOf(state);
   const file = registryFilePath();
-  const { registry } = loadRegistry(fleet, file);
+  const provider = accountProvider(report.accountId);
+  const { registry } = pool(fleet, file, provider);
   const account = registry?.accounts.find((entry) => entry.id === report.accountId);
   if (!registry || !account) return { recorded: false, blockedUntil: null, peakPercent: null };
   const threshold = registry.switchAtPercent;
@@ -425,11 +469,12 @@ export async function recordAccountReport(state: StateManager, report: AccountRe
 
   if (report.signIn !== undefined && report.signIn !== account.signIn) {
     recordSignIn(file, account.id, report.signIn, nowMs);
-    fleet.registry = null;
+    fleet.registries.clear();
     recorded = true;
     state.appendActivity('ACCOUNT_SIGNED_OUT', { accountId: account.id, state: report.signIn, workerId: report.workerId ?? null });
-    await postGovernors(state, `🔑 Claude account ${labelOf(registry, account.id)} is ${
-      report.signIn === 'other' ? 'no longer signed in with a Claude subscription' : 'signed out'
+    const subscription = provider === 'codex' ? 'ChatGPT' : 'Claude';
+    await postGovernors(state, `🔑 ${provider === 'codex' ? 'Codex' : 'Claude'} account ${labelOf(registry, account.id)} is ${
+      report.signIn === 'other' ? `no longer signed in with a ${subscription} subscription` : 'signed out'
     }. Sign it in again in the Moe tool window (Accounts); seats use the next account meanwhile.`);
   }
 
@@ -491,16 +536,18 @@ export function accountSwitchFor(state: StateManager, workerId: string | undefin
   const from = workerId && holdsSeat(state, workerId) ? fleet?.leases.get(workerId) : undefined;
   if (!fleet || !from) return null;
   const file = registryFilePath();
-  const { registry } = loadRegistry(fleet, file);
+  const provider = accountProvider(from);
+  const { registry } = pool(fleet, file, provider);
   if (!registry) return null;
   const threshold = registry.switchAtPercent;
   const current = registry.accounts.find((account) => account.id === from);
   if (current && isEligible(fleet, file, current, threshold, nowMs)) return null;
-  const to = choose(fleet, file, registry, nowMs);
+  const to = choose(fleet, file, registry, nowMs, provider);
   if (to === null || to === from) return null;
   const usage = loadUsage(fleet, file, from);
   return {
     from,
+    ...(provider === 'codex' ? { provider } : {}),
     fromLabel: current?.label ?? from,
     to,
     toLabel: registry.accounts.find((account) => account.id === to)!.label,
@@ -512,15 +559,16 @@ export function accountSwitchFor(state: StateManager, workerId: string | undefin
 
 /** The first sentence of every ACCOUNT-SWITCH instruction. */
 export function accountSwitchCause(change: AccountSwitch): string {
+  const name = change.provider === 'codex' ? 'Codex' : 'Claude';
   switch (change.reason) {
     case 'usage':
-      return `Claude account ${change.fromLabel} is at ${change.fromPeakPercent ?? '?'}% of its usage limit (Moe switches at ${change.switchAtPercent}%)`;
+      return `${name} account ${change.fromLabel} is at ${change.fromPeakPercent ?? '?'}% of its usage limit (Moe switches at ${change.switchAtPercent}%)`;
     case 'limit':
-      return `Claude account ${change.fromLabel} hit its usage limit`;
+      return `${name} account ${change.fromLabel} hit its usage limit`;
     case 'signed_out':
-      return `Claude account ${change.fromLabel} is no longer signed in with a subscription`;
+      return `${name} account ${change.fromLabel} is no longer signed in with a subscription`;
     case 'removed':
-      return `Claude account ${change.fromLabel} was removed from Moe's account list`;
+      return `${name} account ${change.fromLabel} was removed from Moe's account list`;
   }
 }
 

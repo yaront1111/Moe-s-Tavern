@@ -117,6 +117,17 @@ export function inProgressStepsNaming(task: Task, path: string): string[] {
   return ids;
 }
 
+/**
+ * Whether a worker ever began the task's plan. The first start_step sets
+ * workStartedAt and nothing clears it, so a re-planned task that was worked on
+ * still counts; the step statuses cover a record written before the field.
+ */
+function workBegan(task: Task): boolean {
+  if (task.workStartedAt) return true;
+  return Array.isArray(task.implementationPlan)
+    && task.implementationPlan.some((step) => step?.status === 'IN_PROGRESS' || step?.status === 'COMPLETED');
+}
+
 export function sortedById<T extends { id: string }>(items: Iterable<T>): T[] {
   return Array.from(items).sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -155,10 +166,13 @@ export function collectPeerDeclared(state: StateManager, task: Task, nowMs: numb
     // dependent with a live session is an ordinary peer, whatever the edges
     // say. findDependencyPath matches a DONE/ARCHIVED target before it skips
     // terminal nodes, so the explicit thisTerminal check is required.
-    const waitsOnThis = !thisTerminal
-      && !dependentMayRun(state, other, nowMs, sinceMs)
-      && findDependencyPath(state, other.id, task.id) !== null;
-    const peerPaths = waitsOnThis ? collectTaskPathTiers(other).asserted : collectPeerPaths(other);
+    //
+    // A peer whose plan nobody has begun, with no session on it, has not edited
+    // anything either, whatever its edges say. Counting its plan held a file that
+    // only this task had changed until someone added an edge between the two.
+    const intentOnly = !dependentMayRun(state, other, nowMs, sinceMs)
+      && (!workBegan(other) || (!thisTerminal && findDependencyPath(state, other.id, task.id) !== null));
+    const peerPaths = intentOnly ? collectTaskPathTiers(other).asserted : collectPeerPaths(other);
     const active = peerTaskActive(state, other, nowMs, sinceMs);
     const editing = active ? inProgressStepPaths(other) : null;
     for (const p of peerPaths) {

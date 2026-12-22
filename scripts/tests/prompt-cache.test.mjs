@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 // The launcher exports the seat's live usage receipt to every child; this file's fixture provider streams must never append to it (task-03418dc2).
@@ -12,6 +13,23 @@ delete process.env.MOE_USAGE_CONTEXT_JSON;
 
 const helper = new URL('../prompt-cache.mjs', import.meta.url);
 test('shared prompt cache helper is shipped', () => assert.ok(existsSync(helper)));
+
+test('concurrent Codex seats publish only a complete neutral fallback on creation and repair', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'moe fallback '));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, '.codex'), target = path.join(dir, 'agent-instructions.md');
+  const run = promisify(execFile);
+  const publish = () => run(process.execPath, [fileURLToPath(helper), 'codex-fallback', root], { timeout: 20000 });
+  for (const stale of [false, true]) {
+    if (stale) writeFileSync(target, 'previous role and task');
+    const results = await Promise.allSettled(Array.from({ length: 6 }, publish));
+    for (const result of results) if (result.status === 'rejected') throw result.reason;
+    assert.deepEqual(readdirSync(dir), ['agent-instructions.md']);
+    assert.equal(readFileSync(target, 'utf8'),
+      'Moe role instructions are supplied by the launcher. Follow the user message for this session context.');
+  }
+});
+
 test('provider usage semantics and missing counters', async () => {
   assert.ok(existsSync(helper), 'shared cache helper must exist');
   const { formatUsage } = await import('../prompt-cache-usage.mjs');

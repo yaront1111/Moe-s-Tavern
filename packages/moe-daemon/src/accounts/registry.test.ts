@@ -44,6 +44,16 @@ describe('paths', () => {
 });
 
 describe('addAccount', () => {
+  it('preserves every valid legacy Claude id and keeps the original file unchanged when adding Codex', () => {
+    fs.writeFileSync(file, JSON.stringify({ version: 1, accounts: [{ id: 'codex-1', signIn: 'subscription' }] }));
+    const before = fs.readFileSync(file);
+    const { id } = addAccount(file, 'Office', 'codex');
+    expect(id).not.toBe('codex-1');
+    expect(readRegistry(file)?.accounts[0].id).toBe('codex-1');
+    expect(accountConfigDir(file, 'codex-1')).toBe(path.join(dir, 'claude-accounts', 'codex-1'));
+    expect(fs.readFileSync(file)).toEqual(before);
+  });
+
   it('creates the list and adds signed-out accounts acct-1, acct-2, …', () => {
     expect(readRegistry(file)).toBeNull();
     expect(addAccount(file, '  Work Max  ')).toEqual({ id: 'acct-1', label: 'Work Max', signIn: 'signed_out', signInCheckedAt: null });

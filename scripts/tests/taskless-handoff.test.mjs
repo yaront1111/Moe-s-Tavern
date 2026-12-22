@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -30,49 +30,72 @@ const psStubs = `function Initialize-MoeWorktree([string]$TaskId, $Claim, $Conte
 function Test-MoeControlWorktreeMode { $false }
 `;
 const shPrompt = between(sh, '    DYNAMIC_CONTEXT=""', '    # -------- Pre-flight landing: recovery');
+// Codex has its own final directive selection after common prompt assembly.
+// Exercise it too, since the fallback can replace a correct chat-only body.
+const codexStart = '        # Build role-aware short prompt for Codex CLI argument';
+const psCodex = `$codexUsesFileContext=[bool]$dynamicContext
+$script:CodexSessionContextFile='fixture.md'
+${between(ps, codexStart, '        # Last-resort argv guard')}
+$claimPromptBody=$shortPrompt
+`;
+const shCodex = `CODEX_USES_FILE_CONTEXT=false; CODEX_SESSION_CONTEXT_FILE=fixture.md
+if [ -n "$DYNAMIC_CONTEXT" ]; then CODEX_USES_FILE_CONTEXT=true; fi
+${between(sh, '    # Compose final PROMPT', '    # -------- Single taskless launch decision')}
+${between(sh, codexStart, '        # Per-task model/effort (launch.codex hint).')}
+PROMPT_BODY="$SHORT_PROMPT"
+`;
 const windows = process.platform === 'win32';
 // The planner budget is read from the environment; an operator's own value must
 // not leak into the default-budget assertions.
-const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, ...baseEnv } = process.env;
+const { MOE_ARCHITECT_TASKS_PER_SESSION: _operatorBudget, MOE_DISABLE_ACCOUNT_SWITCH_MOD: _operatorMod, ...baseEnv } = process.env;
 const engines = windows
   ? [['bash', 'C:/Program Files/Git/bin/bash.exe'], ['powershell', 'powershell.exe'], ['pwsh', 'pwsh.exe']]
   : [['bash', '/bin/bash']];
 
 function render(engine, executable, options = {}) {
-  const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, ...options };
+  const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, entryFailed: false, ...options };
   const bool = value => String(value);
   const sessionInteractive = o.sessionInteractive ?? o.interactive;
+  // The wrapper only enables the selected provider's TUI, even when
+  // the generic role default is interactive.
+  const tui = cli => bool(cli === o.cli && sessionInteractive);
   let script;
   if (engine === 'bash') {
     const setup = `ROLE=${o.role}; CLI_TYPE=${o.cli}; WORKER_ID=worker-fixture
-CLAUDE_INTERACTIVE=${bool(o.interactive)}; GROK_INTERACTIVE=${bool(sessionInteractive)}
-CODEX_INTERACTIVE=${bool(sessionInteractive)}; GEMINI_INTERACTIVE=${bool(sessionInteractive)}
+INTERACTIVE=${bool(o.interactive)}; CLAUDE_INTERACTIVE=${tui('claude')}; GROK_INTERACTIVE=${tui('grok')}
+CODEX_INTERACTIVE=${tui('codex')}; GEMINI_INTERACTIVE=${tui('gemini')}; COPILOT_INTERACTIVE=${tui('copilot')}
 LOOP_ENABLED=${bool(o.loop)}; AUTO_CLAIM=${bool(o.auto)}
+${o.scriptDir ? `SCRIPT_DIR='${o.scriptDir.replaceAll('\\', '/')}'` : ''}
 PREFLIGHT_OK=${bool(o.claimed)}; PREFLIGHT_NO_TASK=${bool(o.noTask)}
 PREFLIGHT_IS_RESUME=${bool(o.resume)}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}
 PREFLIGHT_CLAIM_FAILED=${bool(o.claimFailed)}
+GOVERNANCE_ENTRY_FAILED=${bool(o.entryFailed)}
 PREFLIGHT_ROUTED_MENTIONS_COUNT=1; PREFLIGHT_ROUTED_MENTIONS_JSON='[{"content":"reply-fixture"}]'
 PYTHON_CMD=${windows ? 'python' : 'python3'}; PREFLIGHT_CONTEXT=''; PREFLIGHT_TASK_CHANNEL=''
 moe_rpc() { if [ "$1" = get_context ]; then printf '%s' "$MOE_FIXTURE_CONTEXT"; else return 1; fi; }
 plan_progress_mark() { :; }
 STATUSES='["WORKING"]'; PROJECT=/nonexistent-moe-prompt-fixture
 `;
-    script = setup + shContext + '\n' + shPrompt + '\nprintf "\\036%s\\036%s" "$DYNAMIC_CONTEXT" "$PROMPT_BODY"';
+    script = setup + shContext + '\n' + shPrompt + (o.cli === 'codex' ? shCodex : '')
+      + '\nprintf "\\036%s\\036%s" "$DYNAMIC_CONTEXT" "$PROMPT_BODY"';
   } else {
     const setup = `$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='worker-fixture'
-$Interactive=$${bool(o.interactive)}; $grokInteractive=$${bool(sessionInteractive)}
-$codexInteractive=$${bool(sessionInteractive)}; $geminiInteractive=$${bool(sessionInteractive)}
+$Interactive=$${bool(o.interactive)}; $grokInteractive=$${tui('grok')}
+$codexInteractive=$${tui('codex')}; $geminiInteractive=$${tui('gemini')}; $copilotInteractive=$${tui('copilot')}
 $loopEnabled=$${bool(o.loop)}; $AutoClaim=$${bool(o.auto)}
+${o.scriptDir ? `$script:MoeScriptRoot='${o.scriptDir}'` : ''}
 $preflightOk=$${bool(o.claimed)}; $preflightNoTask=$${bool(o.noTask)}
 $preflightIsResume=$${bool(o.resume)}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'
 $preflightClaimFailed=$${bool(o.claimFailed)}
+$governanceEntryFailed=$${bool(o.entryFailed)}
 $preflightRoutedMentions=@([pscustomobject]@{content='reply-fixture'})
 $preflightContext=$env:MOE_FIXTURE_CONTEXT | ConvertFrom-Json
 $statuses=@('WORKING'); $serenaProject=[IO.Path]::GetTempPath()
 ${psStubs}`;
-    script = '\ufeff' + setup + psContext + psBody + '\n[Console]::Write(([char]30).ToString() + $dynamicContext + [char]30 + $claimPromptBody)';
+    script = '\ufeff' + setup + psContext + psBody + (o.cli === 'codex' ? psCodex : '')
+      + '\n[Console]::Write(([char]30).ToString() + $dynamicContext + [char]30 + $claimPromptBody)';
   }
   // Real scripts exceed Windows argv limits; a file also avoids bash -c quote
   // rewriting by native argument forwarding. Nothing is written in a project.
@@ -121,6 +144,7 @@ for (const [engine, executable] of engines) {
       assert.match(body, /verification permitted by the current rails/);
       assert.match(body, /moe\.report_blocked/);
       assert.match(body, /never treat an unrun check as passing/);
+      assert.match(body, /a check that only has to wait.*keep calling moe\.chat_wait until the hold closes/i);
       assert.doesNotMatch(body, /Run the tests\.|implement it \(write\/edit code, run tests\)/);
     });
   }
@@ -143,13 +167,14 @@ for (const [engine, executable] of engines) {
   // chat-only. The wrapper does the waiting and the claiming now, so a session
   // that may edit code is never launched without a task bound -- which is the
   // only way it can have the per-task baseline, the live-session marker and the
-  // post-flight landing, all of which key on the pre-flight task id. These four
+  // post-flight landing, all of which key on the pre-flight task id. These
   // shapes used to render the claim invitation and are the reproduction.
   for (const [name, options] of [
     ['interactive', { interactive: true }],
     ['no-loop', { loop: false }],
     ['other CLI', { cli: 'codex' }],
     ['claim RPC failure', { noTask: false, claimFailed: true }],
+    ['Codex claim RPC failure', { cli: 'codex', noTask: false, claimFailed: true }],
   ]) {
     test(`${engine}: taskless ${name} launch is chat-only and never claims`, () => {
       const rendered = render(engine, executable, options);
@@ -164,6 +189,21 @@ for (const [engine, executable] of engines) {
       assert.doesNotMatch(rendered.combined, /When it (?:returns|wakes) (?:with )?hasNext:true/);
     });
   }
+  for (const [name, options] of [
+    ['registered', {}],
+    ['manual', { auto: false, noTask: false }],
+    ['registration failed', { entryFailed: true }],
+  ]) {
+    test(`${engine}: Codex governor (${name}) enters governance once and waits for chat`, () => {
+      const { body } = render(engine, executable, { role: 'governor', cli: 'codex', ...options });
+      const enter = /First call moe\.enter_governance with workerId=worker-fixture\./;
+      if (options.entryFailed || options.auto === false) assert.match(body, enter);
+      else assert.doesNotMatch(body, enter);
+      assert.match(body, /moe\.chat_wait/);
+      assert.match(body, /Do NOT call moe\.claim_next_task/);
+      assert.doesNotMatch(body, /(?:Then call|Use) moe\.claim_next_task|Workflow: claim task/);
+    });
+  }
   for (const [name, options, expected] of [
     ['governor', { role: 'governor' }, /moe\.chat_wait/],
     ['claimed', { claimed: true, noTask: false }, /Task task-fixture is claimed/],
@@ -172,6 +212,8 @@ for (const [engine, executable] of engines) {
     // and landing altogether, so the in-CLI claim chain is still correct there
     // -- and it renders no PROMPT_BODY at all, only the dynamic context.
     ['manual launch', { auto: false }, /Start with moe\.wait_for_task/],
+    ['manual Codex worker', { auto: false, cli: 'codex', noTask: false },
+      /Use moe\.claim_next_task with workerId=worker-fixture and statuses \["?WORKING"?\]/],
   ]) {
     test(`${engine}: preserves ${name} prompt contract`, () => {
       const rendered = render(engine, executable, options);
@@ -179,6 +221,38 @@ for (const [engine, executable] of engines) {
       assert.match(rendered.combined, expected);
     });
   }
+  // Chat carries what another seat must act on. Every message wakes each seat that
+  // waits on its channel, and a wake re-sends that seat's whole context, so the
+  // prompts ask for a reply only where something is asked, forbid acknowledgements
+  // and status lines, and keep the governor off the seats' own channel.
+  test(`${engine}: prompts keep chat for what another seat must act on`, () => {
+    for (const role of ['architect', 'worker', 'qa']) {
+      const rendered = render(engine, executable, { role, claimed: true, noTask: false });
+      assert.match(rendered.body, /read it FIRST and reply via moe\.chat_send only to a message that asks you something or needs your action/, role);
+      assert.doesNotMatch(rendered.combined, /reply to each tagged message|MUST reply to each|Acknowledge once/, role);
+      assert.match(rendered.context, /Post no acknowledgement and no status or progress line/, role);
+      assert.match(rendered.context, /send it in the same turn as your next tool call/, role);
+    }
+    const governor = render(engine, executable, { role: 'governor' }).combined;
+    assert.match(governor, /moe\.chat_wait with channels=\['#governors'\] and timeoutMs=600000/);
+    assert.match(governor, /Do not wait on #general/);
+    assert.doesNotMatch(governor, /'#governors','#general'/);
+    assert.match(governor, /post no acknowledgement/);
+  });
+  // Board and chat facts come from the tools, which answer with less text than the raw .moe files.
+  test(`${engine}: prompts point at the lookup tools, not at .moe files`, () => {
+    const lookup = /Do not read files under \.moe\/ for board or chat facts.*the read tools take a short task id such as task-1a2b3c4d \(a tool that changes a task needs the full id; its refusal names it\).*moe\.get_context with its taskId and sections.*commentIds \['comment-1a2b3c4d'\].*moe\.list_tasks with ids.*moe\.search_tasks with scope 'record'.*filters\.statuses.*moe\.chat_search/s;
+    for (const role of ['architect', 'worker', 'qa']) {
+      assert.match(render(engine, executable, { role, claimed: true, noTask: false }).context, lookup, role);
+    }
+    assert.match(render(engine, executable, { role: 'governor' }).combined, lookup);
+  });
+  // One call per step boundary: complete_step starts the next step itself.
+  test(`${engine}: a claimed worker completes each step with startNext`, () => {
+    const { body } = render(engine, executable, { role: 'worker', claimed: true, noTask: false });
+    assert.match(body, /call moe\.start_step for step 0/);
+    assert.match(body, /call moe\.complete_step with startNext: true \(it also starts the next step, so moe\.start_step is only for step 0\)/);
+  });
   // A claimed worker/qa session is one task per CLI: the wrapper lands the row
   // it launched and claims the next one only once the CLI exits. No claimed
   // prompt may chain into moe.wait_for_task (a session that hops rows strands
@@ -201,6 +275,10 @@ for (const [engine, executable] of engines) {
           assert.doesNotMatch(body, /One-shot session:/);
         } else {
           assert.doesNotMatch(body, exitHint);
+          if (cli === 'codex') {
+            assert.match(body, /One-shot session:/);
+            assert.doesNotMatch(body, /moe\.claim_next_task|may plan up to/);
+          }
         }
       });
     }
@@ -226,6 +304,25 @@ for (const [engine, executable] of engines) {
       });
     }
   }
+  // A claude TUI whose loop relaunches it (the account-switch mod ends a taskless session)
+  // plans one task per session: a second plan would start on the first plan's context.
+  // Every other interactive planner keeps the in-session budget, because nothing relaunches it.
+  test(`${engine}: a claude TUI the loop relaunches plans one task per session`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe-mods-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(path.join(dir, 'mods', 'moe-account-switch'), { recursive: true });
+    const seat = { role: 'architect', interactive: true, claimed: true, noTask: false, scriptDir: dir };
+    const one = render(engine, executable, seat);
+    assert.doesNotMatch(one.body, /moe\.claim_next_task/);
+    assert.match(one.body, /record a 'task-task-fixture-handoff' note/);
+    for (const keep of [{ loop: false }, { env: { MOE_DISABLE_ACCOUNT_SWITCH_MOD: '1' } }, { scriptDir: path.join(dir, 'absent') }, { cli: 'codex' }]) {
+      assert.match(render(engine, executable, { ...seat, ...keep }).body, multiPlan, JSON.stringify(keep));
+    }
+    const three = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '3' } });
+    assert.match(three.body, /may plan up to 3 tasks, this one included/);
+    const junk = render(engine, executable, { ...seat, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '0' } });
+    assert.doesNotMatch(junk.body, /moe\.claim_next_task/, 'junk falls back to this seat\'s own default');
+  });
   test(`${engine}: MOE_ARCHITECT_TASKS_PER_SESSION=1 keeps an interactive planner to one task; junk falls back to 10`, () => {
     const one = render(engine, executable, { role: 'architect', interactive: true, claimed: true, noTask: false, env: { MOE_ARCHITECT_TASKS_PER_SESSION: '1' } });
     assert.doesNotMatch(one.body, /moe\.claim_next_task/);
@@ -305,5 +402,123 @@ for (const [name, src] of wrappers) {
   test(`${name}: an adopted task with no baseline has a named refusal`, () => {
     assert.ok(src.includes('MOE_COMMIT_REFUSED_ADOPTED_NO_BASELINE'),
       'an adopted task with a dirty tree must produce a named refusal, not silence');
+  });
+}
+
+// ---- Taskless launch mode. A taskless session (the notification-only session,
+// or a launch probe) tells its CLI to end the turn so the wrapper can claim, but
+// a TUI never exits on its own and the wrapper blocks in the CLI call for the
+// CLI's whole life. Observed 2026-12-01: a mention to an idle codex architect
+// parked the seat (IDLE in list_workers, its TUI idle after replying) while
+// PLANNING rows sat unclaimed, until an operator typed /exit. The REAL
+// notification-prompt block, launch decision and loop condition run here: a
+// taskless session runs one-shot, a task session keeps the seat's mode, and a
+// seat whose loop is off (a codex, gemini, grok or copilot TUI) goes on to claim
+// after the taskless session instead of ending.
+const psNotice = between(ps, '    $notificationPrompt = $null', '    if ($preflightOk) {');
+const shNotice = between(sh, '    NOTIFICATION_PROMPT=""', '    if [ "$PREFLIGHT_OK" = true ]; then');
+const psDecision = between(ps, '    $moeSkipLaunch = $false; $moeVmTasklessSkip = $false', "    if (-not $moeSkipLaunch -and $cliType -in @('claude', 'codex')) {");
+const shDecision = between(sh, '    MOE_SKIP_LAUNCH=false; VM_TASKLESS_SKIP=false', '    if [ "$MOE_SKIP_LAUNCH" != true ] && { [ "$CLI_TYPE" = claude ]');
+const psLoop = /^\} while (\(\$loopEnabled .*\))$/m.exec(ps)?.[1];
+const shLoop = between(sh, '    if [ "$LOOP_ENABLED" = false ] && { [ "$NO_LOOP" = true ]', '\ndone\n');
+const CLIS = ['codex', 'gemini', 'claude', 'grok', 'copilot'];
+
+function launchDecision(engine, executable, options) {
+  const o = { cli: 'codex', role: 'architect', tui: true, claimed: false, mentions: 1, outage: false, claimFailed: false, vm: false, loop: false, noLoop: false, ...options };
+  const noTask = !o.claimed && !o.claimFailed;
+  let script;
+  if (engine === 'bash') {
+    script = [
+      `ROLE=${o.role}; CLI_TYPE=${o.cli}; WORKER_ID=${o.role}-fixture; AUTO_CLAIM=true`,
+      CLIS.map(cli => `${cli.toUpperCase()}_INTERACTIVE=${o.tui && cli === o.cli}`).join('; '),
+      `PREFLIGHT_OK=${o.claimed}; PREFLIGHT_NO_TASK=${noTask}; PREFLIGHT_CLAIM_FAILED=${o.claimFailed}; PREFLIGHT_TASK_ID=${o.claimed ? 'task-fixture' : ''}`,
+      `PREFLIGHT_ROUTED_MENTIONS_COUNT=${o.mentions}; LAUNCH_OUTAGE=${o.outage}; LAUNCH_FAIL_STREAK=3; VM_ROUTE=${o.vm}`,
+      `LOOP_ENABLED=${o.loop}; NO_LOOP=${o.noLoop}; CURRENT_LAUNCH_FAILED=false; ACCOUNT_RELAUNCH=false`,
+      shNotice + shDecision,
+      `NEXT=stop\nfor _ in 1; do\n${shLoop}\nNEXT=claim\ndone`,
+      'printf \'\\036%s %s %s %s\' "$TASKLESS_LAUNCH" "$LAUNCH_INTERACTIVE" "$MOE_SKIP_LAUNCH" "$NEXT"',
+    ].join('\n');
+  } else {
+    script = '﻿' + [
+      "$ErrorActionPreference = 'Stop'",
+      `$Role='${o.role}'; $cliType='${o.cli}'; $WorkerId='${o.role}-fixture'; $AutoClaim=$true`,
+      CLIS.map(cli => `$${cli}Interactive=$${o.tui && cli === o.cli}`).join('; '),
+      `$preflightOk=$${o.claimed}; $preflightNoTask=$${noTask}; $preflightClaimFailed=$${o.claimFailed}; $preflightTaskId='${o.claimed ? 'task-fixture' : ''}'`,
+      `$preflightRoutedMentions=@(${o.mentions ? "[pscustomobject]@{content='reply-fixture'}" : ''})`,
+      `$script:LaunchOutage=$${o.outage}; $script:LaunchFailStreak=3; $script:MoeVmRoute=$${o.vm}`,
+      `$loopEnabled=$${o.loop}; $NoLoop=$${o.noLoop}; $moeCurrentLaunchFailed=$false; $script:AccountRelaunch=$false; $script:MoeQaGateParked=$false`,
+      psNotice + psDecision,
+      `$next = if ${psLoop} { 'claim' } else { 'stop' }`,
+      '[Console]::Write([string][char]30 + "$moeTasklessLaunch $moeLaunchInteractive $moeSkipLaunch $next")',
+    ].join('\n');
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), 'moe-launch-mode-'));
+  const file = path.join(dir, engine === 'bash' ? 'decide.sh' : 'decide.ps1');
+  let result;
+  try {
+    writeFileSync(file, script);
+    const args = engine === 'bash'
+      ? ['--noprofile', '--norc', file.replaceAll('\\', '/')]
+      : ['-NoProfile', '-NonInteractive', '-File', file];
+    result = spawnSync(executable, args, { encoding: 'utf8', timeout: 20000, env: baseEnv });
+  } finally {
+    unlinkSync(file);
+    rmdirSync(dir);
+  }
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const [taskless, tui, skip, next] = result.stdout.split('\x1e').at(-1).trim().toLowerCase().split(' ');
+  return { taskless: taskless === 'true', tui: tui === 'true', skip: skip === 'true', next, out: result.stdout };
+}
+
+test('launch-mode slices: the loop condition and decision blocks are where this suite cuts them', () => {
+  assert.ok(psLoop, 'moe-agent.ps1 main loop condition `} while ($loopEnabled ...)` not found');
+  for (const slice of [psDecision, shDecision]) assert.match(slice, /MOE_TASKLESS_ONE_SHOT role=/);
+  assert.match(shLoop, /^\s*break$/m);
+});
+// [name, options, taskless, TUI launch, launch skipped, next iteration, MOE_TASKLESS_ONE_SHOT printed]
+const launchCases = [
+  ['a mention to an idle codex architect runs codex exec, then the seat claims', {}, true, false, false, 'claim', true],
+  ['-NoLoop: the taskless session still runs exec, and the run ends there', { noLoop: true }, true, false, false, 'stop', true],
+  ['a codex architect in exec mode returns to the wrapper for its next plan', { claimed: true, tui: false, loop: true }, false, false, false, 'claim', false],
+  ['an explicitly interactive codex architect holding a task keeps the TUI', { claimed: true }, false, true, false, 'stop', false],
+  ['an idle codex architect with nothing to answer launches nothing', { mentions: 0 }, false, true, true, 'stop', false],
+  ['a launch probe on a codex architect runs exec', { mentions: 0, outage: true }, true, false, false, 'claim', true],
+  ['a failed claim with a mention answers it one-shot', { claimFailed: true }, true, false, false, 'claim', true],
+  ['a codex worker (already exec) is unchanged', { role: 'worker', tui: false, loop: true }, true, false, false, 'claim', false],
+  ['a codex governor keeps its TUI and never launches taskless', { role: 'governor' }, false, true, false, 'stop', false],
+  ['a verified-local VM seat launches no taskless session', { cli: 'claude', role: 'worker', tui: false, loop: true, vm: true }, false, false, true, 'claim', false],
+  ['a claude architect holding a task keeps the TUI', { cli: 'claude', claimed: true, loop: true }, false, true, false, 'claim', false],
+  ...['claude', 'gemini', 'grok', 'copilot'].map(cli =>
+    [`a mention to an idle ${cli} architect TUI runs one-shot, then the seat claims`, { cli, loop: cli === 'claude' }, true, false, false, 'claim', true]),
+];
+for (const [engine, executable] of engines) {
+  for (const [name, options, taskless, tui, skip, next, oneShotLine] of launchCases) {
+    test(`${engine}: ${name}`, () => {
+      const r = launchDecision(engine, executable, options);
+      assert.deepEqual({ taskless: r.taskless, tui: r.tui, skip: r.skip, next: r.next }, { taskless, tui, skip, next }, r.out);
+      const { role = 'architect', cli = 'codex' } = options;
+      assert.equal(r.out.includes(`MOE_TASKLESS_ONE_SHOT role=${role} worker=${role}-fixture cli=${cli} - `), oneShotLine, r.out);
+    });
+  }
+}
+// Every CLI branch launches in the decision's mode, never the seat's: a branch
+// that reads a seat flag again would launch a taskless session in its TUI.
+function cliBranches(dispatch, openers) {
+  const at = openers.map(opener => dispatch.indexOf(opener));
+  at.forEach((i, n) => assert.ok(i >= 0 && (n === 0 || i > at[n - 1]), `missing CLI branch: ${openers[n].trim()}`));
+  return openers.map((opener, n) => [opener.trim(), dispatch.slice(at[n], at[n + 1] ?? dispatch.length)]);
+}
+for (const [name, dispatch, openers, launchMode, seatMode] of [
+  ['moe-agent.ps1', between(ps, '    } elseif ($cliType -eq "codex") {', '\n    Remove-MoeAgentGitGuard\n'),
+    ['} elseif ($cliType -eq "codex") {', '} elseif ($cliType -eq "gemini") {', '} elseif ($cliType -eq "grok") {', "} elseif ($cliType -eq 'copilot') {", '\n    } else {\n'],
+    '$moeLaunchInteractive', /\$(?:CodexExec|GeminiExec|GrokExec|Interactive|(?:claude|codex|gemini|grok|copilot)Interactive)\b/],
+  ['moe-agent.sh', between(sh, '    elif [ "$CLI_TYPE" = "codex" ]; then', '    if [ -n "${AGENT_GIT_GUARD_ROOT:-}" ]; then rm -rf'),
+    ['elif [ "$CLI_TYPE" = "codex" ]; then', 'elif [ "$CLI_TYPE" = "gemini" ]; then', 'elif [ "$CLI_TYPE" = "grok" ]; then', 'elif [ "$CLI_TYPE" = "copilot" ]; then', '\n    else\n'],
+    '"$LAUNCH_INTERACTIVE"', /\$\{?(?:CODEX_EXEC|GEMINI_EXEC|GROK_EXEC|INTERACTIVE|(?:CLAUDE|CODEX|GEMINI|GROK|COPILOT)_INTERACTIVE)\b/],
+]) {
+  test(`${name}: every CLI branch launches in this launch's mode, never the seat's`, () => {
+    assert.doesNotMatch(dispatch, seatMode);
+    for (const [branch, body] of cliBranches(dispatch, openers)) assert.ok(body.includes(launchMode), `${branch} never reads ${launchMode}`);
   });
 }

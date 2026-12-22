@@ -42,6 +42,9 @@ interface ScopeResult {
 
 const sortedKeys = (paths: string[]) => paths.map(pathKey).sort();
 
+/** A task's workStartedAt: a worker began its plan at some point, so its planned paths count. */
+const BEGUN = '2026-08-28T00:00:00.000Z';
+
 /** T5: activeTaskIds is an ordered subset of taskIds, editingTaskIds a subset of it, and peerActive is its non-emptiness. */
 function expectActiveInvariants(result: ScopeResult): void {
   for (const e of result.peerDeclared) {
@@ -180,7 +183,7 @@ describe('moe.get_commit_scope', () => {
     h.createTask({ id: 'task-1', status: 'WORKING', implementationPlan: [
       { stepId: 's1', description: 'a', status: 'PENDING', affectedFiles: ['src/mine.ts'] },
     ] });
-    h.createTask({ id: 'task-p1', status: 'WORKING', touchedFiles: ['src/peer-touched.ts'], implementationPlan: [
+    h.createTask({ id: 'task-p1', status: 'WORKING', workStartedAt: BEGUN, touchedFiles: ['src/peer-touched.ts'], implementationPlan: [
       { stepId: 's1', description: 'p', status: 'PENDING', affectedFiles: ['src/peer.ts'], newFiles: ['src/peer-new.ts'] },
     ] });
     h.createTask({ id: 'task-p2', status: 'BLOCKED', declaredFiles: ['src/blocked-peer.ts'] });
@@ -261,13 +264,13 @@ describe('moe.get_commit_scope', () => {
   it('still counts the plan-declared paths of a prerequisite and of an unrelated peer', async () => {
     h.setupMoeFolder();
     h.createEpic();
-    h.createTask({ id: 'task-pre', status: 'WORKING', implementationPlan: [
+    h.createTask({ id: 'task-pre', status: 'WORKING', workStartedAt: BEGUN, implementationPlan: [
       { stepId: 's1', description: 'pre', status: 'PENDING', affectedFiles: ['src/pre.ts'] },
     ] });
     h.createTask({ id: 'task-1', status: 'WORKING', dependsOn: ['task-pre'], implementationPlan: [
       { stepId: 's1', description: 'a', status: 'PENDING', affectedFiles: ['src/mine.ts'] },
     ] });
-    h.createTask({ id: 'task-free', status: 'WORKING', implementationPlan: [
+    h.createTask({ id: 'task-free', status: 'WORKING', workStartedAt: BEGUN, implementationPlan: [
       { stepId: 's1', description: 'f', status: 'PENDING', affectedFiles: ['src/free.ts'] },
     ] });
     await h.state.load();
@@ -277,6 +280,45 @@ describe('moe.get_commit_scope', () => {
     // live intent from a task that may be editing right now.
     expect(byPath.get(pathKey('src/pre.ts'))).toBe('task-pre');
     expect(byPath.get(pathKey('src/free.ts'))).toBe('task-free');
+  });
+
+  it('ignores the plan of a peer nobody has begun, whatever its edges, but keeps its asserted paths', async () => {
+    // 2026-12-11: rows planned days ahead and never claimed held
+    // profiles/g3/g3-required.json out of one landing after another, until someone
+    // added an edge between each pair. Nobody had edited the file but the lander.
+    for (const status of ['REVIEW', 'DONE'] as const) {
+      h.cleanup();
+      h.init();
+      h.setupMoeFolder();
+      h.createEpic();
+      h.createWorker({ id: 'worker-live', status: 'CODING', lastActivityAt: new Date().toISOString() });
+      h.createTask({ id: 'task-1', status, implementationPlan: [
+        { stepId: 's1', description: 'a', status: 'COMPLETED', affectedFiles: ['src/shared.ts'] },
+      ] });
+      const plan = (path: string, step: 'PENDING' | 'COMPLETED' = 'PENDING') =>
+        [{ stepId: 's1', description: 's', status: step, affectedFiles: ['src/shared.ts', path] }];
+      h.createTask({ id: 'task-new', status: 'WORKING', declaredFiles: ['src/new-asserted.ts'], implementationPlan: plan('src/new.ts') });
+      // Begun and handed back, then re-planned: its bytes may still be in the tree.
+      h.createTask({ id: 'task-begun', status: 'PLANNING', workStartedAt: BEGUN, implementationPlan: plan('src/begun.ts') });
+      h.createTask({ id: 'task-step', status: 'WORKING', implementationPlan: plan('src/step.ts', 'COMPLETED') });
+      // Claimed, but no step begun yet: its session may be writing already.
+      h.createTask({ id: 'task-seat', status: 'WORKING', assignedWorkerId: 'worker-live', implementationPlan: plan('src/seat.ts') });
+      h.createTask({ id: 'task-open', status: 'WORKING', implementationPlan: plan('src/open.ts') });
+      await h.state.load();
+      await openAttempt(h.state, { taskId: 'task-open', workerId: 'worker-gone', runnerId: 'worker-gone', workspace: h.testDir });
+
+      for (const args of [{ since: new Date(Date.now() - 5 * 60_000).toISOString() }, {}]) {
+        const byPath = new Map((await checked(args)).peerDeclared.map((e) => [e.path, e.taskIds]));
+        expect(byPath, `${status} ${JSON.stringify(args)}`).toEqual(new Map([
+          ['src/shared.ts', ['task-begun', 'task-open', 'task-seat', 'task-step']],
+          ['src/begun.ts', ['task-begun']],
+          ['src/new-asserted.ts', ['task-new']],
+          ['src/open.ts', ['task-open']],
+          ['src/seat.ts', ['task-seat']],
+          ['src/step.ts', ['task-step']],
+        ]));
+      }
+    }
   });
 
   it('tolerates un-storable paths in a peer record instead of failing the scope', async () => {
@@ -676,7 +718,7 @@ describe('moe.get_commit_scope', () => {
 
     it("counts a peer's IN_PROGRESS step path, names every contesting task and flags the live mid-step one", async () => {
       setupLanding();
-      stepPeer('task-66e8', 'PENDING', ['docs/MCP_SERVER.md']);
+      stepPeer('task-66e8', 'PENDING', ['docs/MCP_SERVER.md'], { workStartedAt: BEGUN });
       stepPeer('task-9cc1', 'IN_PROGRESS', ['docs/MCP_SERVER.md', 'docs/SCHEMA.md'], { assignedWorkerId: 'worker-live' });
       await h.state.load();
 
@@ -854,7 +896,7 @@ describe('moe.get_commit_scope', () => {
           { status: 'IN_PROGRESS', files: ['scripts/moe-agent.sh'] },
           { status: 'PENDING', files: ['scripts/later.sh'] },
         ], { assignedWorkerId: 'worker-live' });
-        dep('task-dep-idle', [{ status: 'PENDING', files: ['scripts/idle-plan.sh'] }]);
+        dep('task-dep-idle', [{ status: 'PENDING', files: ['scripts/idle-plan.sh'] }], { workStartedAt: BEGUN });
         await h.state.load();
         await openFor('task-dep-live', 'worker-live');
 

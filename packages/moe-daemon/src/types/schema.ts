@@ -84,11 +84,12 @@ export interface TaskSizingSettings {
 /** Per-task launch tier, ordered light < standard < heavy (see util/routing.ts). */
 export type TaskTier = 'light' | 'standard' | 'heavy';
 
-/** Claude Code `--effort` levels, lowest first. */
+/** Shared Claude and Codex effort levels, lowest first. */
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface TierLaunch {
   model?: string;
+  codexModel?: string;
   effort?: Effort;
 }
 
@@ -98,7 +99,7 @@ export type ModelProvider = 'claude' | 'codex';
 /** One entry of the settings.routing.models catalog. */
 export interface RoutingModel {
   id: string;
-  /** Default 'claude'. Each provider's first entry is its default model. */
+  /** Default 'claude'. Order custom entries strongest first per provider. */
   provider?: ModelProvider;
   /** One-line guidance shown to the planner. */
   use?: string;
@@ -109,7 +110,7 @@ export interface RoutingModel {
 /**
  * settings.routing: the model catalog, allowed efforts and per-tier launch
  * defaults for the wrapper's CLI. Unset tiers default to effort high/xhigh/max; the model is
- * the planner's pick, else the tier's model, else models[0].
+ * the planner's pick, else the tier's model, else the provider's eligible default.
  */
 export interface RoutingSettings {
   enabled?: boolean; // default: true
@@ -119,12 +120,12 @@ export interface RoutingSettings {
   lowEfforts?: Effort[];
   /** Globs: a plan whose every file matches is docs/tests-only. Default: md, docs/**, *.test.*, *.spec.*, tests/, __tests__/. */
   lowEffortFiles?: string[];
-  /** Model catalog, strongest first per provider. Default: Opus 5.5 + Sonnet 5.5 (claude), GPT-6 Astra/6.1 Sol/6 Luna (codex). */
+  /** Model catalog, default first per provider. See DEFAULT_MODELS in util/routingModels. */
   models?: RoutingModel[];
   light?: TierLaunch;
   standard?: TierLaunch;
   heavy?: TierLaunch;
-  /** Reviewer floor: a qa seat launches at no less than `effort` (default xhigh) and on `model` when set. */
+  /** Reviewer floor: a qa seat launches at no less than `effort` (default xhigh) with eligible provider overrides. */
   qa?: TierLaunch;
 }
 
@@ -493,7 +494,10 @@ export interface ImplementationStep {
    * wrapper whenever this task produced the path's dirty bytes (bytes already
    * dirty before the session and untouched since are MOE_ATTR_ASSERTED_FOREIGN;
    * only moe.declare_files lands regardless of the baseline), so omitting it
-   * degrades the task's commit to planned/measured attribution.
+   * degrades the task's commit to planned/measured attribution. An empty list
+   * is stored as reported and asserts that the step changed no project path:
+   * its affectedFiles stay PLANNED only. Only an absent list falls back to
+   * affectedFiles.
    */
   modifiedFiles?: string[];
   /**
@@ -1291,6 +1295,7 @@ export interface ResourceSettings {
 // =============================================================================
 
 export interface AccountView {
+  provider?: ModelProvider;
   id: string;
   label: string;
   /** Only "subscription" accounts are leased. */
@@ -1309,6 +1314,8 @@ export interface AccountView {
 }
 
 export interface AccountRotationView {
+  /** Older daemons only support Claude. */
+  supportsCodex?: boolean;
   registryFile: string;
   switchAtPercent: number;
   /** Why the registry cannot be used (rotation is off until it is fixed); null when it is fine. */

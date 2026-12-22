@@ -22,6 +22,7 @@ class MoeCommandSenderAccountsTest {
     @Test
     fun `account commands send the contract envelopes`() {
         sender.addAccount("  Work Max  ")
+        sender.addAccount("  ChatGPT  ", codex = true)
         sender.addAccount("   ")
         sender.addAccount(null)
         sender.removeAccount("acct-1")
@@ -33,6 +34,7 @@ class MoeCommandSenderAccountsTest {
         assertEquals(
             listOf(
                 """{"type":"ADD_ACCOUNT","payload":{"label":"Work Max"}}""",
+                """{"type":"ADD_ACCOUNT","payload":{"label":"ChatGPT","provider":"codex"}}""",
                 """{"type":"ADD_ACCOUNT","payload":{}}""",
                 """{"type":"ADD_ACCOUNT","payload":{}}""",
                 """{"type":"REMOVE_ACCOUNT","payload":{"accountId":"acct-1"}}""",

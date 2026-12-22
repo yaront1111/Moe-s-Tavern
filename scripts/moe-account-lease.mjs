@@ -95,8 +95,9 @@ function retryCapSec(env) {
 }
 
 /** `go`, `off` (MOE_ACCOUNT_ROTATION is 0/false/off/no), or `skip<TAB><note>` when a cloud provider is selected. */
-export function gateLine(env = process.env) {
+export function gateLine(env = process.env, cli = 'claude') {
   if (isOff(env.MOE_ACCOUNT_ROTATION)) return 'off';
+  if (cli === 'codex') return 'go';
   const provider = PROVIDER_ENV.find((name) => isSet(env[name]));
   return provider
     ? `skip\tMOE_ACCOUNT_SKIPPED: ${provider} is set, so claude does not use claude.ai logins; launching without rotation.`
@@ -113,7 +114,7 @@ export function localConfigDir(dir, platform = process.platform) {
 }
 
 /** moe.lease_account's reply -> the one line the wrappers read (see the header). */
-export function pickLine(text, env = process.env, platform = process.platform) {
+export function pickLine(text, env = process.env, platform = process.platform, cli = 'claude') {
   const raw = String(text ?? '').trim();
   if (!raw) return 'unavailable\tno reply from the daemon';
   let reply;
@@ -123,6 +124,9 @@ export function pickLine(text, env = process.env, platform = process.platform) {
     return UNREADABLE;
   }
   if (!reply || typeof reply !== 'object' || Array.isArray(reply)) return UNREADABLE;
+  // An older daemon may ignore the provider and return its Claude rotation state.
+  // It cannot authorize either a Codex login or a personal-home fallback.
+  if ((reply.provider ?? 'claude') !== cli) return UNREADABLE;
   if (reply.rotation === false) {
     const reason = typeof reply.reason === 'string' ? oneLine(reply.reason) : '';
     return `off\t${reason ? `MOE_ACCOUNT_SKIPPED: ${reason}; launching without rotation.` : ''}`;
@@ -131,9 +135,10 @@ export function pickLine(text, env = process.env, platform = process.platform) {
   if (reply.accountId === null) {
     if (typeof reply.retryInSec !== 'number' || !Number.isFinite(reply.retryInSec)) return UNREADABLE;
     const sec = Math.max(1, Math.min(Math.ceil(reply.retryInSec), retryCapSec(env)));
-    return `wait\t${sec}\t${oneLine(reply.retryAt, 64) || '?'}`;
+    return `wait\t${sec}\t${reply.needsSignIn ? 'check-Codex-sign-in' : oneLine(reply.retryAt, 64) || '?'}`;
   }
-  if (typeof reply.accountId !== 'string' || !ACCOUNT_ID_RE.test(reply.accountId)) return UNREADABLE;
+  const idPattern = cli === 'codex' ? /^codex\.[1-9][0-9]{0,57}$/ : ACCOUNT_ID_RE;
+  if (typeof reply.accountId !== 'string' || !idPattern.test(reply.accountId)) return UNREADABLE;
   const dir = typeof reply.configDir === 'string' ? localConfigDir(reply.configDir, platform) : '';
   const absolute = platform === 'win32' ? path.win32.isAbsolute(dir) : path.posix.isAbsolute(dir);
   if (!dir || /[\t\r\n]/.test(dir) || !absolute) return `unavailable\tno usable config directory for ${reply.accountId}`;
@@ -171,7 +176,7 @@ function envValue(env, name) {
 /**
  * Where cmd.exe would find `bin`: PATH x PATHEXT, or the path itself when it
  * names a folder; the current directory is skipped. The daemon CLI's
- * findWindowsCommand (accounts/claudeAuth.ts), kept identical. Resolving first
+ * findWindowsCommand (accounts/accountCommand.ts), kept identical. Resolving first
  * is how a missing claude is told apart from a signed-out one: `cmd /c
  * <missing>` exits 1, the same code a signed-out `claude auth status` returns.
  */
@@ -738,10 +743,10 @@ export function main(argv, env = process.env) {
   const [command, ...args] = argv;
   switch (command) {
     case 'gate':
-      console.log(gateLine(env));
+      console.log(gateLine(env, args[0]));
       return 0;
     case 'pick':
-      console.log(pickLine(readStdin(), env));
+      console.log(pickLine(readStdin(), env, process.platform, args[0]));
       return 0;
     case 'signin-state': {
       const [configDir, ...words] = args;
@@ -815,7 +820,12 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
-    process.exitCode = main(process.argv.slice(2));
+    if (process.argv[2] === 'codex-sample') {
+      const { measureCodex } = await import('./codex-account.mjs');
+      const [, , , id, dir, sample, ...words] = process.argv;
+      const plan = claudeCommand(words, ['-c', 'cli_auth_credentials_store=file', 'app-server']);
+      console.log(await measureCodex(plan, id, dir, sample, writeSample, holdsRefusal));
+    } else process.exitCode = main(process.argv.slice(2));
   } catch (error) {
     console.error(`moe-account-lease: ${error.message}`);
     process.exitCode = 1;

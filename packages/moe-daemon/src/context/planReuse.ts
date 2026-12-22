@@ -42,7 +42,11 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
 const SPLIT = /[\s,;:()[\]{}<>"'`#]+/;
 const EXTENSION = /\.[A-Za-z][A-Za-z0-9]{0,15}$/;
-const REPLAN_FROM = new Set(['AWAITING_APPROVAL', 'WORKING', 'REVIEW']);
+// Entries that are explicit requests to plan again. BLOCKED is one: a row parked from PLANNING keeps its earlier
+// entry (taskStore), so an entry from BLOCKED is always a human, governor or architect moving a blocked row to
+// PLANNING, the documented re-plan handoff for a plan that cannot be carried out. Resuming its approved plan
+// would hand the same plan to the next worker.
+const REPLAN_FROM = new Set(['AWAITING_APPROVAL', 'WORKING', 'REVIEW', 'BLOCKED']);
 
 const unique = (values: Iterable<string>) => [...new Set(values)].sort();
 const strings = (value: unknown): string[] =>

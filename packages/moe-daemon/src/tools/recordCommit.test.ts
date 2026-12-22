@@ -703,6 +703,47 @@ describe('moe.record_commit', () => {
     });
   });
 
+  // 2026-12-13: a checkpoint landed five files mid-merge with their conflict markers.
+  describe('paths held while a merge is in progress (MOE_MERGE_IN_PROGRESS_HELD)', () => {
+    // A literal copy on purpose, as above: the wrappers print the same sentence.
+    const MERGE_REMEDY = "a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task's next landing re-checks them. Never hand-land a path that still holds conflict markers.";
+    let sys: ReturnType<typeof vi.spyOn>;
+    let gov: ReturnType<typeof vi.spyOn>;
+    async function seedSpied() {
+      await seed();
+      sys = vi.spyOn(h.state, 'postSystemMessage').mockResolvedValue(undefined);
+      gov = vi.spyOn(h.state, 'postToRoleChannel').mockResolvedValue(undefined);
+    }
+    const mergeLine = () => sys.mock.calls.map((c: unknown[]) => String(c[1])).join('\n').split('\n')
+      .find((l: string) => l.startsWith('MOE_MERGE_IN_PROGRESS_HELD'));
+
+    it('names the task and the held paths on a checkpoint that landed the rest, and alerts #governors once', async () => {
+      await seedSpied();
+      await record({ kind: 'checkpoint', status: 'BLOCKED', paths: ['src/a.ts'], skipped: [
+        { path: 'kernel/trap.rs', code: 'MOE_ATTR_MERGE_IN_PROGRESS' }, { path: 'src/old.ts', code: 'MOE_ATTR_PREEXISTING' },
+        { path: './kernel\\space.rs', code: 'MOE_ATTR_MERGE_IN_PROGRESS' }, { path: 'kernel/trap.rs', code: 'MOE_ATTR_MERGE_IN_PROGRESS' }] });
+      expect(mergeLine()).toBe(`MOE_MERGE_IN_PROGRESS_HELD task=task-1: kernel/trap.rs, kernel/space.rs — ${MERGE_REMEDY}`);
+      expect(gov).toHaveBeenCalledTimes(1);
+      expect(gov).toHaveBeenCalledWith('governors', expect.stringContaining(mergeLine()!));
+      expect(h.state.getTask('task-1')!.commits!.map((c) => c.paths)).toEqual([['src/a.ts']]);
+    });
+
+    it('shows at most 5 held paths, then +N more, on a nothing outcome too', async () => {
+      await seedSpied();
+      await record({ outcome: 'nothing', kind: 'checkpoint', sha: undefined, ref: undefined, code: 'MOE_COMMIT_NOTHING_TO_COMMIT',
+        skipped: Array.from({ length: 7 }, (_, i) => ({ path: `src/m${i}.ts`, code: 'MOE_ATTR_MERGE_IN_PROGRESS' })) });
+      expect(mergeLine()).toBe(`MOE_MERGE_IN_PROGRESS_HELD task=task-1: src/m0.ts, src/m1.ts, src/m2.ts, src/m3.ts, src/m4.ts … (+2 more) — ${MERGE_REMEDY}`);
+    });
+
+    it.each(['MOE_ATTR_PREEXISTING', 'MOE_ATTR_MERGE_IN_PROGRESSX', 'moe_attr_merge_in_progress', 'MOE_MERGE_IN_PROGRESS_HELD'])(
+      'posts nothing and pages nobody for the skip code %s', async (code) => {
+        await seedSpied();
+        await record({ paths: ['src/a.ts'], skipped: [{ path: 'src/held.ts', code }] });
+        expect(mergeLine()).toBeUndefined();
+        expect(gov).not.toHaveBeenCalled();
+      });
+  });
+
   describe('owner-guard refusals', () => {
     const CODES = ['MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE', 'MOE_COMMIT_REFUSED_OWNER_UNKNOWN'];
     const failed = { outcome: 'failed', kind: 'completion', sha: undefined, ref: undefined, code: 'MOE_COMMIT_FAILED_REF_CONTENTION' };

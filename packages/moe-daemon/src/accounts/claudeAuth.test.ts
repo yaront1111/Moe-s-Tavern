@@ -4,7 +4,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { runAccountsCli } from './cli.js';
-import { ProtectedClaudeRefused, claudeCommand, probeSignIn, protectedClaudeCommand, runClaude, type ClaudeCommand } from './claudeAuth.js';
+import { ProtectedCommandRefused, accountCommand, protectedAccountCommand, runAccountCommand, type AccountCommand } from './accountCommand.js';
+import { probeSignIn } from './claudeAuth.js';
 import { accountConfigDir, readRegistry } from './registry.js';
 
 // A claude that is not on PATH, when PATH holds a directory the process cannot
@@ -15,7 +16,7 @@ import { accountConfigDir, readRegistry } from './registry.js';
 const MISSING_BIN = 'moe-no-such-claude-binary';
 const STATUS_ARGS = ['auth', 'status', '--json'];
 
-describe.runIf(process.platform === 'linux' && process.getuid?.() !== 0)('runClaude with a claude that cannot be found', { timeout: 30_000 }, () => {
+describe.runIf(process.platform === 'linux' && process.getuid?.() !== 0)('runAccountCommand with a claude that cannot be found', { timeout: 30_000 }, () => {
   let dir: string;
   let locked: string;
   let empty: string;
@@ -43,7 +44,7 @@ describe.runIf(process.platform === 'linux' && process.getuid?.() !== 0)('runCla
     expect(code).toBe('EACCES');
   }
 
-  const bare = (): ClaudeCommand => claudeCommand({ MOE_CLAUDE_BIN: MISSING_BIN }, 'linux');
+  const bare = (): AccountCommand => accountCommand({ MOE_CLAUDE_BIN: MISSING_BIN }, 'linux');
 
   function cli(argv: string[]) {
     const out: string[] = [];
@@ -55,18 +56,18 @@ describe.runIf(process.platform === 'linux' && process.getuid?.() !== 0)('runCla
 
   it('reports a bare name behind an unsearchable PATH directory as not found', () => {
     expectRawEacces(locked);
-    expect(runClaude(bare(), STATUS_ARGS, { PATH: locked }, false)).toEqual({ status: null, stdout: '', notFound: true });
+    expect(runAccountCommand(bare(), STATUS_ARGS, { PATH: locked }, false)).toEqual({ status: null, stdout: '', notFound: true });
     expect(probeSignIn(bare(), { PATH: locked })).toEqual({ state: 'unknown', notFound: true });
     const mixed = `${empty}:${locked}`;
     expectRawEacces(mixed);
-    expect(runClaude(bare(), STATUS_ARGS, { PATH: mixed }, false).notFound).toBe(true);
+    expect(runAccountCommand(bare(), STATUS_ARGS, { PATH: mixed }, false).notFound).toBe(true);
   });
 
   it('still reports an explicit path that exists but cannot run as not notFound', () => {
     const noExec = path.join(dir, 'claude-no-exec');
     fs.writeFileSync(noExec, '#!/bin/sh\nexit 0\n', { mode: 0o644 });
-    const command: ClaudeCommand = { file: noExec, prefix: [], shell: false, missing: false };
-    const run = runClaude(command, STATUS_ARGS, { PATH: empty }, false);
+    const command: AccountCommand = { file: noExec, prefix: [], shell: false, missing: false };
+    const run = runAccountCommand(command, STATUS_ARGS, { PATH: empty }, false);
     expect(run.notFound).toBe(false);
     expect(run.status).toBeNull();
   });
@@ -74,7 +75,7 @@ describe.runIf(process.platform === 'linux' && process.getuid?.() !== 0)('runCla
   it('keeps reporting a bare name missing from a searchable PATH as not found', () => {
     const code = (spawnSync(MISSING_BIN, [], { env: { PATH: empty } }).error as NodeJS.ErrnoException | undefined)?.code;
     expect(code).toBe('ENOENT');
-    expect(runClaude(bare(), STATUS_ARGS, { PATH: empty }, false)).toEqual({ status: null, stdout: '', notFound: true });
+    expect(runAccountCommand(bare(), STATUS_ARGS, { PATH: empty }, false)).toEqual({ status: null, stdout: '', notFound: true });
   });
 
   it('makes the accounts CLI say MOE_CLAUDE_NOT_FOUND instead of reading the account as unknown', () => {
@@ -161,10 +162,10 @@ const notFound = (project: string) =>
 const lastFakeRun = () => JSON.parse(fs.readFileSync(fx.claudeLog, 'utf8').trim().split('\n').pop()!);
 type Refusal = [project: string, env: NodeJS.ProcessEnv, message: string];
 
-/** Each row throws exactly its message (pc1 shows the CLI prints it as a ProtectedClaudeRefused). */
+/** Each row throws exactly its message (pc1 shows the CLI prints it as a ProtectedCommandRefused). */
 function expectRefusals(rows: Refusal[]): void {
   inDir(fx.project, () => {
-    for (const [project, env, message] of rows) expect(() => protectedClaudeCommand(env, project)).toThrow(new ProtectedClaudeRefused(message));
+    for (const [project, env, message] of rows) expect(() => protectedAccountCommand(env, project)).toThrow(new ProtectedCommandRefused(message));
   });
 }
 
@@ -186,7 +187,7 @@ describe.runIf(!WIN)('protected claude lookup on POSIX', { timeout: 30_000 }, ()
 
   it('(pp1) keeps only absolute PATH entries outside the project, and takes the first executable claude there', () => {
     const entries = ['.', '', 'bin', '../home', fx.project, fx.bin, fx.link, fx.other, fx.trusted, NODE_DIR, fx.trusted];
-    expect(inDir(fx.project, () => protectedClaudeCommand(env(entries), fx.project))).toEqual({
+    expect(inDir(fx.project, () => protectedAccountCommand(env(entries), fx.project))).toEqual({
       file: path.join(fx.trusted, 'claude'), prefix: [], shell: false, missing: false,
       pinned: { path: [fx.other, fx.trusted, real(NODE_DIR)].join(':'), cwd: fx.home },
     });
@@ -224,7 +225,7 @@ describe.runIf(WIN)('protected claude lookup on Windows', { timeout: 30_000 }, (
 
   it('(pw1) takes PATHEXT order inside one kept entry, and pins cmd.exe only for a .cmd or .bat claude', () => {
     for (const name of ['claude.exe', 'claude.bat', 'claude.cmd']) fs.writeFileSync(path.join(fx.other, name), '');
-    const pick = (pathext: string | undefined) => protectedClaudeCommand(env([fx.other], { PATHEXT: pathext }), fx.project);
+    const pick = (pathext: string | undefined) => protectedAccountCommand(env([fx.other], { PATHEXT: pathext }), fx.project);
     const shim = (name: string) => ({ file: path.join(fx.other, name), prefix: [], shell: true, missing: false, pinned: { path: fx.other, cwd: fx.home, cmd: cmd() } });
     expect(pick('.CMD;.BAT')).toStrictEqual(shim('claude.cmd'));
     expect(pick('.BAT;.CMD')).toStrictEqual(shim('claude.bat'));
@@ -235,7 +236,7 @@ describe.runIf(WIN)('protected claude lookup on Windows', { timeout: 30_000 }, (
 
   it('(pw2) keeps only drive-qualified entries outside the project, whatever their spelling', () => {
     const entries = ['.', '', 'bin', '..\\home', fx.project, fx.bin.toUpperCase(), fx.bin.replace(/\\/g, '/'), `"${fx.trusted}"`, NODE_DIR];
-    expect(inDir(fx.project, () => protectedClaudeCommand(env(entries), fx.project))).toStrictEqual({
+    expect(inDir(fx.project, () => protectedAccountCommand(env(entries), fx.project))).toStrictEqual({
       file: path.join(fx.trusted, 'claude.cmd'), prefix: [], shell: true, missing: false,
       pinned: { path: `${fx.trusted};${real(NODE_DIR)}`, cwd: fx.home, cmd: cmd() },
     });
@@ -290,6 +291,6 @@ describe('protected accounts CLI option', { timeout: 30_000 }, () => {
       expect(readRegistry(fx.registry)!.accounts).toMatchObject([{ id: 'acct-1', signInCheckedAt: null }]);
     }
     expect(fs.existsSync(fx.claudeLog)).toBe(false);
-    expect(claudeCommand({ PATH: '.' }, 'linux')).toStrictEqual({ file: 'claude', prefix: [], shell: false, missing: false });
+    expect(accountCommand({ PATH: '.' }, 'linux')).toStrictEqual({ file: 'claude', prefix: [], shell: false, missing: false });
   });
 });

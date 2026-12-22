@@ -184,6 +184,19 @@ describe('switching accounts at a step boundary', () => {
     expect(result.nextAction.tool).toBe('moe.start_step');
   });
 
+  it('complete_step with startNext leaves the next step pending on the spent account', async () => {
+    await load();
+    twoAccounts();
+    await lease();
+    await reportUsage('acct-1', 0.93);
+    const result = await completeStepTool(state).handler({ taskId: 'task-1', stepId: 'step-1', workerId: 'worker-a', startNext: true }, state) as Record<string, any>;
+    expect(result.accountSwitch).toMatchObject({ from: 'acct-1', to: 'acct-2' });
+    expect(result).not.toHaveProperty('started');
+    expect(result.startNextSkipped).toMatch(/account switch/);
+    expect(result.nextAction.tool).toBe('moe.start_step');
+    expect(state.getTask('task-1')?.implementationPlan.map((s) => s.status)).toEqual(['COMPLETED', 'PENDING', 'PENDING']);
+  });
+
   it('start_step refuses the next step on the spent account, and the relaunched session starts it', async () => {
     await load([
       { stepId: 'step-1', description: 'first', status: 'COMPLETED', affectedFiles: [] },
@@ -397,6 +410,57 @@ describe('switching accounts between tasks', () => {
       expect(await lease('architect-b')).toMatchObject({ accountId: 'acct-1' });
       await reportUsage('acct-1', utilization, 'architect-b');
     }
+
+    it('waits for a configured Codex sign-in and only leases the matching provider', async () => {
+      await load();
+      twoAccounts();
+      const { id } = addAccount(accountsFile, 'Dev', 'codex');
+      const preflight = { requiresCodexAccount: true, workerType: 'CODEX' };
+      expect(await claim('architect-b', false, preflight)).toEqual({ hasNext: false, accountWait: true });
+      expect(listAttempts(state, 'task-3')).toEqual([]);
+      recordSignIn(accountsFile, id, 'subscription');
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true, task: { id: 'task-3' } });
+      const tool = leaseAccountTool(state);
+      await expect(tool.handler({ workerId: 'architect-b', provider: 'google' }, state)).rejects.toThrow(/provider/);
+      expect(await tool.handler({ workerId: 'architect-b', provider: 'codex' }, state)).toMatchObject({ accountId: id, provider: 'codex' });
+      expect(await reportUsage(id, 0.92, 'architect-b')).toMatchObject({ recorded: true, peakPercent: 92 });
+      expect(await tool.handler({ workerId: 'architect-b', provider: 'codex' }, state)).toMatchObject({ accountId: null });
+      expect(await lease('worker-a')).toMatchObject({ accountId: 'acct-1' });
+    });
+
+    it('leaves new work available while every rotating Claude account is spent', async () => {
+      await load();
+      twoAccounts();
+      await reportUsage('acct-1', 0.95, null);
+      await reportUsage('acct-2', 0.95, null);
+      const preflight = { requiresClaudeAccount: true, workerType: 'CLAUDE' };
+      for (const extra of [preflight, { ...preflight, taskId: 'task-3' }]) {
+        const waiting = await claim('architect-b', false, extra);
+        expect(waiting).toEqual({ hasNext: false, accountWait: true });
+      }
+      expect(state.getTask('task-3')?.assignedWorkerId).toBeNull();
+      expect(listAttempts(state, 'task-3')).toEqual([]);
+      await expect(claim('architect-b', false, { ...preflight, taskId: 'task-2' })).rejects.toThrow(/already assigned/);
+      expect(await claim('architect-b', false, { ...preflight, taskId: 'task-2', replaceExisting: true }))
+        .toEqual({ hasNext: false, accountWait: true });
+      expect(state.getTask('task-2')?.assignedWorkerId).toBe('architect-a');
+      expect(await claim('architect-a', false, preflight)).toMatchObject({ alreadyAssigned: { taskId: 'task-2' } });
+      expect(await claim('architect-a', false, { ...preflight, taskId: 'task-2' })).toMatchObject({ hasNext: true });
+      expect(await claim('architect-b', false, { ...preflight, workerType: 'CODEX' })).toMatchObject({ hasNext: true, task: { id: 'task-3' } });
+    });
+
+    it('admits a rotating launcher when rotation is unconfigured and after the spent windows reset', async () => {
+      await load();
+      const preflight = { requiresClaudeAccount: true, workerType: 'CLAUDE' };
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true });
+      await load();
+      twoAccounts();
+      await reportUsage('acct-1', 0.96, null);
+      await reportUsage('acct-2', 0.96, null);
+      expect(await claim('architect-b', false, preflight)).toEqual({ hasNext: false, accountWait: true });
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 7_201_000);
+      expect(await claim('architect-b', false, preflight)).toMatchObject({ hasNext: true });
+    });
 
     it('tells a seat between tasks to end its turn instead of claiming, and writes nothing', async () => {
       await idleArchitectOnAcct1(0.93);

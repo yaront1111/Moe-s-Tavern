@@ -727,7 +727,7 @@ function shLeaseScript(fx) {
   const block = between(launcherSource('sh'), '# printf, not echo -e: a reason from the daemon is printed as is.', "# Runs inside the CLI's subshell");
   return [
     'set -e',
-    `WORKER_ID=worker-trust PROJECT=${shQuote(fx.project)} GENERAL_CHANNEL_ID=chan-general`,
+    `CLI_TYPE=${fx.provider} WORKER_ID=worker-trust PROJECT=${shQuote(fx.project)} GENERAL_CHANNEL_ID=chan-general`,
     `NODE_CMD=${shQuote(fwd(process.execPath))} PYTHON_CMD=${PYTHON} ACCOUNT_HELPER=${shQuote(fwd(fx.helper))}`,
     `CLAUDE_INTERACTIVE=${fx.interactive ? 'true' : 'false'} YELLOW='' GREEN='' NC=''`,
     `ACCOUNT_SAMPLE_FILE=${shQuote(fwd(path.join(fx.dir, 'sample.json')))}`,
@@ -768,7 +768,7 @@ function ps1LeaseScript(fx) {
     "    return ('{\"rotation\":false,\"reason\":null}' | ConvertFrom-Json)",
     '}',
     'function Start-Sleep { param([int]$Seconds) [IO.File]::AppendAllText($env:SLEEP_LOG, "$Seconds`n", $utf8) }',
-    `$WorkerId = 'worker-trust'; $projectPath = ${psQuote(fx.project)}; $generalChannelId = 'chan-general'`,
+    `$cliType = '${fx.provider}'; $WorkerId = 'worker-trust'; $projectPath = ${psQuote(fx.project)}; $generalChannelId = 'chan-general'`,
     `$accountHelper = ${psQuote(fx.helper)}; $claudeInteractive = $${fx.interactive ? 'true' : 'false'}`,
     `$script:AccountSampleFile = ${psQuote(path.join(fx.dir, 'sample.json'))}`,
     "$script:AccountLeasedId = ''; $script:AccountLeasedDir = ''; $script:AccountPrevId = ''; $script:AccountSampleSent = ''",
@@ -791,8 +791,9 @@ function runLeaseLoop(t, ext, engine, { accounts, interactive = true, launch = n
     fs.mkdirSync(path.join(home, id), { recursive: true });
     if (configs[id] !== undefined) seedConfig(path.join(home, id), configs[id](project));
   }
-  const fx = { dir, project, helper, interactive };
-  const replies = accounts.map((id) => JSON.stringify({ rotation: true, accountId: id, label: id, configDir: path.join(home, id), peakPercent: 10 }));
+  const provider = accounts[0].startsWith('codex.') ? 'codex' : 'claude';
+  const fx = { dir, project, helper, interactive, provider };
+  const replies = accounts.map((id) => JSON.stringify({ rotation: true, ...(provider === 'codex' ? { provider } : {}), accountId: id, label: id, configDir: path.join(home, id), peakPercent: 10 }));
   const files = { RPC_LOG: path.join(dir, 'rpc.log'), REPLIES: path.join(dir, 'replies.jsonl'), SLEEP_LOG: path.join(dir, 'sleep.log') };
   fs.writeFileSync(files.REPLIES, `${replies.join('\n')}\n`);
   const script = path.join(dir, `lease.${ext}`);
@@ -807,7 +808,7 @@ function runLeaseLoop(t, ext, engine, { accounts, interactive = true, launch = n
   const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
   const rpcs = read(files.RPC_LOG).map((line) => [line.slice(0, line.indexOf('\t')), line.slice(line.indexOf('\t') + 1)]);
   return {
-    out, project, home,
+    out, project, home, leaseArgs: JSON.parse(rpcs[0][1]),
     leased: /^LEASED=(.*)$/m.exec(out)?.[1],
     leases: rpcs.filter(([tool]) => tool === 'lease_account').length,
     chats: rpcs.filter(([tool]) => tool === 'chat_send').map(([, args]) => JSON.parse(args)),
@@ -824,6 +825,13 @@ const untrustedLine = (id, project, reason) => `[account] MOE_ACCOUNT_UNTRUSTED 
 
 for (const [ext, engine] of LEASE_ENGINES) {
   const skip = ext === 'sh' && !PYTHON && 'no python 3';
+
+  test(`${engine}: requests a Codex lease and never opens Claude trust`, { skip }, t => {
+    const run = runLeaseLoop(t, ext, engine, { accounts: ['codex.1'], configs: {} });
+    assert.equal(run.leaseArgs.provider, 'codex');
+    assert.equal(run.leased, 'codex.1');
+    assert.doesNotMatch(run.out, /MOE_ACCOUNT_TRUST|MOE_ACCOUNT_UNTRUSTED/);
+  });
 
   test(`${engine}: an interactive seat on an untrusted account is granted trust, then launches`, { skip }, (t) => {
     const run = runLeaseLoop(t, ext, engine, { accounts: ['acct-1'], configs: { 'acct-1': untrustedFor } });
@@ -1280,4 +1288,50 @@ test('vm-credential renews through an npm-style claude.cmd, keeping the empty --
   assert.equal(calls[0].stdin, RENEW_PROMPT);
   assert.deepEqual(calls[0].seen, []);
   assertNoCredential('claude.cmd', fetch, null);
+});
+
+test('Codex leases never accept Claude replies or honor Claude cloud overrides', () => {
+  assert.equal(gateLine({ CLAUDE_CODE_USE_VERTEX: '1' }, 'codex'), 'go');
+  assert.equal(gateLine({ MOE_ACCOUNT_ROTATION: 'off' }, 'codex'), 'off');
+  const pick = data => pickLine(JSON.stringify(data), {}, 'linux', 'codex');
+  assert.match(pick({ rotation: false, reason: null }), /^unavailable/);
+  assert.match(pick({ rotation: true, accountId: null, retryInSec: 30 }), /^unavailable/);
+  assert.equal(pick({ rotation: false, provider: 'codex', reason: null }), 'off\t');
+  assert.match(pick({ rotation: true, provider: 'codex', accountId: null, retryInSec: 30 }), /^wait\t/);
+  assert.match(pick({ rotation: true, accountId: 'acct-1', configDir: '/a' }), /^unavailable/);
+  assert.match(pick({ rotation: true, provider: 'codex', accountId: 'codex.1', configDir: '/b' }), /^leased\tcodex\.1\t\?\t\/b$/);
+});
+
+test('Codex quota samples use only the Codex bucket and explicit provider failures', async () => {
+  const { codexWindows, codexRefused } = await import('../codex-account.mjs');
+  const limits = { primary: { usedPercent: 92, windowDurationMins: 300, resetsAt: 1900000000 },
+    secondary: { usedPercent: 35, windowDurationMins: 10080, resetsAt: 1900100000 } };
+  assert.deepEqual(codexWindows({ rateLimitsByLimitId: { codex: limits, other: {} } }), {
+    five_hour: { percent: 92, resetsAt: 1900000000 }, seven_day: { percent: 35, resetsAt: 1900100000 }
+  });
+  assert.deepEqual(codexWindows({ rateLimits: { primary: { usedPercent: '98' } } }), {});
+  assert.equal(codexRefused({ type: 'turn.failed', error: { message: "You've hit your usage limit. Please try again later." } }), true);
+  assert.equal(codexRefused({ type: 'turn.failed', error: { message: '429: rate limit exceeded' } }), false);
+  assert.equal(codexRefused({ type: 'item.completed', message: "You've hit your usage limit." }), false);
+});
+
+test('a full Codex window parks the account without retrying a successful task', async () => {
+  const { measureCodex } = await import('../codex-account.mjs');
+  const mock = `
+    const lines = require('node:readline').createInterface({ input: process.stdin });
+    lines.on('line', line => {
+      const { id } = JSON.parse(line);
+      if (id == null) return;
+      const result = id === 2 ? { account: { type: 'chatgpt' } }
+        : id === 3 ? { rateLimits: { primary: { usedPercent: 100, windowDurationMins: 300 } } } : {};
+      console.log(JSON.stringify({ id, result }));
+    });
+  `;
+  const plan = { file: process.execPath, args: ['-e', mock], shell: false };
+  for (const refused of [false, true]) {
+    let sample;
+    const state = await measureCodex(plan, 'codex.1', os.tmpdir(), 'test', (_, data) => { sample = data; }, () => refused);
+    assert.equal(state, 'subscription');
+    assert.deepEqual(sample, { accountId: 'codex.1', windows: { five_hour: { percent: 100 } }, refused });
+  }
 });

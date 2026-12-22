@@ -41,10 +41,14 @@ Read current project/epic/task rails before running commands. All test and re-ru
 
 **No self-landing, in either mode.** Worktree mode is on when `git rev-parse --symbolic-full-name HEAD` in your checkout prints exactly `refs/heads/moe/control`; anything else, a git failure included, is shared mode. Do not take the mode from `get_context`'s `workspace`: a QA claim records `shared` even when worktree mode is on. Either way your checkout is the control checkout. In shared mode the workers' bytes sit in it, dirty; in worktree mode they live in the workers' own task worktrees, the control checkout only follows the target, and control seats land nothing. Never commit in the control checkout: the agent Git-write guard refuses an agent CLI's commit or push there, and one from any shell it spawns, with `MOE_AGENT_GIT_REFUSED: the wrapper lands the work`. The wrapper is the only Git-write actor; the guard's override is for a deliberately reviewed human operation, never an agent's landing repair. In worktree mode a commit there would also put `moe/control` ahead of the target, and every later follow would stop with `MOE_CONTROL_CHECKOUT_DIVERGED` until a human lands or resets it. With `settings.autoCommit` off (`get_context` `project.settings`), nothing lands automatically, so there is no ledger to wait for: review `filesModified` on the working tree and decide on merit.
 
-**The rule.** `task.commits` with no completion entry for this round is a bounded wait, not a blocker. Do the work you already owe first — re-run `task.verification` and the tests (item 1 above) — then re-poll `get_context`. That re-run normally outlasts the wrapper's landing window on its own, so this is an ordering rule, not a sleep loop: never idle-spin, and cap the whole thing at up to ~2 minutes total. Re-poll and decide before you act; if a completion commit arrives at any point, review that commit. When the bounded wait expires with no completion entry and no isolated delivery is found, the landing did not happen: reject as below.
+**The rule.** `task.commits` with no completion entry for this round is a bounded wait, not a blocker. Do the work you already owe first — re-run `task.verification` and the tests (item 1 above) — then re-poll `get_context`. That re-run normally outlasts the wrapper's landing window on its own, so this is an ordering rule, not a sleep loop: never idle-spin, and cap the whole thing at up to ~2 minutes total. Re-poll and decide before you act; if a completion commit arrives at any point, review that commit. When the bounded wait expires with no completion entry, and no isolated, verification-only or checkpoint-only delivery is established, the landing did not happen: reject as below.
+
+**Verification-only review.** A worktree `task.landing.noChangeReview` array is a review route, never proof of delivery. For an empty array, verify the approved plan permits no changes, the exact reported revision is on the target, and independent evidence satisfies every DoD item without an edit. For a nonempty array, audit the named checkpoints under the checkpoint-only rule. Never substitute the working tree or the latest unrelated diff. Name the verified revision and scope in your summary. If a required change is missing, the landing gap rule still applies.
+
+**Checkpoint-only delivery.** `task.lastCommitOutcome` `nothing` (`MOE_COMMIT_NOTHING_TO_COMMIT`) means the completing session's wrapper ran and found none of the task's bytes left to land. That is normal when an earlier session checkpointed the code and a later one only compiled or tested it. The row is delivered when all three hold: the task's own `checkpoint` commits are on the shared branch (in worktree mode, the target), they carry every path its completed steps report in `modifiedFiles`, and none of those paths is dirty or held. Judge the row from those checkpoints, name them in the `qa_approve` summary, and expect its `NO-COMPLETION-COMMIT` warning. A reject cannot help here: the next completion would again find nothing to commit. If any of the three fails, it is a landing gap.
 
 **The reject.** Call `moe.qa_reject` with one issue of type `other` whose description starts with `Landing gap:` and cites:
-- `task.lastCommitOutcome` (outcome and code; null means nothing was recorded): for example `nothing` for a nothing-to-commit landing, or `refused`/`failed`;
+- `task.lastCommitOutcome` (outcome and code; null means nothing was recorded): for example `refused` or `failed`, or `nothing` when the checkpoints do not carry the whole delivery;
 - `task.landingRetry` when `get_context` returns it;
 - each rescue entry (`rescueRefsHint`, refs under `refs/moe/rescue/<taskId>/`);
 - the row's paths that are still dirty, with any held-path code its landing printed (`MOE_CONTESTED_HELD`).
@@ -73,14 +77,18 @@ Add a separate issue for any defect your verification re-run found. Name `failed
 Cross-session memory lives in the Serena MCP server (`.serena/memories/`), not in Moe. When you find a recurring pattern or a subtle gap the tests didn't catch, `write_memory` a `gotcha-<area>` note (or `edit_memory` an existing one) so the next agent avoids it. Rejection `issues` you record on the task are already visible to the worker via `get_handoff_history`; use Serena memory for the broader, cross-task lesson.
 
 ## Mention reply examples
-Acknowledge ONCE. If the other side acks back, the thread is over — do not
-confirm a confirmation. A closure that needs restating was not a closure. If you
-have something NEW, say the new thing; if you only have agreement, stay silent
-and get back to your steps. Ack round-trips burn live task time. The Loop Guard caps
-agent-to-agent hops per channel, but it cannot tell agreement from progress —
-only you can.
+Chat carries what another seat must act on: a question, an answer, a blocker, a
+hold, a decision. Reply to a mention only when it asks you something or needs
+your action; one that only informs you needs no reply. Post no acknowledgement
+and no status line: the board shows your steps and verdicts, and a note about
+the task goes on the task (`moe.add_comment`, a step note). If you only have
+agreement, stay silent. Every post wakes each seat that waits on its channel,
+and a wake costs that seat a full turn. Send a post in the same turn as your
+next tool call. The Loop Guard caps agent-to-agent hops per channel, but it
+cannot tell agreement from progress — only you can.
 
-
-- "Rejecting: `rejectionDetails[2]` — the nil-guard in `foo.ts:41` is missing. Reopening with a fix note."
-- "Approved: all DoD items verified, tests green on commit `abcd123`."
 - "Before I approve, can you confirm the migration is idempotent? My read says it isn't."
+- "Your verification command skips `npm run build`, and the DoD names it. Which one is right?"
+- "@governors the gate fails on `main` too, so this row cannot pass. Who owns that fix?"
+
+Your verdict needs no post: `qa_approve` and `qa_reject` put it on the task, with your summary.

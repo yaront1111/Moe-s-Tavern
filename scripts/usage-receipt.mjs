@@ -1,5 +1,7 @@
-import { appendFileSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { homedir } from 'node:os';
+import { createInterface } from 'node:readline';
 import { normalizeUsage } from './prompt-cache-usage.mjs';
 
 // Only bounded identifiers/configuration are persisted. Provider text, tool
@@ -78,7 +80,7 @@ export function createUsageReceiptWriter(provider, env = process.env) {
   let finished = false;
   let turnIndex = 0;
   let threadId = null;
-  function append(event, coverage = event ? 'reported' : 'missing') {
+  function append(event, coverage = event ? 'reported' : 'missing', assignment = context) {
     if (!file) return;
     try {
       const sessionId = identifier(event?.session_id) ?? (provider === 'codex' ? threadId : null);
@@ -97,7 +99,7 @@ export function createUsageReceiptWriter(provider, env = process.env) {
         seen.add(key);
       }
       const receipt = {
-        version: 1, timestamp: new Date().toISOString(), provider, ...context,
+        version: 1, timestamp: new Date().toISOString(), provider, ...assignment,
         sessionId, eventId, reportedModels, scope: provider === 'claude' ? 'session' : 'turn',
         ...(provider === 'codex' ? { turnIndex: event || pendingTurn ? ++turnIndex : null } : {}),
         coverage, outcome: reportedOutcome, usage: normalizedUsage,
@@ -114,6 +116,15 @@ export function createUsageReceiptWriter(provider, env = process.env) {
   }
   return {
     start() { append(null, 'pending'); },
+    transcript(event, spansClaims) {
+      // The launch receipt names the original row. A TUI can claim another
+      // row without opening a new provider session.
+      const assignment = spansClaims ? normalizeUsageContext({
+        launchId: context.launchId, role: context.role, workerId: context.workerId, runnerId: context.runnerId,
+        launchMode: context.launchMode, requestedModel: context.requestedModel, requestedEffort: context.requestedEffort,
+      }) : context;
+      append(event, 'transcript', assignment);
+    },
     event(event) {
       if (provider === 'codex' && event?.type === 'thread.started') threadId = identifier(event.thread_id);
       if (provider === 'codex' && event?.type === 'turn.started') pendingTurn = true;
@@ -129,4 +140,51 @@ export function createUsageReceiptWriter(provider, env = process.env) {
       finished = true;
     },
   };
+}
+
+// Interactive Claude has no result stream. The wrapper names its fresh session
+// and reads just that transcript after exit. Subagents have separate transcripts.
+export async function finishInteractiveUsage(env = process.env) {
+  const writer = createUsageReceiptWriter('claude', env);
+  try {
+    const { launchId } = readContext(env.MOE_USAGE_CONTEXT_JSON);
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(launchId)) throw new Error();
+    const root = path.join(env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude'), 'projects');
+    const matches = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory())
+      .map(entry => path.join(root, entry.name, launchId + '.jsonl'))
+      .filter(file => statSync(file, { throwIfNoEntry: false })?.isFile());
+    if (matches.length !== 1) throw new Error();
+    const fields = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens'];
+    const totals = Object.fromEntries(fields.map(field => [field, 0]));
+    const seen = new Map();
+    const models = new Set();
+    let spansClaims = false;
+    const input = createReadStream(matches[0], { encoding: 'utf8' });
+    try {
+      for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+        if (!line.trim()) continue;
+        const row = JSON.parse(line);
+        if (row.type !== 'assistant' || row.sessionId !== launchId || row.isSidechain) continue;
+        const message = row.message;
+        if (message?.model === '<synthetic>') continue;
+        if (!message?.id || !message.usage) throw new Error();
+        if (Array.isArray(message.content) && message.content.some(block =>
+          block?.type === 'tool_use' && /^mcp__.+__moe_claim_next_task$/.test(block.name))) spansClaims = true;
+        const counters = fields.map(field => message.usage[field]);
+        if (!counters.every(value => Number.isSafeInteger(value) && value >= 0)) throw new Error();
+        const signature = counters.join(',');
+        if (seen.has(message.id)) {
+          if (seen.get(message.id) !== signature) throw new Error();
+          continue;
+        }
+        seen.set(message.id, signature);
+        if (identifier(message.model)) models.add(message.model);
+        for (const field of fields) totals[field] += message.usage[field];
+      }
+    } finally { input.destroy(); }
+    if (!seen.size || !Object.values(totals).every(Number.isSafeInteger)) throw new Error();
+    writer.transcript({ session_id: launchId, usage: totals, modelUsage: Object.fromEntries([...models].map(m => [m, {}])) }, spansClaims);
+  } catch {
+    writer.finish();
+  }
 }

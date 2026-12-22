@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { StateManager } from '../state/StateManager.js';
 import { enterGovernanceTool } from './enterGovernance.js';
+import { chatWaitTool } from './chatWait.js';
 import { MoeError } from '../util/errors.js';
 import type { Project, Epic, Worker, TeamRole } from '../types/schema.js';
 
@@ -218,17 +219,15 @@ describe('moe.enter_governance', () => {
     expect(state.getWorker('governor-onworkerteam')!.status).toBe('IDLE');
   });
 
-  it('sets governor worker to GOVERNING and returns chat_wait nextAction', async () => {
-    writeWorker({ id: 'governor-1', status: 'IDLE', currentTaskId: null });
+  it('gives a Codex governor only oversight traffic and routed requests from other channels', async () => {
+    const governor = writeWorker({ type: 'CODEX' });
+    const peer = writeWorker({ id: 'worker-1' });
     await state.load();
     await bindWorkerToTeamRole('governor-1', 'governor');
 
-    // load() self-heals the five canonical channels the governor watches via
-    // ensureChatInfrastructure — resolve their ids rather than re-creating them
-    // (re-creating would throw "already exists").
+    // All five channels remain discoverable for follow-up reads.
     const channelByName = (name: string) =>
       state.getChannels().find((c) => c.name === name)!;
-    const arch = channelByName('architects');
     const wrk = channelByName('workers');
     const qa = channelByName('qa');
     const gov = channelByName('governors');
@@ -248,11 +247,20 @@ describe('moe.enter_governance', () => {
     const next = result.nextAction as { tool: string; args: Record<string, unknown> };
     expect(next.tool).toBe('moe.chat_wait');
     expect(next.args.workerId).toBe('governor-1');
-    const channelIds = next.args.channels as string[];
-    expect(channelIds).toContain(arch.id);
-    expect(channelIds).toContain(wrk.id);
-    expect(channelIds).toContain(qa.id);
-    expect(channelIds).toContain(gov.id);
+    expect(next.args).toMatchObject({ channels: [gov.id], timeoutMs: 600_000 });
+    const send = (channel: string, content: string) =>
+      state.sendMessage({ channel, sender: peer.id, content });
+    await send(wrk.id, 'Normal worker discussion');
+    await send(channelByName('general').id, 'Routine update');
+    const { message: alert } = await send(gov.id, 'A task needs attention');
+    const { message: group } = await send(qa.id, '@governors please review');
+    const { message: direct } = await send(wrk.id, '@governor-1 I need a decision');
+    const poll = await chatWaitTool(state).handler({ ...next.args, timeoutMs: 1000 }, state) as {
+      messages: Array<{ id: string; sender: string }>;
+    };
+    expect(poll.messages.filter(m => m.sender === peer.id).map(m => m.id).sort())
+      .toEqual([alert.id, group.id, direct.id].sort());
+    expect(state.getWorker(governor.id)).toMatchObject({ type: 'CODEX', status: 'GOVERNING', currentTaskId: null });
   });
 
   it('succeeds even when no role channels exist (empty channel list)', async () => {
@@ -271,6 +279,7 @@ describe('moe.enter_governance', () => {
 
     expect(result.success).toBe(true);
     expect((result.channels as unknown[]).length).toBe(0);
+    expect(result.nextAction).toMatchObject({ args: { channels: [] } });
     expect(state.getWorker('governor-1')!.status).toBe('GOVERNING');
   });
 

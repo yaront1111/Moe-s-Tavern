@@ -237,18 +237,18 @@ interface ProjectSettings {
   // invalid values are ignored.
   routing?: {
     enabled?: boolean;           // default: true
-    // Strongest first per provider; each provider's first entry is its default.
-    // A provider with no entries here keeps the built-in ones (Opus 5.5, Sonnet 5.5;
-    // codex: GPT-6 Astra, GPT-6.1 Sol, GPT-6 Luna).
+    // Custom models in preference order per provider. The first eligible model wins.
+    // Built-in Claude fallback is Opus 5.6. Codex uses GPT-6 Luna for light tasks,
+    // GPT-6.2 Sol for standard work and GPT-6.3 Astra for heavy work.
     models?: { id: string; provider?: 'claude' | 'codex'; use?: string; tiers?: ('light' | 'standard' | 'heavy')[] }[];
     efforts?: Effort[];          // allowed levels; default ['high', 'xhigh', 'max']
     lowEfforts?: Effort[];       // extra levels for a docs/tests-only plan; default ['low', 'medium']
     lowEffortFiles?: string[];   // globs; a plan whose every file matches is docs/tests-only
                                  // default ['**/*.md', 'docs/**', '**/*.test.*', '**/*.spec.*', '**/tests/**', '**/__tests__/**']
-    light?: { model?: string; effort?: Effort };    // default effort: high
-    standard?: { model?: string; effort?: Effort }; // default effort: xhigh
-    heavy?: { model?: string; effort?: Effort };    // default effort: max
-    qa?: { model?: string; effort?: Effort };       // reviewer floor: default effort xhigh, model = the task's pick
+    light?: { model?: string; codexModel?: string; effort?: Effort };    // default effort: high
+    standard?: { model?: string; codexModel?: string; effort?: Effort }; // default effort: xhigh
+    heavy?: { model?: string; codexModel?: string; effort?: Effort };    // default effort: max
+    qa?: { model?: string; codexModel?: string; effort?: Effort };       // reviewer floor: default effort xhigh, model = the task's pick
   };                             // Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
   // DEPRECATED — accepted and ignored. Fed the removed task time-budget feature
@@ -649,7 +649,7 @@ interface ImplementationStep {
   startedAt?: string;            // When step started
   completedAt?: string;          // When step finished
   note?: string;                 // Optional note from complete_step
-  modifiedFiles?: string[];      // EVERY file this step created/modified (complete_step; omitted → warning).
+  modifiedFiles?: string[];      // EVERY file this step created/modified (complete_step; [] = none, no affectedFiles fallback; omitted → warning).
                                  // ASSERTED attribution tier: the wrapper commits it when this task produced its dirty bytes (else MOE_ATTR_ASSERTED_FOREIGN)
   amendments?: StepAmendment[];  // Append-only revisions from moe.amend_plan_step (oldest first, max 10)
   activeAmendmentId?: string;    // Which amendment is in force; absent = follow `description`

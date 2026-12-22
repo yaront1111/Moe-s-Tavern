@@ -53,6 +53,8 @@ Verification is a real cost. Paying it on every step of every task is how a 12-t
 
 "Lean" does **not** mean sloppy. A mid-epic task still writes real tests for its own behavior, still handles its errors and still goes through QA. Its tests are scoped to what *it* changed, and its verification command is the targeted suite, not the whole system.
 
+QA reruns verification after landing. Make diff-based scripts accept `--base` and `--revision` arguments so QA can verify the recorded change from a clean checkout.
+
 ### Verification depth by epic position
 
 | Task position | Tests to plan | Verification step to plan |
@@ -62,6 +64,20 @@ Verification is a real cost. Paying it on every step of every task is how a 12-t
 | Any position, if the task touches shared types, schema, wire protocol, or migrations | Whatever the change needs | Full regression regardless of position — these break things outside the task's blast radius |
 
 If you can't tell where the task sits, read `moe.get_context` → `task.isEpicFinal`. It is true for the epic's designated final task (`epic.finalTaskId`); an epic with no valid designation falls back to the highest `order` among its non-ARCHIVED tasks. No epic siblings → treat it as epic-final.
+
+## Choose the worker and reviewer models
+
+Use the current `moe.get_context` response. Skip model selection when `routing.enabled` is false. Choose the tier after listing the steps and files, including new files. Up to three steps and two files can be light. Above the project's warning thresholds the plan is heavy. Raise the tier for difficult reasoning even on a one-file change.
+
+| Work | Tier | Built-in Codex choice | Claude guidance |
+|---|---|---|---|
+| Mechanical edits with a clear check | light | Luna | Haiku for trivial edits, Sonnet for a scoped fix |
+| Everyday implementation and tests | standard | Sol | Sonnet for a well-defined change, Opus for open questions |
+| Subtle bugs, data loss risk or changes spanning services | heavy | Astra | Opus, or Fable for sustained reasoning when available |
+
+Start with `routing.tierDefaults[tier]`. Submit both `model` and `codexModel` because either CLI may claim the work. Copy exact IDs from the matching provider's allowed `models` for that tier. Project defaults take priority over the table. For specialized work, check the catalog's `use` guidance, such as Terra for visual tasks. When a size floor is uncertain, omit the picks so the daemon can resolve them after sizing.
+
+Use the tier's `effort` unless the work needs a different allowed level. Reserve `low` and `medium` for simple plans whose files all match `routing.lowEffort.files`. Keep at least the tier and effort in `routing.current` on a replan. If `current.escalated` is true, keep the strongest eligible models. Check the returned `launch` for the final choices.
 
 ## What to think through
 
@@ -106,7 +122,7 @@ Check the change against each of these. Write one into a step only where this ch
 - Cross-platform: paths, scripts, line endings (this repo ships on Win/Mac/Linux)
 - Security: no command injection, no path traversal, no secrets in logs
 - Performance: no obvious O(n²) on growing lists, no synchronous IO in hot loops
-- Backwards-compat or a migration, only when existing data or callers would otherwise break
+- For a replacement, identify the sound implementation to reuse, migrate callers and delete the superseded code together. Check indirect uses, persisted data and public contracts. Never plan speculative legacy support. If removal conflicts with a required contract or the task scope, surface the conflict before implementation.
 
 ## When to bail
 

@@ -386,6 +386,57 @@ export async function getMessagePage(state: StateManager,
     : { messages: result.slice(-limit), forward: false, hasMore: false };
 }
 
+/** The newest bytes of a channel's JSONL that searchMessages reads: about a day of a busy fleet's #general. */
+export const CHAT_SEARCH_WINDOW_BYTES = 8 * 1024 * 1024;
+
+/** Matches counted by searchMessages before it stops counting (the newest `limit` are returned either way). */
+const CHAT_SEARCH_MAX_COUNTED = 1000;
+
+/**
+ * The newest `limit` messages of a channel whose id, sender or content contains
+ * `query` (case ignored), oldest first, with the count of all matches in the
+ * searched window. A lookup for seats that used to grep the raw JSONL: it
+ * reads further back than getMessages' 1 MiB page window, and it writes
+ * nothing (no cursor, no unread count). Synchronous and bounded on purpose:
+ * one read of at most CHAT_SEARCH_WINDOW_BYTES, a substring pre-filter on the
+ * raw line, and JSON.parse only for lines that pass it. A query holding a
+ * character JSON escapes cannot be pre-filtered, so every line is parsed.
+ */
+export function searchMessages(state: StateManager, channelId: string,
+  opts: { query: string; limit: number; hideSystemFeed?: boolean }
+): { messages: ChatMessage[]; totalMatches: number; searchedBytes: number; wholeChannel: boolean } {
+  const channel = state.channels.get(channelId);
+  if (!channel) throw new Error(`Channel not found: ${channelId}`);
+  const messagesFile = path.join(state.moePath, 'messages', `${channelId}.jsonl`);
+  let raw = '';
+  let size = 0;
+  try {
+    size = fs.statSync(messagesFile).size;
+    raw = readTailJsonl(state, messagesFile, CHAT_SEARCH_WINDOW_BYTES);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const searchedBytes = Math.min(size, CHAT_SEARCH_WINDOW_BYTES);
+  const needle = opts.query.toLowerCase();
+  const prefilter = !/["\\\u0000-\u001f]/.test(needle);
+  const lines = raw.split('\n');
+  const newestFirst: ChatMessage[] = [];
+  let totalMatches = 0;
+  for (let i = lines.length - 1; i >= 0 && totalMatches < CHAT_SEARCH_MAX_COUNTED; i--) {
+    const line = lines[i];
+    if (!line || (prefilter && !line.toLowerCase().includes(needle))) continue;
+    let message: ChatMessage;
+    try { message = JSON.parse(line) as ChatMessage; } catch { continue; }
+    if (typeof message?.content !== 'string') continue;
+    if (!(message.content.toLowerCase().includes(needle) || String(message.id).toLowerCase().includes(needle)
+      || String(message.sender).toLowerCase().includes(needle))) continue;
+    if (opts.hideSystemFeed && isSystemFeedMessage(channel, message)) continue;
+    totalMatches++;
+    if (newestFirst.length < opts.limit) newestFirst.push(message);
+  }
+  return { messages: newestFirst.reverse(), totalMatches, searchedBytes, wholeChannel: size <= CHAT_SEARCH_WINDOW_BYTES };
+}
+
 /**
  * Whether a message with this id is in the NEWEST CHAT_READ_WINDOW_BYTES (1 MiB)
  * of the channel's JSONL: the same window getMessages reads. Bounded on purpose.

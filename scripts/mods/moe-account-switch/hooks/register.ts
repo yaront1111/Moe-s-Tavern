@@ -6,7 +6,7 @@ import type { EngineInterface, Register, SessionRateLimit, Timer, ToolCallResult
 // - Account switch: the seat moves to the next Claude account the way a
 //   headless worker does. This mod marks submit_plan, chat_wait and
 //   claim_next_task as calls the session can act on (acceptsAccountSwitch),
-//   keeps a marked chat_wait under claude's 120 s move to the background, and
+//   splits a long chat_wait into bounded daemon polls inside the hook, and
 //   notices the accountSwitch a moe reply carries, or claude stopping at the
 //   usage limit, which it also records as a refused usage sample for the
 //   wrapper (MOE_ACCOUNT_SAMPLE_FILE). Needs a leased seat (MOE_WORKER_ID and
@@ -109,6 +109,8 @@ export function endSessionInstruction(r: ToolCallResult, workerId: string): stri
 type Session = {
   /** The instruction that ends this session: an account switch or END_SESSION. */
   pending?: string
+  /** A successful submission can be followed by handoff notes before turn.complete. */
+  planSubmitted?: boolean
   /** The main loop's running turn. */
   turnId?: string
   /** A main turn is running: the mod never terminates the CLI under it. */
@@ -296,6 +298,7 @@ function leave($: EngineInterface, session: Session): void {
 
 export const register: Register = on => {
   const session: Session = { running: false }
+  let chatWaitGeneration = 0
 
   on('turn.start', ($, e, next) => {
     if (e.agentId === undefined) {
@@ -310,22 +313,50 @@ export const register: Register = on => {
     if (!tool) return next(e)
     const workerId = await $.env.get('MOE_WORKER_ID')
     if (!workerId) return next(e)
-    if (session.pending && HELD.has(tool)) {
+    // submit_plan can suggest waiting for or claiming another task immediately.
+    // Leave the handoff and the usual turn.complete exit intact, but keep a
+    // one-plan session from taking more work in that same turn.
+    const newWork = HELD.has(tool) || (session.planSubmitted && tool === 'submit_plan')
+    if (newWork && session.planSubmitted && !session.pending) {
+      const budget = (await $.env.get('MOE_ARCHITECT_TASKS_PER_SESSION')) || ''
+      const multi = /^\d+$/.test(budget) && Number(budget) > 1 && Number(budget) <= 2_147_483_647
+      if (!multi && await holdsNoTask($)) session.pending ??= IDLE
+    }
+    if (session.pending && newWork) {
       // The model was told to end its turn and went on: end it here.
       if (e.agentId === undefined && session.turnId) void $.turn.abort({ turnId: session.turnId }).catch(() => undefined)
       return { deny: session.pending }
     }
     const leased = Boolean(await $.env.get('MOE_ACCOUNT_ID'))
+    const generation = tool === 'chat_wait' ? ++chatWaitGeneration : undefined
+    const turnId = session.turnId
+    let remainingWaitMs = 0
     let sent = e
     if (leased && MARKED.has(tool)) {
       sent = { ...e, acceptsAccountSwitch: true } as typeof e
       const asked = (e as { timeoutMs?: unknown }).timeoutMs
       // Omitted, the daemon waits 300 s.
-      if (tool === 'chat_wait' && (asked === undefined || (typeof asked === 'number' && asked > CHAT_WAIT_MAX_MS))) {
+      if (tool === 'chat_wait' && (asked === undefined || asked === 0 || (typeof asked === 'number' && Number.isFinite(asked) && asked > CHAT_WAIT_MAX_MS))) {
+        remainingWaitMs = Math.min(typeof asked === 'number' && asked > 0 ? asked : 300_000, 600_000) - CHAT_WAIT_MAX_MS
         sent = { ...sent, timeoutMs: CHAT_WAIT_MAX_MS } as typeof e
       }
     }
-    const r = await next(sent)
+    let r = await next(sent)
+    // Only an unadorned empty timeout is safe to consume. A replaced wait or
+    // interrupted turn must never register a new waiter over its successor.
+    while (remainingWaitMs > 0 && generation === chatWaitGeneration && !session.pending
+      && (!turnId || (session.running && session.turnId === turnId))) {
+      const reply = replyOf(r) as Record<string, unknown> | null
+      if (reply?.hasMessage !== false || reply.timedOut !== true || Object.keys(reply).length !== 2) break
+      const timeoutMs = Math.min(remainingWaitMs, CHAT_WAIT_MAX_MS)
+      remainingWaitMs -= timeoutMs
+      try {
+        r = await next({ ...sent, timeoutMs } as typeof e)
+      } catch {
+        return { isError: true, result: 'Moe could not renew chat_wait.' }
+      }
+    }
+    if (tool === 'submit_plan' && (replyOf(r) as { success?: unknown } | null)?.success === true) session.planSubmitted = true
     if (leased) session.pending ??= switchInstruction(tool, r)
     const ended = session.pending ? undefined : endSessionInstruction(r, workerId)
     // A -p run draws on no surface, and its session ends with its turn anyway.

@@ -1626,6 +1626,19 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         }
         Write-Host '[idle wait killed] ok'
 
+        function Copy-ReloadWrapper([string]$Destination) {
+            # The fake daemon never installs project guides. Give each copied
+            # launcher the same bundled fallback as the real installation.
+            $scripts = Split-Path $Destination
+            $guides = Join-Path (Split-Path $scripts) 'docs\roles'
+            New-Item -ItemType Directory -Force -Path $guides | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root 'docs\roles\worker.md') -Destination $guides
+            Copy-Item -LiteralPath $wrapper -Destination $Destination
+            # Copy all helpers, including transitive imports of prompt-cache.mjs.
+            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination $scripts
+            }
+        }
         function Initialize-ReloadRepo {
             $dir = Split-Path $reloadWrapper
             foreach ($gitArgs in @(@('init', '-q'), @('config', 'user.name', 'Moe Test'),
@@ -1655,15 +1668,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadWrapper = Join-Path $tempRoot 'reload\scripts\moe-agent.ps1'
         $reloadProject = Join-Path $tempRoot 'reload\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        # Every sibling .mjs helper, not just prompt-cache*.mjs: prompt-cache.mjs
-        # imports ./usage-receipt.mjs (58fff3c) and the wrapper runs
-        # usage-session.mjs, so the partial copy made the copied seat exit
-        # before its first claim ("no first claim ... RPC sequence ''").
-        # The sh twin copies the whole scripts/ dir.
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
@@ -1756,10 +1761,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $holdPeerWrapper = Join-Path $tempRoot 'reload-hold-peer\scripts\moe-agent.ps1'
         foreach ($holdCopy in @($reloadWrapper, $holdPeerWrapper)) {
             New-Item -ItemType Directory -Force -Path (Split-Path $holdCopy) | Out-Null
-            Copy-Item -LiteralPath $wrapper -Destination $holdCopy
-            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $holdCopy)
-            }
+            Copy-ReloadWrapper $holdCopy
         }
         New-Item -ItemType Directory -Force -Path @((Join-Path $reloadProject '.moe\messages'), (Join-Path $reloadProject '.moe\tasks')) | Out-Null
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
@@ -1898,10 +1900,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadWrapper = Join-Path $tempRoot 'reload-refused\scripts\moe-agent.ps1'
         $reloadProject = Join-Path $tempRoot 'reload-refused\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
@@ -1962,10 +1961,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             $reloadWrapper = Join-Path $reloadRoot 'scripts\moe-agent.ps1'
             $reloadProject = Join-Path $reloadRoot 'project'
             New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
-            Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-            Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-            }
+            Copy-ReloadWrapper $reloadWrapper
             if ($reloadMode -eq 'deferred') { Initialize-ReloadRepo }
             Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
             Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
@@ -2028,10 +2024,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadProject = $reloadRoot
         $reloadWrapper = Join-Path $reloadRoot 'scripts\moe-agent.ps1'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadRoot '.moe\messages')) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         [IO.File]::WriteAllText((Join-Path $reloadRoot '.gitignore'), ".moe/`n.mcp.json`nlogs/`n.claude/`n")
         Set-Content -Path (Join-Path $reloadRoot '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadRoot '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
@@ -2108,10 +2101,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $raceTmp = Join-Path $reloadRoot 'tmp'
         $raceSrc = Join-Path $reloadRoot 'race.src'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages'), $raceTmp) | Out-Null
-        Copy-Item -LiteralPath $wrapper -Destination $reloadWrapper
-        Get-ChildItem -LiteralPath (Split-Path $wrapper) -Filter '*.mjs' | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination (Split-Path $reloadWrapper)
-        }
+        Copy-ReloadWrapper $reloadWrapper
         Initialize-ReloadRepo
         Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
@@ -3923,22 +3913,9 @@ else {
                 $scopeScenariosRun++
                 Write-Host '[scenario Y] ok'
 
-                # Scenario Z — codex CLI headless launch. A fake codex.ps1
-                # records its argv. codex-cli 0.147+ rejects `--full-auto`
-                # (`error: unexpected argument '--full-auto' found`, exit 2
-                # before any work — which the launch-failure backoff then
-                # relaunches forever); `codex exec` already runs with
-                # approval_policy = never, so the wrapper passes only
-                # `--sandbox <MOE_CODEX_SANDBOX|danger-full-access>`. Pins:
-                # -CodexExec launches headless `exec -C <project>` with the
-                # per-seat -c overrides and never --full-auto; an architect
-                # without the switch gets the TUI, a worker defaults to exec
-                # (b7f9570) unless -Interactive; --sandbox
-                # follows `exec`; MOE_CODEX_SANDBOX reaches argv verbatim;
-                # `inherit` drops the flag; an unknown value warns and falls
-                # back; a fast non-zero exit propagates and prints the argv
-                # hint; .codex/config.toml never lands (DENY tier); an
-                # architect gets the TUI (no exec) unless -CodexExec.
+                # Scenario Z exercises real wrapper argv against a recording CLI.
+                # Default exec and interactive launches use --yolo. An explicit
+                # sandbox overrides it. Check probe, banner, exit and config too.
                 Write-Host '[scenario Z] codex: headless exec argv without --full-auto, MOE_CODEX_SANDBOX, exit propagated, config never landed, polarity'
                 $scopeZDir = Join-Path $tempRoot 'scope-z'
                 New-ScopeProject $scopeZDir @('owned-a.txt') -Status 'WORKING'
@@ -3977,17 +3954,18 @@ else {
                     # The workerId rides a complete moe server table: codex 0.163's TUI rejects a
                     # partial dotted `mcp_servers.moe.env.MOE_WORKER_ID=` override at bootstrap.
                     $scopeZMoe = @($scopeZArgs | Where-Object { $_ -clike "mcp_servers.moe={command=*MOE_WORKER_ID='worker-scope-z'}}" })
+                    if ($scopeZMoe -match 'disabled_tools=') { throw 'SCENARIO Z FAILED: planner exclusions leaked into the worker' }
                     if ($scopeZMoe.Count -lt 1 -or @($scopeZArgs | Where-Object { $_ -like 'mcp_servers.moe.env.MOE_WORKER_ID=*' }).Count -gt 0) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: headless codex argv must carry the workerId inside a complete mcp_servers.moe={command=...} override' }
-                    foreach ($flag in @('exec', '--json', '-C', '--sandbox', 'danger-full-access', '--skip-git-repo-check', '-c', 'approvals_reviewer=user')) {
+                    foreach ($flag in @('exec', '--json', '-C', '--yolo', '--skip-git-repo-check', '-c', 'approvals_reviewer=user')) {
                         if ($scopeZArgs -cnotcontains $flag) { Write-Host ($scopeZArgs -join ' '); throw "SCENARIO Z FAILED: headless codex argv must carry [$flag]" }
                     }
-                    if ([array]::IndexOf($scopeZArgs, '--sandbox') -le [array]::IndexOf($scopeZArgs, 'exec')) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: --sandbox must follow the exec subcommand' }
+                    if ($scopeZArgs -contains '--sandbox' -or [array]::IndexOf($scopeZArgs, '--yolo') -le [array]::IndexOf($scopeZArgs, 'exec')) { throw 'SCENARIO Z FAILED: --yolo must follow exec and exclude --sandbox' }
                     $scopeZSeatFile = @($scopeZArgs | Where-Object { $_ -like 'model_instructions_file=*' })
                     # The fake appends argv per invocation (probe, then launch), so the override
                     # appears once per invocation; every occurrence must point under $env:TEMP.
                     $scopeZSeatBad = @($scopeZSeatFile | Where-Object { $_.IndexOf($tempRoot.Replace('\', '/'), [System.StringComparison]::OrdinalIgnoreCase) -lt 0 })
                     if ($scopeZSeatFile.Count -lt 1 -or $scopeZSeatBad.Count -gt 0) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: the per-seat model_instructions_file override must point under $env:TEMP with forward slashes' }
-                    if (-not $scopeZText.Contains('--sandbox danger-full-access') -or -not $scopeZText.Contains("-c mcp_servers.moe={command=") -or -not $scopeZText.Contains("MOE_WORKER_ID='worker-scope-z'}}") -or -not $scopeZText.Contains('-c approvals_reviewer=user exec --json -C')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: the Command banner must show the seat override, JSON mode, the reviewer pin and --sandbox danger-full-access' }
+                    if (-not $scopeZText.Contains('--yolo') -or -not $scopeZText.Contains("-c mcp_servers.moe={command=") -or -not $scopeZText.Contains("MOE_WORKER_ID='worker-scope-z'}}") -or -not $scopeZText.Contains('-c approvals_reviewer=user exec --json -C')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: the Command banner must show the seat override, JSON mode, the reviewer pin and --yolo' }
                     if (-not $scopeZText.Contains('run the printed Command by hand')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: a fast non-zero exit must print the launch-failure argv hint' }
                     if (-not (Test-Path -LiteralPath $scopeZConfig)) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: .codex/config.toml was not written' }
                     $scopeZToml = [System.IO.File]::ReadAllText($scopeZConfig)
@@ -4011,7 +3989,7 @@ else {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut2 'worker' @('-CodexExec')) $scopeZOut2
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZArgs2 = Get-CodexArgv
-                    if ($scopeZArgs2 -notcontains 'workspace-write' -or $scopeZArgs2 -contains 'danger-full-access') { Write-Host ($scopeZArgs2 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write' }
+                    if ($scopeZArgs2 -notcontains 'workspace-write' -or $scopeZArgs2 -contains '--yolo' -or $scopeZArgs2 -notcontains '--sandbox') { Write-Host ($scopeZArgs2 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write' }
 
                     # Run 3: inherit drops the flag.
                     $env:MOE_CODEX_SANDBOX = 'inherit'
@@ -4020,27 +3998,33 @@ else {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut3 'worker' @('-CodexExec')) $scopeZOut3
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZArgs3 = Get-CodexArgv
-                    if ($scopeZArgs3 -contains '--sandbox' -or $scopeZArgs3 -contains '--full-auto' -or $scopeZArgs3 -notcontains 'exec') { Write-Host ($scopeZArgs3 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag' }
+                    if ($scopeZArgs3 -contains '--sandbox' -or $scopeZArgs3 -contains '--yolo' -or $scopeZArgs3 -contains '--full-auto' -or $scopeZArgs3 -notcontains 'exec') { Write-Host ($scopeZArgs3 -join ' '); throw 'SCENARIO Z FAILED: MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag' }
 
                     # Run 4: an unknown value warns and falls back.
-                    $env:MOE_CODEX_SANDBOX = 'yolo'
+                    $env:MOE_CODEX_SANDBOX = 'typo'
                     $scopeZOut4 = Join-Path $tempRoot 'scope-z-4.out'
                     try {
                         Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut4 'worker' @('-CodexExec')) $scopeZOut4
                     } finally { Remove-Item Env:MOE_CODEX_SANDBOX -ErrorAction SilentlyContinue }
                     $scopeZText4 = Get-Content -Raw -Path $scopeZOut4
-                    if (-not $scopeZText4.Contains("MOE_CODEX_SANDBOX='yolo' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.")) { Write-Host $scopeZText4; throw 'SCENARIO Z FAILED: an unknown MOE_CODEX_SANDBOX must warn and fall back' }
-                    if ((Get-CodexArgv) -notcontains 'danger-full-access') { throw 'SCENARIO Z FAILED: the fallback sandbox must be danger-full-access' }
+                    if (-not $scopeZText4.Contains("MOE_CODEX_SANDBOX='typo' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.")) { Write-Host $scopeZText4; throw 'SCENARIO Z FAILED: an unknown MOE_CODEX_SANDBOX must warn and fall back' }
+                    if ((Get-CodexArgv) -notcontains '--yolo') { throw 'SCENARIO Z FAILED: the fallback must be --yolo' }
 
-                    # Run 5: an architect defaults to the TUI (no exec / --sandbox).
+                    # Run 5: a Codex planner must end its turn after one plan.
                     $scopeZOut5 = Join-Path $tempRoot 'scope-z-5.out'
                     Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut5 'architect') $scopeZOut5
                     $scopeZArgs5 = Get-CodexArgv
-                    if ($scopeZArgs5 -contains 'exec' -or $scopeZArgs5 -contains '--sandbox' -or $scopeZArgs5 -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5 -join ' '); throw 'SCENARIO Z FAILED: an architect must default to the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
-                    if ($scopeZArgs5 -cnotcontains '-C') { Write-Host ($scopeZArgs5 -join ' '); throw 'SCENARIO Z FAILED: the codex TUI launch must still carry -C <project>' }
-                    # A non-worker seat's override also carries the wrapper's runner
-                    # identity (codex hands the proxy only the env its table names),
-                    # so the proxy can stamp it onto the architect's in-session claims.
+                    foreach ($flag in @('exec', '--json', '--yolo', '-C')) {
+                        if ($scopeZArgs5 -cnotcontains $flag) { throw "SCENARIO Z FAILED: architect missing $flag" }
+                    }
+                    $plannerPrompt = $scopeZArgs5[-1]
+                    if ($plannerPrompt -notmatch 'One-shot session:' -or $plannerPrompt -notmatch 'moe.submit_plan' -or $plannerPrompt -match 'moe.claim_next_task') {
+                        throw 'SCENARIO Z FAILED: architect must plan one task and leave the next claim to the wrapper'
+                    }
+                    if (-not ($scopeZArgs5 -match "disabled_tools=\['moe\.claim_next_task','moe\.wait_for_task'\]")) {
+                        throw 'SCENARIO Z FAILED: only the wrapper may claim or wait for another plan'
+                    }
+                    # The planner's per-process override must retain its runner identity.
                     $scopeZIdentity = if ((Get-Content -Raw -Path $scopeZOut5) -cmatch '(?m)^Runner identity: processStartedAt=(\S+) host=(\S+)\r?$') { "MOE_WORKER_ID='architect-scope-z',MOE_RUNNER_PROCESS_STARTED_AT='$($Matches[1])',MOE_RUNNER_HOST='$($Matches[2])'}}" } else { '' }
                     if (-not $scopeZIdentity -or -not @($scopeZArgs5 | Where-Object { $_.EndsWith($scopeZIdentity, [StringComparison]::Ordinal) })) { Write-Host ($scopeZArgs5 -join ' '); throw "SCENARIO Z FAILED: an architect's codex override must carry the runner identity after its workerId" }
 
@@ -4056,7 +4040,27 @@ else {
                     $scopeZOut5c = Join-Path $tempRoot 'scope-z-5c.out'
                     Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZOut5c 'worker' @('-Interactive')) $scopeZOut5c
                     $scopeZArgs5c = Get-CodexArgv
-                    if ($scopeZArgs5c -contains 'exec' -or $scopeZArgs5c -contains '--sandbox' -or $scopeZArgs5c -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5c -join ' '); throw 'SCENARIO Z FAILED: a worker with -Interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
+                    if ($scopeZArgs5c -notcontains '--yolo' -or $scopeZArgs5c -contains 'exec' -or $scopeZArgs5c -contains '--sandbox' -or $scopeZArgs5c -contains 'approvals_reviewer=user') { Write-Host ($scopeZArgs5c -join ' '); throw 'SCENARIO Z FAILED: a worker with -Interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)' }
+
+                    $scopeZGovernor = Join-Path $tempRoot 'scope-z-governor.out'
+                    Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZGovernor 'governor') $scopeZGovernor
+                    $governorArgs = Get-CodexArgv
+                    if ($governorArgs -contains 'exec' -or $governorArgs -contains '--sandbox' -or
+                        @($governorArgs | Where-Object { $_ -eq '--yolo' }).Count -ne 1 -or
+                        ($governorArgs -join ' ') -match 'disabled_tools=|One-shot session:' -or
+                        ($governorArgs -join ' ') -notmatch "moe\.chat_wait with channels=\['#governors'\]") {
+                        throw 'SCENARIO Z FAILED: a default governor needs the interactive governance loop and one --yolo'
+                    }
+                    # A custom command already passing --yolo must not get a duplicate.
+                    $plainCodex = $codexCmd
+                    try {
+                        $codexCmd = '"{0}" --yolo' -f $plainCodex
+                        Assert-ScopeRun 'Z' (Invoke-CodexWrapper $scopeZGovernor 'governor') $scopeZGovernor
+                    } finally { $codexCmd = $plainCodex }
+                    $governorArgs = Get-CodexArgv
+                    if ($governorArgs -contains 'exec' -or @($governorArgs | Where-Object { $_ -eq '--yolo' }).Count -ne 1) {
+                        throw 'SCENARIO Z FAILED: governor must get the TUI with exactly one --yolo'
+                    }
 
                     # Run 6: argv probe. A CLI that rejects the launch argv (the
                     # --full-auto class of break) must stop the seat with
@@ -4688,6 +4692,8 @@ if (mode === 'link') fs.symlinkSync('crlf-copy.txt', f, 'file');
                 # fake daemon's RPC log, so its order against the claim, landing
                 # and release calls is on record.
                 Set-Content -Path (Join-Path $outageBin 'codex-impl.ps1') -Encoding ASCII -Value @'
+# The first headless launch checks argv with --help. It does not start a session.
+if ($args.Count -gt 0 -and $args[-1] -in '--help','--version') { exit 0 }
 $moe = Join-Path $env:MOE_PROJECT_PATH '.moe'
 $countFile = Join-Path $moe 'outage-launches'
 $n = 1
@@ -5266,13 +5272,102 @@ exit 0
                 $scopeScenariosRun++
                 Write-Host '[scenario AM] ok'
 
+                # Scenario AN - a merge in progress in the shared checkout.
+                # 2026-12-13: an operator's `git merge` stopped on conflicts, and
+                # a seat's checkpoint landed five files with their <<<<<<< /
+                # >>>>>>> markers. Twin: scenario AN in postflight.sh. Every path
+                # is the task's own (filesModified); the branch is a moe/work-*
+                # one, so the landing needs no peel.
+                #   AN1  open merge: cleaned.txt (unmerged, its markers removed by
+                #        hand), conflict.txt (unmerged, markers in the tree) and
+                #        resolved.txt (staged with its markers) stay out with
+                #        their bytes, and the shared index keeps its unmerged
+                #        entries and MERGE_HEAD; owned-a.txt and setext.md (a bare
+                #        ======= line) land; the hold reaches the console, the
+                #        session-ended line and record_commit.
+                #   AN2  no merge: the same marker-shaped lines land, nothing is held.
+                Write-Host '[scenario AN] a path unmerged or holding conflict markers mid-merge is held; the rest lands'
+                foreach ($anRun in 1, 2) {
+                    $anName = "AN$anRun"
+                    $anDir = Join-Path $tempRoot "scope-an$anRun"
+                    $anOut = Join-Path $tempRoot "scope-an$anRun.out"
+                    New-ScopeProject $anDir @('owned-a.txt', 'cleaned.txt', 'conflict.txt', 'resolved.txt', 'setext.md') -Status 'BLOCKED'
+                    $anHeld = @('cleaned.txt', 'conflict.txt', 'resolved.txt')
+                    $anFile = { param([string]$name, [string]$text) [IO.File]::WriteAllText((Join-Path $anDir $name), $text) }
+                    & git -C $anDir checkout -qb moe/work-merge 2>$null | Out-Null
+                    foreach ($f in $anHeld) { & $anFile $f "base`n" }
+                    & git -C $anDir add @anHeld 2>$null | Out-Null
+                    & git -C $anDir commit -qm an-base 2>$null | Out-Null
+                    if ($anRun -eq 1) {
+                        & git -C $anDir checkout -qb an-theirs 2>$null | Out-Null
+                        foreach ($f in $anHeld) { & $anFile $f "theirs`n" }
+                        & git -C $anDir commit -qam an-theirs 2>$null | Out-Null
+                        & git -C $anDir checkout -q moe/work-merge 2>$null | Out-Null
+                        foreach ($f in $anHeld) { & $anFile $f "ours`n" }
+                        & git -C $anDir commit -qam an-ours 2>$null | Out-Null
+                        & git -C $anDir merge -q --no-edit an-theirs 2>$null | Out-Null
+                        & git -C $anDir add resolved.txt 2>$null | Out-Null
+                        & $anFile 'cleaned.txt' "ours and theirs`n"
+                        if (-not (Test-Path (Join-Path $anDir '.git\MERGE_HEAD')) -or -not (& git -C $anDir ls-files -u -- conflict.txt 2>$null) -or
+                            -not (& git -C $anDir ls-files -u -- cleaned.txt 2>$null) -or -not ((Get-Content -Raw (Join-Path $anDir 'resolved.txt')) -match '(?m)^<<<<<<< ')) {
+                            throw 'SCENARIO AN1 FAILED: fixture: expected an open merge, cleaned.txt and conflict.txt unmerged and resolved.txt staged with markers'
+                        }
+                    } else {
+                        $anLooksLike = "<<<<<<< a line that only looks like a marker`nbody`n>>>>>>> end`n"
+                        & $anFile 'conflict.txt' $anLooksLike; & $anFile 'resolved.txt' $anLooksLike
+                        & $anFile 'cleaned.txt' "ours and theirs`n"
+                    }
+                    & $anFile 'owned-a.txt' "owned-a`n"
+                    & $anFile 'setext.md' "Title`n=======`n`nbody`n"
+                    $anBefore = @{}
+                    foreach ($f in $anHeld) { $anBefore[$f] = Get-Sha256Hex (Join-Path $anDir $f) }
+                    Assert-ScopeRun $anName (Invoke-GateWrapper $anDir $anOut -Status 'BLOCKED') $anOut
+                    $anText = Get-Content -Raw -Path $anOut
+                    if ((Get-HeadSubject $anDir) -ne 'wip(task-postflight): Postflight smoke [status=BLOCKED role=worker cli-exit=0]') { Write-Host $anText; throw "SCENARIO $anName FAILED: expected a checkpoint on top" }
+                    $anPaths = Get-CommittedPaths $anDir
+                    $anRow = Get-Content -Encoding UTF8 -Path (Join-Path $anDir '.moe\record_commit.jsonl') | Where-Object { $_ } | Select-Object -Last 1 | ConvertFrom-Json
+                    $anRowPaths = (@($anRow.paths) | Sort-Object) -join ' '
+                    $anSkips = (@($anRow.skipped) | Where-Object { $_ -and $_.code -eq 'MOE_ATTR_MERGE_IN_PROGRESS' } | ForEach-Object { $_.path } | Sort-Object) -join ' '
+                    $anLine = [string](Get-Content -Encoding UTF8 -Path (Join-Path $anDir '.moe\messages\chan-general.jsonl') |
+                        Where-Object { $_ -like '*worker session ended: task=task-postflight*' } | Select-Object -Last 1 | ConvertFrom-Json).content
+                    if ($anRow.outcome -ne 'committed' -or $anRow.kind -ne 'checkpoint') { Write-Host $anText; throw "SCENARIO $anName FAILED: the last record_commit row must be a committed checkpoint" }
+                    if ($anRun -eq 1) {
+                        if ($anPaths -ne 'owned-a.txt setext.md') { Write-Host $anText; throw "SCENARIO AN1 FAILED: the checkpoint must carry only owned-a.txt and setext.md; got [$anPaths]" }
+                        foreach ($f in $anHeld) {
+                            if ((Get-Sha256Hex (Join-Path $anDir $f)) -ne $anBefore[$f]) { Write-Host $anText; throw "SCENARIO AN1 FAILED: the bytes of held $f must stay as they were" }
+                            if (-not $anText.Contains("[skip] $f MOE_ATTR_MERGE_IN_PROGRESS")) { Write-Host $anText; throw "SCENARIO AN1 FAILED: expected '[skip] $f MOE_ATTR_MERGE_IN_PROGRESS'" }
+                        }
+                        if (-not (Test-Path (Join-Path $anDir '.git\MERGE_HEAD')) -or -not (& git -C $anDir ls-files -u -- conflict.txt 2>$null) -or -not (& git -C $anDir ls-files -u -- cleaned.txt 2>$null)) {
+                            Write-Host $anText; throw 'SCENARIO AN1 FAILED: MERGE_HEAD and the unmerged index entries must survive the landing'
+                        }
+                        if (-not $anText.Contains('MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt')) {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: expected 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt'"
+                        }
+                        if ($anRowPaths -ne 'owned-a.txt setext.md' -or $anSkips -ne 'cleaned.txt conflict.txt resolved.txt') {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: record_commit must carry the landed paths and the three MOE_ATTR_MERGE_IN_PROGRESS skips; got [$anRowPaths], skipped [$anSkips]"
+                        }
+                        if (-not $anLine.Contains(' held=cleaned.txt(merge),conflict.txt(merge),resolved.txt(merge) MOE_MERGE_IN_PROGRESS_HELD remedy: a merge, rebase, cherry-pick or revert is in progress')) {
+                            Write-Host $anText; throw "SCENARIO AN1 FAILED: the session-ended line must name the three merge-held paths and the remedy; got [$anLine]"
+                        }
+                    } else {
+                        if ($anPaths -ne 'cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md') { Write-Host $anText; throw "SCENARIO AN2 FAILED: with no merge in progress every owned path lands; got [$anPaths]" }
+                        if ($anText.Contains('MERGE_IN_PROGRESS')) { Write-Host $anText; throw 'SCENARIO AN2 FAILED: nothing may be held with no merge in progress' }
+                        if ($anRowPaths -ne 'cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md' -or $anSkips) {
+                            Write-Host $anText; throw "SCENARIO AN2 FAILED: record_commit must carry all five paths and no merge skip; got [$anRowPaths], skipped [$anSkips]"
+                        }
+                        if (-not $anLine -or $anLine -like '* held=*') { Write-Host $anText; throw "SCENARIO AN2 FAILED: nothing was held, so no held= suffix; got [$anLine]" }
+                    }
+                }
+                $scopeScenariosRun++
+                Write-Host '[scenario AN] ok'
+
                 # A harness that silently generated zero scenarios exits 0 and
                 # reads as green.
                 Write-Host "commit-scope scenarios run: $scopeScenariosRun"
-                $scopeExpectedRuns = 45
-                if ($symlinksOk) { $scopeExpectedRuns = 46 }
+                $scopeExpectedRuns = 46
+                if ($symlinksOk) { $scopeExpectedRuns = 47 }
                 if ($scopeScenariosRun -ne $scopeExpectedRuns) {
-                    throw "Expected $scopeExpectedRuns commit-scope scenarios (A-V, K2, L2, M2, M3, M4, P2, X-Z, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM); ran $scopeScenariosRun"
+                    throw "Expected $scopeExpectedRuns commit-scope scenarios (A-V, K2, L2, M2, M3, M4, P2, X-Z, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM, AN); ran $scopeScenariosRun"
                 }
 
                 $gateFailCommits = [int](& git -C $gateFailDir rev-list --count HEAD 2>$null)
@@ -5577,13 +5672,14 @@ exit 0
     # .ps1, so the prompt reaches it verbatim (no cmd.exe parsing of the marker characters), and it
     # also copies the private session context file a quoted or long Windows prompt is routed through. ---
     Write-Host '[landing resume] LANDING-RETRY and LANDING-CONFLICT prompts carry the merged-tree verification rule'
-    $lrRule = 'The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files and git rev-parse, never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD).'
+    $lrRule = 'The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files, git rev-parse and git grep on tracked worktree files (no tree argument, --cached, --untracked, --no-index or --open-files-in-pager/-O), never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD).'
     $lrDir = Join-Path $tempRoot 'lr-project'
     $lrW = Join-Path $lrDir '.worktrees\task-postflight'
     $lrPrompt = Join-Path $tempRoot 'lr-prompt.txt'
     $lrCli = Join-Path $tempRoot 'landing-cli.ps1'
     [IO.File]::WriteAllText($lrCli, @'
 $t = @($args | ForEach-Object { [string]$_ }) -join "`n"
+if ($MyInvocation.ExpectingInput) { $t += "`n" + ($input | Out-String) }
 if ($t -match 'session context file at (.+?\.md)\. ') { $t += "`n" + [IO.File]::ReadAllText($Matches[1]) }
 [IO.File]::WriteAllText($env:FAKE_LR_PROMPT, $t)
 exit 0

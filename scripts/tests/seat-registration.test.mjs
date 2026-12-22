@@ -103,7 +103,7 @@ const SEGMENTS = {
     routed: between(ps, '        $roleGroupTag = switch ($Role)', '        # -------- Wrapper-side task wait'),
     mentions: between(ps, '        # Filter unread messages for ones routed at THIS worker. Claude otherwise', '\n    }\n    # -------- End pre-flight --------'),
     decide: between(ps, ...DECIDE.ps1),
-    outcome: between(ps, '    if ($moeSkipLaunch) {\n', "        if ($cliType -eq 'codex' -and $script:CodexSessionContextFile)") + '    }\n',
+    outcome: between(ps, '    if ($moeSkipLaunch) {\n', '        $script:CliExitCode = 0') + '    }\n',
     tail: ps.slice(ps.indexOf('if ($script:MoeWrapperRelaunchRequested)')),
   },
 };

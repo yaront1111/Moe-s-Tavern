@@ -75,8 +75,8 @@ $required = [ordered]@{
         'MOE_COMMIT_FAILED_REF_CONTENTION', 'MOE_COMMIT_INDEX_REFRESH_FAILED',
         'MOE_CHECKPOINT_SKIPPED_LAUNCH_FAILURE_BOARD_ONLY',
         'MOE_ATTR_EXCLUDED', 'MOE_ATTR_CONTESTED', 'MOE_ATTR_PEER_DECLARED', 'MOE_ATTR_PREEXISTING', 'MOE_ATTR_MISSING', 'MOE_ATTR_CONCURRENT',
-        'MOE_ATTR_ASSERTED_FOREIGN',
-        'MOE_CHECKPOINT_RECOVERED', 'MOE_RESCUE_REF', 'MOE_ATTRIBUTION_UNRESOLVED',
+        'MOE_ATTR_ASSERTED_FOREIGN', 'MOE_ATTR_MERGE_IN_PROGRESS',
+        'MOE_CHECKPOINT_RECOVERED', 'MOE_RESCUE_REF', 'MOE_ATTRIBUTION_UNRESOLVED', 'MOE_MERGE_IN_PROGRESS_HELD',
         'MOE_WRAPPER_IN_WORKTREE'
     )
     # The gate-failure line's marker (the status-lookup line carries none in
@@ -86,12 +86,13 @@ $required = [ordered]@{
     'commit trailers' = @('Moe-Task:', 'Moe-Kind:', 'Moe-Session:', 'Moe-Status:', 'Moe-Paths:', 'Moe-Inferred:', 'Moe-Contested:', 'Moe-Reason:')
     'commit subjects' = @('wip(', 'rescue(', 'Completed via Moe worker session.', 'not a completion.', 'Checkpoint via Moe', 'Rescue snapshot via Moe', 'refs/moe/rescue/', 'retry after qa_reject #')
     'settings keys' = @('autoCommit', 'checkpointCommits', 'checkpointPush', 'commitBoardState', 'commitHooks', 'attribution', 'undeclared', 'contested', 'exclude', 'qualityGate', 'qualityGateScope', 'consolidationBranch')
-    'env names' = @('GIT_TERMINAL_PROMPT', 'PYTHONUTF8', 'MOE_DISABLE_CHECKPOINT', 'MOE_ATTRIBUTION', 'MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF', 'MOE_DISABLE_QUALITY_GATE', 'MOE_RESUME_MAX_ATTEMPTS',
+    'env names' = @('GIT_TERMINAL_PROMPT', 'PYTHONUTF8', 'PYTHON_BASIC_REPL', 'MOE_DISABLE_CHECKPOINT', 'MOE_ATTRIBUTION', 'MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF', 'MOE_DISABLE_QUALITY_GATE', 'MOE_RESUME_MAX_ATTEMPTS',
         'MOE_POSTFLIGHT_TEST_ALLOW_WORKTREE_WRAPPER',
         'MOE_GROK_MODEL', 'MOE_GROK_EFFORT', 'MOE_GROK_MCP_STARTUP_TIMEOUT_SEC', 'GROK_CLAUDE_MCPS_ENABLED', 'GROK_CURSOR_MCPS_ENABLED', 'GROK_DISABLE_AUTOUPDATER', 'MOE_TOOL_NAME_STYLE', 'MOE_GROK_MCP_TOOL_TIMEOUT_SEC',
         'MOE_CODEX_SANDBOX', 'MOE_CODEX_REASONING_EFFORT', 'MOE_CODEX_MCP_STARTUP_TIMEOUT_SEC',
         'CLAUDE_CODE_PROMPT_CACHE_TTL', 'CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL', 'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
         'MOE_COMPACT_WINDOW_DEFAULT', 'CLAUDE_CODE_PLUGIN_DIRS', 'MOE_DISABLE_COMPACTION_KEEPER', 'MOE_DISABLE_ACCOUNT_SWITCH_MOD',
+        'MOE_CLAUDE_DEFAULT_EFFORT', 'ENABLE_CLAUDEAI_MCP_SERVERS', 'MOE_SEAT_AUTO_MEMORY', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
         'CLAUDE_CONFIG_DIR', 'MOE_ACCOUNT_ID', 'MOE_ACCOUNT_SAMPLE_FILE')
     'launch-failure prose' = @('run the printed Command by hand', 'a CLI auto-update dropped a flag the wrapper passes')
     # Launch outage prose: the local lines, the @governors line, the launch
@@ -150,9 +151,9 @@ $required = [ordered]@{
     'copilot vocabulary' = @('MOE_COPILOT_MODEL', 'MOE_COPILOT_EFFORT', 'MOE_COPILOT_NOT_FOUND', 'MOE_COPILOT_CONFIG_FAILED', 'MOE_COPILOT_SIGNED_OUT',
         'MOE_CLI_ARGV_REJECTED: the installed copilot (', 'GitHub Copilot CLI not found:', 'No authentication information found',
         'COPILOT_GITHUB_TOKEN', '--reasoning-effort', 'Copilot mode: headless', 'Copilot mode: interactive')
-    # Codex headless launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX
+    # Codex launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX
     # accepts and the fallback warning, spelled identically.
-    'codex vocabulary' = @('read-only', 'workspace-write', 'danger-full-access', 'approvals_reviewer=user', 'MOE_CLI_ARGV_REJECTED', 'MOE_DISABLE_ARGV_PROBE', 'is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.', 'default_tools_approval_mode = "approve"', "rejects the wrapper's launch argv")
+    'codex vocabulary' = @('read-only', 'workspace-write', 'danger-full-access', 'approvals_reviewer=user', 'MOE_CLI_ARGV_REJECTED', 'MOE_DISABLE_ARGV_PROBE', 'is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.', 'default_tools_approval_mode = "approve"', "rejects the wrapper's launch argv")
     'cli banners' = @('Task tier:', 'Per-task model/effort (launch.codex hint)', 'model_reasoning_effort=','Grok MCP config written to:', 'Grok mode: headless', 'Grok mode: interactive', 'Grok folder trust granted:', 'trusted_folders.toml', 'moe__moe_<name>', 'tool_timeouts = { moe_wait_for_task = 720, moe_chat_wait = 720, moe_wait_for_resource = 720 }')
     # Delivery receipts: the journal, the receipt call, its crash replay, the push
     # result it reports and the reused-gate line, spelled identically in both.

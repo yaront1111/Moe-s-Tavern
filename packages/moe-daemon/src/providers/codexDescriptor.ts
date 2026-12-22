@@ -31,9 +31,9 @@ const PS_LAUNCH_EXEC =
   'Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs @codexExecOverrides exec --json -C "$script:cliRoot" @codexSandboxArgs "$shortPrompt"';
 /** PowerShell builds the per-seat overrides once and splats them into both launches. */
 const PS_SEAT_ARG_WORKER_ID =
-  "$codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId))";
+  "$codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId $singlePlan))";
 /** bash builds the same override once per seat and repeats it inline at each launch. */
-const BASH_SEAT_ARG_WORKER_ID = 'CODEX_MOE_OVERRIDE="$(codex_moe_server_override "${CLI_ROOT:-$PROJECT}/.codex/config.toml" "$WORKER_ID")"';
+const BASH_SEAT_ARG_WORKER_ID = 'CODEX_MOE_OVERRIDE="$(codex_moe_server_override "${CLI_ROOT:-$PROJECT}/.codex/config.toml" "$WORKER_ID" "$CODEX_SINGLE_PLAN")"';
 const PS_SEAT_ARG_INSTRUCTIONS = "$codexSeatArgs += @('-c', \"model_instructions_file=$($script:CodexSeatInstructionsFile.Replace('\\', '/'))\")";
 
 export const CODEX_DESCRIPTOR: ProviderDescriptor = {
@@ -41,18 +41,39 @@ export const CODEX_DESCRIPTOR: ProviderDescriptor = {
   cliTypeToken: { agreement: 'shared', value: 'codex', presentInBoth: ['"codex"'] },
 
   sessionMode: {
-    defaultModeId: 'interactive-tui',
+    defaultModeId: 'exec-headless',
     defaultPolicy: {
       agreement: 'shared',
-      value: 'interactive TUI for every role; headless is opt-in per seat',
+      value: 'One codex exec per task for architects, workers and QA. Governors default to the TUI. -CodexExec or --codex-exec forces exec.',
       presentInBoth: ['Interactive mode: polling disabled'],
     },
     modes: [
       {
-        id: 'interactive-tui',
+        id: 'exec-headless',
         isDefault: true,
-        holdsTerminal: true,
+        holdsTerminal: false,
         optIn: null,
+        banner: {
+          agreement: 'divergent',
+          bash: 'Starting Codex (exec, headless)...',
+          powershell: 'Codex mode: exec (non-interactive, headless)',
+          onlyInBash: ['Starting Codex (exec, headless)...'],
+          onlyInPowershell: ['Codex mode: exec (non-interactive, headless)'],
+          divergenceReason: 'Same unresolved banner split as the interactive mode.',
+        },
+      },
+      {
+        id: 'interactive-tui',
+        isDefault: false,
+        holdsTerminal: true,
+        optIn: {
+          agreement: 'divergent',
+          bash: '--interactive',
+          powershell: '-Interactive',
+          onlyInBash: ['INTERACTIVE_REQUESTED=true'],
+          onlyInPowershell: ["$PSBoundParameters.ContainsKey('Interactive')"],
+          divergenceReason: 'Each shell distinguishes the explicit TUI flag from its default for architect seats.',
+        },
         banner: {
           agreement: 'divergent',
           bash: 'Starting Codex (interactive TUI)...',
@@ -61,28 +82,6 @@ export const CODEX_DESCRIPTOR: ProviderDescriptor = {
           onlyInPowershell: ['Codex mode: interactive TUI'],
           divergenceReason:
             'The launch banners were never unified, and parity-check.sh does not pin them, so an operator greps a different string depending on which wrapper ran.',
-        },
-      },
-      {
-        id: 'exec-headless',
-        isDefault: false,
-        holdsTerminal: false,
-        optIn: {
-          agreement: 'divergent',
-          bash: '--codex-exec',
-          powershell: '-CodexExec',
-          onlyInBash: ['--codex-exec'],
-          onlyInPowershell: ['$CodexExec'],
-          divergenceReason:
-            'Flag spelling follows each host shell: a getopts long flag vs a PowerShell [switch]. Each wrapper names the twin spelling in a COMMENT, so the asymmetry only holds against a comment-stripped view.',
-        },
-        banner: {
-          agreement: 'divergent',
-          bash: 'Starting Codex (exec, headless)...',
-          powershell: 'Codex mode: exec (non-interactive, headless)',
-          onlyInBash: ['Starting Codex (exec, headless)...'],
-          onlyInPowershell: ['Codex mode: exec (non-interactive, headless)'],
-          divergenceReason: 'Same unresolved banner split as the interactive mode.',
         },
       },
     ],
@@ -95,15 +94,15 @@ export const CODEX_DESCRIPTOR: ProviderDescriptor = {
     tokensByMode: {
       'interactive-tui': {
         agreement: 'shared',
-        value: ['-c', 'model_instructions_file=<seat file>', '-c', 'mcp_servers.moe={<config moe table>,env={...,MOE_WORKER_ID=<workerId>}}', '-C', '<project>', '<prompt>'],
-        presentInBoth: ['model_instructions_file='],
+        value: ['-c', 'model_instructions_file=<seat file>', '-c', 'mcp_servers.moe={<config moe table>,env={...,MOE_WORKER_ID=<workerId>}}', '[--yolo | --sandbox <mode>]', '-C', '<project>', '<prompt>'],
+        presentInBoth: ['model_instructions_file=', '--yolo', '--sandbox'],
         emitterEvidence: { bash: [BASH_LAUNCH_INTERACTIVE], powershell: [PS_LAUNCH_INTERACTIVE] },
       },
       'exec-headless': {
         agreement: 'shared',
-        // `[--sandbox <mode>]` is the scripts' own notation: MOE_CODEX_SANDBOX=inherit omits the flag.
-        value: ['-c', 'model_instructions_file=<seat file>', '-c', 'mcp_servers.moe={<config moe table>,env={...,MOE_WORKER_ID=<workerId>}}', '-c', 'approvals_reviewer=user', 'exec', '--json', '-C', '<project>', '[--sandbox <mode>]', '<prompt>'],
-        presentInBoth: ['approvals_reviewer=user', 'exec --json', '--sandbox'],
+        // Explicit inherit omits both flags.
+        value: ['-c', 'model_instructions_file=<seat file>', '-c', 'mcp_servers.moe={<config moe table>,env={...,MOE_WORKER_ID=<workerId>}}', '-c', 'approvals_reviewer=user', 'exec', '--json', '-C', '<project>', '[--yolo | --sandbox <mode>]', '--skip-git-repo-check', '<prompt>'],
+        presentInBoth: ['approvals_reviewer=user', 'exec --json', '--yolo', '--sandbox', '--skip-git-repo-check'],
         emitterEvidence: { bash: [BASH_LAUNCH_EXEC], powershell: [PS_LAUNCH_EXEC] },
       },
     },
@@ -147,16 +146,16 @@ export const CODEX_DESCRIPTOR: ProviderDescriptor = {
     ],
     sandbox: {
       envVar: { agreement: 'shared', value: 'MOE_CODEX_SANDBOX', presentInBoth: ['MOE_CODEX_SANDBOX'] },
-      defaultMode: { agreement: 'shared', value: 'danger-full-access', presentInBoth: ['danger-full-access'] },
+      defaultMode: { agreement: 'shared', value: 'yolo', presentInBoth: ['--yolo'] },
       modes: {
         agreement: 'shared',
-        value: ['read-only', 'workspace-write', 'danger-full-access', 'inherit'],
-        presentInBoth: ['read-only', 'workspace-write', 'danger-full-access', 'inherit'],
+        value: ['read-only', 'workspace-write', 'danger-full-access', 'yolo', 'inherit'],
+        presentInBoth: ['read-only', 'workspace-write', 'danger-full-access', 'yolo', 'inherit'],
       },
       invalidWarning: {
         agreement: 'shared',
-        value: 'an unrecognised value falls back to danger-full-access with a [WARN]',
-        presentInBoth: ['is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.'],
+        value: 'an unrecognised value falls back to --yolo with a [WARN]',
+        presentInBoth: ['is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.'],
       },
     },
     promptDelivery: {

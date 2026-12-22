@@ -79,12 +79,16 @@ describe('check-architecture CLI dispatch (index.ts main)', () => {
   // Windows refuses to remove a live process's working directory. Production mode only: outside it the logger's
   // pino-pretty transport worker itself fails in a deleted cwd (10 s, exit 1), a logger issue outside this dispatch.
   it.skipIf(process.platform === 'win32')('a deleted working directory is repository-unavailable with exit 2', () => {
-    // tsx reads the cwd while it loads, so the child removes its own cwd after tsx loaded and before main() runs.
+    // tsx needs a valid cwd while loading the entry's dependencies. Static imports link the graph
+    // first, then evaluate the removal before the CLI. Node reuses that same entry module at startup.
     const gone = fs.mkdtempSync(path.join(scratch, 'gone-'));
-    const remove = path.join(scratch, 'remove-cwd.mjs');
+    const remove = path.join(scratch, 'remove-cwd.mts');
     fs.writeFileSync(remove, "import fs from 'node:fs';\nprocess.chdir(process.env.CHECK_ARCH_GONE);\nfs.rmdirSync(process.env.CHECK_ARCH_GONE);\n");
+    const preload = path.join(scratch, 'preload.mjs');
+    fs.writeFileSync(preload, `import './remove-cwd.mts';\nimport ${JSON.stringify(pathToFileURL(entry).href)};\n`);
     const { status, report } = outcome(cli(['--rules', 'arch.json'], 'production',
-      { imports: [pathToFileURL(remove).href], env: { CHECK_ARCH_GONE: gone } }));
+      { imports: [pathToFileURL(preload).href], env: { CHECK_ARCH_GONE: gone } }));
+    expect(fs.existsSync(gone)).toBe(false);
     expect({ status, outcome: report.outcome, reason: report.reason }).toEqual({ status: 2, outcome: 'unavailable', reason: 'repository-unavailable' });
     expect(report.detail).toMatch(/ENOENT/);
   });

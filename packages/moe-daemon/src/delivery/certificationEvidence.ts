@@ -25,7 +25,7 @@ export const CERTIFICATION_PINS = deepFreeze({
     { platform: 'darwin', arch: 'x64', versionSuffix: '+mac' }, { platform: 'darwin', arch: 'arm64', versionSuffix: '+mac' }],
   images: { x64: '04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94',
     arm64: '50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e' },
-  supervisorSha256: '8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349',
+  supervisorSha256: 'adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb',
 } as const);
 export type CertificationHost = (typeof CERTIFICATION_PINS.hosts)[number];
 export interface CertificationCheckRow { readonly id: string; readonly result: 'passed' | 'failed' | 'not-run'; readonly code: string | null }

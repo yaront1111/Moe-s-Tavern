@@ -3,8 +3,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { USAGE_PROBE_ARGS, USAGE_PROBE_PROMPT, runAccountsCli } from './cli.js';
-import { accountEnv, claudeCommand, signInStateOf } from './claudeAuth.js';
-import { accountConfigDir, readRegistry } from './registry.js';
+import { accountCommand } from './accountCommand.js';
+import { accountEnv, signInStateOf } from './claudeAuth.js';
+import { accountConfigDir, accountProvider, readRegistry } from './registry.js';
 
 // The `accounts` CLI against a fake claude (MOE_CLAUDE_BIN): the real claude is
 // never run here, and no real Claude config directory is touched. The fake
@@ -96,7 +97,7 @@ function fakeCalls(): Array<{ args: string[]; configDir: string | null; leaked: 
 }
 
 function account(id: string) {
-  return readRegistry(file)!.accounts.find((entry) => entry.id === id)!;
+  return readRegistry(file, accountProvider(id))!.accounts.find((entry) => entry.id === id)!;
 }
 
 describe('accounts CLI', { timeout: 30_000 }, () => {
@@ -279,8 +280,8 @@ describe('accounts CLI', { timeout: 30_000 }, () => {
 
 describe('claude process setup', () => {
   it('runs a .mjs fake under this node, and claude from PATH elsewhere', () => {
-    expect(claudeCommand({ MOE_CLAUDE_BIN: '/x/fake.mjs' }, 'win32')).toEqual({ file: process.execPath, prefix: ['/x/fake.mjs'], shell: false, missing: false });
-    expect(claudeCommand({}, 'linux')).toEqual({ file: 'claude', prefix: [], shell: false, missing: false });
+    expect(accountCommand({ MOE_CLAUDE_BIN: '/x/fake.mjs' }, 'win32')).toEqual({ file: process.execPath, prefix: ['/x/fake.mjs'], shell: false, missing: false });
+    expect(accountCommand({}, 'linux')).toEqual({ file: 'claude', prefix: [], shell: false, missing: false });
   });
 
   it.runIf(process.platform === 'win32')('finds claude on the Windows PATH first, so a missing one is never read as signed out', () => {
@@ -293,11 +294,11 @@ describe('claude process setup', () => {
     fs.writeFileSync(path.join(nativeDir, 'claude.exe'), '');
     const env = (pathValue: string, extra: NodeJS.ProcessEnv = {}) => ({ Path: pathValue, PATHEXT: '.COM;.EXE;.BAT;.CMD', ...extra });
     // The extension comes from PATHEXT; Windows file names ignore case.
-    expect(claudeCommand(env(`${npmDir};${nativeDir}`), 'win32')).toEqual({ file: path.join(npmDir, 'claude.CMD'), prefix: [], shell: true, missing: false });
-    expect(claudeCommand(env(`"${nativeDir}";${npmDir}`), 'win32')).toEqual({ file: path.join(nativeDir, 'claude.EXE'), prefix: [], shell: false, missing: false });
-    expect(claudeCommand(env(path.join(dir, 'empty')), 'win32')).toMatchObject({ missing: true });
+    expect(accountCommand(env(`${npmDir};${nativeDir}`), 'win32')).toEqual({ file: path.join(npmDir, 'claude.CMD'), prefix: [], shell: true, missing: false });
+    expect(accountCommand(env(`"${nativeDir}";${npmDir}`), 'win32')).toEqual({ file: path.join(nativeDir, 'claude.EXE'), prefix: [], shell: false, missing: false });
+    expect(accountCommand(env(path.join(dir, 'empty')), 'win32')).toMatchObject({ missing: true });
     const exe = path.join(nativeDir, 'claude.exe');
-    expect(claudeCommand(env('', { MOE_CLAUDE_BIN: exe }), 'win32')).toEqual({ file: exe, prefix: [], shell: false, missing: false });
+    expect(accountCommand(env('', { MOE_CLAUDE_BIN: exe }), 'win32')).toEqual({ file: exe, prefix: [], shell: false, missing: false });
   });
 
   it('drops the credentials and provider switches that outrank a login, every spelling on Windows', () => {
@@ -317,4 +318,46 @@ describe('claude process setup', () => {
     expect(run(null)).toBe('unknown');
     expect(run(null, '', true)).toBe('unknown');
   });
+});
+
+it('signs in through the selected Codex home, drops competing credentials and rejects API key auth', () => {
+  const fake = path.join(dir, 'codex.mjs');
+  fs.writeFileSync(fake, `
+    import fs from 'node:fs';
+    import path from 'node:path';
+    const marker = path.join(process.env.CODEX_HOME, 'fake-login');
+    if (process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY || process.env.CODEX_ACCESS_TOKEN) process.exit(5);
+    const args = process.argv.slice(2);
+    if (!args.includes('cli_auth_credentials_store=file')) process.exit(6);
+    if (args.at(-1) === 'login') fs.writeFileSync(marker, 'yes');
+    if (args.at(-1) === 'logout') fs.rmSync(marker, {force:true});
+    if (args.at(-1) === 'status') {
+      if (!fs.existsSync(marker)) { console.error('Not logged in'); process.exit(1); }
+      console.error(process.env.MOCK_API ? 'Logged in using an API key - private' : 'Logged in using ChatGPT');
+    }
+  `);
+  const env = { MOE_CODEX_BIN: fake, OPENAI_API_KEY: 'a', CODEX_API_KEY: 'b', CODEX_ACCESS_TOKEN: 'c', CODEX_HOME: dir };
+  expect(cli(['add', '--provider', 'codex', '--label', 'Office']).out).toEqual(['codex.1']);
+  expect(cli(['login', 'codex.1'], env).code).toBe(0);
+  expect(account('codex.1')).toMatchObject({ signIn: 'subscription' });
+  expect(fs.existsSync(path.join(path.dirname(file), 'codex-accounts', 'codex.1', 'fake-login'))).toBe(true);
+  const api = cli(['check', 'codex.1'], { ...env, MOCK_API: '1' });
+  expect(api.code).toBe(1);
+  expect(api.all).not.toContain('private');
+  expect(account('codex.1').signIn).toBe('other');
+  expect(cli(['logout', 'codex.1'], env).code).toBe(0);
+  expect(account('codex.1').signIn).toBe('signed_out');
+  expect(cli(['vm-token', 'codex.1'], env).code).not.toBe(0);
+  expect(fakeCalls()).toEqual([]);
+});
+
+it('selects a Codex account for the next launch, without changing Claude order', () => {
+  cli(['add']);
+  cli(['add', '--provider', 'codex']);
+  cli(['add', '--provider', 'codex']);
+  const before = fs.readFileSync(file);
+  expect(cli(['use', 'codex.2']).code).toBe(0);
+  expect(readRegistry(file, 'codex')?.accounts.map(a => a.id)).toEqual(['codex.2', 'codex.1']);
+  expect(cli(['use', 'acct-1']).code).not.toBe(0);
+  expect(fs.readFileSync(file)).toEqual(before);
 });

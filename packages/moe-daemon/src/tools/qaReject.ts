@@ -319,11 +319,12 @@ export function qaRejectTool(_state: StateManager): ToolDefinition {
               const tier = isTier(task.tier) ? task.tier : planSizeFloor(task.implementationPlan ?? [], settings);
               const low = task.lowEffortEligible === true;
               const effort = isEffort(task.effort) ? task.effort : tierEffort(tier, settings);
+              const nextTier = bumpTier(tier);
               return {
-                tier: bumpTier(tier),
+                tier: nextTier,
                 effort: bumpEffort(effort, settings, low),
-                model: defaultModel(settings),
-                codexModel: defaultModel(settings, 'codex'),
+                model: defaultModel(settings, 'claude', nextTier),
+                codexModel: defaultModel(settings, 'codex', nextTier),
               };
             })()
           : {}),

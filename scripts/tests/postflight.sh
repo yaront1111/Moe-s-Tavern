@@ -1401,10 +1401,10 @@ if ! grep -Fq 'One-shot session:' "$CLI_ARGS_FILE"; then
   echo "Expected one-shot session warning in the CLI prompt" >&2
   exit 1
 fi
-# No launch hint on the claim: the seat default effort (max) is used.
-if ! grep -A1 -Fx -- '--effort' "$CLI_ARGS_FILE" | grep -Fqx 'max'; then
+# No launch hint on the claim: the seat default effort (xhigh) is used.
+if ! grep -A1 -Fx -- '--effort' "$CLI_ARGS_FILE" | grep -Fqx 'xhigh'; then
   cat "$CLI_ARGS_FILE" >&2 || true
-  echo "Expected --effort max when the claim carries no launch tier" >&2
+  echo "Expected --effort xhigh when the claim carries no launch tier" >&2
   exit 1
 fi
 
@@ -1878,6 +1878,12 @@ grep -Eq ' worker-idle-unexpected unexpected_exit:1$' "$IDLE_PROJECT/.moe/deregi
   || idle_fail 'argv refusal did not deregister unexpected_exit:1'
 echo '[idle wait killed] ok'
 
+copy_reload_scripts() {
+  # The fake daemon installs no guides. Reload tests use workers and the stale-offset test uses QA.
+  cp -R "$ROOT_DIR/scripts" "$1/"
+  mkdir -p "$1/docs/roles"
+  cp "$ROOT_DIR/docs/roles/worker.md" "$ROOT_DIR/docs/roles/qa.md" "$1/docs/roles/"
+}
 reload_git() {
   git -C "$RELOAD_DIR/scripts" -c user.name='Moe Test' -c user.email=moe@test.local \
     -c commit.gpgsign=false -c core.autocrlf=false "$@"
@@ -1910,7 +1916,7 @@ RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
 # The whole scripts/ dir: the restart deregisters through the sibling moe-call.sh.
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2009,8 +2015,8 @@ HOLD_ANSWERS="$RELOAD_PROJECT/.moe/claim-answers.jsonl"
 HOLD_LAUNCHES="$TMP_DIR/reload-hold-launches.txt"
 HOLD_CLI="$TMP_DIR/reload-hold-cli"
 mkdir -p "$RELOAD_PROJECT/.moe/messages" "$TMP_DIR/reload-hold-peer"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
-cp -R "$ROOT_DIR/scripts" "$TMP_DIR/reload-hold-peer/"
+copy_reload_scripts "$RELOAD_DIR"
+copy_reload_scripts "$TMP_DIR/reload-hold-peer"
 chmod +x "$RELOAD_WRAPPER" "$HOLD_PEER_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2138,7 +2144,7 @@ RELOAD_DIR="$TMP_DIR/reload-refused"
 RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2193,7 +2199,7 @@ for reload_mode in deferred unverifiable; do
   RELOAD_PROJECT="$RELOAD_DIR/project"
   RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
   mkdir -p "$RELOAD_PROJECT/.moe/messages"
-  cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+  copy_reload_scripts "$RELOAD_DIR"
   chmod +x "$RELOAD_WRAPPER"
   if [ "$reload_mode" = deferred ]; then reload_repo; fi
   printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2250,7 +2256,7 @@ RELOAD_DIR="$TMP_DIR/reload-follow"
 RELOAD_PROJECT="$RELOAD_DIR"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_DIR/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 printf '.moe/\n.mcp.json\nlogs/\n.claude/\n' > "$RELOAD_DIR/.gitignore"
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_DIR/.moe/project.json"
@@ -2304,7 +2310,7 @@ RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 RACE_TMP="$RELOAD_DIR/tmp"
 RACE_SRC="$RELOAD_DIR/race.src"
 mkdir -p "$RELOAD_PROJECT/.moe/messages" "$RACE_TMP"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -2362,7 +2368,7 @@ RELOAD_DIR="$TMP_DIR/stale-offset"
 RELOAD_PROJECT="$RELOAD_DIR/project"
 RELOAD_WRAPPER="$RELOAD_DIR/scripts/moe-agent.sh"
 mkdir -p "$RELOAD_PROJECT/.moe/messages"
-cp -R "$ROOT_DIR/scripts" "$RELOAD_DIR/"
+copy_reload_scripts "$RELOAD_DIR"
 chmod +x "$RELOAD_WRAPPER"
 reload_repo
 printf '{"id":"proj-stale-offset","name":"postflight-stale-offset","settings":{"autoCommit":false}}\n' > "$RELOAD_PROJECT/.moe/project.json"
@@ -4586,18 +4592,8 @@ EOF
 
   # Scenario Z -- the codex CLI headless launch. A fake CLI literally named
   # `codex` (detection keys on the command basename) records its argv.
-  # codex-cli 0.147+ rejects `--full-auto` (`error: unexpected argument
-  # '--full-auto' found`, exit 2 before any work -- which the launch-failure
-  # backoff then relaunches forever); `codex exec` already runs with
-  # approval_policy=never, so the wrapper passes only
-  # `--sandbox <MOE_CODEX_SANDBOX|danger-full-access>`. Pins: --codex-exec launches
-  # headless `exec -C <project>` with the seat's MOE_WORKER_ID override and
-  # never --full-auto; an architect without the flag gets the TUI, a worker
-  # defaults to exec (b7f9570) unless --interactive; --sandbox follows the exec subcommand; MOE_CODEX_SANDBOX
-  # reaches argv verbatim; `inherit` drops the flag; an unknown value warns and
-  # falls back; a fast non-zero exit propagates and prints the argv hint; the
-  # project .codex/config.toml carries the moe table + top-level codex keys and
-  # never lands (DENY tier); an architect gets the TUI (no exec).
+  # Default exec and interactive launches use --yolo. An explicit
+  # sandbox overrides it. Check probe, banner, exit and config too.
   echo "[scenario Z] codex CLI: headless exec argv without --full-auto, MOE_CODEX_SANDBOX, exit propagation, DENY tier, polarity"
   CODEX_CLI="$TMP_DIR/codex"
   CODEX_ARGS_FILE="$TMP_DIR/codex-args.txt"
@@ -4639,30 +4635,30 @@ EOF
   fi
   # The workerId rides a complete moe server table: codex 0.163's TUI rejects a
   # partial dotted `mcp_servers.moe.env.MOE_WORKER_ID=` override at bootstrap.
+  if grep -Fq -- 'disabled_tools=' "$CODEX_ARGS_FILE"; then scope_fail Z "planner exclusions leaked into the worker" "$TMP_DIR/scope-z.out"; fi
   if ! grep -Eqx -- 'mcp_servers\.moe=\{command=.*MOE_WORKER_ID="worker-scope-z"\}\}' "$CODEX_ARGS_FILE" \
      || grep -Fq -- 'mcp_servers.moe.env.MOE_WORKER_ID=' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "expected the workerId inside a complete mcp_servers.moe={command=...} override on the codex argv" "$TMP_DIR/scope-z.out"
   fi
-  for flag in 'exec' '-C' '--sandbox' 'danger-full-access' '--skip-git-repo-check' '-c' 'approvals_reviewer=user'; do
+  for flag in 'exec' '-C' '--json' '--yolo' '--skip-git-repo-check' '-c' 'approvals_reviewer=user'; do
     if ! grep -Fqx -- "$flag" "$CODEX_ARGS_FILE"; then
       cat "$CODEX_ARGS_FILE" >&2 || true
       scope_fail Z "expected [$flag] on the headless codex argv" "$TMP_DIR/scope-z.out"
     fi
   done
-  # --sandbox is an `exec` option: it must follow the subcommand on argv (a
-  # top-level --sandbox before `exec` parses differently).
+  # Put --yolo on the exec subcommand and omit the conflicting --sandbox.
   scope_z_exec_ln="$(grep -Fnx -- 'exec' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
-  scope_z_sandbox_ln="$(grep -Fnx -- '--sandbox' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
-  if [ -z "$scope_z_exec_ln" ] || [ -z "$scope_z_sandbox_ln" ] || [ "$scope_z_sandbox_ln" -le "$scope_z_exec_ln" ]; then
+  scope_z_sandbox_ln="$(grep -Fnx -- '--yolo' "$CODEX_ARGS_FILE" | head -n1 | cut -d: -f1)"
+  if grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || [ -z "$scope_z_exec_ln" ] || [ -z "$scope_z_sandbox_ln" ] || [ "$scope_z_sandbox_ln" -le "$scope_z_exec_ln" ]; then
     cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "--sandbox must follow the exec subcommand on argv" "$TMP_DIR/scope-z.out"
+    scope_fail Z "--yolo must follow exec and exclude --sandbox" "$TMP_DIR/scope-z.out"
   fi
   # The banner is what the launch-failure hint tells the operator to re-run by
   # hand, so it must carry the seat override and the reviewer pin too.
-  if ! grep -Fq 'Command: ' "$TMP_DIR/scope-z.out" || ! grep -Fq -- '--sandbox danger-full-access' "$TMP_DIR/scope-z.out" \
+  if ! grep -Fq 'Command: ' "$TMP_DIR/scope-z.out" || ! grep -Fq -- '--yolo' "$TMP_DIR/scope-z.out" \
      || ! grep -Fq -- "-c 'mcp_servers.moe={command=" "$TMP_DIR/scope-z.out" || ! grep -Fq -- 'MOE_WORKER_ID="worker-scope-z"}}'"'" "$TMP_DIR/scope-z.out" || ! grep -Fq -- '-c approvals_reviewer=user exec --json -C' "$TMP_DIR/scope-z.out"; then
-    scope_fail Z "expected the Command banner to show the seat override, the reviewer pin and --sandbox danger-full-access" "$TMP_DIR/scope-z.out"
+    scope_fail Z "expected the Command banner to show the seat override, the reviewer pin and --yolo" "$TMP_DIR/scope-z.out"
   fi
   if ! grep -Fq 'run the printed Command by hand' "$TMP_DIR/scope-z.out"; then
     scope_fail Z "a fast non-zero exit must print the launch-failure argv hint" "$TMP_DIR/scope-z.out"
@@ -4709,7 +4705,7 @@ EOF
   scope_z2_code=$?
   set -e
   [ "$scope_z2_code" -eq 0 ] || scope_fail Z "second wrapper run exited with $scope_z2_code" "$TMP_DIR/scope-z2.out"
-  if ! grep -Fqx -- 'workspace-write' "$CODEX_ARGS_FILE" || grep -Fqx -- 'danger-full-access' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- 'workspace-write' "$CODEX_ARGS_FILE" || ! grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "MOE_CODEX_SANDBOX=workspace-write must reach argv as --sandbox workspace-write" "$TMP_DIR/scope-z2.out"
   fi
@@ -4721,26 +4717,26 @@ EOF
   scope_z3_code=$?
   set -e
   [ "$scope_z3_code" -eq 0 ] || scope_fail Z "inherit wrapper run exited with $scope_z3_code" "$TMP_DIR/scope-z3.out"
-  if grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--full-auto' "$CODEX_ARGS_FILE" || ! grep -Fqx -- 'exec' "$CODEX_ARGS_FILE"; then
+  if grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- '--full-auto' "$CODEX_ARGS_FILE" || ! grep -Fqx -- 'exec' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "MOE_CODEX_SANDBOX=inherit must launch exec with no --sandbox flag" "$TMP_DIR/scope-z3.out"
   fi
   # -- an unknown value warns and falls back --
   rm -f "$CODEX_ARGS_FILE"
   set +e
-  MOE_CODEX_SANDBOX=yolo MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
+  MOE_CODEX_SANDBOX=typo MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
     run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z4.out" "$CODEX_CLI" worker worker-scope-z --codex-exec
   scope_z4_code=$?
   set -e
   [ "$scope_z4_code" -eq 0 ] || scope_fail Z "unknown-sandbox wrapper run exited with $scope_z4_code" "$TMP_DIR/scope-z4.out"
-  if ! grep -Fq "MOE_CODEX_SANDBOX='yolo' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access." "$TMP_DIR/scope-z4.out"; then
+  if ! grep -Fq "MOE_CODEX_SANDBOX='typo' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo." "$TMP_DIR/scope-z4.out"; then
     scope_fail Z "an unknown MOE_CODEX_SANDBOX must warn and fall back" "$TMP_DIR/scope-z4.out"
   fi
-  if ! grep -Fqx -- 'danger-full-access' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "the fallback sandbox must be danger-full-access" "$TMP_DIR/scope-z4.out"
+    scope_fail Z "the fallback must be --yolo" "$TMP_DIR/scope-z4.out"
   fi
-  # -- polarity: an architect gets the TUI (no exec subcommand, no --sandbox) --
+  # A Codex planner must end its turn after one plan.
   rm -f "$CODEX_ARGS_FILE"
   set +e
   MOE_SERENA_PATH="$FAKE_SERENA" FAKE_TASK_STATUS=WORKING \
@@ -4748,17 +4744,17 @@ EOF
   scope_z5_code=$?
   set -e
   [ "$scope_z5_code" -eq 0 ] || scope_fail Z "architect wrapper run exited with $scope_z5_code" "$TMP_DIR/scope-z5.out"
-  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
-    cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "an architect must default to the interactive codex TUI (no exec / --sandbox / reviewer pin)" "$TMP_DIR/scope-z5.out"
+  for flag in 'exec' '--json' '--yolo' '-C'; do
+    grep -Fqx -- "$flag" "$CODEX_ARGS_FILE" || scope_fail Z "architect missing $flag" "$TMP_DIR/scope-z5.out"
+  done
+  planner_prompt="$(tail -n1 "$CODEX_ARGS_FILE")"
+  if [[ "$planner_prompt" != *'One-shot session:'* || "$planner_prompt" != *'moe.submit_plan'* || "$planner_prompt" == *'moe.claim_next_task'* ]]; then
+    scope_fail Z "architect must plan one task and leave the next claim to the wrapper" "$TMP_DIR/scope-z5.out"
   fi
-  if ! grep -Fqx -- '-C' "$CODEX_ARGS_FILE"; then
-    cat "$CODEX_ARGS_FILE" >&2 || true
-    scope_fail Z "the codex TUI launch must still carry -C <project>" "$TMP_DIR/scope-z5.out"
+  if ! grep -Fq -- 'disabled_tools=["moe.claim_next_task","moe.wait_for_task"]' "$CODEX_ARGS_FILE"; then
+    scope_fail Z "only the wrapper may claim or wait for another plan" "$TMP_DIR/scope-z5.out"
   fi
-  # A non-worker seat's override also carries the wrapper's runner identity
-  # (codex hands the proxy only the env its table names), so the proxy can
-  # stamp it onto the claims the architect makes inside its session.
+  # The planner's per-process override must retain its runner identity.
   scope_z5_identity="$(sed -n 's/^Runner identity: processStartedAt=\(.*\) host=\(.*\)$/MOE_RUNNER_PROCESS_STARTED_AT="\1",MOE_RUNNER_HOST="\2"/p' "$TMP_DIR/scope-z5.out" | head -n1)"
   if [ -z "$scope_z5_identity" ] || ! grep -Fq -- "MOE_WORKER_ID=\"architect-scope-z\",$scope_z5_identity}}" "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
@@ -4787,9 +4783,24 @@ EOF
   scope_z5c_code=$?
   set -e
   [ "$scope_z5c_code" -eq 0 ] || scope_fail Z "worker --interactive wrapper run exited with $scope_z5c_code" "$TMP_DIR/scope-z5c.out"
-  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
+  if ! grep -Fqx -- '--yolo' "$CODEX_ARGS_FILE" || grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || grep -Fqx -- '--sandbox' "$CODEX_ARGS_FILE" || grep -Fqx -- 'approvals_reviewer=user' "$CODEX_ARGS_FILE"; then
     cat "$CODEX_ARGS_FILE" >&2 || true
     scope_fail Z "a worker with --interactive must get the interactive codex TUI (no exec / --sandbox / reviewer pin)" "$TMP_DIR/scope-z5c.out"
+  fi
+  rm -f "$CODEX_ARGS_FILE"
+  MOE_SERENA_PATH="$FAKE_SERENA" run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z-governor.out" \
+    "$CODEX_CLI" governor governor-scope-z || scope_fail Z "default governor launch failed" "$TMP_DIR/scope-z-governor.out"
+  if grep -Eq '^(exec|--sandbox)$|disabled_tools=|One-shot session:' "$CODEX_ARGS_FILE" \
+    || [ "$(grep -Fxc -- '--yolo' "$CODEX_ARGS_FILE")" != 1 ] \
+    || ! grep -Fq "moe.chat_wait with channels=['#governors']" "$CODEX_ARGS_FILE"; then
+    scope_fail Z "a default governor needs the interactive governance loop and one --yolo" "$TMP_DIR/scope-z-governor.out"
+  fi
+  # A custom command already passing --yolo must not get a duplicate.
+  rm -f "$CODEX_ARGS_FILE"
+  MOE_SERENA_PATH="$FAKE_SERENA" run_scope_wrapper "$SCOPE_Z_DIR" "$TMP_DIR/scope-z-governor.out" \
+    "\"$CODEX_CLI\" --yolo" governor governor-scope-z || scope_fail Z "governor launch failed" "$TMP_DIR/scope-z-governor.out"
+  if grep -Fqx -- 'exec' "$CODEX_ARGS_FILE" || [ "$(grep -Fxc -- '--yolo' "$CODEX_ARGS_FILE")" != 1 ]; then
+    scope_fail Z "governor must get the TUI with exactly one --yolo" "$TMP_DIR/scope-z-governor.out"
   fi
   # -- argv probe: a CLI that rejects the launch argv (the --full-auto class of
   # break) must stop the seat with MOE_CLI_ARGV_REJECTED + a #general
@@ -5452,6 +5463,8 @@ if(JSON.stringify(got)!==JSON.stringify(want.sort())){console.error("skipped "+c
 # any other launch exits 0 at once. Each launch is logged into the fake daemon's
 # RPC log, so its order against the claim, landing and release calls is on
 # record.
+# The first headless launch checks argv with --help. It does not start a session.
+case "${*: -1}" in --help|--version) exit 0 ;; esac
 moe="$MOE_PROJECT_PATH/.moe"
 n=$(( $(cat "$moe/outage-launches" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$moe/outage-launches"
@@ -5989,14 +6002,108 @@ try {
   SCOPE_SCENARIOS_RUN=$((SCOPE_SCENARIOS_RUN + 1))
   echo "[scenario AM] ok"
 
+  # Scenario AN -- a merge in progress in the shared checkout. 2026-12-13: an
+  # operator's `git merge` stopped on conflicts, and a seat's checkpoint landed
+  # five files with their <<<<<<< / >>>>>>> markers. Twin: scenario AN in
+  # postflight.ps1. Every path is the task's own (filesModified); the branch is
+  # a moe/work-* one, so the landing needs no peel.
+  #   AN1  open merge: cleaned.txt (unmerged, its markers removed by hand),
+  #        conflict.txt (unmerged, markers in the tree) and resolved.txt (staged
+  #        with its markers) stay out with their bytes, and the shared index
+  #        keeps its unmerged entries and MERGE_HEAD; owned-a.txt and setext.md
+  #        (a bare ======= line) land; the hold reaches the console, the
+  #        session-ended line and record_commit.
+  #   AN2  no merge: the same marker-shaped lines land, nothing is held.
+  echo "[scenario AN] a path unmerged or holding conflict markers mid-merge is held; the rest lands"
+  scope_an_check='
+const [f,paths,skipped]=process.argv.slice(1),assert=require("assert");
+const rows=require("fs").readFileSync(f,"utf8").trim().split("\n").map(JSON.parse),r=rows[rows.length-1];
+try {
+  assert.deepStrictEqual([r.outcome,r.kind],["committed","checkpoint"],"last row");
+  assert.deepStrictEqual([...r.paths].sort(),JSON.parse(paths),"paths");
+  assert.deepStrictEqual((r.skipped||[]).filter(s=>s.code==="MOE_ATTR_MERGE_IN_PROGRESS").map(s=>s.path).sort(),JSON.parse(skipped),"skipped");
+} catch (e) { console.error(e.message+"\nrow: "+JSON.stringify(r)); process.exit(1); }'
+  for scope_an_run in 1 2; do
+    SCOPE_AN_DIR="$TMP_DIR/scope-an$scope_an_run"
+    scope_an_out="$TMP_DIR/scope-an$scope_an_run.out"
+    make_scope_project "$SCOPE_AN_DIR" '["owned-a.txt","cleaned.txt","conflict.txt","resolved.txt","setext.md"]' WORKING
+    git -C "$SCOPE_AN_DIR" checkout -qb moe/work-merge
+    printf 'base\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+    git -C "$SCOPE_AN_DIR" add cleaned.txt conflict.txt resolved.txt >/dev/null
+    git -C "$SCOPE_AN_DIR" commit -qm an-base >/dev/null
+    if [ "$scope_an_run" = 1 ]; then
+      git -C "$SCOPE_AN_DIR" checkout -qb an-theirs
+      printf 'theirs\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      git -C "$SCOPE_AN_DIR" commit -qam an-theirs >/dev/null
+      git -C "$SCOPE_AN_DIR" checkout -q moe/work-merge
+      printf 'ours\n' | tee "$SCOPE_AN_DIR/cleaned.txt" "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      git -C "$SCOPE_AN_DIR" commit -qam an-ours >/dev/null
+      git -C "$SCOPE_AN_DIR" merge -q --no-edit an-theirs >/dev/null 2>&1 || true
+      git -C "$SCOPE_AN_DIR" add resolved.txt
+      printf 'ours and theirs\n' > "$SCOPE_AN_DIR/cleaned.txt"
+      [ -f "$SCOPE_AN_DIR/.git/MERGE_HEAD" ] && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- conflict.txt)" ] \
+        && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- cleaned.txt)" ] && grep -q '^<<<<<<< ' "$SCOPE_AN_DIR/resolved.txt" \
+        || scope_fail AN1 "fixture: expected an open merge, cleaned.txt and conflict.txt unmerged and resolved.txt staged with markers" /dev/null
+    else
+      printf '<<<<<<< a line that only looks like a marker\nbody\n>>>>>>> end\n' | tee "$SCOPE_AN_DIR/conflict.txt" > "$SCOPE_AN_DIR/resolved.txt"
+      printf 'ours and theirs\n' > "$SCOPE_AN_DIR/cleaned.txt"
+    fi
+    echo owned-a > "$SCOPE_AN_DIR/owned-a.txt"
+    printf 'Title\n=======\n\nbody\n' > "$SCOPE_AN_DIR/setext.md"
+    for scope_an_f in cleaned conflict resolved; do cp "$SCOPE_AN_DIR/$scope_an_f.txt" "$TMP_DIR/scope-an$scope_an_run.$scope_an_f"; done
+    set +e
+    FAKE_TASK_STATUS=BLOCKED run_scope_wrapper "$SCOPE_AN_DIR" "$scope_an_out"
+    scope_an_rc=$?
+    set -e
+    [ "$scope_an_rc" -eq 0 ] || scope_fail "AN$scope_an_run" "wrapper exited with $scope_an_rc" "$scope_an_out"
+    [ "$(git -C "$SCOPE_AN_DIR" log -1 --pretty=%s)" = 'wip(task-postflight): Postflight smoke [status=BLOCKED role=worker cli-exit=0]' ] \
+      || scope_fail "AN$scope_an_run" "expected a checkpoint on top" "$scope_an_out"
+    scope_an_files="$(committed_paths "$SCOPE_AN_DIR")"
+    scope_an_line="$(scope_af_ended "$SCOPE_AN_DIR")"
+    if [ "$scope_an_run" = 1 ]; then
+      [ "$scope_an_files" = "owned-a.txt setext.md " ] \
+        || scope_fail AN1 "the checkpoint must carry only owned-a.txt and setext.md; got [$scope_an_files]" "$scope_an_out"
+      for scope_an_f in cleaned conflict resolved; do
+        cmp -s "$SCOPE_AN_DIR/$scope_an_f.txt" "$TMP_DIR/scope-an1.$scope_an_f" \
+          || scope_fail AN1 "the bytes of held $scope_an_f.txt must stay as they were" "$scope_an_out"
+        grep -Fq "[skip] $scope_an_f.txt MOE_ATTR_MERGE_IN_PROGRESS" "$scope_an_out" \
+          || scope_fail AN1 "expected '[skip] $scope_an_f.txt MOE_ATTR_MERGE_IN_PROGRESS'" "$scope_an_out"
+      done
+      [ -f "$SCOPE_AN_DIR/.git/MERGE_HEAD" ] && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- conflict.txt)" ] \
+        && [ -n "$(git -C "$SCOPE_AN_DIR" ls-files -u -- cleaned.txt)" ] \
+        || scope_fail AN1 "MERGE_HEAD and the unmerged index entries must survive the landing" "$scope_an_out"
+      grep -Fq 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt' "$scope_an_out" \
+        || scope_fail AN1 "expected 'MOE_MERGE_IN_PROGRESS_HELD task=task-postflight: cleaned.txt conflict.txt resolved.txt'" "$scope_an_out"
+      "$NODE_FOR_TEST" -e "$scope_an_check" "$SCOPE_AN_DIR/.moe/record_commit.jsonl" '["owned-a.txt","setext.md"]' '["cleaned.txt","conflict.txt","resolved.txt"]' \
+        || scope_fail AN1 "record_commit must carry the landed paths and the three MOE_ATTR_MERGE_IN_PROGRESS skips" "$scope_an_out"
+      case "$scope_an_line" in
+        *' held=cleaned.txt(merge),conflict.txt(merge),resolved.txt(merge) MOE_MERGE_IN_PROGRESS_HELD remedy: a merge, rebase, cherry-pick or revert is in progress'*) : ;;
+        *) scope_fail AN1 "the session-ended line must name the three merge-held paths and the remedy; got [$scope_an_line]" "$scope_an_out" ;;
+      esac
+    else
+      [ "$scope_an_files" = "cleaned.txt conflict.txt owned-a.txt resolved.txt setext.md " ] \
+        || scope_fail AN2 "with no merge in progress every owned path lands; got [$scope_an_files]" "$scope_an_out"
+      if grep -Fq 'MERGE_IN_PROGRESS' "$scope_an_out"; then
+        scope_fail AN2 "nothing may be held with no merge in progress" "$scope_an_out"
+      fi
+      "$NODE_FOR_TEST" -e "$scope_an_check" "$SCOPE_AN_DIR/.moe/record_commit.jsonl" '["cleaned.txt","conflict.txt","owned-a.txt","resolved.txt","setext.md"]' '[]' \
+        || scope_fail AN2 "record_commit must carry all five paths and no merge skip" "$scope_an_out"
+      case "$scope_an_line" in
+        ''|*' held='*) scope_fail AN2 "nothing was held, so no held= suffix; got [$scope_an_line]" "$scope_an_out" ;;
+      esac
+    fi
+  done
+  SCOPE_SCENARIOS_RUN=$((SCOPE_SCENARIOS_RUN + 1))
+  echo "[scenario AN] ok"
+
   # A harness that silently generated zero scenarios exits 0 and reads as green.
   # (Scenarios Q and V run inside the quality-gate cases above and are guarded
   # by those cases' own fail-fast assertions, not this counter.)
   echo "commit-scope scenarios run: $SCOPE_SCENARIOS_RUN"
-  scope_expected_runs=46
-  [ "$scope_symlinks_ok" = 1 ] || scope_expected_runs=45
+  scope_expected_runs=47
+  [ "$scope_symlinks_ok" = 1 ] || scope_expected_runs=46
   if [ "$SCOPE_SCENARIOS_RUN" -ne "$scope_expected_runs" ]; then
-    echo "Expected $scope_expected_runs commit-scope scenarios (A-P, K2, L2, M2, M3, M4, P2, R-U, W-Z, Z2, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM); ran $SCOPE_SCENARIOS_RUN" >&2
+    echo "Expected $scope_expected_runs commit-scope scenarios (A-P, K2, L2, M2, M3, M4, P2, R-U, W-Z, Z2, AA, AB, AB2, AB3, AC, AD, AE (needs symlinks), AF, AG, AH, AI, AJ, AK, AL, AM, AN); ran $SCOPE_SCENARIOS_RUN" >&2
     exit 1
   fi
 else
@@ -6078,7 +6185,7 @@ echo "[team heal] ok"
 # Both prompt lines carry LR_RULE (verify the merged working tree, not HEAD; git stays read-only)
 # instead of "no git commands"; a seat without landingRetry gets neither line. ---
 echo "[landing resume] LANDING-RETRY and LANDING-CONFLICT prompts carry the merged-tree verification rule"
-LR_RULE="The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files and git rev-parse, never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD)."
+LR_RULE="The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files, git rev-parse and git grep on tracked worktree files (no tree argument, --cached, --untracked, --no-index or --open-files-in-pager/-O), never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD)."
 LR_DIR="$TMP_DIR/lr-project"
 LR_W="$LR_DIR/.worktrees/task-postflight"
 mkdir -p "$LR_DIR/src" "$LR_DIR/.moe/messages"
@@ -6779,7 +6886,7 @@ exit 0
 OVFCLI
 chmod +x "$OVF/fake-cli"
 
-# Run A: claude --print, two sessions in ONE wrapper process. Only a live process
+# Run A: interactive Claude, two sessions in ONE wrapper process. Only a live process
 # can prove per-session removal: at exit, cleanup_temp's rm -rf hides it.
 OVF_A="$OVF/a"
 ovf_project "$OVF_A" fake-cli
@@ -6787,7 +6894,7 @@ OVF_OUT="$OVF_A/wrapper.out"
 env ${OVF_LOCALE:+LC_ALL="$OVF_LOCALE"} PATH="$TMP_DIR:$PATH" HOME="$HOME_DIR" MOE_PROXY_PATH="$FAKE_PROXY" \
   FAKE_CLAIM_MODE=resume FAKE_CTX_PAD_BYTES=135000 MOE_DISABLE_HEARTBEAT=1 \
   "$WRAPPER" --project "$OVF_A/project" --worker-id qa-overflow --role qa --team Smoke --no-start-daemon \
-  --command "$OVF_A/fake-cli" --loop --poll-interval 1 >"$OVF_OUT" 2>&1 &
+  --command "$OVF_A/fake-cli" --interactive --loop --poll-interval 1 >"$OVF_OUT" 2>&1 &
 ovf_pid=$!
 ovf_live_before="$LIVE_PIDS"
 LIVE_PIDS="$LIVE_PIDS $ovf_pid"

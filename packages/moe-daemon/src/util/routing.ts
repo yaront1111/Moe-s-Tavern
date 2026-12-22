@@ -1,4 +1,6 @@
-import type { Effort, ModelProvider, ProjectSettings, RoutingModel, Task, TaskTier, TeamRole, TierLaunch } from '../types/schema.js';
+import type { Effort, ProjectSettings, Task, TaskTier, TeamRole, TierLaunch } from '../types/schema.js';
+import { TIERS, PROVIDERS, isTier, launchModel, modelCatalog, modelsForTier } from './routingModels.js';
+export { TIERS, PROVIDERS, DEFAULT_MODELS, isTier, defaultModel, modelCatalog, modelsForTier } from './routingModels.js';
 import { countDistinctAffectedFiles, resolveTaskSizing } from './planSize.js';
 
 /**
@@ -8,12 +10,9 @@ import { countDistinctAffectedFiles, resolveTaskSizing } from './planSize.js';
  * wrapper launches the task's CLI with the resolved model/effort, so easy tasks
  * stop paying for the strongest model at `--effort max`.
  *
- * settings.routing.models is the model catalog, strongest first per provider:
- * adding a new model is one entry in project.json. Each provider's first entry
- * is its default. A provider with no configured entries keeps the built-in ones.
+ * routingModels.ts owns the provider catalogs and per-tier model choices.
  */
 
-export const TIERS: readonly TaskTier[] = ['light', 'standard', 'heavy'];
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 /** settings.routing.efforts default: the levels the fleet may run at. */
 export const DEFAULT_ALLOWED_EFFORTS: readonly Effort[] = ['high', 'xhigh', 'max'];
@@ -36,27 +35,6 @@ const EFFORT_FLOOR: Record<TaskTier, Effort> = {
   standard: 'high',
   heavy: 'xhigh',
 };
-export const PROVIDERS: readonly ModelProvider[] = ['claude', 'codex'];
-export const DEFAULT_MODELS: readonly RoutingModel[] = [
-  { id: 'claude-opus-5-5', use: 'Default. Complex or open-ended work that needs sustained judgment.' },
-  {
-    id: 'claude-sonnet-5-5',
-    use: 'Well-scoped everyday tasks and bug fixes; about half the cost of Opus 5.5.',
-    tiers: ['light', 'standard'],
-  },
-  {
-    id: 'gpt-6-astra',
-    provider: 'codex',
-    use: 'Default for codex seats. Most capable: complex work across code, apps and research.',
-  },
-  { id: 'gpt-6.1-sol', provider: 'codex', use: 'Near-Astra performance for complex work at lower cost.', tiers: ['light', 'standard'] },
-  { id: 'gpt-6-luna', provider: 'codex', use: 'Most efficient: focused, high-volume tasks and focused coding.', tiers: ['light'] },
-];
-
-export function isTier(value: unknown): value is TaskTier {
-  return typeof value === 'string' && (TIERS as readonly string[]).includes(value);
-}
-
 export function isEffort(value: unknown): value is Effort {
   return typeof value === 'string' && (EFFORTS as readonly string[]).includes(value);
 }
@@ -165,44 +143,6 @@ function tierEntry(tier: TaskTier, settings?: Pick<ProjectSettings, 'routing'>):
   return entry && typeof entry === 'object' ? entry : {};
 }
 
-const providerOf = (model: RoutingModel): ModelProvider => model.provider ?? 'claude';
-
-/**
- * The catalog for one provider (or all): configured valid entries, else the
- * built-in entries for any provider the configuration doesn't mention.
- */
-export function modelCatalog(settings?: Pick<ProjectSettings, 'routing'>, provider?: ModelProvider): RoutingModel[] {
-  const raw = settings?.routing?.models;
-  const configured = (Array.isArray(raw) ? raw : []).flatMap((entry): RoutingModel[] => {
-    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || entry.id.trim() === '') return [];
-    if (entry.provider !== undefined && !(PROVIDERS as readonly unknown[]).includes(entry.provider)) return [];
-    const tiers = Array.isArray(entry.tiers) ? entry.tiers.filter(isTier) : [];
-    return [{
-      id: entry.id.trim(),
-      ...(entry.provider && entry.provider !== 'claude' ? { provider: entry.provider } : {}),
-      ...(typeof entry.use === 'string' && entry.use.trim() ? { use: entry.use.trim() } : {}),
-      ...(tiers.length > 0 ? { tiers } : {}),
-    }];
-  });
-  return (provider ? [provider] : PROVIDERS).flatMap((p) => {
-    const own = configured.filter((m) => providerOf(m) === p);
-    return own.length > 0 ? own : DEFAULT_MODELS.filter((m) => providerOf(m) === p).map((m) => ({ ...m }));
-  });
-}
-
-export function defaultModel(settings?: Pick<ProjectSettings, 'routing'>, provider: ModelProvider = 'claude'): string {
-  return modelCatalog(settings, provider)[0].id;
-}
-
-/** A provider's catalog ids allowed to run a task of this tier (no `tiers` = every tier). */
-export function modelsForTier(
-  tier: TaskTier,
-  settings?: Pick<ProjectSettings, 'routing'>,
-  provider: ModelProvider = 'claude'
-): string[] {
-  return modelCatalog(settings, provider).filter((m) => !m.tiers || m.tiers.includes(tier)).map((m) => m.id);
-}
-
 /**
  * The tier's configured effort, else its default — raised to an allowed level.
  * A docs/tests-only plan gets it too: eligibility lets the planner pick
@@ -211,15 +151,23 @@ export function modelsForTier(
  */
 export function tierEffort(tier: TaskTier, settings?: Pick<ProjectSettings, 'routing'>): Effort {
   const effort = tierEntry(tier, settings).effort;
-  return clampEffort(isEffort(effort) ? effort : DEFAULT_EFFORT[tier], settings);
+  return maxEffort(clampEffort(isEffort(effort) ? effort : DEFAULT_EFFORT[tier], settings), effortFloor(tier, settings));
 }
 
 /**
  * What the planner sees in get_context: the catalog per provider (`model` picks
  * from claude, `codexModel` from codex), the efforts, and each tier's defaults.
  */
-export function routingInfo(settings?: Pick<ProjectSettings, 'routing'>) {
+export function routingInfo(
+  settings?: Pick<ProjectSettings, 'routing'>,
+  task?: Pick<Task, 'tier' | 'model' | 'codexModel' | 'effort' | 'reopenCount'> | null,
+) {
   return {
+    enabled: settings?.routing?.enabled !== false,
+    ...(task && isTier(task.tier) ? { current: {
+      tier: task.tier, effort: task.effort, model: task.model, codexModel: task.codexModel,
+      escalated: task.reopenCount > 0,
+    } } : {}),
     models: Object.fromEntries(PROVIDERS.map((p) => [p, modelCatalog(settings, p)])),
     efforts: allowedEfforts(settings),
     lowEffort: {
@@ -228,6 +176,8 @@ export function routingInfo(settings?: Pick<ProjectSettings, 'routing'>) {
       note: 'A plan whose every file matches these globs (docs/tests-only) may also run at these lower efforts when you pick one explicitly; omitted, it gets the tier default like any plan. The daemon decides eligibility from the plan.',
     },
     tierDefaults: Object.fromEntries(TIERS.map((tier) => [tier, {
+      model: launchModel('claude', tier, settings),
+      codexModel: launchModel('codex', tier, settings),
       effort: tierEffort(tier, settings),
       effortFloor: effortFloor(tier, settings),
       models: Object.fromEntries(PROVIDERS.map((p) => [p, modelsForTier(tier, settings, p)])),
@@ -263,18 +213,12 @@ export function resolveLaunch(
   let effort = isEffort(task.effort)
     ? maxEffort(clampEffort(task.effort, settings, low), effortFloor(task.tier, settings, low))
     : tierEffort(task.tier, settings);
-  const entryModel = tierEntry(task.tier, settings).model;
-  let model = typeof task.model === 'string' && modelsForTier(task.tier, settings).includes(task.model)
-    ? task.model
-    : typeof entryModel === 'string' && entryModel.trim() !== '' ? entryModel.trim() : defaultModel(settings);
-  if (role === 'qa') {
-    const qa = settings?.routing?.qa;
-    const qaEffort = qa?.effort;
+  const reviewing = role === 'qa' || (role == null && task.status === 'REVIEW');
+  if (reviewing) {
+    const qaEffort = settings?.routing?.qa?.effort;
     effort = maxEffort(effort, clampEffort(isEffort(qaEffort) ? qaEffort : DEFAULT_QA_EFFORT_FLOOR, settings));
-    if (typeof qa?.model === 'string' && modelsForTier(task.tier, settings).includes(qa.model)) model = qa.model;
   }
-  const codexModel = typeof task.codexModel === 'string' && modelsForTier(task.tier, settings, 'codex').includes(task.codexModel)
-    ? task.codexModel
-    : defaultModel(settings, 'codex');
+  const model = launchModel('claude', task.tier, settings, task.model, reviewing);
+  const codexModel = launchModel('codex', task.tier, settings, task.codexModel, reviewing);
   return { tier: task.tier, effort, model, codex: { model: codexModel, effort } };
 }

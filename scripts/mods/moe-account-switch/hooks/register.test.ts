@@ -1,5 +1,5 @@
 import { expect, mock, test, type Engine } from 'claude-code/testing'
-import type { On, RenderSurface, SessionUsage } from 'claude-code'
+import type { McpToolCallInput, On, RenderSurface, SessionUsage } from 'claude-code'
 import { CHAT_WAIT_MAX_MS, EXIT_DELAY_MS, IDLE } from './register.ts'
 
 const SEAT = { MOE_WORKER_ID: 'governor-1', MOE_ACCOUNT_ID: 'acct-1' }
@@ -91,7 +91,7 @@ function engine(
 }
 
 const call = ($: Engine, name: string, args: Record<string, unknown> = {}) =>
-  $.tool.call({ tool: `mcp__moe__moe_${name}`, ...args })
+  $.tool.call({ tool: `mcp__moe__moe_${name}`, ...args } as McpToolCallInput)
 
 test('a switch reply ends the session once the turn is over, and only once', async ($, on) => {
   mock.env(on, SEAT)
@@ -169,8 +169,61 @@ test('a marked chat_wait waits at most CHAT_WAIT_MAX_MS, so its reply comes back
   await call($, 'chat_wait', { workerId: 'governor-1', timeoutMs: 0 })
   await call($, 'claim_next_task', { statuses: ['PLANNING'] })
   expect(CHAT_WAIT_MAX_MS).toBeLessThan(120_000)
-  expect(seen.calls.map(c => c.timeoutMs)).toEqual([CHAT_WAIT_MAX_MS, CHAT_WAIT_MAX_MS, 5_000, 0, undefined])
+  expect(seen.calls.map(c => c.timeoutMs)).toEqual([CHAT_WAIT_MAX_MS, CHAT_WAIT_MAX_MS, 5_000, CHAT_WAIT_MAX_MS, undefined])
 })
+
+test('Moe renews empty leased waits up to the original deadline without another model turn', async ($, on) => {
+  mock.env(on, SEAT)
+  const seen: number[] = []
+  on('tool.call', (_, e) => {
+    seen.push(Number((e as { timeoutMs?: number }).timeoutMs))
+    return { result: JSON.stringify({ hasMessage: false, timedOut: true }) }
+  })
+  const result = await call($, 'chat_wait', { timeoutMs: 245_000, channels: ['#governors'] })
+  expect(seen).toEqual([100_000, 100_000, 45_000])
+  expect(JSON.parse(String(result.result))).toEqual({ hasMessage: false, timedOut: true })
+})
+
+test('a renewed wait delivers an account switch immediately', async ($, on) => {
+  mock.env(on, SEAT)
+  const seen: unknown[] = []
+  on('tool.call', (_, e) => {
+    seen.push(e)
+    return { result: JSON.stringify(seen.length === 1 ? { hasMessage: false, timedOut: true } : WAIT_SWITCH) }
+  })
+  const result = await call($, 'chat_wait', { timeoutMs: 600_000, channels: ['#governors'] })
+  expect(seen).toHaveLength(2)
+  expect(seen[1]).toMatchObject({ acceptsAccountSwitch: true, channels: ['#governors'] })
+  expect(JSON.parse(String(result.result))).toEqual(WAIT_SWITCH)
+})
+
+test('a turn interrupted while waiting never starts another poll', async ($, on) => {
+  mock.env(on, SEAT)
+  let calls = 0
+  on('tool.call', async () => {
+    calls++
+    if (calls === 1) await $.turn.complete({ ...TURN, isAborted: true, turnId: 'interrupted' })
+    return { result: JSON.stringify({ hasMessage: false, timedOut: true }) }
+  })
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('session.usage', () => ({ value: usage() }))
+  await $.turn.start({ text: 'govern', turnId: 'interrupted' })
+  await call($, 'chat_wait', { timeoutMs: 600_000 })
+  expect(calls).toBe(1)
+})
+
+for (const reply of [{ hasMessage: true, messages: ['hello'] }, { hasMessage: false, cancelled: true },
+  { hasMessage: false, timedOut: true, newSignal: true }]) {
+  test('a renewal returns the first substantive reply ' + JSON.stringify(reply), async ($, on) => {
+    mock.env(on, SEAT)
+    let calls = 0
+    on('tool.call', () => ({ result: JSON.stringify(++calls === 1 ? { hasMessage: false, timedOut: true } : reply) }))
+    const r = await call($, 'chat_wait', { timeoutMs: 600_000 })
+    expect(calls).toBe(2)
+    expect(JSON.parse(String(r.result))).toEqual(reply)
+  })
+}
 
 test('an unmarked chat_wait keeps the wait it asked for', async ($, on) => {
   mock.env(on, { MOE_WORKER_ID: 'governor-1' })
@@ -340,7 +393,7 @@ test('a hard limit leaves the wrapper a refused sample of its spent windows, onc
   await $.turn.complete({ ...TURN, turnId: 't1', reason: 'error' })
   // The engine resolves the path for its platform (D:\tmp\... on Windows).
   expect(writes.map(w => w.path.replaceAll('\\', '/').endsWith(SAMPLE))).toEqual([true])
-  expect(JSON.parse(writes[0].text)).toEqual({
+  expect(JSON.parse(writes[0]!.text)).toEqual({
     accountId: 'acct-1', windows: { five_hour: { percent: 100, status: 'rejected', resetsAt: reset } }, refused: true,
   })
   await clock.advance(EXIT_DELAY_MS)
@@ -689,6 +742,46 @@ function record(on: On, workerId: string, currentTaskId?: string | null) {
     const path = e.path.replaceAll('\\', '/')
     if (currentTaskId === undefined || !path.endsWith(`/proj/.moe/workers/${workerId}.json`)) throw new Error(`ENOENT ${e.path}`)
     return { value: JSON.stringify({ id: workerId, currentTaskId }) }
+  })
+}
+
+for (const tool of ['claim_next_task', 'wait_for_task', 'submit_plan']) {
+  test(`a one-plan seat refuses ${tool} before the submitting turn ends, then exits once`, async ($, on) => {
+    mock.env(on, LOOP_SEAT)
+    const clock = mock.clock(on)
+    record(on, 'architect-1', null)
+    const plan = { success: true, taskId: 'task-1', nextAction: { tool: 'moe.wait_for_task' } }
+    const seen = engine(on, { submit_plan: plan })
+    await $.turn.start({ text: 'plan', turnId: 't1' })
+    expect(await call($, 'submit_plan', { taskId: 'task-1' })).toEqual({ result: JSON.stringify(plan) })
+    expect((await call($, 'add_comment', { taskId: 'task-1', content: 'handoff' })).deny).toBe(undefined)
+    await clock.advance(EXIT_DELAY_MS)
+    expect(seen.commands).toEqual([])
+    expect((await call($, tool, { taskId: 'task-2' })).deny).toBe(IDLE)
+    expect(seen.calls).toHaveLength(2)
+    expect(seen.aborted).toEqual(['t1'])
+    await $.turn.complete({ ...TURN, turnId: 't1', isAborted: true })
+    await clock.advance(EXIT_DELAY_MS)
+    expect(seen.commands).toEqual(['exit'])
+  })
+}
+
+for (const [label, env, result, task] of [
+  ['a rejected plan', LOOP_SEAT, 'invalid input', null],
+  ['a failed plan', LOOP_SEAT, { success: false }, null],
+  ['a task still held', LOOP_SEAT, { success: true }, 'task-1'],
+  ['an explicit multi-plan session', { ...LOOP_SEAT, MOE_ARCHITECT_TASKS_PER_SESSION: '3' }, { success: true }, null],
+  ['a manual session', { MOE_WORKER_ID: 'architect-1', MOE_PROJECT_PATH: '/proj' }, { success: true }, null],
+] as const) {
+  test(`${label} does not trigger the single-plan guard`, async ($, on) => {
+    mock.env(on, env)
+    record(on, 'architect-1', task)
+    const seen = engine(on, { submit_plan: result })
+    await $.turn.start({ text: 'plan', turnId: 't1' })
+    await call($, 'submit_plan', { taskId: 'task-1' })
+    expect((await call($, 'claim_next_task')).deny).toBe(undefined)
+    expect(seen.calls).toHaveLength(2)
+    expect(seen.aborted).toEqual([])
   })
 }
 

@@ -8,11 +8,11 @@ import { healTeamMembership, resolveEffectiveTeam } from '../util/teamMembership
 import { logger } from '../util/logger.js';
 
 const GOVERNANCE_DUTIES = [
-  'Watch #governors, #general, #architects, #workers, #qa for @mentions and oversight signals.',
-  'Reply to any @mention via moe.chat_send before any other tool call (Mention Response Protocol).',
-  'Triage stale-worker alerts (⚠️), QA rejections (❌), and block reports (🚧) as they cross-post to #governors. On ⚠️: quiet ≠ dead (long builds/tests are silent) — ping the worker first; NEVER release a WORKING/PLANNING task on idle time alone.',
-  'When a new PLANNING task lands you will see it cross-posted to #governors — @ping an architect to resume planning. Do NOT claim PLANNING tasks yourself.',
-  'For QA rejection loops that require a re-plan, use moe.set_task_status to flip the task back to PLANNING; the architect picks it up.',
+  'Wait on #governors with moe.chat_wait. It also delivers routed mentions from every channel. Return to the wait after each check.',
+  'Read mentions first. Reply via moe.chat_send when someone needs an answer, decision or action. Skip acknowledgements.',
+  'Triage stale-worker alerts, QA rejections and blocked tasks. Ping quiet workers first. Release only after a confirmed crash and human approval.',
+  'New PLANNING notices are informational. Never claim or plan tasks yourself.',
+  'Check the current task status before escalating a QA loop. Ask the human before sending an in-flight task back to an architect for re-planning.',
 ];
 
 export function enterGovernanceTool(_state: StateManager): ToolDefinition {
@@ -145,7 +145,9 @@ export function enterGovernanceTool(_state: StateManager): ToolDefinition {
         try { await state.postToRoleChannel('governors', broadcast); } catch { /* never block tool */ }
       }
 
-      const channelIds = channels.map((c) => c.id);
+      // Keep the channel directory for targeted reads. An empty filter still
+      // admits routed mentions, whereas omitting it would watch all traffic.
+      const channelIds = channels.filter(c => c.name === 'governors').map(c => c.id);
 
       return {
         success: true,
@@ -157,10 +159,10 @@ export function enterGovernanceTool(_state: StateManager): ToolDefinition {
           tool: 'moe.chat_wait',
           args: {
             workerId: params.workerId,
-            channels: channelIds.length > 0 ? channelIds : undefined,
-            timeoutMs: 300000
+            channels: channelIds,
+            timeoutMs: 600_000
           },
-          reason: 'Watch #governors for stale-worker, rejection, and block alerts; respond to @mentions across all channels. Stale alerts are presence signals, not death certificates — never release a task on idle time alone.'
+          reason: 'Watch #governors for alerts and handle requests routed from any channel. Never release a task on idle time alone.'
         }
       };
     }

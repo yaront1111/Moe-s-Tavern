@@ -31,7 +31,7 @@
     # Team name to auto-create/join (enables parallel same-role workers)
     [string]$Team,
 
-    # Use codex exec mode (non-interactive, headless) instead of interactive TUI
+    # Force codex exec (already the default for architect, worker and QA)
     [switch]$CodexExec,
 
     # Use gemini headless mode (non-interactive, --dangerously-skip-permissions) instead of interactive
@@ -44,7 +44,7 @@
     # of that to headless (JetBrains passes it for hands-off fleet launches).
     [switch]$GrokExec,
 
-    # Force claude into interactive TUI mode (no --print, no stream-json parser).
+    # Force a TUI, including Codex (unless -CodexExec is set). For Claude:
     # Use when you want to drive the agent yourself — typing into the REPL after
     # the pre-flight has claimed a task and loaded the role/MCP context.
     # The polling loop is unaffected: each loop iteration spawns a fresh CLI
@@ -55,9 +55,9 @@
     [switch]$Interactive,
 
     # Explicit model override (e.g. "claude-sonnet-5", "claude-opus-4-8").
-    # When empty, the launcher picks a per-role default — all roles → Opus 5.5.
-    # Per-project overrides via .moe/project.json settings.models.{role}. Only
-    # applies to the `claude` CLI; codex/gemini pick their own model. Grok gets
+    # When empty, the launcher picks a per-role default — all roles → Opus 5.6.
+    # Per-project overrides via .moe/project.json settings.models.{role}.
+    # Claude and Codex receive the model directly. Grok gets
     # `-m <model>` only when one is explicit (-Model, settings.models.<role>,
     # MOE_GROK_MODEL) - the per-role default below is never passed to grok.
     [string]$Model = "",
@@ -296,7 +296,7 @@ function Grant-GrokFolderTrust {
 # The writer emits one-line values with forward-slashed paths and no escapes, so
 # basic strings become TOML literal strings ('...'): no double quote reaches the
 # native argv, which PS < 7.3 would mangle. Falls back to the dotted form.
-function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId) {
+function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId, [bool]$SinglePlan = $false) {
     $fallback = "mcp_servers.moe.env.MOE_WORKER_ID=$WorkerId"
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $fallback }
     $server = @(); $envPairs = @(); $section = ''
@@ -311,6 +311,9 @@ function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId) {
         elseif ($section -eq '[mcp_servers.moe.env]') { $envPairs += "$key=$value" }
     }
     if (-not ($server | Where-Object { $_.StartsWith('command=') })) { return $fallback }
+    # Only the wrapper claims the next plan. Keep these tools off this CLI's
+    # menu even when submit_plan suggests them in nextAction.
+    if ($SinglePlan) { $server += "disabled_tools=['moe.claim_next_task','moe.wait_for_task']" }
     $sid = $env:MOE_SESSION_ID; $aid = $env:MOE_ATTEMPT_ID; $gen = $env:MOE_ATTEMPT_GENERATION
     if ($sid -and -not $sid.Contains("'")) { $envPairs += "MOE_SESSION_ID='$sid'" }
     if ($aid -and $gen -and -not "$aid$gen".Contains("'")) { $envPairs += "MOE_ATTEMPT_ID='$aid'", "MOE_ATTEMPT_GENERATION='$gen'" }
@@ -470,6 +473,8 @@ $env:MOE_WORKER_ID = $WorkerId
 $env:GIT_TERMINAL_PROMPT = '0'
 # Windows Python reads UTF-8 files and git output as cp1252: seats get UTF-8 mode unless already set.
 if (-not $env:PYTHONUTF8) { $env:PYTHONUTF8 = '1' }
+# On Windows, Python 3.13+ takes an empty stdin (NUL) for a console, and its new prompt then spins forever: seats get the old one, which exits.
+if (-not $env:PYTHON_BASIC_REPL) { $env:PYTHON_BASIC_REPL = '1' }
 
 # CQ-R13c2: the JetBrains launcher sets MOE_RUNTIME_PROTECTED=1 beside both paths.
 # Only exactly '1' protects: run exactly those files or refuse, never a fallback.
@@ -1077,9 +1082,10 @@ Write-Host "Role: $Role"
 Write-Host "Project: $projectPath"
 Write-Host "WorkerId: $WorkerId"
 Write-Host "AutoClaim: $AutoClaim"
-Write-Host "Suggested first call:"
 $claimJson = ConvertTo-Json @{ statuses = $statuses; workerId = $WorkerId } -Compress
-Write-Host ("moe.claim_next_task " + $claimJson)
+if (-not $AutoClaim -and $Role -ne 'governor') {
+    Write-Host ("Suggested first call: moe.claim_next_task " + $claimJson)
+}
 Write-Host ""
 
 # Plugin/install root is always the parent of the scripts/ folder
@@ -1091,20 +1097,18 @@ $pluginRoot = Resolve-Path -LiteralPath (Join-Path $script:MoeScriptRoot "..") -
 # agent must pick up the latest guidance. Unchanged file -> identical bytes ->
 # the prompt-cache prefix stays stable.
 function Get-RoleDoc {
-    $p = Join-Path $moeDir "roles\$Role.md"
-    if (-not (Test-Path -LiteralPath $p) -and $pluginRoot) {
-        $p = Join-Path $pluginRoot "docs\roles\$Role.md"
+    $paths = @(Join-Path $moeDir "roles\$Role.md")
+    if ($pluginRoot) { $paths += Join-Path $pluginRoot "docs\roles\$Role.md" }
+    foreach ($p in $paths) {
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
+        # Windows PowerShell 5.1 defaults to ANSI for the daemon's BOM-less UTF-8.
+        $guide = Get-Content -Raw -Encoding UTF8 -LiteralPath $p -ErrorAction Stop
+        if (-not [string]::IsNullOrWhiteSpace($guide)) { return $guide }
     }
-    # The daemon writes role docs as BOM-less UTF-8; Windows PowerShell 5.1 decodes a BOM-less file as ANSI unless told. -Encoding UTF8 is right on 5.1 and 7, BOM or not.
-    if (Test-Path -LiteralPath $p) { return Get-Content -Raw -Encoding UTF8 -LiteralPath $p }
-    return ""
+    throw "Missing or blank role guide for $Role. Checked $($paths -join ', ')."
 }
 $roleDoc = Get-RoleDoc
-if ($roleDoc) {
-    Write-Host "Loaded role guide for $Role"
-} else {
-    Write-Host "WARNING: Role documentation not found: $Role.md" -ForegroundColor Yellow
-}
+Write-Host "Loaded role guide for $Role"
 
 # Agent context is no longer auto-injected; role doc + CLAUDE.md cover the same
 # ground without duplication. Per-task context comes from <claimed_task_context>.
@@ -1138,14 +1142,14 @@ if ($projConfig -and $projConfig.settings.PSObject.Properties['enableAgentTeams'
 
 # Resolve the Claude model for this role.
 # Precedence: -Model flag → .moe/project.json settings.models.<role> → per-role default.
-# Every role defaults to Opus 5.5, launched
-# with --effort max below unless the claimed task carries a launch tier. Override
-# per role via project.json settings.models.{role}.
+# Every role defaults to Opus 5.6, launched
+# with --effort xhigh below (MOE_CLAUDE_DEFAULT_EFFORT) unless the claimed task
+# carries a launch tier. Override per role via project.json settings.models.{role}.
 $defaultModels = @{
-    architect = "claude-opus-5-5"
-    worker    = "claude-opus-5-5"
-    qa        = "claude-opus-5-5"
-    governor  = "claude-opus-5-5"
+    architect = "claude-opus-5-6"
+    worker    = "claude-opus-5-6"
+    qa        = "claude-opus-5-6"
+    governor  = "claude-opus-5-6"
 }
 $resolvedModel = ""
 if (-not [string]::IsNullOrWhiteSpace($Model)) {
@@ -1159,9 +1163,7 @@ $explicitModel = $resolvedModel
 if ([string]::IsNullOrWhiteSpace($resolvedModel)) {
     $resolvedModel = $defaultModels[$Role]
 }
-if ($resolvedModel) {
-    Write-Host "Model: $resolvedModel"
-}
+
 
 # Load known issues if present
 $knownIssues = ""
@@ -1232,6 +1234,17 @@ if ($cmdBase -eq "codex") { $cliType = "codex" }
 elseif ($cmdBase -eq "gemini" -or $cmdBase -eq "agy") { $cliType = "gemini" }
 elseif ($cmdBase -eq "grok") { $cliType = "grok" }
 elseif ($cmdBase -eq "copilot") { $cliType = "copilot" }
+if ($cliType -eq 'claude' -and -not $Model -and $explicitModel -match '^(gpt-|codex-)') {
+    $explicitModel = ''
+    $resolvedModel = $defaultModels[$Role]
+}
+if ($cliType -eq 'codex') {
+    # Legacy role pins often name a Claude model. Never send those to Codex.
+    if (-not $Model -and $explicitModel -match '^(claude-|opus$|sonnet$|haiku$|fable$)') { $explicitModel = '' }
+    if ($env:MOE_CODEX_REASONING_EFFORT -and $env:MOE_CODEX_REASONING_EFFORT -cnotin @('low','medium','high','xhigh','max','ultra','persistent')) {
+        throw 'Invalid MOE_CODEX_REASONING_EFFORT. Use low, medium, high, xhigh, max, ultra or persistent.'
+    }
+} elseif ($cliType -eq 'claude' -and $resolvedModel) { Write-Host "Model: $resolvedModel" }
 # The seat's worker.type: moe-proxy forwards it on claim_next_task/join_team.
 # Replaces an inherited value (the in-process hot reload keeps env).
 $env:MOE_WORKER_TYPE = $cliType.ToUpperInvariant()
@@ -1296,25 +1309,11 @@ if ($cliType -in @('claude', 'codex')) {
     $global:OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     [Console]::OutputEncoding = $global:OutputEncoding
 }
-# Codex is interactive (TUI) for every role unless -CodexExec opts the seat
-# into one-shot `codex exec`. 8b632b5 (2026-09-06) had made worker/qa seats
-# default to exec because the codex TUI never exits on its own and this wrapper
-# blocks inside the CLI call for its whole lifetime, so an interactive worker
-# reaches the post-flight (checkpoint/completion commit, record_commit,
-# session-end line) only when the operator closes the TUI. Reverted 2026-09-07
-# at the operator's request; pass -CodexExec when per-task landing matters.
-# The sh twin resolves --codex-exec the same way.
-# Worker/qa codex seats default to one-shot `codex exec` (restores 8b632b5,
-# reverted 2026-09-07; re-requested by the operator 2026-09-24 as "make sure
-# codex not stopping between tasks"). The codex TUI never exits on its own, so
-# an interactive worker/qa seat both misses the post-flight AND has its loop
-# forced off below -- it lands one row and then sits idle forever. Exec mode
-# exits per row, so the post-flight lands it and the relaunch loop takes the
-# next one. Architect/governor keep the TUI: planning and governance are
-# conversations, and neither is a byte-landing path. -Interactive still forces
-# the TUI back for a worker/qa seat. The sh twin resolves this identically.
-if (($cliType -eq "codex") -and (-not $CodexExec) -and (-not $Interactive) -and
-    (($Role -eq "worker") -or ($Role -eq "qa"))) {
+# Codex is interactive (TUI) by default only for governors. The TUI stays
+# open and disables polling. Run each task in a fresh process, including
+# plans, unless the operator explicitly requests -Interactive.
+if ($cliType -eq 'codex' -and $Role -ne 'governor' -and
+    -not ($PSBoundParameters.ContainsKey('Interactive') -and $Interactive)) {
     $CodexExec = $true
 }
 $codexInteractive = ($cliType -eq "codex") -and (-not $CodexExec)
@@ -1322,7 +1321,7 @@ $codexInteractive = ($cliType -eq "codex") -and (-not $CodexExec)
 $geminiInteractive = ($cliType -eq "gemini") -and (-not $GeminiExec)
 # Claude defaults to --print (one-shot stream); -Interactive flips it to TUI.
 $claudeInteractive = ($cliType -eq "claude") -and $Interactive
-# Grok follows claude's role polarity, not codex/gemini's always-interactive
+# Grok follows claude's role polarity, not gemini's always-interactive
 # default: $Interactive is already resolved above (architect/governor true,
 # worker/qa false, an explicit switch wins), and -GrokExec forces headless.
 $grokInteractive = ($cliType -eq "grok") -and $Interactive -and (-not $GrokExec)
@@ -2238,11 +2237,15 @@ function Send-MoeCandidate([string]$TaskId, [hashtable]$Frozen, [string]$Branch,
     if (-not (Read-MoeAttempt $TaskId $script:MoeAttemptId $script:MoeAttemptGeneration)) { $script:MoeEvidenceUnavailable = $script:MoeAttemptReadError }
     return $false
 }
-function Read-MoeGateTail([string]$Path) {
-    $stream = [IO.File]::OpenRead($Path)
+function Read-MoeGateTail([string]$Path, [switch]$Interrupted) {
+    # On Ctrl+C the job can report zero active processes before Windows releases
+    # the inherited write handle. Only an interrupted run may read that snapshot.
+    $share = if ($Interrupted) { [IO.FileShare]::ReadWrite } else { [IO.FileShare]::Read }
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
     try {
-        $count = [int][Math]::Min(16384, $stream.Length)
-        $null = $stream.Seek(-$count, [IO.SeekOrigin]::End)
+        $length = $stream.Length
+        $count = [int][Math]::Min(16384, $length)
+        $null = $stream.Seek($length-$count, [IO.SeekOrigin]::Begin)
         $buffer = New-Object byte[] $count
         $offset = 0
         while ($offset -lt $count) {
@@ -2262,7 +2265,7 @@ function Read-MoeGateTail([string]$Path) {
 }
 function Send-MoeCheckRun([hashtable]$Frozen, [hashtable]$Gate) {
     $payload = @{ id=$Gate.CheckId; candidateId=$Frozen.CandidateId; treeSha=$Frozen.Tree
-        command=$Gate.Command; exitCode=$Gate.ExitCode; outputTail=(Read-MoeGateTail $Gate.Log)
+        command=$Gate.Command; exitCode=$Gate.ExitCode; outputTail=(Read-MoeGateTail $Gate.Log -Interrupted:($Gate.Outcome -eq 'infra-failure'))
         runnerId=$script:MoeRunnerId; source='runner-observed'; workerId=$WorkerId }
     if ($Gate.Outcome) { $payload.outcome = [string]$Gate.Outcome }
     return (Send-MoeEvidence 'record_check_run' $payload)
@@ -2486,7 +2489,9 @@ function Invoke-MoeReceiptReplay {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File)) {
             try {
                 $j = $null
-                try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop } catch { }
+                try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop }
+                catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { continue }
+                catch { }
                 if (-not (Test-MoeReceiptJournal $git.GitDir $f.Name $j)) {
                     Write-Host "[WARN] receipt journal $($f.FullName) kept: malformed journal" -ForegroundColor Yellow
                     continue
@@ -2589,12 +2594,27 @@ function Invoke-MoeReceiptReplay {
                 # CQ-V08b: a strong journal (kept past its accepted receipt) goes only
                 # once its attempt is closed. Twin: receipt_replay.
                 $strong = $j.profile -ceq 'verified-local'
-                if ($strong -and $phase -cne 'closed' -and (Test-Path -LiteralPath $f.FullName)) {
+                if ($strong -and $phase -cne 'closed') {
+                    if (-not (Test-Path -LiteralPath $f.FullName)) { continue }
                     Write-Host "[WARN] receipt journal $($f.FullName) kept: attempt $($j.attemptId) of task $($j.taskId) is $phase, not closed; nothing finalized." -ForegroundColor Yellow
                     continue
                 }
-                if ($wt) { Remove-Item -LiteralPath $f.FullName -Force }
-                elseif ($strong) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue }
+                # Seats share this task path. While the RPCs ran a peer may have
+                # finished cleanup or a new attempt may have reused the name.
+                if ($wt) {
+                    try { $now = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json -ErrorAction Stop }
+                    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { continue }
+                    $same = Test-MoeReceiptJournal $git.GitDir $f.Name $now
+                    foreach ($key in 'attemptId','generation','workerId','target','targetBefore','targetAfter','workspaceMode','publicationMode','profile','candidateId','treeSha') {
+                        if ($now.$key -cne $j.$key) { $same = $false; break }
+                    }
+                    if (-not $same) {
+                        Write-Host "[receipt] $($f.FullName) was rewritten or removed meanwhile; left to its lander." -ForegroundColor Cyan
+                        continue
+                    }
+                }
+                # File.Delete tolerates a missing file. Other errors reach the per-journal catch.
+                if ($wt -or $strong) { [IO.File]::Delete($f.FullName) }
             } catch {
                 Write-Host "[WARN] receipt journal $($f.FullName) kept: $_" -ForegroundColor Yellow
             }
@@ -3349,7 +3369,9 @@ function Invoke-MoeVerifiedLocalGate {
 # claimed id): @{ Mode = worktree|shared|unknown; Read; Target; Foreign }. On
 # such a context no workspace is shared; with neither the mode is unknown.
 # Foreign lists the task's checkpoint/completion commits recorded on any ref but
-# its own branch and the target, the ref reduced to [A-Za-z0-9._/@-] for the
+# its own branch and the target, and after its last completion on the target (an
+# epic or PR head pushed before that landing is by design no ancestor of the
+# target, 2026-12-17), the ref reduced to [A-Za-z0-9._/@-] for the
 # refusal line. Twin: the python parse in provision_worktree, whose strip() also
 # drops \x1c-\x1f.
 function Get-MoeWorkspaceClaim($Claim, $Context, [string]$TaskId) {
@@ -3373,8 +3395,18 @@ function Get-MoeWorkspaceClaim($Claim, $Context, [string]$TaskId) {
     $foreign = @()
     $commits = if ($task -is [System.Management.Automation.PSCustomObject]) { $task.PSObject.Properties['commits'] } else { $null }
     if ($commits -and $commits.Value -is [array]) {
+        # A row before the last completion on the target is not stranded: the delivery landed after it.
+        $landed = -1; $i = -1
         foreach ($r in $commits.Value) {
+            $i++
             if ($r -isnot [System.Management.Automation.PSCustomObject]) { continue }
+            $kind = Get-MoeProp $r 'kind'; $ref = Get-MoeProp $r 'ref'
+            if ($kind -is [string] -and $kind -ceq 'completion' -and $ref -is [string] -and @($target, "refs/heads/$target") -ccontains $ref) { $landed = $i }
+        }
+        $i = -1
+        foreach ($r in $commits.Value) {
+            $i++
+            if ($i -le $landed -or $r -isnot [System.Management.Automation.PSCustomObject]) { continue }
             $kind = Get-MoeProp $r 'kind'; $sha = Get-MoeProp $r 'sha'; $ref = Get-MoeProp $r 'ref'
             if ($kind -isnot [string] -or @('checkpoint', 'completion') -cnotcontains $kind) { continue }
             if ($ref -isnot [string]) { $ref = '' }
@@ -4883,6 +4915,48 @@ function Get-MoeOwnPaths([hashtable]$S, [hashtable]$Tool, $Evidence, [string]$Re
     }
 }
 
+# $true when the file at $FullPath has a line starting '<<<<<<< ' or '>>>>>>> '.
+# A bare '=======' is no marker: setext headings use it. Bytes read 1:1 so a
+# line starts at offset 0 or after LF, as the sh twin's binary line split.
+# A symlink or a missing path holds none; an unreadable file counts as holding one.
+function Test-MoeConflictMarkers([string]$FullPath) {
+    if ((Test-MoeSymlink $FullPath) -or -not (Test-Path -LiteralPath $FullPath -PathType Leaf)) { return $false }
+    try {
+        $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($FullPath))
+        return [regex]::IsMatch($text, '(?m)^(<<<<<<<|>>>>>>>) ')
+    } catch { return $true }
+}
+
+# MERGE GUARD (sh twin: resolve_attribution's MERGE GUARD). A candidate unmerged
+# in the shared index, or whose bytes hold a conflict-marker line while a merge,
+# rebase, cherry-pick or revert is in progress, is held as
+# MOE_ATTR_MERGE_IN_PROGRESS: it stays out of the commit and its bytes stay in
+# the working tree for whoever concludes the operation (2026-12-13: a
+# checkpoint landed five files mid-merge with their markers, and the branch
+# stopped compiling). Returns @{ <pathKey> = $true }. Every landing's $Git names
+# its git dir (Get-MoeGitTop); with none (a unit drill's hand-built $Git) there
+# is no merge state to read, and with one an unreadable index throws.
+function Get-MoeMergeHeldPaths([hashtable]$Git, [array]$Candidates) {
+    $held = @{}
+    if (@($Candidates).Count -eq 0 -or -not $Git.GitDir) { return $held }
+    $ls = Invoke-MoeGit -Top $Git.Top -GitArgs @('ls-files', '-u', '-z')
+    if ($ls.Rc -ne 0) { throw 'MOE_MERGE_STATE_UNREADABLE' }
+    $unmerged = @{}
+    foreach ($rec in @(($ls.Out -join "`n").Split([char]0))) {
+        $tab = $rec.IndexOf("`t")
+        if ($tab -ge 0) { $unmerged[(Get-MoePathKey $rec.Substring($tab + 1))] = $true }
+    }
+    $inProgress = $false
+    foreach ($n in @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply')) {
+        if (Test-Path -LiteralPath (Join-Path $Git.GitDir $n)) { $inProgress = $true }
+    }
+    foreach ($c in @($Candidates)) {
+        $k = Get-MoePathKey $c.Path
+        if ($unmerged.ContainsKey($k) -or ($inProgress -and (Test-MoeConflictMarkers (Join-Path $Git.Top $c.Path)))) { $held[$k] = $true }
+    }
+    return $held
+}
+
 function Resolve-MoeAttribution {
     param(
         [Parameter(Mandatory = $true)][hashtable]$Git,
@@ -5084,6 +5158,16 @@ function Resolve-MoeAttribution {
         $unattributed += @{ Path = $p; Blob = $blob }
     }
 
+    # MERGE GUARD (Get-MoeMergeHeldPaths), before the importee guard so an
+    # importer of a held path is held too.
+    $mergeHeld = Get-MoeMergeHeldPaths -Git $Git -Candidates $candidates
+    if ($mergeHeld.Count -gt 0) {
+        foreach ($c in @($candidates)) {
+            if ($mergeHeld.ContainsKey((Get-MoePathKey $c.Path))) { $skipped += @{ Path = $c.Path; Code = 'MOE_ATTR_MERGE_IN_PROGRESS' } }
+        }
+        $candidates = @($candidates | Where-Object { -not $mergeHeld.ContainsKey((Get-MoePathKey $_.Path)) })
+    }
+
     # IMPORTEE GUARD: never land a source file whose relative imports HEAD
     # cannot resolve after this commit (see Get-MoeMissingImportees). The
     # path stays dirty, is reported as unattributed so the governors see it,
@@ -5123,17 +5207,25 @@ function Resolve-MoeAttribution {
     }
 }
 
-# The own contested paths a landing held back, as `<path>(<peer>)` joined by
-# ',', at most 5 then `,+<N> more`, then one MOE_CONTESTED_HELD remedy: the
-# strict sentence, else one clause per held kind (untouched, then editing),
-# then which sessions leave a TOOL witness, before the closing sentence (sh
-# twin: attr_held_list). Feeds the session-ended line's held= suffix; a
-# missing Skipped/Contested gives ''.
+# What concludes a merge hold (twins: MOE_MERGE_HELD_REMEDY, and recordCommit.ts
+# MERGE_HELD_REMEDY). A function, so an AST-only import still has it.
+function Get-MoeMergeHeldRemedy {
+    return "a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task's next landing re-checks them. Never hand-land a path that still holds conflict markers."
+}
+
+# The own paths a landing held back, as `<path>(<peer>)` joined by ',' (a merge
+# hold reads `<path>(merge)`), at most 5 then `,+<N> more`, then one
+# MOE_CONTESTED_HELD remedy: the strict sentence, else one clause per held kind
+# (untouched, then editing), then which sessions leave a TOOL witness, before
+# the closing sentence; then the MOE_MERGE_IN_PROGRESS_HELD remedy (sh twin:
+# attr_held_list). Feeds the session-ended line's held= suffix; a missing
+# Skipped/Contested gives ''.
 function Get-MoeHeldList($Attr) {
     $held = @()
     $strict = $false
     $untouched = $false
     $editing = $false
+    $merge = $false
     foreach ($sk in @($Attr.Skipped)) {
         if ($null -eq $sk) { continue }
         if ($sk.Code -match '^MOE_ATTR_CONTESTED_UNTOUCHED\((.*)\)$') {
@@ -5146,6 +5238,9 @@ function Get-MoeHeldList($Attr) {
             $strict = $true
             $c = @($Attr.Contested) | Where-Object { $null -ne $_ -and $_.Path -ceq $sk.Path } | Select-Object -First 1
             $held += "$($sk.Path)($(if ($c) { $c.TaskId } else { '' }))"
+        } elseif ($sk.Code -eq 'MOE_ATTR_MERGE_IN_PROGRESS') {
+            $merge = $true
+            $held += "$($sk.Path)(merge)"
         }
     }
     $out = ($held | Select-Object -First 5) -join ','
@@ -5155,7 +5250,7 @@ function Get-MoeHeldList($Attr) {
     # releases MOE_ATTR_CONTESTED.
     if ($strict) {
         $out += " MOE_CONTESTED_HELD remedy: attribution.contested=skip holds these paths whatever this session edits; only resolving, completing or archiving the peer task releases them. declare_files, unblocking or a shell touch alone does not release a hold."
-    } elseif ($held.Count -gt 0) {
+    } elseif ($untouched -or $editing) {
         $out += " MOE_CONTESTED_HELD remedy:"
         if ($untouched) { $out += " verify the bytes are this task's and coordinate any live peer; a held path then lands once a one-shot Claude or codex exec session of this task edits it, once a later session of this task that found it clean at pre-flight edits it while every contesting peer stays idle, or once the stale peer task is completed or archived." }
         if ($editing) { $out += " the named peer was mid-step on each MOE_ATTR_CONTESTED_EDITING path with a live session, so this session's edit did not release it (the file can carry that peer's unfinished hunks); coordinate that peer and let its step finish, then have a one-shot Claude or codex exec session of this task re-edit the path, or let the peer's own landing carry the bytes." }
@@ -5163,6 +5258,7 @@ function Get-MoeHeldList($Attr) {
         $out += " Only a one-shot Claude (claude -p) or codex exec session's editing call (Claude Edit/Write, Codex apply_patch, or a Serena editor) leaves a TOOL witness; a Codex TUI, Gemini, Grok or interactive Claude session's edits, Serena's included, leave none."
         $out += " declare_files, unblocking or a shell touch alone does not release a hold."
     }
+    if ($merge) { $out += " MOE_MERGE_IN_PROGRESS_HELD remedy: $(Get-MoeMergeHeldRemedy)" }
     return $out
 }
 
@@ -6106,6 +6202,11 @@ function Invoke-MoeLanding {
             Write-Host "[skip] $($sk.Path) $($sk.Code)" -ForegroundColor Yellow
         }
         if ($nPre -gt 20) { Write-Host "[skip] ... $($nPre - 20) more MOE_ATTR_PREEXISTING path(s)" -ForegroundColor Yellow }
+        $mergeHeldPaths = @(@($attr.Skipped) | Where-Object { $null -ne $_ -and $_.Code -eq 'MOE_ATTR_MERGE_IN_PROGRESS' } | ForEach-Object { $_.Path })
+        if ($mergeHeldPaths.Count -gt 0) {
+            Write-Host "[attribution] MOE_MERGE_IN_PROGRESS_HELD task=${TaskId}: $($mergeHeldPaths -join ' ')" -ForegroundColor Yellow
+            Write-Host "[attribution] $(Get-MoeMergeHeldRemedy)" -ForegroundColor Yellow
+        }
         $res.SkippedCount = $attr.Skipped.Count
         $res.UnattributedCount = $attr.Unattributed.Count
         $unattrPaths = @(ConvertTo-MoeRecordPaths $attr.Unattributed 500)
@@ -6699,7 +6800,8 @@ function Invoke-MoeQaGatePark([string]$Detail) {
 # Design §6.4, after Invoke-MoeQaControlPreflight: QA reviews only landed bytes.
 # The task's recorded completion C (get_context task.landing.lastCompletion.sha;
 # never a checkpoint, rescue ref or task-branch tip) must be a commit and an
-# ancestor of the control HEAD, which may be later. A miss is
+# ancestor of the control HEAD, which may be later. An explicit no-change
+# review instead needs the synced target and all named checkpoints. A miss is
 # MOE_CONTROL_CHECKOUT_BEHIND, one report_blocked and no CLI, split by what it
 # is a fact about:
 # - the row (Invoke-MoeQaGatePark, then nothing returned and
@@ -6717,8 +6819,17 @@ function Assert-MoeQaLandedCommit($Context, [string]$TaskId) {
     if (-not ($id -is [string] -and $id -ceq $TaskId)) {
         Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: the pre-flight get_context did not answer for this task, so its recorded completion is unknown"
     }
-    $sha = Get-MoeProp (Get-MoeProp (Get-MoeProp $task 'landing') 'lastCompletion') 'sha'
-    if (-not ($sha -is [string] -and $sha -cmatch '^[0-9a-f]{40}$')) {
+    $landing = Get-MoeProp $task 'landing'
+    $sha = Get-MoeProp (Get-MoeProp $landing 'lastCompletion') 'sha'
+    # Preserve [] (verification only): Get-MoeProp unrolls an empty array.
+    $noChange = $landing -and -not $landing.PSObject.Properties['lastCompletion'] -and
+        $landing.PSObject.Properties['noChangeReview'] -and $landing.noChangeReview -is [array]
+    if ($noChange) {
+        foreach ($c in $landing.noChangeReview) {
+            if ($c -isnot [string] -or $c -cnotmatch '\A[0-9a-f]{40}\z') { $noChange = $false; break }
+        }
+    }
+    if (-not $noChange -and -not ($sha -is [string] -and $sha -cmatch '^[0-9a-f]{40}$')) {
         Invoke-MoeQaGatePark "task ${TaskId}: no recorded completion commit (get_context task.landing.lastCompletion.sha is missing or not 40 lowercase hex); QA reviews landed bytes only"
         return
     }
@@ -6727,6 +6838,26 @@ function Assert-MoeQaLandedCommit($Context, [string]$TaskId) {
     $head = if ($r -and $r.Rc -eq 0) { "$(@($r.Out) | Select-Object -First 1)".Trim() } else { '' }
     if (-not $head) { Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: cannot read the control HEAD to review completion $sha" }
     $why = ''
+    if ($noChange) {
+        if ($head -cne $script:MoeQaLandB) {
+            Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' "task ${TaskId}: no-change review requires the synced target at control HEAD"
+        }
+        foreach ($c in $landing.noChangeReview) {
+            if ((Invoke-MoeGit -Top $git.Top -GitArgs @('cat-file', '-e', "$c^{commit}")).Rc -ne 0) {
+                Invoke-MoeQaGatePark "task ${TaskId}: checkpoint $c is not a commit in $($git.Top)"
+                return
+            }
+            $rc = (Invoke-MoeGit -Top $git.Top -GitArgs @('merge-base', '--is-ancestor', $c, $head)).Rc
+            if ($rc -ne 0) {
+                $why = "task ${TaskId}: checkpoint $c is not in the synced target $head (git merge-base --is-ancestor exited $rc)"
+                if ($rc -ne 1) { Stop-MoeWorktreeSeat 'MOE_CONTROL_CHECKOUT_BEHIND' $why }
+                Invoke-MoeQaGatePark $why
+                return
+            }
+        }
+        $checkpoints = if ($landing.noChangeReview.Count) { $landing.noChangeReview -join ',' } else { 'none' }
+        return "`n`nNo-change review of task $TaskId at synced target $head. No new completion commit. Checkpoints: $checkpoints. Verify the exact reported revision and every DoD item independently. Audit checkpoint diffs and path coverage, or confirm the plan permits verification alone. Never treat HEAD's diff, dirty files or the no-change result as delivery."
+    }
     if ((Invoke-MoeGit -Top $git.Top -GitArgs @('cat-file', '-e', "$sha^{commit}")).Rc -ne 0) {
         $why = "task ${TaskId}: completion $sha is not a commit in $($git.Top)"
     } else {
@@ -7929,7 +8060,7 @@ function Invoke-MoeWorktreeResume([string]$Top) {
         }
     }
     $u = @(Get-MoeUnmergedPaths $W | Select-Object -Unique)
-    $resumeRule = "The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files and git rev-parse, never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD)."
+    $resumeRule = "The wrapper commits this merge only when it lands, so HEAD can lack the merged target: where the verification builds a snapshot from HEAD (git archive HEAD, or a clone checked out at HEAD), build it from the tracked files of this worktree instead (the paths git ls-files lists), keep every other command unchanged, and say so in the evidence. Git stays read-only here: run only git status, git diff, git log, git show, git ls-files, git rev-parse and git grep on tracked worktree files (no tree argument, --cached, --untracked, --no-index or --open-files-in-pager/-O), never a git write (commit, merge, reset, checkout, switch, restore, stash, add, rm, mv, rebase, cherry-pick, revert, apply, clean, or any other command that changes the index, HEAD, a ref or MERGE_HEAD)."
     if ($u.Count -gt 0) {
         $s = (@($u | Select-Object -First 20 | ForEach-Object { $_.Substring(0, [Math]::Min(200, $_.Length)) -replace '[\p{C}\p{Z}-[ \p{Cs}]]', '?' }) -join ', ') + $(if ($u.Count -gt 20) { " +$($u.Count - 20) more" } else { '' })
         $line = "LANDING-CONFLICT: $s`nYour last completion did not land: $T is merged into this worktree and these paths conflict. Edit files only (no new plan): remove every conflict marker (<<<<<<<, =======, >>>>>>>), re-run the plan's verification, then call moe.complete_task. $resumeRule"
@@ -9148,10 +9279,8 @@ $firstRun = $true
 # Build base system/role context (static across iterations; the role doc is
 # re-read each iteration inside the loop so daemon-side upgrades land on the
 # next task spawn; per-iteration pre-flight is appended inside the loop)
-$systemAppendPre = "Role: $Role. Always use Moe MCP tools. "
-if ($AutoClaim) {
-    $systemAppendPre += "Start by claiming the next task for your role."
-}
+# Only the per-launch directive knows if a task is bound or this is a notification.
+$systemAppendPre = "Role: $Role. Always use Moe MCP tools."
 # Tool-name mapping, stated once in the stable (cache-friendly) prefix: role
 # docs and prompts write moe.<name> as shorthand, but the wire-level MCP tool
 # is moe_<name> on the server named "moe" — without this line every fresh
@@ -9273,6 +9402,10 @@ $script:LaunchOutageReleaseTried = ''
 $script:LaunchOutageAnnounce = $false
 $script:LaunchOutageReleaseCode = ''
 $script:LaunchFailHead = ''
+# MOE_COPILOT_EFFORT_UNSUPPORTED (sh twin: COPILOT_EFFORT_UNSUPPORTED): the Copilot model rejected --reasoning-effort, so no later launch of this seat passes it, MOE_COPILOT_EFFORT included.
+$script:CopilotEffortUnsupported = $false
+# Set only by the launch that found it: the next launch starts at once, and this exit is not a launch failure (no streak, backoff or outage).
+$script:CopilotEffortRelaunch = $false
 
 # Invoke-MoeLaunchOutageRelease TASK_ID -- moe.release_task with an outage
 # handoff, fenced by the pinned attempt when there is one. $true = released;
@@ -9394,25 +9527,32 @@ function Clear-MoeAccountLease {
 }
 
 function Get-MoeAccountLease {
+    param([switch]$BeforeClaim)
     $script:AccountLeaseWaited = $false
     if (-not (Test-Path -LiteralPath $accountHelper)) {
+        if ($cliType -eq 'codex') { throw 'MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper missing, refusing to guess the Codex login.' }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (moe-account-lease.mjs is missing next to this wrapper) - launching without rotation." -ForegroundColor Yellow
         return
     }
-    $gate = @("$(Invoke-MoeAccountHelper -HelperArgs @('gate'))" -split "`t")
+    $gate = @("$(Invoke-MoeAccountHelper -HelperArgs @('gate', $cliType))" -split "`t")
     if ($gate[0] -ceq 'off') { return }
     if ($gate[0] -ceq 'skip') { Write-Host "[account] $($gate[1])" -ForegroundColor Yellow; return }
     if ($gate[0] -cne 'go') {
+        if ($cliType -eq 'codex') { throw 'MOE_ACCOUNT_LEASE_UNAVAILABLE - account helper failed, refusing to guess the Codex login.' }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE (the account helper failed) - launching without rotation." -ForegroundColor Yellow
         return
     }
     # One #general line per account per call.
     $escalated = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     while ($true) {
-        $reply = Invoke-MoeRpc -Tool 'lease_account' -Args @{ workerId = $WorkerId }
+        $leaseArgs = @{ workerId = $WorkerId }
+        if ($cliType -eq 'codex') { $leaseArgs.provider = 'codex' }
+        $reply = Invoke-MoeRpc -Tool 'lease_account' -Args $leaseArgs
         $replyJson = if ($null -ne $reply) { $reply | ConvertTo-Json -Depth 5 -Compress } else { '' }
-        $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick') -InputText $replyJson)" -split "`t")
+        $f = @("$(Invoke-MoeAccountHelper -HelperArgs @('pick', $cliType) -InputText $replyJson)" -split "`t")
         if ($f[0] -ceq 'leased' -and $f.Count -ge 4) {
+            # The real launch leases again with its task's launch directory.
+            if ($BeforeClaim) { return }
             if ($script:AccountPrevId -and $script:AccountPrevId -cne $f[1]) {
                 Write-Host "[account] MOE_ACCOUNT_SWITCHED from=$($script:AccountPrevId) to=$($f[1])" -ForegroundColor Yellow
             }
@@ -9423,7 +9563,7 @@ function Get-MoeAccountLease {
             Write-Host "[account] MOE_ACCOUNT_LEASED account=$($f[1]) usage=$usage" -ForegroundColor Green
             # Only the TUI asks "Do you trust the files in this folder?"; a ps1
             # claude runs in this launcher's cwd, so that is the launch directory.
-            if (-not $claudeInteractive) { return }
+            if ($cliType -eq 'codex' -or -not $claudeInteractive) { return }
             $trust = Invoke-MoeAccountHelper -HelperArgs @('trust', $f[3], $projectPath, (Get-Location).ProviderPath)
             if ($trust -ceq 'trusted') { return }
             if ($trust -ceq 'granted') {
@@ -9451,7 +9591,15 @@ function Get-MoeAccountLease {
         if ($f[0] -ceq 'wait' -and $f.Count -ge 3) {
             $waitSec = 0
             if (-not [int]::TryParse($f[1], [ref]$waitSec) -or $waitSec -lt 1) { $waitSec = 60 }
-            Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
+            if ($BeforeClaim) {
+                Write-Host "[account] MOE_ACCOUNT_WAIT next_reset=$($f[2]) - no task claimed; checking on the next task poll." -ForegroundColor Yellow
+                return
+            }
+            if ($f[2] -ceq 'check-Codex-sign-in') {
+                Write-Host "[account] MOE_ACCOUNT_WAIT - check Codex sign-in in Accounts. Retrying in ${waitSec}s." -ForegroundColor Yellow
+            } else {
+                Write-Host "[account] MOE_ACCOUNT_WAIT retry_in=${waitSec}s next_reset=$($f[2]) - every signed-in account is spent; the held task stays held. (Ctrl+C to stop)" -ForegroundColor Yellow
+            }
             $script:AccountLeaseWaited = $true
             Start-Sleep -Seconds $waitSec
             continue
@@ -9461,9 +9609,18 @@ function Get-MoeAccountLease {
             return
         }
         $why = if ($f[0] -ceq 'unavailable' -and $f.Count -gt 1 -and $f[1]) { $f[1] } else { 'the account helper failed' }
+        if ($cliType -eq 'codex') { throw "MOE_ACCOUNT_LEASE_UNAVAILABLE ($why). Check the daemon version or set MOE_ACCOUNT_ROTATION=off for personal Codex." }
         Write-Host "[account] MOE_ACCOUNT_LEASE_UNAVAILABLE ($why) - launching without rotation." -ForegroundColor Yellow
         return
     }
+}
+
+function Get-MoeLaunchClaim {
+    $claim = Invoke-MoeRpc -Tool 'claim_next_task' -Args $iterClaimArgs
+    if ((Get-MoeProp $claim 'accountWait') -eq $true) {
+        Get-MoeAccountLease -BeforeClaim
+    }
+    return $claim
 }
 
 # After a lease that WAITED (every account spent, or an untrusted account), the
@@ -9493,8 +9650,8 @@ function Initialize-MoeAgentGitGuard {
     $program = @'
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const [project, rawTemp, gitCmd] = process.argv.slice(-3), win = process.platform === 'win32';
-// Git reports the real path of core.hooksPath; macOS $TMPDIR (/var/...) is a symlink to /private/var/....
-let temp = rawTemp; try { temp = fs.realpathSync(rawTemp); } catch {}
+// Match Git's physical hooks path, including Windows 8.3 temp directories and macOS /var symlinks.
+let temp = rawTemp; try { temp = fs.realpathSync.native(rawTemp); } catch {}
 const native = p => win ? p.replaceAll('\\', '/') : p;
 const env = { ...process.env, LC_ALL: 'C' };
 // Under MOE_RUNTIME_PROTECTED=1 nothing runs by bare name: Node can look one up in the current directory or through a
@@ -9819,19 +9976,28 @@ function Set-MoeAccountEnv {
     $script:AccountSavedEnv = $null
     if (-not $script:AccountLeasedId) { return }
     $saved = @{}
-    foreach ($name in @('CLAUDE_CONFIG_DIR', 'MOE_ACCOUNT_ID', 'MOE_ACCOUNT_SAMPLE_FILE') + $moeAccountChildEnvDrop) {
-        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+    if ($cliType -eq 'codex') {
+        $drop = @('CODEX_API_KEY','OPENAI_API_KEY','CODEX_ACCESS_TOKEN','CODEX_AUTH_TOKEN','OPENAI_BASE_URL','CODEX_SQLITE_HOME','CODEX_THREAD_ID')
+        $bind = @{ CODEX_HOME = $script:AccountLeasedDir }
+    } else {
+        $drop = $moeAccountChildEnvDrop
+        $bind = @{ CLAUDE_CONFIG_DIR = $script:AccountLeasedDir; MOE_ACCOUNT_ID = $script:AccountLeasedId; MOE_ACCOUNT_SAMPLE_FILE = $script:AccountSampleFile }
     }
+    foreach ($name in @($bind.Keys) + $drop) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
     $script:AccountSavedEnv = $saved
-    $env:CLAUDE_CONFIG_DIR = $script:AccountLeasedDir
-    $env:MOE_ACCOUNT_ID = $script:AccountLeasedId
-    $env:MOE_ACCOUNT_SAMPLE_FILE = $script:AccountSampleFile
-    foreach ($name in $moeAccountChildEnvDrop) { [Environment]::SetEnvironmentVariable($name, $null) }
+    foreach ($name in $bind.Keys) { [Environment]::SetEnvironmentVariable($name, $bind[$name]) }
+    # PowerShell 7.5+ binds $null to an empty string for a .NET string parameter.
+    # A provider can distinguish an empty credential from an absent credential.
+    foreach ($name in $drop) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
 }
 
 function Restore-MoeAccountEnv {
     if (-not $script:AccountSavedEnv) { return }
-    foreach ($name in @($script:AccountSavedEnv.Keys)) { [Environment]::SetEnvironmentVariable($name, $script:AccountSavedEnv[$name]) }
+    foreach ($name in $script:AccountSavedEnv.Keys) {
+        $value = $script:AccountSavedEnv[$name]
+        if ($null -eq $value) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
+        else { [Environment]::SetEnvironmentVariable($name, $value) }
+    }
     $script:AccountSavedEnv = $null
 }
 
@@ -9846,7 +10012,10 @@ function Send-MoeAccountSample {
     if (-not $body) { return $true }
     $sample = try { $body | ConvertFrom-Json -ErrorAction Stop } catch { $null }
     if (-not $sample -or [string]$sample.accountId -cne $script:AccountLeasedId) { return $true }
-    if ($sample.refused -eq $true) { $script:AccountSampleRefused = $true }
+    if ($sample.refused -eq $true) {
+        $script:AccountSampleRefused = $true
+        if ($cliType -eq 'codex') { $script:AccountLimitHit = $true }
+    }
     if ($sample.windows) {
         foreach ($window in $sample.windows.PSObject.Properties) {
             if ($window.Value -and $window.Value.PSObject.Properties['status'] -and [string]$window.Value.status -ceq 'rejected') { $script:AccountLimitHit = $true }
@@ -10110,7 +10279,7 @@ function Send-MoeVmCredentialAnnounce([string]$Detail) {
 # The claude words the signin-state probe passes after a failed run ("$COMMAND_BIN"
 # "${COMMAND_ARGV[@]}" in the sh twin). A protected CLI probes extensionless, so
 # the helper resolves PATHEXT in the trusted dir only.
-function Get-MoeClaudeProbeWords {
+function Get-MoeAccountProbeWords {
     if ($script:MoeProtectedCli) { return @([IO.Path]::Combine([IO.Path]::GetDirectoryName($Command), [IO.Path]::GetFileNameWithoutExtension($Command))) }
     return @($Command) + @($CommandArgs | Where-Object { $null -ne $_ })
 }
@@ -10130,7 +10299,7 @@ function Wait-MoeVmCredential {
     while ($true) {
         $reason = 'no-lease'
         if ($script:AccountLeasedId) {
-            $state = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential-state', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeClaudeProbeWords))
+            $state = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential-state', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
             if ($state -ceq 'minted') { Write-Host "[seat] VM credential account=$($script:AccountLeasedId) source=minted"; return $true }
             if ($state -cmatch '^signin\t(.*)\z') {
                 $iso = $Matches[1]; $reason = 'unknown'; $t = [datetime]::MinValue
@@ -10187,7 +10356,7 @@ function Invoke-MoeVmJob {
             $name = if ($env:OPENAI_API_KEY) { 'OPENAI_API_KEY' } else { 'CODEX_API_KEY' }
             $token = [Environment]::GetEnvironmentVariable($name)
         } elseif ($script:AccountLeasedId) {
-            $token = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeClaudeProbeWords))
+            $token = Invoke-MoeAccountHelper -HelperArgs (@('vm-credential', $script:AccountLeasedId, $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
         }
         if (-not $token) {
             $id = if ($script:AccountLeasedId) { $script:AccountLeasedId } else { 'none' }
@@ -10340,6 +10509,12 @@ try {
 # leaves none behind (the supervisor's drop after the pass is the fallback).
 if ($PSCommandPath -ne $script:MoeWrapperPath) { $global:MoeWrapperReloadPin = $PSCommandPath; Remove-MoeWrapperPin }
 
+if ($cliType -eq 'claude' -and (Invoke-MoeAccountHelper -HelperArgs @('gate')) -ceq 'go') {
+    $claimRpcArgs | Add-Member -NotePropertyName requiresClaudeAccount -NotePropertyValue $true
+} elseif ($cliType -eq 'codex' -and (Invoke-MoeAccountHelper -HelperArgs @('gate', 'codex')) -ceq 'go') {
+    $claimRpcArgs | Add-Member -NotePropertyName requiresCodexAccount -NotePropertyValue $true
+}
+
 # PowerShell parses this whole file before running it: an in-place save cannot
 # shift a running seat onto a stale offset, so no grouping is needed here.
 # The sh twin groups its main loop and tail as { ... exit } (task-f31d415d).
@@ -10361,6 +10536,8 @@ do {
             Start-Sleep -Seconds $script:LaunchFailBackoffSec
         } elseif ($script:AccountRelaunch) {
             Write-Host "[account] Relaunching now on the next account." -ForegroundColor Yellow
+        } elseif ($script:CopilotEffortRelaunch) {
+            # No poll sleep: the launch before printed MOE_COPILOT_EFFORT_UNSUPPORTED and relaunches at once.
         } else {
             Write-Host "Agent idle, checking for tasks in ${PollInterval} seconds... (Ctrl+C to stop)"
             Start-Sleep -Seconds $PollInterval
@@ -10371,6 +10548,7 @@ do {
     # account relaunch must not skip it again (the reload deferral below
     # `continue`s straight back here).
     $script:AccountRelaunch = $false
+    $script:CopilotEffortRelaunch = $false
     # Set only by this pass's Invoke-MoeQaGatePark; the do-while below reads it.
     $script:MoeQaGateParked = $false
 
@@ -10480,6 +10658,7 @@ do {
     $preflightSkillReason = $null
     $preflightSkillNextTool = $null
     $preflightOk = $false
+    $governanceEntryFailed = $false
     $preflightNoTask = $false
     $preflightIsResume = $false
     $preflightRoutedMentions = @()
@@ -10508,8 +10687,9 @@ do {
     $moeLandingDone = $false
     $moeStopLoop = $false
     $moeCurrentLaunchFailed = $false
-    # This iteration's launch is a taskless launch probe (launch outage mode).
-    $moeLaunchProbe = $false
+    # This iteration launches a taskless session: a notification-only session, or
+    # a launch probe (launch outage mode). It runs one-shot (the launch decision).
+    $moeTasklessLaunch = $false
     $script:MoeToolWritten = @{}
     $script:MoeToolPending = [hashtable]::new([StringComparer]::Ordinal)
     $script:MoeToolSettled = [hashtable]::new([StringComparer]::Ordinal)
@@ -10577,12 +10757,14 @@ do {
             try {
                 $govResult = Invoke-MoeRpc -Tool "enter_governance" -Args @{ workerId = $WorkerId }
                 if ($null -eq $govResult) {
+                    $governanceEntryFailed = $true
                     Write-Host "[WARN] enter_governance returned no result; continuing anyway." -ForegroundColor Yellow
                 } else {
                     Write-Host "[OK] Entered governance mode as $WorkerId." -ForegroundColor Green
                 }
             } catch {
-                Write-Host "[WARN] enter_governance failed: $_ — continuing; the agent can retry from inside the CLI." -ForegroundColor Yellow
+                $governanceEntryFailed = $true
+                Write-Host "[WARN] enter_governance failed: $_ — the agent will retry from inside the CLI." -ForegroundColor Yellow
             }
             # Synthesize the claim shape downstream code expects. Governor has
             # no task to claim, so hasNext=false routes through the no-task
@@ -10598,7 +10780,7 @@ do {
                 Write-Host "[launch-outage] Launch outage (streak $($script:LaunchFailStreak)): this seat holds no task, so it calls no claim_next_task until a launch probe succeeds." -ForegroundColor Yellow
                 $claim = [pscustomobject]@{ hasNext = $false }
             } else {
-                $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                $claim = Get-MoeLaunchClaim
             }
             # A teamless seat is refused with code NO_TEAM_MEMBERSHIP, which is not an
             # empty queue: say so, or the [no-task] banner below reads as "no work".
@@ -10687,7 +10869,7 @@ do {
                     Start-Sleep -Seconds $moeTasklessPollSec
                     $tasklessWaited += $moeTasklessPollSec
                     if (-not $teamJoined) { [void](Invoke-MoeTeamJoinRetry) }
-                    $claim = Invoke-MoeRpc -Tool "claim_next_task" -Args $iterClaimArgs
+                    $claim = Get-MoeLaunchClaim
                     if (Test-MoeClaimNoTeam $claim) { $script:teamJoined = $false }
                     if ($null -eq $claim) {
                         # Unreachable daemon/proxy. Falling through to a launch
@@ -10826,7 +11008,7 @@ do {
                         if ($launch.PSObject.Properties['codex'] -and $launch.codex) {
                             $codexLaunch = $launch.codex
                             if ($codexLaunch.PSObject.Properties['model'] -and [string]$codexLaunch.model -match '^[A-Za-z0-9._:/@-]{1,128}$') { $taskLaunchCodexModel = [string]$codexLaunch.model }
-                            if ($codexLaunch.PSObject.Properties['effort'] -and [string]$codexLaunch.effort -in @('low', 'medium', 'high', 'xhigh', 'max')) { $taskLaunchCodexEffort = [string]$codexLaunch.effort }
+                            if ($codexLaunch.PSObject.Properties['effort'] -and [string]$codexLaunch.effort -cin @('low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent')) { $taskLaunchCodexEffort = [string]$codexLaunch.effort }
                         }
                     }
                 }
@@ -10959,9 +11141,7 @@ do {
     # identical bytes while .moe/roles/ is unchanged, so the cache still hits.
     $roleDoc = Get-RoleDoc
     $systemAppend = $systemAppendPre
-    if ($roleDoc) {
-        $systemAppend += "`n`n$roleDoc"
-    }
+    $systemAppend += "`n`n$roleDoc"
     $dynamicContext = ""
     $dynamicContext += $systemAppendPost
     # A headless loop may launch without a claim solely to answer routed
@@ -10974,7 +11154,7 @@ do {
             # single taskless launch decision below); it only has to start and answer.
             $notificationPrompt = "This is a launch probe for workerId=$WorkerId after repeated launch failures: the wrapper launched it to see whether this CLI starts at all, and no task is bound to it (no task baseline or delivery tracking). If routed mentions are supplied, reply to each via moe.chat_send; otherwise reply OK. Then end your turn immediately. Do NOT call moe.wait_for_task or moe.claim_next_task, edit project files, run task gates, or perform task work in this session, even if a reply or nextAction recommends claiming."
         } else {
-            $notificationPrompt = "This is a notification-only session for workerId=$WorkerId. No task was claimed at preflight and this session has no task baseline or delivery tracking. Reply to the supplied routed mentions via moe.chat_send FIRST; answer any supplied pending questions via moe.add_comment. Then end your turn immediately so the wrapper can claim and baseline a task in a fresh session. Do NOT call moe.wait_for_task or moe.claim_next_task, edit project files, run task gates, or perform task work in this session, even if a reply or nextAction recommends claiming."
+            $notificationPrompt = "This is a notification-only session for workerId=$WorkerId. No task was claimed at preflight and this session has no task baseline or delivery tracking. Read the supplied routed mentions FIRST and reply via moe.chat_send only to one that asks you something or needs your action; answer any supplied pending questions via moe.add_comment. Then end your turn immediately so the wrapper can claim and baseline a task in a fresh session. Do NOT call moe.wait_for_task or moe.claim_next_task, edit project files, run task gates, or perform task work in this session, even if a reply or nextAction recommends claiming."
         }
     }
     if ($preflightOk) {
@@ -11022,7 +11202,11 @@ do {
         $dynamicContext += @"
 # Pre-flight Complete (runtime-injected — do not repeat)
 You ARE: $Role agent, workerId=$WorkerId.
-The wrapper has claimed your task and surfaced unread counts in <inbox> below. Fetch the full content via moe.chat_read when it is relevant; prior-knowledge memory names are preloaded in <inbox> - read the relevant ones via Serena read_memory. Routed mentions tagging you are listed verbatim further down — those are mandatory replies before any other planned tool call.
+The wrapper has claimed your task and surfaced unread counts in <inbox> below. Fetch the full content via moe.chat_read when it is relevant; prior-knowledge memory names are preloaded in <inbox> - read the relevant ones via Serena read_memory. Routed mentions tagging you are listed verbatim further down — read them before any other planned tool call, and reply to those that ask you something or need your action.
+
+Chat is for what another seat must act on: a question, an answer, a blocker, a hold or a decision. Post no acknowledgement and no status or progress line: the board already shows your steps and verdicts, and a note about the task goes on the task (moe.add_comment, or the note of moe.complete_step). When you do post, send it in the same turn as your next tool call, not as a turn of its own.
+
+Do not read files under .moe/ for board or chat facts: the tools answer from the live state with less text, and the read tools take a short task id such as task-1a2b3c4d (a tool that changes a task needs the full id; its refusal names it). One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan']); one comment in full: add commentIds ['comment-1a2b3c4d']. The state of several tasks: moe.list_tasks with ids. Tasks by text (a file a plan touches, a task or comment id, a step note): moe.search_tasks with scope 'record', and filters.statuses for the open rows only. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search.
 
 Do not repeat moe.chat_join or moe.claim_next_task at session start. The daemon-scoped moe.get_context payload is below; re-fetch it if it is missing or stale. Use view:"full" only if you need a section listed in omitted.
 
@@ -11073,11 +11257,10 @@ If after loading you decide it truly does not apply here, say so explicitly in c
         # action failed, and it contradicted the governance $claimPromptBody
         # this same pre-flight sets. Point them at the governance loop instead.
         $dynamicContext += @"
-# Pre-flight Complete: governance mode
-The daemon reports no claimable task. For role governor that is the NORMAL state — you do not claim tasks, and there is nothing wrong with the board.
-moe.enter_governance has already been called for you by the wrapper.
+# Governance mode
+Governors monitor the board without claiming work. Follow the governance entry instructions below.
 Do NOT call moe.wait_for_task (it has no status filter for your role and will refuse) and do NOT call moe.claim_next_task.
-Your FIRST action is to read the backlog, then enter the moe.chat_wait loop with workerId=$WorkerId and a long timeout, exactly as the governance instructions below describe.
+Do not read files under .moe/ for board or chat facts: the tools answer from the live state with less text, and the read tools take a short task id such as task-1a2b3c4d (a tool that changes a task needs the full id; its refusal names it). One part of any task: moe.get_context with its taskId and sections (for example ['task.implementationPlan']); one comment in full: add commentIds ['comment-1a2b3c4d']. The state of several tasks: moe.list_tasks with ids. Tasks by text (a file a plan touches, a task or comment id, a step note): moe.search_tasks with scope 'record', and filters.statuses for the open rows only. One chat line (is a hold still open, what a message said, who mentioned a task): moe.chat_search.
 "@
     } elseif ($notificationPrompt) {
         $dynamicContext += $notificationPrompt
@@ -11172,57 +11355,13 @@ If moe.wait_for_task returns hasChatMessage:true, call moe.chat_read on chatMess
 <system-reminder>
 # Incoming @mentions targeting you ($WorkerId)
 
-You have $mentionCount unread message(s) that named you directly, via @all, or via your role group. Before ANY other planned tool call (moe.start_step, moe.submit_plan, moe.qa_approve, moe.claim_next_task, etc.), you MUST reply to each via moe.chat_send in the same channel. Replies are substantive — answer the question, confirm the handoff, or say why you can't. Acknowledge once: if the other side only acks back, the thread is over. The Loop Guard caps agent-to-agent hops per channel, but it cannot tell agreement from progress.
+You have $mentionCount unread message(s) that named you directly, via @all, or via your role group. Read them before ANY other planned tool call (moe.start_step, moe.submit_plan, moe.qa_approve, moe.claim_next_task, etc.). Reply via moe.chat_send, in the same channel, to each message that asks you a question or needs your decision or action: answer it, or say why you can't. A message that only informs you needs no reply — moe.chat_send already told the sender that it was routed to you. Never post an acknowledgement, and never confirm a confirmation. The Loop Guard caps agent-to-agent hops per channel, but it cannot tell agreement from progress.
 
 <routed_mentions>
 $mentionsJson
 </routed_mentions>
 </system-reminder>
 "@
-    }
-
-    # Write system prompt to CLI-specific instruction files (per iteration so pre-flight data is fresh).
-    # Grok is handled in its launch branch below: its prompt file must also carry the final role
-    # directive ($claimPromptBody, built after this block), so it is written right before the launch.
-    # Codex uses a separate private user-context file; Gemini folds context into its instructions.
-    # PowerShell 5.1's `&` operator doesn't escape embedded double quotes when
-    # forwarding native-command args on Windows. Task JSON serialized into $dynamicContext routinely
-    # contains "..." substrings (e.g. `\"audit.read\"`), which causes codex/gemini to word-split the
-    # prompt argv (e.g. "unexpected argument 'VERIFICATION' found"). Claude reads its system prompt
-    # from --append-system-prompt-file, so its bug surface is the (mostly quote-free) role directive.
-    $codexUsesFileContext = $false
-    if ($cliType -eq "codex") {
-        # Shared fallback stays role-neutral; otherwise a sibling role can change
-        # the prefix. Private stable instructions and private task context remain
-        # separate: task text must never enter model_instructions_file.
-        $agentInstructionsPath = Join-Path (Join-Path $script:cliRoot ".codex") "agent-instructions.md"
-        $codexDir = Split-Path $agentInstructionsPath -Parent
-        if (-not (Test-Path -LiteralPath $codexDir)) { New-Item -ItemType Directory -Force -Path $codexDir | Out-Null }
-        [System.IO.File]::WriteAllText($agentInstructionsPath, 'Moe role instructions are supplied by the launcher. Follow the user message for this session context.', [System.Text.UTF8Encoding]::new($false))
-        $script:CodexSeatInstructionsFile = Join-Path $env:TEMP "moe-codex-instructions-$Role-$PID.md"
-        $fileBody = $systemAppend
-        $script:CodexSessionContextFile = Join-Path $env:TEMP ("moe-codex-context-" + [guid]::NewGuid().ToString('N') + '.md')
-        if ($dynamicContext) {
-            [System.IO.File]::WriteAllText($script:CodexSessionContextFile, $dynamicContext, [System.Text.UTF8Encoding]::new($false))
-            $codexUsesFileContext = $true
-        }
-        [System.IO.File]::WriteAllText($script:CodexSeatInstructionsFile, $fileBody, [System.Text.UTF8Encoding]::new($false))
-        Write-Host "Agent instructions written to: $($script:CodexSeatInstructionsFile) (shared role doc: $agentInstructionsPath)"
-    } elseif ($cliType -eq "gemini") {
-        $geminiInstructionsDir = Join-Path $script:cliRoot ".gemini"
-        if (-not (Test-Path -LiteralPath $geminiInstructionsDir)) {
-            New-Item -ItemType Directory -Force -Path $geminiInstructionsDir | Out-Null
-        }
-        $geminiInstructionsPath = Join-Path $geminiInstructionsDir "GEMINI.md"
-        $geminiFileBody = $systemAppend
-        if ($dynamicContext) {
-            $geminiFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext
-            $geminiUsesFileContext = $true
-        } else {
-            $geminiUsesFileContext = $false
-        }
-        $geminiFileBody | Set-Content -LiteralPath $geminiInstructionsPath -Encoding UTF8
-        Write-Host "Agent instructions written to: $geminiInstructionsPath"
     }
 
     # Build the user message prompt — lean when pre-flight succeeded, legacy multi-step otherwise.
@@ -11243,18 +11382,24 @@ $mentionsJson
                 # only bytes are board records the landing commits anyway. A codex/
                 # gemini/grok TUI does not loop, so without this every planned row
                 # costs an operator exit plus a seat relaunch. Headless planners
-                # keep one task per CLI; MOE_ARCHITECT_TASKS_PER_SESSION=1 restores
-                # that for TUIs too. The sh twin resolves this identically.
+                # keep one task per CLI, and so does a claude TUI that the
+                # account-switch mod ends once it holds no task: this loop relaunches
+                # it, and a second plan in one session starts on the first plan's
+                # context (fleet audit 2026-12-15: a median 415K tokens carried into
+                # the next plan). MOE_ARCHITECT_TASKS_PER_SESSION sets the count for
+                # any TUI. The sh twin resolves this identically.
+                $architectSessionDefault = 10
+                if ($cliType -eq 'claude' -and $Interactive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and $script:MoeScriptRoot -and (Test-Path -LiteralPath (Join-Path $script:MoeScriptRoot 'mods\moe-account-switch') -PathType Container)) { $architectSessionDefault = 1 }
                 $architectSessionTasks = 0
-                if (-not ("$env:MOE_ARCHITECT_TASKS_PER_SESSION" -match '^\d+$' -and [int]::TryParse("$env:MOE_ARCHITECT_TASKS_PER_SESSION", [ref]$architectSessionTasks)) -or $architectSessionTasks -lt 1) { $architectSessionTasks = 10 }
+                if (-not ("$env:MOE_ARCHITECT_TASKS_PER_SESSION" -match '^\d+$' -and [int]::TryParse("$env:MOE_ARCHITECT_TASKS_PER_SESSION", [ref]$architectSessionTasks)) -or $architectSessionTasks -lt 1) { $architectSessionTasks = $architectSessionDefault }
                 if ((($cliType -eq 'claude' -and $Interactive) -or $codexInteractive -or $geminiInteractive -or $grokInteractive -or $copilotInteractive) -and $architectSessionTasks -gt 1) {
-                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. After each moe.submit_plan, use Serena write_memory to record a 'task-<taskId>-handoff' note (and any reusable 'decision-<area>' learnings). This interactive session may plan up to $architectSessionTasks tasks, this one included: after each plan and its handoff note, call moe.claim_next_task with statuses ['PLANNING'] and workerId '$WorkerId'; on hasNext:true call moe.get_context for the claimed task and plan it the same way. Stop claiming once you have planned $architectSessionTasks tasks or a claim returns hasNext:false. Then output a one-line text summary naming every task you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
+                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, read it FIRST and reply via moe.chat_send only to a message that asks you something or needs your action. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. After each moe.submit_plan, use Serena write_memory to record a 'task-<taskId>-handoff' note (and any reusable 'decision-<area>' learnings). This interactive session may plan up to $architectSessionTasks tasks, this one included: after each plan and its handoff note, call moe.claim_next_task with statuses ['PLANNING'] and workerId '$WorkerId'; on hasNext:true call moe.get_context for the claimed task and plan it the same way. Stop claiming once you have planned $architectSessionTasks tasks or a claim returns hasNext:false. Then output a one-line text summary naming every task you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
                 } else {
-                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any reusable 'decision-<area>' learnings). Then output a one-line text summary of what you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
+                    "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, read it FIRST and reply via moe.chat_send only to a message that asks you something or needs your action. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then study the implementationPlan, rails, and definitionOfDone, and call moe.submit_plan with the simplest plan that meets the definitionOfDone, in short steps. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any reusable 'decision-<area>' learnings). Then output a one-line text summary of what you planned and STOP. Do NOT poll moe.check_approval — approval is a human gate. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session."
                 }
             }
-            "worker"    { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then execute the approved implementationPlan: call moe.start_step for step 0, implement it (write/edit code and run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing), call moe.complete_step, and repeat through the final step. Then call moe.complete_task. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note plus any non-obvious 'gotcha-<area>' learnings. Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
-            "qa"        { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, reply to each tagged message via moe.chat_send FIRST. Read the recent task comments before acting; if absent or truncated, call moe.get_context with commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then verify the implementation against definitionOfDone and rails. Run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing. If it passes, call moe.qa_approve. If it fails, call moe.qa_reject with a detailed list of issues. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any 'gotcha-<area>' failure pattern). Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
+            "worker"    { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, read it FIRST and reply via moe.chat_send only to a message that asks you something or needs your action. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then execute the approved implementationPlan: call moe.start_step for step 0, implement it (write/edit code and run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing; a check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: finish everything else, keep calling moe.chat_wait until the hold closes, then run it, and call moe.report_blocked only if the hold names no end or ends more than 30 minutes from now), call moe.complete_step with startNext: true (it also starts the next step, so moe.start_step is only for step 0), and repeat through the final step. Then call moe.complete_task. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note plus any non-obvious 'gotcha-<area>' learnings. Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
+            "qa"        { "Task $preflightTaskId is claimed and its daemon-scoped context is above (<claimed_task_context>). If a <routed_mentions> block is present, read it FIRST and reply via moe.chat_send only to a message that asks you something or needs your action. Read the recent task comments before acting; if absent or truncated, call moe.get_context with sections ['task.comments'] and commentsMaxChars: 0 for them. Read prior knowledge via Serena read_memory on the memory names preloaded in <inbox> (call list_memories only if they don't cover your area). Then verify the implementation against definitionOfDone and rails. Run only verification permitted by the current rails; if a required check is prohibited rather than explicitly deferred, call moe.report_blocked and never treat an unrun check as passing. A check that only has to wait, such as one that a posted hold forbids until it closes, is not prohibited: review the code first, and if your verdict still needs the check, keep calling moe.chat_wait until the hold closes. If it passes, call moe.qa_approve. If it fails, call moe.qa_reject with a detailed list of issues. Before you STOP, use Serena write_memory to record a 'task-$preflightTaskId-handoff' note (and any 'gotcha-<area>' failure pattern). Then output a one-line text summary and STOP. Do NOT call moe.wait_for_task — the wrapper will pick up the next task in a fresh session." }
         }
         if ($claimPromptBody -and $preflightIsResume) {
             # A previous CLI session died while holding this task (see the
@@ -11262,11 +11407,12 @@ $mentionsJson
             # session's in-flight state as untrusted and finish the job.
             $claimPromptBody = "RESUME: you are workerId $WorkerId and you already claimed task $preflightTaskId in a previous CLI session that ended before the task was finished. Anything that session left running (background builds, tests, jobs) is DEAD. Do not trust its in-flight claims: re-verify current state from the task context above, the files on disk, and git, then finish the remaining work in THIS session. " + $claimPromptBody
         }
-    } elseif ($AutoClaim -and $Role -eq 'governor') {
-        # Governor enters governance mode and lives in a chat_wait loop on
-        # #governors. They never claim tasks. The wrapper has already called
-        # moe.enter_governance; the agent now subscribes to channel signals.
-        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 50 messages), then moe.chat_read #general. After catching up, enter the loop: moe.chat_wait with channels=['#governors','#general'] and a long timeout. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+    } elseif ($Role -eq 'governor') {
+        # Manual sessions skip the wrapper's enter_governance call.
+        $claimPromptBody = "You are in governance mode. Read the backlog: moe.chat_channels, find #governors, moe.chat_read it (last 30 messages). After catching up, enter the loop: moe.chat_wait with channels=['#governors'] and timeoutMs=600000 while idle. That wakes you for #governors traffic (the daemon's alerts land there) and for any message that mentions you or @governors, in any channel. Do not wait on #general: seats talk to each other there, and what needs a governor is addressed to @governors. Read #general with moe.chat_read only when a wake needs its context. Use a shorter timeout when a decision has a deadline. When it wakes, triage per docs/roles/governor.md (the role doc is appended to your system prompt). Reply via moe.chat_send only when a seat or the human needs your answer, decision or action; post no acknowledgement. Use moe.set_task_status, moe.release_task, moe.propose_rail, or moe.submit_plan_critique when the signal calls for action. On stale-worker alerts: quiet is not dead (long builds/tests are silent) — ping the worker first and NEVER call moe.release_task on idle time alone; release needs a confirmed crash plus the human's nod. Loop forever. Do NOT call moe.claim_next_task."
+        if (-not $AutoClaim -or $governanceEntryFailed) {
+            $claimPromptBody = "First call moe.enter_governance with workerId=$WorkerId. $claimPromptBody"
+        }
     } elseif ($notificationPrompt) {
         $claimPromptBody = $notificationPrompt
     } elseif ($AutoClaim -and $preflightNoTask) {
@@ -11275,8 +11421,10 @@ $mentionsJson
         # $claimPromptBody stays $null → branch below skips the CLI invocation.
         $claimPromptBody = $null
     } elseif ($AutoClaim) {
-        # Pre-flight skipped or failed — legacy multi-step prompt
-        $claimPromptBody = "First call moe.chat_channels to find #general, then moe.chat_join and moe.chat_send to announce yourself as $Role. Then call moe.chat_read to catch up on any unread messages. Then call moe.claim_next_task $claimJson. After claiming a task and calling moe.get_context, use Serena list_memories / read_memory to pick up prior knowledge for this task/area. Before calling moe.wait_for_task, use Serena write_memory to record a 'task-<id>-handoff' note (and any gotcha-<area> learnings) so the next agent benefits. If hasNext is false, say: 'No tasks in $Role queue' and wait."
+        $claimPromptBody = "No task binding was established. Do not claim a task or edit files. End this session so the wrapper can retry."
+    } elseif ($cliType -in @('codex', 'gemini', 'grok', 'copilot')) {
+        # Manual seats use the workflow from the role guide on every transport.
+        $claimPromptBody = "Join #general via moe.chat_channels and moe.chat_join, then catch up with moe.chat_read. Use moe.claim_next_task with workerId=$WorkerId and statuses [$($statuses -join ', ')]. Follow your $Role guide for the claimed task."
     }
 
     # One-shot (--print) sessions exit the moment the model ends its turn,
@@ -11336,14 +11484,27 @@ $mentionsJson
     $moeSkipLaunch = $false; $moeVmTasklessSkip = $false
     if ($AutoClaim -and ($preflightNoTask -or $preflightClaimFailed) -and -not $preflightOk -and $Role -ne 'governor') {
         if ($script:LaunchOutage) {
-            $moeLaunchProbe = $true
             Write-Host "MOE_LAUNCH_PROBE role=$Role worker=$WorkerId streak=$($script:LaunchFailStreak) - launch outage: launching a taskless launch probe; claiming resumes once a launch succeeds." -ForegroundColor Yellow
         } elseif ($preflightRoutedMentions.Count -eq 0) {
             $moeSkipLaunch = $true
         }
     }
     if ($script:MoeVmRoute -and -not $moeSkipLaunch -and (-not $preflightOk -or -not $preflightTaskId)) {
-        $moeSkipLaunch = $true; $moeLaunchProbe = $false; $moeVmTasklessSkip = $true
+        $moeSkipLaunch = $true; $moeVmTasklessSkip = $true
+    }
+    # This launch's mode. A taskless session (either prompt above) runs its CLI's
+    # one-shot mode whatever the seat's: codex exec, claude and agy --print, grok
+    # --prompt-file, copilot headless. Its prompt ends the turn so the wrapper can
+    # claim, but a TUI never exits on its own and this wrapper blocks in the CLI
+    # call for the CLI's whole life. Measured 2026-12-01: a mention to an idle
+    # codex architect parked the seat (IDLE in list_workers, claiming nothing)
+    # until an operator typed /exit. A task session keeps the seat's mode. Twin:
+    # TASKLESS_LAUNCH / LAUNCH_INTERACTIVE in moe-agent.sh.
+    $moeTasklessLaunch = [bool]$notificationPrompt -and -not $moeSkipLaunch
+    $moeLaunchInteractive = $codexInteractive -or $geminiInteractive -or $claudeInteractive -or $grokInteractive -or $copilotInteractive
+    if ($moeTasklessLaunch -and $moeLaunchInteractive) {
+        $moeLaunchInteractive = $false
+        Write-Host "MOE_TASKLESS_ONE_SHOT role=$Role worker=$WorkerId cli=$cliType - a taskless session runs one-shot, so it exits when its turn ends and the wrapper goes on to claim; a task session keeps the TUI." -ForegroundColor Cyan
     }
     if (-not $moeSkipLaunch -and $cliType -in @('claude', 'codex')) {
         # Settings can change between tasks in a long-lived wrapper.
@@ -11356,7 +11517,7 @@ $mentionsJson
     # sets it).
     if ($script:MoeWtMode -eq 'worktree') { Push-Location -LiteralPath $script:cliRoot; $script:cliRootPushed = $true }
     Clear-MoeAccountLease
-    if (-not $moeSkipLaunch -and $cliType -eq 'claude') {
+    if (-not $moeSkipLaunch -and ($cliType -eq 'claude' -or ($cliType -eq 'codex' -and -not $script:MoeVmRoute))) {
         Get-MoeAccountLease
         if (-not (Test-MoeAccountWaitAttempt)) { continue }
         if ($script:MoeVmRoute -and -not (Wait-MoeVmCredential)) { continue }
@@ -11378,9 +11539,6 @@ $mentionsJson
         } else {
             Write-Host "MOE_TASKLESS_NO_LAUNCH reason=idle role=$Role worker=$WorkerId - no claimable task and nothing to answer." -ForegroundColor DarkGray
         }
-        if ($cliType -eq 'codex' -and $script:CodexSessionContextFile) {
-            Remove-Item -LiteralPath $script:CodexSessionContextFile -Force -ErrorAction SilentlyContinue
-        }
         $script:CliExitCode = 0
     } elseif ($script:MoeVmRoute) {
         Invoke-MoeVmJob
@@ -11393,39 +11551,24 @@ $mentionsJson
             exit 1
         }
 
-        if ($AutoClaim -and ($preflightOk -or $preflightNoTask)) {
-            # Pre-flight wrote a private session-context file. When it includes
-            # $dynamicContext (see $codexUsesFileContext branch above), argv carries ONLY
-            # a short quote-free directive — PS < 7.3 forwards native args without escaping embedded
-            # double quotes, so any raw task JSON or chat text on argv word-splits the prompt
-            # (codex: "unrecognized subcommand"). This must hold even when $claimPromptBody is null
-            # (no-task-with-mentions pre-flight): never fall back to $claimPrompt here, because that
-            # IS the dynamic context (routed mention text = arbitrary quotes) that just crashed on argv.
-            if ($codexUsesFileContext) {
-                if ($claimPromptBody) {
-                    $shortPrompt = $claimPromptBody
-                } else {
-                    $shortPrompt = "If a routed_mentions block is present, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-                }
-            } else {
-                $shortPrompt = $claimPrompt
-            }
-        } else {
-            # Legacy fallback — pre-flight skipped or failed
-            $roleWorkflow = switch ($Role) {
-                "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-            }
-            if ($claimPrompt) {
-                # Quote-free claim args (NOT $claimJson): embedded JSON double quotes word-split
-                # native argv on PS < 7.3.
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task with statuses [$($statuses -join ', ')] and workerId $WorkerId. If hasNext is false, say 'No tasks' and stop."
-            } else {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
+        # Only a real host launch needs files. An idle poll or a VM job must
+        # never touch the shared fallback or allocate private prompt files.
+        $codexUsesFileContext = $false
+        $agentInstructionsPath = Join-Path (Join-Path $script:cliRoot ".codex") "agent-instructions.md"
+        & node $promptCacheHelper codex-fallback $script:cliRoot
+        if ($LASTEXITCODE -ne 0) { throw "Failed to prepare Codex fallback at $agentInstructionsPath" }
+        $script:CodexSeatInstructionsFile = Join-Path $env:TEMP "moe-codex-instructions-$Role-$PID.md"
+        $script:CodexSessionContextFile = Join-Path $env:TEMP ("moe-codex-context-" + [guid]::NewGuid().ToString('N') + '.md')
+        if ($dynamicContext) {
+            [IO.File]::WriteAllText($script:CodexSessionContextFile, $dynamicContext, [Text.UTF8Encoding]::new($false))
+            $codexUsesFileContext = $true
         }
+        [IO.File]::WriteAllText($script:CodexSeatInstructionsFile, $systemAppend, [Text.UTF8Encoding]::new($false))
+        Write-Host "Agent instructions written to: $($script:CodexSeatInstructionsFile) (shared role doc: $agentInstructionsPath)"
+
+        # Build role-aware short prompt for Codex CLI argument
+        # Keep arbitrary context (including quotes) out of native argv on PS 5.1.
+        $shortPrompt = if ($codexUsesFileContext) { $claimPromptBody } else { $claimPrompt }
 
         if ($codexUsesFileContext) {
             $shortPrompt = "First read the private session context file at $($script:CodexSessionContextFile). It contains your task binding, inbox and routed mentions. " + $shortPrompt
@@ -11452,76 +11595,45 @@ $mentionsJson
             # MCP servers). The instructions path is not valid TOML, so codex
             # keeps it as a string; forward slashes keep it free of TOML escapes.
             # The workerId rides a complete moe server table (Get-CodexMoeServerOverride).
+            if ($script:AccountLeasedId) { Set-MoeAccountEnv }
             $codexSeatArgs = @()
             if ($script:CodexSeatInstructionsFile) {
                 $codexSeatArgs += @('-c', "model_instructions_file=$($script:CodexSeatInstructionsFile.Replace('\', '/'))")
             }
-            $codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId))
-            # Per-task model/effort (launch.codex hint). An operator pin wins:
-            # --model / settings.models.<role> keeps the model, MOE_CODEX_REASONING_EFFORT
-            # keeps the effort; with no hint, config.toml's model_reasoning_effort applies.
-            $iterCodexModel = ""; $iterCodexEffort = ""
-            if (-not $explicitModel -and $taskLaunchCodexModel) { $iterCodexModel = $taskLaunchCodexModel; $codexSeatArgs += @('-m', $iterCodexModel) }
-            if (-not $env:MOE_CODEX_REASONING_EFFORT -and $taskLaunchCodexEffort) { $iterCodexEffort = $taskLaunchCodexEffort; $codexSeatArgs += @('-c', "model_reasoning_effort=$iterCodexEffort") }
-            if ($taskLaunchTier) {
-                $codexModelLabel = if ($iterCodexModel) { $iterCodexModel } else { 'default' }
-                $codexEffortLabel = if ($iterCodexEffort) { $iterCodexEffort } elseif ($env:MOE_CODEX_REASONING_EFFORT) { $env:MOE_CODEX_REASONING_EFFORT } else { 'xhigh' }
-                Write-Host "[OK] Task tier: $taskLaunchTier (model $codexModelLabel, effort $codexEffortLabel)" -ForegroundColor Green
+            $singlePlan = $Role -eq 'architect' -and -not $moeLaunchInteractive -and $preflightTaskId
+            $codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId $singlePlan))
+            # Per-task model/effort (launch.codex hint). Pin both on argv for exec and TUI.
+            # The project config can be ignored by Codex or rewritten by a sibling seat.
+            $iterCodexModel = if ($explicitModel) { $explicitModel } else { $taskLaunchCodexModel }
+            $iterCodexEffort = if ($env:MOE_CODEX_REASONING_EFFORT) { $env:MOE_CODEX_REASONING_EFFORT } elseif ($taskLaunchCodexEffort) { $taskLaunchCodexEffort } else { 'xhigh' }
+            if ($iterCodexModel) { $codexSeatArgs += @('-m', $iterCodexModel) }
+            $codexSeatArgs += @('-c', "model_reasoning_effort=$iterCodexEffort")
+            if ($script:AccountLeasedId) { $codexSeatArgs += @('--no-daemon', '-c', 'cli_auth_credentials_store=file') }
+            $codexModelLabel = if ($iterCodexModel) { $iterCodexModel } else { 'default' }
+            $tierLabel = if ($taskLaunchTier) { $taskLaunchTier } else { 'default' }
+            Write-Host "[OK] Task tier: $tierLabel (model $codexModelLabel, effort $iterCodexEffort)" -ForegroundColor Green
+
+            # --yolo disables Codex approvals and sandboxing. Never combine it
+            # with --sandbox. Apply the same operator override to exec and TUI.
+            $codexSandboxMode = if ($env:MOE_CODEX_SANDBOX) { $env:MOE_CODEX_SANDBOX.Trim().ToLowerInvariant() } else { 'yolo' }
+            # A custom command may already supply the option. Codex rejects duplicates.
+            if ($CommandArgs -cmatch '^(--yolo|--dangerously-bypass-approvals-and-sandbox|(--sandbox|-s)(=.*)?)$') {
+                $codexSandboxMode = 'inherit'
             }
-            if ($CodexExec) {
-                # Non-interactive exec mode: codex -c <seat overrides> -c approvals_reviewer=user exec -C <project> [--sandbox <mode>] "<prompt>"
-                # Never pass --full-auto here: codex-cli 0.147+ rejects it (`error: unexpected
-                # argument '--full-auto' found`, exit 2 before any work -- a relaunch loop the
-                # launch-failure backoff misreads as a provider/credential problem). openai/codex
-                # #20133 (2026-04-29) deprecated it in `exec` and dropped it from the TUI; #36054
-                # hard-removed it in 0.147.0 (0.130-0.146 accepted it with a warning), and the
-                # standalone codex installer auto-updates. The fleet only hit it on 2026-09-07
-                # because 8b632b5 (2026-09-06) made worker/qa seats default to `codex exec`; before
-                # that this branch never ran. `codex exec` already runs with approval_policy = never
-                # in headless mode (kept by the reviewer pin below), so the sandbox flag alone carries
-                # what --full-auto meant. MOE_CODEX_SANDBOX picks the sandbox (read-only |
-                # workspace-write | danger-full-access; default danger-full-access); `inherit` omits
-                # the flag so the merged ~/.codex + <project>/.codex config decides -- read-only when
-                # neither sets sandbox_mode. The default is full access, not workspace-write, because
-                # of two codex behaviors measured 2026-09-07 on 0.153.4 (both absent under full
-                # access, which codex treats as bypass-everything): (1) since 0.148 `approval_policy =
-                # never` plus any sandbox makes codex refuse every MCP tool it deems approval-worthy
-                # -- every moe.* tool, none carry a readOnlyHint -- with `MCP tool call requires
-                # approval, but approval policy is never`, so a headless worker cannot even
-                # start_step (the config writer also pins default_tools_approval_mode = "approve" on
-                # the moe and serena servers, so an explicit workspace-write keeps MCP working);
-                # (2) on Windows the unelevated sandbox (`[windows] sandbox = "unelevated"` in
-                # ~/.codex/config.toml) spawns commands under a restricted token that cannot execute
-                # a Microsoft Store pwsh.exe (the WindowsApps alias codex picks from PATH): every
-                # command fails `CreateProcessAsUserW failed: 5 (Access is denied.)`. `codex sandbox
-                # -- pwsh -NoProfile -Command exit` reproduces that offline; an MSI PowerShell 7 or
-                # MOE_CODEX_SANDBOX=danger-full-access avoids it. Without `[windows] sandbox` at all,
-                # workspace-write silently runs read-only on Windows.
-                # The sh twin resolves the same env the same way; parity-check pins the vocabulary.
-                $codexSandboxMode = if ($env:MOE_CODEX_SANDBOX) { $env:MOE_CODEX_SANDBOX.Trim().ToLowerInvariant() } else { 'danger-full-access' }
-                $codexSandboxArgs = @()
-                if ($codexSandboxMode -eq 'inherit') {
-                    $codexSandboxArgs = @()
-                } elseif (@('read-only', 'workspace-write', 'danger-full-access') -contains $codexSandboxMode) {
-                    $codexSandboxArgs = @('--sandbox', $codexSandboxMode)
-                } else {
-                    Write-Host "[WARN] MOE_CODEX_SANDBOX='$($env:MOE_CODEX_SANDBOX)' is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access." -ForegroundColor Yellow
-                    $codexSandboxArgs = @('--sandbox', 'danger-full-access')
+            $codexSandboxArgs = @()
+            if ($codexSandboxMode -in @('read-only', 'workspace-write')) {
+                $codexSandboxArgs = @('--sandbox', $codexSandboxMode)
+            } elseif ($codexSandboxMode -ne 'inherit') {
+                if ($codexSandboxMode -notin @('yolo', 'danger-full-access')) {
+                    Write-Host "[WARN] MOE_CODEX_SANDBOX='$($env:MOE_CODEX_SANDBOX)' is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo." -ForegroundColor Yellow
                 }
-                # codex exec refuses a non-git project ("Not inside a trusted directory and
-                # --skip-git-repo-check was not specified", exit 1 before any work). Moe supports
-                # non-git projects, so always pass it; it rides the sandbox array so the banner and
-                # the launch both carry it.
+                $codexSandboxArgs = @('--yolo')
+            }
+            if (-not $moeLaunchInteractive) {
+                # Put exec options after the subcommand for both probe and launch.
                 $codexSandboxArgs += '--skip-git-repo-check'
-                $codexSandboxBanner = if ($codexSandboxArgs.Count -gt 0) { ' ' + ($codexSandboxArgs -join ' ') } else { '' }
-                # --full-auto also kept approval_policy = never when the operator's config resolves
-                # approvals_reviewer = "auto_review" (codex 0.130-0.146 set
-                # preserve_headless_approval_policy for it; 0.147+ does so only for
-                # --dangerously-bypass-approvals-and-sandbox). Pin the reviewer to `user` for the
-                # headless seat so exec keeps its never override: under auto_review escalations go
-                # to the guardian reviewer, approved commands run outside the sandbox, and any
-                # approval that reaches the exec client is rejected (exit 1). `user` is not valid
-                # TOML, so codex keeps the literal string; pre-0.130 ignores the unknown key.
+                $codexSandboxBanner = ' ' + ($codexSandboxArgs -join ' ')
+                # Keep approval_policy=never under auto_review for sandbox overrides.
                 $codexExecOverrides = @('-c', 'approvals_reviewer=user')
                 # Argv pre-flight, once per wrapper process. The standalone codex installer
                 # auto-updates, and a flag it stops accepting fails at parse with exit 2 before
@@ -11577,6 +11689,12 @@ $mentionsJson
                     # No `else` here: the launcher test cuts this block at the first one.
                     $script:CodexToolWritesFile = $null
                     $psi.EnvironmentVariables.Remove('MOE_TOOL_WRITES_FILE')
+                    $psi.EnvironmentVariables.Remove('MOE_ACCOUNT_ID')
+                    $psi.EnvironmentVariables.Remove('MOE_ACCOUNT_SAMPLE_FILE')
+                    if ($script:AccountLeasedId) {
+                        $psi.EnvironmentVariables['MOE_ACCOUNT_ID'] = $script:AccountLeasedId
+                        $psi.EnvironmentVariables['MOE_ACCOUNT_SAMPLE_FILE'] = $script:AccountSampleFile
+                    }
                     if ($null -ne $moeGit) {
                         $script:CodexToolWritesFile = Join-Path ([IO.Path]::GetTempPath()) ('moe-codex-tool-writes-' + [guid]::NewGuid().ToString('N') + '.txt')
                         $psi.EnvironmentVariables['MOE_TOOL_WRITES_FILE'] = $script:CodexToolWritesFile
@@ -11618,13 +11736,14 @@ $mentionsJson
                     }
                 }
             } else {
-                # Interactive TUI mode: codex -c <seat overrides> -C <project> "<prompt>"
+                $codexSeatArgs += $codexSandboxArgs
                 Write-Host "Command: $Command $($codexSeatArgs -join ' ') -C `"$script:cliRoot`" `"<prompt>`""
                 Start-MoeUsageReceipt 'codex' 'interactive'
                 Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs -C "$script:cliRoot" "$shortPrompt"
                 $script:CliExitCode = $LASTEXITCODE
             }
         } finally {
+            if ($script:AccountLeasedId) { Restore-MoeAccountEnv }
             Stop-MoeCliExitGuard 'codex'
             Stop-HeartbeatSidecar
             foreach ($cacheFile in @($script:CodexSeatInstructionsFile, $script:CodexSessionContextFile, $script:CodexToolWritesFile)) {
@@ -11650,40 +11769,15 @@ $mentionsJson
             exit 1
         }
 
-        if ($AutoClaim -and ($preflightOk -or $preflightNoTask)) {
-            # Pre-flight baked context into .gemini/GEMINI.md. When that file already includes
-            # $dynamicContext (see $geminiUsesFileContext branch above), argv carries ONLY a short
-            # quote-free directive — PS < 7.3 forwards native args without escaping embedded double
-            # quotes, so raw task JSON or chat text on argv word-splits the prompt. Never fall back
-            # to $claimPrompt when the file holds the context (even with a null $claimPromptBody —
-            # the no-task-with-mentions case): $claimPrompt IS that context.
-            if ($geminiUsesFileContext) {
-                if ($claimPromptBody) {
-                    $shortPrompt = $claimPromptBody
-                } else {
-                    $shortPrompt = "Session context (routed mentions, pre-flight data) is in .gemini/GEMINI.md - read it. If a routed_mentions block is present, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-                }
-            } else {
-                $shortPrompt = $claimPrompt
-            }
-        } else {
-            $roleWorkflow = switch ($Role) {
-                "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-            }
-            if ($claimPrompt) {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task $claimJson. If hasNext is false, say 'No tasks' and stop."
-            } else {
-                $shortPrompt = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
-        }
-
-        # Heartbeat sidecar — same rationale as the codex branch above.
-        Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
+        # Antigravity shares the project with other seats. Keep the role, inbox
+        # and task together in a private file and arbitrary JSON off native argv.
+        $geminiPromptFile = Join-Path ([IO.Path]::GetTempPath()) ('moe-gemini-context-' + [guid]::NewGuid().ToString('N') + '.md')
         try {
-            if ($GeminiExec) {
+            $geminiPrompt = "$systemAppend`n`n# Session Context (per-iteration)`n$claimPrompt"
+            [IO.File]::WriteAllText($geminiPromptFile, $geminiPrompt, [Text.UTF8Encoding]::new($false))
+            $shortPrompt = "First read the private session context file at $geminiPromptFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+            Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
+            if (-not $moeLaunchInteractive) {
                 # Non-interactive headless mode
                 Write-Host "Command: $Command --print `"<prompt>`" --dangerously-skip-permissions"
                 try {
@@ -11701,6 +11795,7 @@ $mentionsJson
                 } finally { Pop-Location }
             }
         } finally {
+            Remove-Item -LiteralPath $geminiPromptFile -Force -ErrorAction SilentlyContinue
             Stop-HeartbeatSidecar
         }
     } elseif ($cliType -eq "grok") {
@@ -11722,7 +11817,7 @@ $mentionsJson
 
         # Model: `-m <model>` ONLY when one is explicit - -Model, then
         # settings.models.<role>, then MOE_GROK_MODEL. $resolvedModel is NOT
-        # used here: its claude-opus-5-5 per-role fallback is a claude model and
+        # used here: its claude-opus-5-6 per-role fallback is a claude model and
         # must never reach grok; with none of the three set grok picks its own
         # default. `--effort <lvl>` only when MOE_GROK_EFFORT is set.
         $grokModel = ""
@@ -11755,30 +11850,7 @@ $mentionsJson
             # Argv stays quote-free, which sidesteps the PS < 7.3 native-arg
             # word-split that bit codex/gemini. The path is script-scoped so the
             # outer finally removes the file on every exit path.
-            if ($claimPromptBody) {
-                # Claimed / resumed task, the governor loop, or the legacy
-                # multi-step prompt when the pre-flight claim RPC failed - the
-                # file route carries embedded quotes fine.
-                $grokDirective = $claimPromptBody
-            } elseif ($AutoClaim) {
-                # No task this iteration but something must be answered (routed
-                # mentions) or there is no next iteration (-NoLoop): the session
-                # context above already says wait_for_task first.
-                $grokDirective = "If a routed_mentions block is present in the session context above, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
-            } else {
-                $roleWorkflow = switch ($Role) {
-                    "architect" { "Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    "worker"    { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    "qa"        { "Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat" }
-                    default     { "Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff" }
-                }
-                $grokDirective = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-            }
-            $grokFileBody = $systemAppend
-            if ($dynamicContext) {
-                $grokFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext
-            }
-            $grokFileBody += "`n`n" + $grokDirective
+            $grokFileBody = $systemAppend + "`n`n# Session Context (per-iteration)`n" + $claimPrompt
             $script:GrokPromptFile = Join-Path $env:TEMP "moe-grok-prompt-$Role-$myPid.md"
             [System.IO.File]::WriteAllText($script:GrokPromptFile, $grokFileBody, [System.Text.UTF8Encoding]::new($false))
             Write-Host "Agent prompt written to: $($script:GrokPromptFile)"
@@ -11804,12 +11876,12 @@ $mentionsJson
             # Heartbeat sidecar - same rationale as the codex/gemini branches.
             Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             try {
-                if ($grokInteractive) {
+                if ($moeLaunchInteractive) {
                     # Interactive TUI: the initial prompt is a POSITIONAL argument -
                     # a short quote-free pointer at the prompt file (the path is one
                     # argv token, spaces and all); the TUI reads the role doc and
                     # session context from there.
-                    $grokPointerPrompt = "Session context (routed mentions, pre-flight data) is in $($script:GrokPromptFile) - read it. If a routed_mentions block is present, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
+                    $grokPointerPrompt = "Session context (routed mentions, pre-flight data) is in $($script:GrokPromptFile) - read it. If a routed_mentions block is present, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc."
                     Write-Host "Command: $Command --cwd `"$script:cliRoot`" $($grokModelArgs -join ' ') `"<prompt>`""
                     try {
                         Push-Location -LiteralPath $script:cliRoot
@@ -11841,23 +11913,11 @@ $mentionsJson
         if ($Model) { $copilotModel = $Model }
         elseif ($projConfig -and $projConfig.settings -and $projConfig.settings.models -and $projConfig.settings.models.$Role) { $copilotModel = [string]$projConfig.settings.models.$Role }
         $copilotEffort = if ($env:MOE_COPILOT_EFFORT) { $env:MOE_COPILOT_EFFORT } else { $taskLaunchEffort }
+        if ($script:CopilotEffortUnsupported) { $copilotEffort = '' }
         $copilotOptions = @()
         if ($copilotModel) { $copilotOptions += @('--model', $copilotModel) }
         if ($copilotEffort) { $copilotOptions += @('--reasoning-effort', $copilotEffort) }
-        if ($claimPromptBody) { $copilotDirective = $claimPromptBody }
-        elseif ($AutoClaim) { $copilotDirective = "If a routed_mentions block is present in the session context above, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc." }
-        else {
-            $roleWorkflow = switch ($Role) {
-                'architect' { 'Workflow: join chat -> read messages -> claim task -> get_context -> read Serena memory -> explore codebase -> submit_plan -> write Serena memory (handoff + learnings) -> announce in chat' }
-                'worker' { 'Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> start_step -> implement -> complete_step -> complete_task -> write Serena memory (handoff + learnings) -> announce in chat' }
-                'qa' { 'Workflow: join chat -> read messages -> claim task -> read task chat -> get_context -> read Serena memory -> review code and tests -> qa_approve or qa_reject -> write Serena memory (handoff + learnings) -> announce in chat' }
-                default { 'Workflow: claim task -> get_context -> read Serena memory -> complete task -> write Serena memory handoff' }
-            }
-            $copilotDirective = "You are a $Role agent. Use ONLY Moe MCP tools (moe.*). $roleWorkflow. First: join #general via moe.chat_channels, moe.chat_join, and moe.chat_send. Then moe.chat_read to catch up on messages. Then call moe.claim_next_task to get your next task."
-        }
-        $copilotFileBody = $systemAppend
-        if ($dynamicContext) { $copilotFileBody += "`n`n# Session Context (per-iteration)`n" + $dynamicContext }
-        $copilotFileBody += "`n`n" + $copilotDirective
+        $copilotFileBody = $systemAppend + "`n`n# Session Context (per-iteration)`n" + $claimPrompt
         $script:CopilotPromptFile = Join-Path $env:TEMP "moe-copilot-prompt-$Role-$myPid.md"
         $script:CopilotMcpFile = Join-Path $env:TEMP "moe-copilot-mcp-$Role-$myPid.json"
         $copilotWritePath = $script:CopilotPromptFile
@@ -11885,8 +11945,8 @@ $mentionsJson
         try {
             Push-Location -LiteralPath $script:cliRoot
             try {
-                if ($copilotInteractive) {
-                    $copilotPointerPrompt = "Session context (routed mentions, pre-flight data) is in $($script:CopilotPromptFile) - read it. If a routed_mentions block is present, reply to each tagged message via moe.chat_send as workerId $WorkerId. Then follow your role doc."
+                if ($moeLaunchInteractive) {
+                    $copilotPointerPrompt = "Session context (routed mentions, pre-flight data) is in $($script:CopilotPromptFile) - read it. If a routed_mentions block is present, reply only to a tagged message that asks you something or needs your action, via moe.chat_send as workerId $WorkerId. Then follow your role doc."
                     Write-Host "Command: $Command $($CommandArgs -join ' ') -C `"$script:cliRoot`" --no-auto-update --disable-builtin-mcps --additional-mcp-config `"@$($script:CopilotMcpFile)`" $($copilotOptions -join ' ') -i `"<prompt>`""
                     Invoke-MoeGuardedCommand @CommandArgs -C "$script:cliRoot" --no-auto-update --disable-builtin-mcps --additional-mcp-config "@$($script:CopilotMcpFile)" @copilotOptions -i "$copilotPointerPrompt"
                     $script:CliExitCode = $LASTEXITCODE
@@ -11939,6 +11999,12 @@ $mentionsJson
                         } elseif ($copilotErrText -cmatch "blocked by policy.*'serena'") {
                             Write-Host '[WARN] The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them.' -ForegroundColor Yellow
                         }
+                        # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
+                        if (-not $copilotFatal -and $script:CliExitCode -ne 0 -and $copilotEffort -and $copilotErrText.Contains('does not support reasoning effort configuration')) {
+                            $script:CopilotEffortUnsupported = $true
+                            $script:CopilotEffortRelaunch = $true
+                            Write-Host "[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $copilotEffort). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now." -ForegroundColor Yellow
+                        }
                     }
                     Remove-Item -LiteralPath $copilotLogDir, $copilotErrFile -Recurse -Force -ErrorAction SilentlyContinue
                     if ($copilotFatal) { Stop-MoeCopilot $copilotFatal }
@@ -11980,10 +12046,14 @@ $mentionsJson
         }
 
         # Per-task tier (launch hint) overrides the seat default model unless the
-        # operator pinned one (-Model / settings.models.<role>); effort defaults to max.
+        # operator pinned one (-Model / settings.models.<role>). With no tier (a
+        # planning or governance session, an untiered row) effort is xhigh, not
+        # max: every output token is paid again as cached context on each later
+        # turn. MOE_CLAUDE_DEFAULT_EFFORT overrides it; any other value keeps xhigh.
         $iterModel = $resolvedModel
         if (-not $explicitModel -and $taskLaunchModel) { $iterModel = $taskLaunchModel }
-        $iterEffort = if ($taskLaunchEffort) { $taskLaunchEffort } else { 'max' }
+        $moeDefaultEffort = if ("$env:MOE_CLAUDE_DEFAULT_EFFORT" -cin @('low', 'medium', 'high', 'xhigh', 'max')) { "$env:MOE_CLAUDE_DEFAULT_EFFORT" } else { 'xhigh' }
+        $iterEffort = if ($taskLaunchEffort) { $taskLaunchEffort } else { $moeDefaultEffort }
         if ($taskLaunchTier) {
             $iterModelLabel = if ($iterModel) { $iterModel } else { 'default' }
             Write-Host "[OK] Task tier: $taskLaunchTier (model $iterModelLabel, effort $iterEffort)" -ForegroundColor Green
@@ -11999,11 +12069,11 @@ $mentionsJson
             # Windows CreateProcess caps the total command line at ~32K UTF-16 chars
             # (~8K through cmd.exe). $claimPrompt — claimed_task_context + inbox +
             # routed_mentions + role directive — can blow past that for workers
-            # whose tasks carry a fat implementationPlan. Put the whole user prompt
-            # in a private context file and pass a short read directive. The stable
-            # system prompt must remain identical across tasks, including overflow.
+            # whose tasks carry a large implementationPlan. Send overflow through
+            # stdin in print mode. An interactive TUI needs its terminal stdin,
+            # so pass a pointer to a private context file there.
             #
-            # The same file route also covers prompts with embedded double quotes,
+            # These routes also cover prompts with embedded double quotes,
             # regardless of length. Windows PowerShell 5.1 forwards native-command
             # args WITHOUT escaping internal quotes, so a quote-bearing prompt
             # (routed_mentions JSON, claimed_task_context JSON under the 6000-char
@@ -12016,10 +12086,12 @@ $mentionsJson
             $WIN_CMD_SAFE_THRESHOLD = 6000
             $isWin = ($env:OS -eq "Windows_NT")
             $promptHasQuote = $claimPrompt -and $claimPrompt.IndexOf('"') -ge 0
-            if ($isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)) {
+            $routePrompt = $isWin -and $claimPrompt -and ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD -or $promptHasQuote)
+            $promptViaStdin = $routePrompt -and -not $moeLaunchInteractive
+            if ($routePrompt -and $moeLaunchInteractive) {
                 $sessionContextFile = Join-Path $env:TEMP ("moe-claude-context-" + [guid]::NewGuid().ToString('N') + '.md')
                 [System.IO.File]::WriteAllText($sessionContextFile, $claimPrompt, [System.Text.UTF8Encoding]::new($false))
-                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Treat that role directive as your active user request."
+                $userPromptForCli = "First read the private session context file at $sessionContextFile. It contains your daemon-scoped task context, claimed_task_context, routed mentions, and role directive. Use Read directly on the file and request allow_large for a large packet. Treat that role directive as your active user request."
                 $overflowReason = if ($claimPrompt.Length -gt $WIN_CMD_SAFE_THRESHOLD) { "length $($claimPrompt.Length) > $WIN_CMD_SAFE_THRESHOLD chars" } else { "embedded double quotes (PS 5.1 argv word-split)" }
                 Write-Host "[prompt-overflow] claimPrompt routed via private session context file: $overflowReason." -ForegroundColor Yellow
             }
@@ -12042,8 +12114,9 @@ $mentionsJson
             # drive the agent (clarifying questions, follow-ups, etc.). Because
             # each polling-loop iteration spawns a fresh CLI invocation, the
             # cached prefix is paid once per task in either mode — there is no
-            # multi-turn replay penalty for interactive mode.
-            $usePrintMode = -not $Interactive
+            # multi-turn replay penalty for interactive mode. A taskless session
+            # runs --print even on an interactive seat ($moeLaunchInteractive).
+            $usePrintMode = -not $moeLaunchInteractive
             $printArgs = @()
             if ($usePrintMode) {
                 $printArgs = @(
@@ -12088,8 +12161,11 @@ $mentionsJson
             # 700-1300 turns at 500-950K). Per role, since a flat 300K made
             # architects compact every ~116 turns and QA mid-review (fleet
             # audit 2026-10-09): worker 300K (its state lives on the board), qa
-            # 500K, architect and governor 600K; compaction fires ~32K under the
-            # window. A reload pass inherits this process env, so
+            # 500K, architect 600K; compaction fires ~32K under the window. A
+            # governor is back at 300K: it wakes on every chat signal, and each
+            # wake re-read a context of 360K on average (fleet audit 2026-12-15;
+            # replayed at 300K, its turns cost a third less, and a smaller
+            # window buys no more). A reload pass inherits this process env, so
             # MOE_COMPACT_WINDOW_DEFAULT marks the value as the wrapper's own and
             # a reload re-derives it; an unmarked value is the operator's and
             # wins, except 300000, the flat default of the wrappers before this
@@ -12100,16 +12176,30 @@ $mentionsJson
             # leaves it out.
             # moe-account-switch (scripts/mods/) ends a TUI session once Moe
             # says its Claude account is spent, so this loop relaunches the seat
-            # on the next one. Only for an interactive seat whose loop relaunches
-            # it (a --print run already ends per task; a -NoLoop seat would end
-            # for good); MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where
+            # on the next one. Only for a TUI launch whose loop relaunches the
+            # seat (a --print run, a taskless one included, already ends per
+            # task; a -NoLoop seat would end for good);
+            # MOE_DISABLE_ACCOUNT_SWITCH_MOD=1 leaves it out. Where
             # this loop also claims for the seat (auto-claim, not a governor) it
             # sets MOE_SESSION_ENDS_WHEN_IDLE, and the mod ends a session whose
             # seat holds no task once a turn is over instead of parking until an
             # operator /exit.
             if (-not $env:CLAUDE_CODE_PROMPT_CACHE_TTL) { $env:CLAUDE_CODE_PROMPT_CACHE_TTL = '1h' }
             if (-not $env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL) { $env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL = '1h' }
-            $moeCompactWindow = switch ($Role) { 'qa' { '500000' } 'architect' { '600000' } 'governor' { '600000' } default { '300000' } }
+            # Seat profile: a seat works from the moe and serena servers. The
+            # account's claude.ai connectors (their instructions and tool names)
+            # are startup context it never calls, written into every session and
+            # re-read on every turn: about 2.7K tokens on Claude Code 2.1.346.
+            # An operator value wins. Not CLAUDE_CODE_DISABLE_BUNDLED_SKILLS:
+            # measured on the same version, it moves the skills' text into the
+            # tool descriptions and the prompt grows by about 3.9K tokens.
+            if (-not $env:ENABLE_CLAUDEAI_MCP_SERVERS) { $env:ENABLE_CLAUDEAI_MCP_SERVERS = 'false' }
+            # Claude's auto memory lives in the config dir, so under account
+            # rotation it is a second store beside Serena, one copy per account.
+            # MOE_SEAT_AUTO_MEMORY=off keeps it out of the seat; move its notes
+            # to Serena first, since the seat then loads none of them.
+            if ($env:MOE_SEAT_AUTO_MEMORY -ceq 'off' -and -not $env:CLAUDE_CODE_DISABLE_AUTO_MEMORY) { $env:CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1' }
+            $moeCompactWindow = switch ($Role) { 'qa' { '500000' } 'architect' { '600000' } default { '300000' } }
             $moeOwnCompactWindow = if ($env:MOE_COMPACT_WINDOW_DEFAULT) { $env:MOE_COMPACT_WINDOW_DEFAULT } else { '300000' }
             if (-not $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -or $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW -eq $moeOwnCompactWindow) {
                 $env:CLAUDE_CODE_AUTO_COMPACT_WINDOW = $moeCompactWindow
@@ -12124,7 +12214,7 @@ $mentionsJson
             }
             $moeSwitchDir = Join-Path $script:MoeScriptRoot 'mods\moe-account-switch'
             $env:MOE_SESSION_ENDS_WHEN_IDLE = $null
-            if ($claudeInteractive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and (Test-Path -LiteralPath $moeSwitchDir -PathType Container)) {
+            if ($moeLaunchInteractive -and $loopEnabled -and -not $env:MOE_DISABLE_ACCOUNT_SWITCH_MOD -and (Test-Path -LiteralPath $moeSwitchDir -PathType Container)) {
                 $moePluginDirs = @("$env:CLAUDE_CODE_PLUGIN_DIRS" -split [regex]::Escape([IO.Path]::PathSeparator) | Where-Object { $_ })
                 if ($moePluginDirs -notcontains $moeSwitchDir) {
                     $env:CLAUDE_CODE_PLUGIN_DIRS = (@($moePluginDirs) + $moeSwitchDir) -join [IO.Path]::PathSeparator
@@ -12267,6 +12357,9 @@ $mentionsJson
             $script:MoeUsageResultSeen = $false
             $usageLaunchMode = if ($usePrintMode) { 'headless' } else { 'interactive' }
             Start-MoeUsageReceipt 'claude' $usageLaunchMode
+            # A fresh interactive session gets a UUID the exit-time collector can match.
+            $measureTui = -not $usePrintMode -and $script:MoeUsageReceiptFile -and -not (@($CommandArgs) -match '^(--(session-id|resume|continue|fork-session|from-pr|name)|-[crn])($|=)')
+            if ($measureTui) { $cacheArgs += @('--session-id', [IO.Path]::GetFileNameWithoutExtension($script:MoeUsageReceiptFile)) }
             Start-HeartbeatSidecar -ProxyScript $proxyScript -ProjectPath $projectPath -WorkerId $WorkerId | Out-Null
             $previousClaudeEap = $ErrorActionPreference
             try {
@@ -12285,7 +12378,18 @@ $mentionsJson
                     $script:moeToolName = $null
                     $script:moeInText = $false
                     & {
-                        Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        if ($promptViaStdin) {
+                            # .NET Framework's stdin writer takes its BOM from Console.InputEncoding.
+                            $priorInputEncoding = [Console]::InputEncoding
+                            try {
+                                [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+                                $claimPrompt | Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs 2>&1
+                            } finally {
+                                [Console]::InputEncoding = $priorInputEncoding
+                            }
+                        } else {
+                            Invoke-MoeGuardedCommand @CommandArgs @modelArgs --mcp-config "$mcpConfigFile" --append-system-prompt-file "$systemPromptFile" @cacheArgs @accountArgs --effort $iterEffort @printArgs "$userPromptForCli" 2>&1
+                        }
                         $script:CliExitCode = $LASTEXITCODE
                     } | ForEach-Object { & $parseStreamJson $_ }
                 } else {
@@ -12307,6 +12411,10 @@ $mentionsJson
             }
             } finally {
                 $ErrorActionPreference = $previousClaudeEap
+                if ($measureTui) {
+                    try { Invoke-MoeUsageHelper { & node $promptCacheHelper claude-interactive | Out-Null } }
+                    catch { Write-Warning 'MOE_USAGE_REPORT_UNAVAILABLE' }
+                }
                 Restore-MoeAccountEnv
                 if ($usePrintMode -and -not $script:MoeUsageResultSeen -and $script:MoeUsageReceiptFile) {
                     try { Invoke-MoeUsageHelper { '' | & node $promptCacheHelper claude-stream | Out-Null } }
@@ -12337,19 +12445,21 @@ $mentionsJson
     # otherwise relaunch with no backoff forever), falls through to the
     # launch-failure classes below.
     if ($script:AccountLeasedId -and -not $script:MoeVmRoute) {
+        if ($cliType -eq 'codex') {
+            $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('codex-sample', $script:AccountLeasedId, $script:AccountLeasedDir, $script:AccountSampleFile) + (Get-MoeAccountProbeWords))
+        }
         $moeAccountReported = Send-MoeAccountSample
-        if ($cliExitForLaunch -eq 0 -and -not $script:AccountLimitHit) {
+        $codexSignedOut = $cliType -eq 'codex' -and $moeSignIn -cin @('signed_out', 'other')
+        if ($cliExitForLaunch -eq 0 -and -not $script:AccountLimitHit -and -not $codexSignedOut) {
             $script:AccountLastFailed = ''
         } elseif ($script:AccountLeasedId -cne $script:AccountLastFailed) {
             if ($script:AccountSampleRefused -and $moeAccountReported) {
                 Write-Host "[account] MOE_ACCOUNT_REFUSED account=$($script:AccountLeasedId) exit=$cliExitForLaunch - relaunching on the next account; the held task stays held." -ForegroundColor Yellow
                 $script:AccountRelaunch = $true
-            } elseif ($cliExitForLaunch -ne 0) {
-                $moeProbeWords = @($Command) + @($CommandArgs | Where-Object { $null -ne $_ })
-                # A protected CLI probes extensionless, so the helper resolves PATHEXT in the
-                # trusted dir only: a .ps1 handed to cmd would open by its file association.
-                if ($script:MoeProtectedCli) { $moeProbeWords = @([IO.Path]::Combine([IO.Path]::GetDirectoryName($Command), [IO.Path]::GetFileNameWithoutExtension($Command))) }
-                $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('signin-state', $script:AccountLeasedDir) + $moeProbeWords)
+            } elseif ($cliExitForLaunch -ne 0 -or $codexSignedOut) {
+                if ($cliType -eq 'claude') {
+                    $moeSignIn = Invoke-MoeAccountHelper -HelperArgs (@('signin-state', $script:AccountLeasedDir) + (Get-MoeAccountProbeWords))
+                }
                 if (($moeSignIn -ceq 'signed_out' -or $moeSignIn -ceq 'other') -and
                     $null -ne (Invoke-MoeRpc -Tool 'report_account_usage' -Args @{ workerId = $WorkerId; accountId = $script:AccountLeasedId; signIn = $moeSignIn })) {
                     Write-Host "[account] MOE_ACCOUNT_SIGNED_OUT account=$($script:AccountLeasedId) state=$moeSignIn - relaunching on the next account; the held task stays held." -ForegroundColor Yellow
@@ -12372,6 +12482,11 @@ $mentionsJson
         if ($cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) { $moeCurrentLaunchFailed = $true }
         if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $script:LaunchFailStreak = 0
+        $script:LaunchFailBackoffSec = 0
+    } elseif ($script:CopilotEffortRelaunch) {
+        # MOE_COPILOT_EFFORT_UNSUPPORTED: the seat removed the argv the model rejected, so the streak and the outage stay as they were. A fast exit still did no work, which the landing reads.
+        if ($cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) { $moeCurrentLaunchFailed = $true }
+        if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $script:LaunchFailBackoffSec = 0
     } elseif (($cliExitForLaunch -ne 0 -or $script:AccountLimitHit) -and $cliElapsedSec -ge 0 -and $cliElapsedSec -lt $launchFailSec) {
         $moeCurrentLaunchFailed = $true
@@ -12681,13 +12796,15 @@ $mentionsJson
     # -------- End post-flight --------
     # A launch failure never started a session, so even a single-shot seat
     # (codex/gemini/grok TUI) relaunches after the backoff it just announced,
-    # unless the caller asked for one run with -NoLoop. A launch probe never
-    # started one either: once it launches, the seat goes on to claim the
-    # session it is for. An account relaunch (the account ran out or signed
-    # out) never finished its session either, so it relaunches too, at once,
-    # even under -NoLoop. Neither did a QA pre-flight whose row the landed gate
-    # parked: it goes on to a fresh pre-flight and claim, even under -NoLoop.
-} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeLaunchProbe) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:MoeQaGateParked)
+    # unless the caller asked for one run with -NoLoop. A taskless session (a
+    # launch probe, or a notification-only session) never started one either:
+    # once it ends, the seat goes on to claim the session it is for. An account
+    # relaunch (the account ran out or signed out) never finished its session
+    # either, so it relaunches too, at once, even under -NoLoop. Neither did a QA
+    # pre-flight whose row the landed gate parked: it goes on to a fresh
+    # pre-flight and claim, even under -NoLoop. A MOE_COPILOT_EFFORT_UNSUPPORTED
+    # relaunch also goes on at once, without --reasoning-effort, even under -NoLoop.
+} while ($loopEnabled -or (($moeCurrentLaunchFailed -or $moeTasklessLaunch) -and -not $NoLoop) -or $script:AccountRelaunch -or $script:CopilotEffortRelaunch -or $script:MoeQaGateParked)
 } catch {
     # A pipeline stop is operator Ctrl+C, not an unexpected failure. Record
     # terminating errors but rethrow them without changing teardown behavior.

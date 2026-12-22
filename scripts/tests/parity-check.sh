@@ -56,8 +56,10 @@ done
 # ---- 2. Fixed vocabulary: every item must appear in BOTH files. --------------
 require_both() { # $1 = label, $2 = literal string
   local label="$1" needle="$2" in_sh=0 in_ps=0
-  grep -Fq -- "$needle" "$SH" && in_sh=1
-  grep -Fq -- "$needle" "$PS1" && in_ps=1
+  # Compare literals byte for byte. Git Bash grep can miss the non-BMP
+  # PUSH-BLOCKED prefix in a UTF-8 locale even when both wrappers contain it.
+  LC_ALL=C grep -Fq -- "$needle" "$SH" && in_sh=1
+  LC_ALL=C grep -Fq -- "$needle" "$PS1" && in_ps=1
   if [ "$in_sh" -ne 1 ] || [ "$in_ps" -ne 1 ]; then
     fail "$label '$needle' missing from: $([ "$in_sh" -eq 1 ] || printf 'moe-agent.sh ')$([ "$in_ps" -eq 1 ] || printf 'moe-agent.ps1')"
   fi
@@ -69,8 +71,8 @@ for code in \
   MOE_COMMIT_FAILED_REF_CONTENTION MOE_COMMIT_INDEX_REFRESH_FAILED \
   MOE_CHECKPOINT_SKIPPED_LAUNCH_FAILURE_BOARD_ONLY \
   MOE_ATTR_EXCLUDED MOE_ATTR_CONTESTED MOE_ATTR_PEER_DECLARED MOE_ATTR_PREEXISTING MOE_ATTR_MISSING MOE_ATTR_CONCURRENT \
-  MOE_ATTR_ASSERTED_FOREIGN \
-  MOE_CHECKPOINT_RECOVERED MOE_RESCUE_REF MOE_ATTRIBUTION_UNRESOLVED \
+  MOE_ATTR_ASSERTED_FOREIGN MOE_ATTR_MERGE_IN_PROGRESS \
+  MOE_CHECKPOINT_RECOVERED MOE_RESCUE_REF MOE_ATTRIBUTION_UNRESOLVED MOE_MERGE_IN_PROGRESS_HELD \
   MOE_WRAPPER_IN_WORKTREE; do
   require_both "code" "$code"
 done
@@ -115,12 +117,13 @@ for key in autoCommit checkpointCommits checkpointPush commitBoardState commitHo
 done
 
 # Env names.
-for env_name in GIT_TERMINAL_PROMPT PYTHONUTF8 MOE_DISABLE_CHECKPOINT MOE_ATTRIBUTION MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF \
+for env_name in GIT_TERMINAL_PROMPT PYTHONUTF8 PYTHON_BASIC_REPL MOE_DISABLE_CHECKPOINT MOE_ATTRIBUTION MOE_POSTFLIGHT_TEST_HOOK_PRE_UPDATE_REF \
   MOE_POSTFLIGHT_TEST_ALLOW_WORKTREE_WRAPPER \
   MOE_DISABLE_QUALITY_GATE MOE_RESUME_MAX_ATTEMPTS \
   MOE_CODEX_SANDBOX MOE_CODEX_REASONING_EFFORT MOE_CODEX_MCP_STARTUP_TIMEOUT_SEC \
   CLAUDE_CODE_PROMPT_CACHE_TTL CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL CLAUDE_CODE_AUTO_COMPACT_WINDOW \
   MOE_COMPACT_WINDOW_DEFAULT CLAUDE_CODE_PLUGIN_DIRS MOE_DISABLE_COMPACTION_KEEPER MOE_DISABLE_ACCOUNT_SWITCH_MOD \
+  MOE_CLAUDE_DEFAULT_EFFORT ENABLE_CLAUDEAI_MCP_SERVERS MOE_SEAT_AUTO_MEMORY CLAUDE_CODE_DISABLE_AUTO_MEMORY \
   CLAUDE_CONFIG_DIR MOE_ACCOUNT_ID MOE_ACCOUNT_SAMPLE_FILE; do
   require_both "env name" "$env_name"
 done
@@ -194,10 +197,10 @@ for copilot_lit in MOE_COPILOT_MODEL MOE_COPILOT_EFFORT MOE_COPILOT_NOT_FOUND MO
   COPILOT_GITHUB_TOKEN '--reasoning-effort' 'Copilot mode: headless' 'Copilot mode: interactive'; do
   require_both "copilot vocabulary" "$copilot_lit"
 done
-# Codex headless launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX accepts
+# Codex launch vocabulary: the sandbox modes MOE_CODEX_SANDBOX accepts
 # and the fallback warning, spelled identically.
 for codex_lit in 'read-only' 'workspace-write' 'danger-full-access' 'approvals_reviewer=user' MOE_CLI_ARGV_REJECTED MOE_DISABLE_ARGV_PROBE \
-  'is not one of read-only | workspace-write | danger-full-access | inherit; using danger-full-access.' \
+  'is not one of read-only | workspace-write | danger-full-access | yolo | inherit; using --yolo.' \
   'default_tools_approval_mode = "approve"' \
   'rejects the wrapper'"'"'s launch argv'; do
   require_both "codex vocabulary" "$codex_lit"

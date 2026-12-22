@@ -50,6 +50,7 @@ import { chatJoinTool } from './chatJoin.js';
 import { chatWaitTool } from './chatWait.js';
 import { chatWhoTool } from './chatWho.js';
 import { chatResyncTool } from './chatResync.js';
+import { chatSearchTool } from './chatSearch.js';
 import { chatPinTool } from './chatPin.js';
 import { chatUnpinTool } from './chatUnpin.js';
 import { chatDecisionTool } from './chatDecision.js';
@@ -152,6 +153,7 @@ export function getTools(state: StateManager): ToolDefinition[] {
     chatWaitTool(state),
     chatWhoTool(state),
     chatResyncTool(state),
+    chatSearchTool(state),
     chatPinTool(state),
     chatUnpinTool(state),
     chatDecisionTool(state),
@@ -238,6 +240,7 @@ export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>
   'moe.chat_wait': ALL,
   'moe.chat_who': ALL,
   'moe.chat_resync': ALL,
+  'moe.chat_search': ALL,
   'moe.chat_pin': [],
   'moe.chat_unpin': [],
   'moe.chat_decision': ALL,

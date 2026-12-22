@@ -39,6 +39,14 @@ function run(project, json = true) {
   return json ? JSON.parse(result.stdout) : result.stdout;
 }
 
+test('interactive transcript totals retain partial coverage in the report', t => {
+  const { project } = fixture(t, { 'tui.jsonl': [receipt({ coverage: 'transcript', outcome: 'unknown' })] });
+  const report = run(project);
+  assert.equal(report.summary.usage.totalTokens.observedTokens, 1200);
+  assert.equal(report.summary.coverageComplete, false);
+  assert.match(report.warnings.join(' '), /top-level transcript/i);
+});
+
 test('groups measured usage by provider and task without adding the reasoning subset', t => {
   const codex = receipt({ provider: 'codex', scope: 'turn', launchId: 'launch-B', sessionId: 'thread-B',
     eventId: 'turn-B', usage: { ...measured, cacheWriteTokens: null, uncachedInputTokens: 200 } });
@@ -443,8 +451,8 @@ function outcome(id = 'maintenance-a', edits = {}) {
     run: { moeCommit: commitA, startedAt: '2026-10-24T10:00:00.000Z', endedAt: '2026-10-24T10:30:00.000Z',
       wallClockMs: 1800000, wallClockCapMs: 3600000, status: 'completed', repetition: 1, repetitionsPlanned: 1,
       platform: 'linux-x64', nodeVersion: 'v24.21.0', cliVersion: null,
-      roles: [{ role: 'architect', cli: 'claude', model: 'claude-opus-5-5', effort: 'max', launches: 1 },
-        { role: 'worker', cli: 'claude', model: 'claude-opus-5-5', effort: 'max', launches: 2 },
+      roles: [{ role: 'architect', cli: 'claude', model: 'claude-opus-5-6', effort: 'max', launches: 1 },
+        { role: 'worker', cli: 'claude', model: 'claude-opus-5-6', effort: 'max', launches: 2 },
         { role: 'qa', cli: 'claude', model: null, effort: null, launches: null }],
       usageTaskId: `task-${id}`, failureReason: null },
     moeOutcome: { finalStatus: 'DONE', qaApprovals: 1, qaRejections: 0, reopenCount: 0, plannerSessions: 1, repairAttempts: null },
@@ -688,12 +696,12 @@ test('report lists reproducible inputs and every variability and coverage limita
     sessionId: 'thread-a', eventId: 'turn-a', usage: tokens(100, 20) })] });
   const records = [outcome('maintenance-a'), outcome('defect-b', { 'run.moeCommit': 'b'.repeat(40), 'run.wallClockCapMs': 1800000,
     'workload.corpusVersion': 2, 'workload.snapshotDigest': digestOf('3'), 'run.cliVersion': '2.1.0',
-    'run.roles.1.model': 'claude-sonnet-5-5', 'run.roles.1.effort': 'high', 'latency.firstCodeChangeMs': null })];
+    'run.roles.1.model': 'claude-sonnet-5-6', 'run.roles.1.effort': 'high', 'latency.firstCodeChangeMs': null })];
   const report = baseline.buildBaselineReport({ records, usageByWorkload: usage });
   assert.deepEqual(report.inputs, { recordVersion: 1, expected: null, corpusVersions: [1, 2], moeCommits: [commitA, 'b'.repeat(40)],
     wallClockCapsMs: [1800000, 3600000], repetitionsPlanned: [1], platforms: ['linux-x64'], nodeVersions: ['v24.21.0'], cliVersions: ['2.1.0', null],
-    roles: [{ role: 'architect', cli: 'claude', model: 'claude-opus-5-5', effort: 'max' }, { role: 'worker', cli: 'claude', model: 'claude-opus-5-5', effort: 'max' },
-      { role: 'worker', cli: 'claude', model: 'claude-sonnet-5-5', effort: 'high' }, { role: 'qa', cli: 'claude', model: null, effort: null }],
+    roles: [{ role: 'architect', cli: 'claude', model: 'claude-opus-5-6', effort: 'max' }, { role: 'worker', cli: 'claude', model: 'claude-opus-5-6', effort: 'max' },
+      { role: 'worker', cli: 'claude', model: 'claude-sonnet-5-6', effort: 'high' }, { role: 'qa', cli: 'claude', model: null, effort: null }],
     workloads: [{ id: 'defect-b', caseDigest: digestOf('1'), snapshotDigest: digestOf('3') }, { id: 'maintenance-a', caseDigest: digestOf('1'), snapshotDigest: digestOf('2') }] });
   assert.deepEqual(report.limitations, [
     'One run per workload (n=1): no variability or confidence estimate is possible.',

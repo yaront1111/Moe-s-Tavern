@@ -89,6 +89,10 @@ The daemon writes `.moe/daemon.json` with `{ port, pid, startedAt, projectPath }
 - Tool results are returned as `content: [{ type: "text", text: "<json>" }]`.
 - A tool's `MoeError` keeps its own code: `-32602` INVALID_INPUT, `-32001` NOT_FOUND, `-32002` INVALID_STATE/STATE_CONFLICT, `-32003` NOT_ALLOWED/CONSTRAINT_VIOLATION, `-32000` INTERNAL_ERROR. Its `message` is `[<codeName>] <text>`, where `codeName` may be a specific name such as `TASK_NOT_CLAIMED`.
 - `error.data` is exactly `{ tool, codeName }`. Any other tool exception is `-32000` with its message and `data: { tool }`; an unknown tool is `-32601`. `MoeError.context` is logged in the daemon and never sent, so clients key on `data.codeName` and read details from the message.
+- **Short task ids.** Seats hold short ids, because chat and titles carry them (`task-1a2b3c4d`), and they used to list the raw `.moe/tasks` folder to find the full one. A `taskId` of 8 to 31 hex characters, with or without `task-`, is handled in one of two ways:
+  - **Read tools take it** (`moe.get_context`, `moe.get_activity_log`, `moe.get_commit_scope`, `moe.get_handoff_history`, `moe.check_approval`, and `moe.list_tasks` `ids`): the daemon replaces it with the full id of the one task that starts with it, before the tool runs. A short id that several tasks share is refused `INVALID_INPUT` and names them.
+  - **Every tool that changes a task still refuses it**, on purpose. Seats send a short id with stand-in text (`probe`, `placeholder`) to try a call and count on the refusal, so a write that resolved the prefix would land that text on a real row. The refusal now ends with the full id (`[TASK_NOT_FOUND] Task not found: task-1a2b3c4d. This tool takes no short id. The full id is task-1a2b3c4d…`), or with the matching ids when several tasks start with it, so the seat can send the call again without a lookup.
+  - An exact id always wins and is never touched. An id that starts no task reaches the tool unchanged and gets the plain `TASK_NOT_FOUND`. An id list that a tool stores, such as `dependsOn`, needs full ids.
 - **Role-scoped `tools/list`.** `moe-proxy` adds the seat's `MOE_WORKER_ID` to every `tools/list` request. The daemon resolves the caller's role (team role, else the `architect-`/`worker-`/`qa-`/`governor-` id prefix) and lists only the tools that role uses, per `TOOL_AUDIENCE` in `packages/moe-daemon/src/tools/index.ts`. The governor sees every agent-facing tool; wrapper-only tools (`heartbeat`, `deregister_worker`, `get_commit_scope`, `record_candidate`, `record_delivery_receipt`, `reattach_attempt`, `lease_account`, `report_account_usage`) are listed to nobody. A request with no `workerId`, or whose role can't be resolved (IDE plugins, `moe-call.sh`, a human), gets the full list. This filters the listing only: `tools/call` still serves every registered tool. A new tool needs a `TOOL_AUDIENCE` entry (`toolAudience.test.ts` enforces it).
 
 ---
@@ -179,6 +183,8 @@ rm -f .claude/hooks/moe-require-claim.sh .claude/hooks/moe-require-claim.ps1
 
 ### moe.get_context
 
+**Worktree QA.** On an explicit current-round nothing-to-commit completion under legacy policy, `task.landing.noChangeReview` may list the checkpoint SHAs covering every reported change. An empty list means a verification-only review. The launcher must verify the synced target and every listed checkpoint. An absent list grants no fallback. This is not delivery evidence or a QA verdict.
+
 Get current project/epic/task context and rails.
 
 `task.executionContract` is present when set, for every role (including worker
@@ -199,15 +205,19 @@ the contract declares `requiredChecks`.
   sessionId?: string,                      // the receiving session's incarnation, e.g. MOE_SESSION_ID `<workerId>@<preflight-iso>`; see **Served context** below
   view?: "full" | "status",                // omit = the normal read (role-trimmed default); "full" = also the sections left out for the role, only when one is needed; status is only for progress/commit polling
   commentsLimit?: number,                  // default: 3 recent comments, max 50; 0 omits comments
-  commentsMaxChars?: number                // default: 1000 per comment; 0 returns full comment text
+  commentsMaxChars?: number,               // default: 1000 per comment; 0 returns full comment text
+  commentIds?: string[],                   // read these 1 to 20 comments in full, by id or the start of one; see **Sections** below
+  sections?: string[]                      // a narrow re-read of 1 to 16 named sections; see **Sections** below
 }
 ```
+
+**Sections.** With `sections`, the reply holds only the named sections, on the packet's own paths, plus `sections` (the names asked for) and `sectionsMissing` (the names it could not serve). A name is a top-level section (`"allRails"`, `"chat"`, `"planningNotes"`) or one level under it (`"task.comments"`, `"task.implementationPlan"`, `"epic.architectureNotes"`); a nested pick also carries the section's `id`, and `"task.comments"` carries `commentSummary` and obeys `commentsLimit` and `commentsMaxChars`. It is for a seat that already made the full read and needs one section again, for example `{ sections: ["task.comments"], commentsMaxChars: 0 }` for the full comment thread without a second copy of the plan and rails. It is not the context read: it stamps no `contextFetchedBy`, records no receipt and carries no `packetManifest` or `servedContext`. The role trim still applies, so a section trimmed for the caller's role is listed in `sectionsMissing` unless the call also passes `view: "full"`. Anything but 1 to 16 names of that form, or `sections` together with `view: "status"`, is refused `INVALID_INPUT`. `commentIds` is the narrow read of single comments: `{ taskId, commentIds: ["comment-1a2b3c4d"] }` returns the comments whose id is, or starts with, one of the 1 to 20 names, of any age and in full (the text is cut only when the call also passes `commentsMaxChars`). It implies `sections: ["task.comments"]`, and other sections the call names are returned with it. `commentSummary.total` still counts every comment of the task, and `commentSummary.idsMissing` lists the names that matched none. Seats used to read the raw task record for one comment, because the default read serves the newest 3, each cut to 1000 characters.
 
 **Role trim.** Without `view`, the payload is trimmed by the caller's role (resolved from `workerId`: team role, else id prefix). A `qa` caller does not get `task.epicSiblings`, `planningNotes` or `routing` — no QA doc reads them, and together they are ~20% of an average payload. A `worker` caller does not get `routing`. The trimmed response carries `omitted` (e.g. `["task.epicSiblings", "planningNotes", "routing"]`) and an `omittedHint` saying the trimmed read is the complete one for the role. Architects, governors, and any caller whose role cannot be resolved get the full payload. Nothing the daemon returns asks for `view: "full"`: every `nextAction` that points at `get_context` carries no `view`, so a caller that follows it keeps its trim.
 
 **Workspace (WT-01).** `workspace: { mode, path, branch, target }` is the top-level projection of the task's current attempt (`AttemptWorkspace`, [`docs/SCHEMA.md`](SCHEMA.md); how a claim records it is under `moe.claim_next_task`). It is present on the default and `view: "full"` reads of a task that has a current attempt, and omitted when there is none or the record does not decode; `view: "status"` does not carry it. It is part of the served packet, so `servedContext.packetId` covers it, and it is never role-trimmed. `mode` and `path` come from the attempt, where the claim pinned them. `target` is recomputed on each read from the live `settings.consolidationBranch`, so it can differ from the value the claim returned.
 
-**`routing`** is what the architect picks from at `moe.submit_plan`: `models: { claude: [...], codex: [...] }` (each `{ id, use?, tiers? }`, strongest first, first = default), `efforts` (the allowed levels), `lowEffort: { files, efforts, note }` (the docs/tests-only globs and the levels such a plan may also use when the architect picks one) and `tierDefaults.<tier>: { effort, effortFloor, models: { claude, codex } }` (ids the tier allows). `view: "full"` returns the complete, untrimmed payload for any role. Both the trimmed default and `"full"` count as having read the context.
+**`routing`** is what the architect picks from at `moe.submit_plan`: `models: { claude: [...], codex: [...] }` (each `{ id, use?, tiers? }`, custom entries ordered by preference), `efforts` (the allowed levels), `lowEffort: { files, efforts, note }` (the docs/tests-only globs and the levels such a plan may also use when the architect picks one) and `tierDefaults.<tier>: { model, codexModel, effort, effortFloor, models: { claude, codex } }` (defaults and allowed IDs). `enabled` indicates whether Moe will supply launch hints. For a sized task, `current` includes stored choices and `escalated` indicates a QA retry. `view: "full"` returns the complete, untrimmed payload for any role. Both the trimmed default and `"full"` count as having read the context.
 
 **Resolution order:**
 1. `taskId` param
@@ -217,6 +227,8 @@ the contract declares `requiredChecks`.
 When a `workerId` is supplied (or inherited from `MOE_WORKER_ID`), it is appended to the task's `contextFetchedBy` list so that `moe.start_step` can later verify the caller has seen the plan. See **Ownership & Ordering** below.
 
 **PLANNING `nextAction`.** On a PLANNING task the hint is `moe.submit_plan`. When `project.globalRails.requiredPatterns` is non-empty, its reason names each entry, JSON-quoted, that the step text must contain, and says that one occurrence anywhere in the plan satisfies it (not one per step); `moe.submit_plan` refuses a plan that lacks one (see **Rail refusal**).
+
+**Code quality.** Planning, implementation, completion and QA hints include `nextAction.codeQuality` so agents starting from `moe.get_context` also receive the reuse and removal rules. QA checks every diff for duplicate implementations, dead code and unnecessary legacy paths. These instructions leave governance, status polls and approval authority unchanged.
 
 **WORKING `nextAction`.** On a WORKING task the hint follows the plan:
 - no plan → `moe.request_replan` with its `reason` filled in (every step tool and `moe.complete_task` refuse a plan-less row);
@@ -232,7 +244,7 @@ A step hint's reason quotes the step's effective text: its active amendment when
 ```typescript
 {
   project: { id, name, globalRails, settings },
-  epic: { id, title, description, architectureNotes, epicRails, finalTaskId? } | null,
+  epic: { id, title, description, architectureNotes, finalTaskId? } | null, // the epic's rails are served once, as allRails.epic
   task: {
     id, title, description, definitionOfDone, taskRails, status, implementationPlan,
     planSizeWarnings?: string[],        // present when the latest submit_plan drew warn-zone size warnings
@@ -401,7 +413,7 @@ If the workspace checkout lacks an existing feature file, keep it in `affectedFi
 - **Execution policy snapshot:** the submission records `task.executionPolicySnapshot` (the live `executionProfile` and `deliveryPolicy` at the committed `planRevision`; a stored `verified-local` snapshot is kept whole and only its revision advances) in the same write as `planRevision`. A caller-supplied `executionPolicySnapshot` or `planRevision` is ignored. A task whose effective profile is `verified-local` is refused `-32003` / `EXECUTION_PROFILE_NOT_READY` before any write, and a malformed stored snapshot or setting `INVALID_INPUT`. See [`docs/SCHEMA.md`](SCHEMA.md).
 - **Protected required checks (CQ-V01).** When the contract declares `requiredChecks`, the daemon measures them before taking the state mutex: it resolves `requiredCheckRevision` (default `HEAD`) to a tree and lists, with `git ls-tree`, every blob under the definitions' `configs`, `scripts` and `assertionRoots` paths. The plan write stores the result as `task.requiredCheckSnapshot` `{ version: 1, revision, definitionDigest, entries }` (docs/SCHEMA.md), valid only while `definitionDigest` matches the current definitions; a contract without `requiredChecks` clears it, and nothing else writes it. A `configs` or `scripts` path with no blob at the revision, a revision that does not resolve, any Git failure, more than 2000 entries, and a `requiredCheckRevision` that is not 40 hex or comes without `requiredChecks` are refused `INVALID_INPUT` before any write. The snapshot is approval material, never evidence: a candidate's runner-reported `protectedEntries` must equal it before the checks count (`protected-check-changed:` / `protected-checks-unmeasured` in `moe.qa_approve`).
 - **Launch tier:** stores `task.tier` = the requested `tier`, never below the plan-size floor (`light` ≤3 steps and ≤2 distinct files, `standard` within the `taskSizing` warn thresholds, `heavy` past them) and never below the task's existing tier (a re-plan keeps a `qa_reject` escalation). `moe.claim_next_task` turns it into the `launch` hint; see `settings.routing` in `docs/CONFIGURATION.md`.
-- **Launch effort and models:** `effort` is raised to the lowest allowed level (`settings.routing.efforts`, default `high`/`xhigh`/`max`) and to the tier minimum (light/standard `high`, heavy `xhigh`), and never below the task's existing effort. An omitted `effort` on a re-plan keeps the stored effort, still raised to the tier minimum of the tier the re-plan lands in, and `moe.claim_next_task`'s `launch` hint applies the same minimum to a stored effort (an older row never launches below its tier minimum); the response then carries `effortRaised: { from, to, reason }`. **Docs/tests-only exception:** when every plan file (`affectedFiles` + `newFiles`) matches `settings.routing.lowEffortFiles`, the task is stored with `lowEffortEligible: true` and the response says `lowEffort: "docs/tests-only: low effort allowed"`; such a task may also use `settings.routing.lowEfforts` (default `low`/`medium`) when the planner picks one explicitly, and has no tier minimum; an omitted `effort` still gets the tier default. The daemon decides this from the files on every submit, never from the planner. `model` and `codexModel` must be ids in their provider's catalog that the tier allows (the built-in Sonnet 5.5 runs light/standard only), else `INVALID_INPUT` naming the allowed ids. An omitted model keeps a prior pick while the tier still allows it, else the default. The response carries `launch` — the same hint a worker claim will get.
+- **Launch effort and models:** `effort` is raised to the lowest allowed level (`settings.routing.efforts`, default `high`/`xhigh`/`max`) and to the tier minimum (light/standard `high`, heavy `xhigh`), and never below the task's existing effort. An omitted `effort` on a re-plan keeps the stored effort, still raised to the tier minimum of the tier the re-plan lands in, and `moe.claim_next_task`'s `launch` hint applies the same minimum to a stored effort (an older row never launches below its tier minimum); the response then carries `effortRaised: { from, to, reason }`. **Docs/tests-only exception:** when every plan file (`affectedFiles` + `newFiles`) matches `settings.routing.lowEffortFiles`, the task is stored with `lowEffortEligible: true` and the response says `lowEffort: "docs/tests-only: low effort allowed"`; such a task may also use `settings.routing.lowEfforts` (default `low`/`medium`) when the planner picks one explicitly, and has no tier minimum; an omitted `effort` still gets the tier default. The daemon decides this from the files on every submit, never from the planner. `model` and `codexModel` must be ids in their provider's catalog that the tier allows (the built-in Sonnet 5.6 runs light/standard only), else `INVALID_INPUT` naming the allowed ids. An omitted model keeps an eligible prior pick, then uses the tier default. On a QA replan both models stay at the first eligible entry for the new tier. The response carries `launch` — the same hint a worker claim will get.
 - **CONTROL mode side effect:** the daemon posts `📋 Plan ready for critique — <title> (<id>)` to `#governors` with the step count, distinct-file count, any size warnings, a size rubric line, and a DoD preview. If at least one governor is online, `task.pendingPlanCritique` is set to record who is expected to weigh in. Online means a member of a team with role `governor` that is present by `moe.chat_who`'s rule: not `DEAD` and active within the 120s presence window, or parked in `moe.chat_wait` or `moe.wait_for_task` (which refresh activity only on entry and timeout, up to 10 minutes apart). A registered governor that is `DEAD` or silent does not count. Critique is informational; humans still own approval.
 - **Seat hand-off:** the plan write clears the task's assignee. The seat that planned it (the assignee, else the caller) goes `IDLE` with no `currentTaskId` only when its `currentTaskId` is this task or empty; a seat that planned an unassigned row while it holds another task keeps that task and its status.
 - **Warn-zone persistence + unsupervised size critique:** warn-zone warnings are persisted as `task.planSizeWarnings` (cleared by a compliant resubmit). With `settings.taskSizing.autoCritique: true`, CONTROL mode, and NO governor online (by the rule above), the daemon auto-blocks a warn-zone plan back to `PLANNING` (verdict recorded as `planCritiqueResult` by `moe-daemon-size-critic`, bounded by the same `critiqueBlockCount` cap as governor blocks; at the cap the task rests in `AWAITING_APPROVAL` with a `🛑 HUMAN DECISION REQUIRED` post). The response's `status` is then `"PLANNING"` and `nextAction` routes to a re-plan via `moe-epic-breakdown`.
@@ -485,7 +497,7 @@ Mark a step as `IN_PROGRESS` and set task status to `WORKING`.
 
 ### moe.complete_step
 
-Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated).
+Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplicated). With `startNext: true` it also starts the next pending step, so a step boundary is one call.
 
 **Parameters:**
 ```typescript
@@ -494,6 +506,7 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
   stepId: string,
   modifiedFiles?: string[],   // EVERY project-relative path this step created or modified, at most 50 — omitting it draws a `warning`
   note?: string,              // ≤10000 chars; longer is refused with INVALID_INPUT (never stored clipped)
+  startNext?: boolean,        // also start the next PENDING step, as moe.start_step would; a non-boolean is refused with INVALID_INPUT
   workerId?: string,
   attemptId?: string,         // as moe.start_step
   generation?: number,        // as moe.start_step
@@ -514,6 +527,8 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
     amendmentId, reason, amendedBy, amendedAt
   },
   nextStep: { stepId, description } | null,  // description is amendment-resolved too
+  started?: { stepId, stepNumber, totalSteps },  // startNext started this step: it is IN_PROGRESS, and nextAction is moe.complete_step for it
+  startNextSkipped?: string,          // startNext could not start a step; the completion still stands
   accountSwitch?: {                   // ABSENT unless the seat's Claude account is spent and a step remains
     from, to, fromPeakPercent, switchAtPercent,
     reason: 'usage' | 'limit' | 'signed_out' | 'removed',
@@ -523,10 +538,12 @@ Mark a step as `COMPLETED`. Appends `stepId` to `task.stepsCompleted` (de-duplic
 ```
 
 **Notes:**
+- `startNext` exists because every tool call is a turn that sends the seat's whole context again. The next step is started by `moe.start_step`'s own rules (ownership, context read, execution identity), and a refusal never undoes the completion: the step stays `PENDING` and `startNextSkipped` carries the reason. It starts nothing when no step is left, when the remaining step is already `IN_PROGRESS`, or when the reply carries `accountSwitch`.
+- When every step is done, `chatHint` asks for the QA handoff in the `summary` of `moe.complete_task`, not in chat.
 - `effectiveDescription` is the amended text when the step has an active amendment (see `moe.amend_plan_step`), otherwise the step's planned `description`, cut to 200 characters (plus `…`) in the response — the full text is already in the worker's context, and an echoed multi-KB step would sit there for the rest of the session. The chat line posted for the completion uses the full text, so a worker following an amendment does not read as plan drift. The line records no mentions and routes to no seat, so a tag the step text spells (all-hands, a role group or a worker id) addresses nobody and pages nobody.
 - `amended` is omitted entirely (not `false`/`null`) on unamended steps, so existing consumers see an unchanged shape.
 - `nextStep.description` and the `nextAction` reason are amendment-resolved as well — the worker is pointed at the amended work, never the superseded work.
-- `modifiedFiles` is the worker's positive assertion and feeds the **ASSERTED** attribution tier: the wrapper's post-flight commits every completed step's `modifiedFiles ?? affectedFiles` regardless of what its baseline says. Omitting it returns `warning`. The wrapper can still pick up unreported edits through the TOOL (stream-json harvest, claude only), PLANNED (plan-declared and changed) and MEASURED (undeclared and changed, solo only) tiers — but with another worker active an undeclared, non-tool-written edit stays **unattributed** (reported as `MOE_ATTRIBUTION_UNRESOLVED`, never staged) until someone declares it via `moe.declare_files`.
+- `modifiedFiles` is the worker's positive assertion and feeds the **ASSERTED** attribution tier: the wrapper's post-flight commits every completed step's `modifiedFiles ?? affectedFiles` regardless of what its baseline says. Omitting it returns `warning`. An explicit `[]` is stored as reported: it asserts the step changed no project path (a verify-only step, or work done outside the project), draws no `warning`, and leaves the step's `affectedFiles` PLANNED only. The wrapper can still pick up unreported edits through the TOOL (stream-json harvest, claude only), PLANNED (plan-declared and changed) and MEASURED (undeclared and changed, solo only) tiers — but with another worker active an undeclared, non-tool-written edit stays **unattributed** (reported as `MOE_ATTRIBUTION_UNRESOLVED`, never staged) until someone declares it via `moe.declare_files`.
 - At most 50 `modifiedFiles` per call, the plan sanitizer's per-step bound and `moe.submit_plan`'s `affectedFiles`/`newFiles` limit: more than 50 is refused with `INVALID_INPUT` before any write, so the step stays `IN_PROGRESS` and nothing is stored cut. Report 50 and pass the rest to `moe.declare_files` (up to 500 paths per call), whose paths are asserted too.
 - **Claimed row required**, the same rule as `moe.start_step`: a `workerId` on an unassigned `WORKING` row is refused with `STATE_CONFLICT` (`TASK_NOT_CLAIMED`) before the get_context check. The step stays `IN_PROGRESS`, nothing is recorded (no `note`, `modifiedFiles`, `stepsCompleted` or step metrics), and the caller's worker record is untouched.
 - **Strict completion (CQ-F08):** the same optional inputs and the same guard as `moe.start_step` (see **Strict step entry**), run after the claimed-row and context-fetched checks. Its refusals are `moe.start_step`'s, under `moe.complete_step`: `STEP_ENTRY_IDENTITY_REQUIRED`, `ATTEMPT_SUPERSEDED`, `ATTEMPT_NOT_RUNNING`, `PLAN_REVISION_NOT_APPROVED` and `CONTEXT_RECEIPT_STALE`. A strict call appends `{ stepId, planRevision, completedAt }` to the attempt's `stepCompletions` before the task write; the daemon is the only writer. Legacy and observe record no evidence.
@@ -777,9 +794,10 @@ All seven are required; `additionalProperties` is `false`.
   inferredPaths: string[],
   unattributedPaths: string[],
   peerDeclared: { path: string, taskId: string, peerActive: boolean, taskIds: string[], activeTaskIds: string[], editingTaskIds: string[] }[],   // the same union over every OTHER task with status ∉ {DONE, ARCHIVED} —
-                              // except: while this task is not DONE/ARCHIVED, a peer that waits on it (dependsOn ∪ blockedOnTaskIds, transitively)
-                              // and has no active assignee (peerActive's assignee test) and no non-closed attempt contributes its asserted paths only:
-                              // dependsOn gates it from WORKING until this task is DONE, so its plan is intent, not an edit. Once this task is
+                              // except: a peer with no active assignee (peerActive's assignee test) and no non-closed attempt contributes its asserted
+                              // paths only, because its plan is intent, not an edit, when either no step of it was ever begun (no workStartedAt, no
+                              // IN_PROGRESS or COMPLETED step), or, while this task is not DONE/ARCHIVED, it waits on this task (dependsOn ∪
+                              // blockedOnTaskIds, transitively): dependsOn gates it from WORKING until this task is DONE. Once this task is
                               // DONE/ARCHIVED its dependents are claimable, and a waiting peer with an active assignee or a non-closed attempt may
                               // be mid-step: either one counts like any other peer (planned and IN_PROGRESS paths, peerActive, activeTaskIds,
                               // editingTaskIds), so a landing of this task holds the dependent's paths instead of committing its half-done edit.
@@ -862,7 +880,7 @@ All seven are required; `additionalProperties` is `false`.
 - The same SHA can have distinct checkpoint/rescue/completion events. An explicit completion report adds its own provenance/ref/push evidence without rewriting the earlier event; a checkpoint alone is never promoted automatically. Same-kind replays retain the original event and only upgrade pushed/treeId evidence. Git reachability is still verified by the caller, not by this tool.
 - Every outcome — including `nothing`, `refused` and `failed` — sets `task.lastCommitOutcome = { outcome, kind, code?, sessionId, at }`, so "the wrapper never got here" is distinguishable from "it refused". The one exception is an owner-guard refusal (`outcome: "refused"` with code exactly `MOE_COMMIT_REFUSED_ACTIVE_ASSIGNEE` or `MOE_COMMIT_REFUSED_OWNER_UNKNOWN`), which comes from a session that is not the task's assignee. It records the task-channel line and a `TASK_COMMIT_RECORDED` activity event and changes no task field (path fields on such a row are ignored), so `lastCommitOutcome` keeps the owner's last landing, or stays unset when the owner never landed. Rows stored by older daemons may still carry these codes.
 - Persisted with activity event `TASK_COMMIT_RECORDED`; refreshes the calling worker's `lastActivityAt`.
-- Chat: one line to the task channel for every call; a `#governors` line (rate-limited to once per task per 24h, one window shared by every reason) when `unattributedPaths` is non-empty, `kind` is `rescue`, `outcome` is not `committed`/`nothing` and the row is not an owner-guard refusal, or a contested path was held. Chat failures never fail the record.
+- Chat: one line to the task channel for every call; a `#governors` line (rate-limited to once per task per 24h, one window shared by every reason) when `unattributedPaths` is non-empty, `kind` is `rescue`, `outcome` is not `committed`/`nothing` and the row is not an owner-guard refusal, a contested path was held, or a path was held while a merge was in progress. Chat failures never fail the record.
 - **Held contested paths** (`MOE_CONTESTED_HELD`): on any outcome, a `skipped` entry whose `code` is exactly `MOE_ATTR_CONTESTED` or matches `MOE_ATTR_CONTESTED_UNTOUCHED(task-<peer>)` or `MOE_ATTR_CONTESTED_EDITING(task-<peer>)` adds the task-channel line `MOE_CONTESTED_HELD task=<id>: <path>(<peer>), … (+N more) — <remedy>` (at most 5 distinct normalized paths; an untouched or editing hold names the peer from its code, a strict hold from the `contested` entry for the same path, else `?`; the first entry per path wins; remedies are joined in the order untouched, editing, the witness sentence (only when the line has an untouched or editing hold), strict, then the never-clause) and alerts `#governors` even on `committed`/`nothing` with no `unattributedPaths`. Only the skip codes classify a hold: `contested` alone never does, because a witnessed or `contested: "commit"` path lands with a `Moe-Contested` trailer. The remedy is constant text:
   - `MOE_ATTR_CONTESTED_UNTOUCHED` (`attribution.contested: "skip-untouched"`; the line reads): MOE_ATTR_CONTESTED_UNTOUCHED: verify these bytes are this task's and coordinate any live peer. Before the next landing, either a one-shot Claude or codex exec session of this task edits the path with a wrapper-observed successful editing tool (not a shell write), or a later session of this task that found the path clean at its pre-flight edits it while every contesting peer stays idle, or the stale peer task is legitimately completed or archived. The supported editing tools are listed under `attribution.contested` in `docs/CONFIGURATION.md`.
   - `MOE_ATTR_CONTESTED_EDITING(task-<peer>)` (`attribution.contested: "skip-untouched"`; the line reads): MOE_ATTR_CONTESTED_EDITING: a contesting peer task was mid-step on the path with an active session at this landing, so this session's editing tool did not release it (the file can carry that peer's unfinished hunks). Coordinate that peer; after its step completes, either a one-shot Claude or codex exec session of this task edits the path with a wrapper-observed successful editing tool before the next landing, or the peer's own landing carries these bytes (name its commit in the summary). The wrappers start emitting this code in task-01f37ac63316409ab581f5a189002cb8 (an older wrapper never does, so no hold of this kind appears before then).
@@ -871,6 +889,7 @@ All seven are required; `additionalProperties` is `false`.
   - Declaring the path, plainly unblocking a task or touching the file from a shell does not release a hold, and changing the policy is not the fix.
 
   The response, the stored records and the inputs are unchanged.
+- **Paths held while a merge is in progress** (`MOE_MERGE_IN_PROGRESS_HELD`): on any outcome, `skipped` entries whose `code` is exactly `MOE_ATTR_MERGE_IN_PROGRESS` (the wrappers' merge guard: a path unmerged in the shared index, or holding a `<<<<<<< ` / `>>>>>>> ` line while a merge, rebase, cherry-pick or revert is in progress) add the task-channel line `MOE_MERGE_IN_PROGRESS_HELD task=<id>: <path>, … (+N more) — <remedy>` (at most 5 distinct normalized paths) and alert `#governors` in the same shared window. The remedy, which the wrappers print byte for byte: a merge, rebase, cherry-pick or revert is in progress in the shared checkout and these paths are unmerged or hold conflict markers, so the landing left them out with their bytes untouched; whoever started the operation resolves and concludes it, or aborts it, and this task's next landing re-checks them. Never hand-land a path that still holds conflict markers. The response, the stored records and the inputs are unchanged.
 - `warning` when `kind === "completion"` and `paths` is empty.
 - **Guard-exempt and status-agnostic**: allowed in every task status (`DONE`, `BLOCKED`, unassigned). See **Ownership & Ordering**.
 
@@ -1362,6 +1381,7 @@ List tasks for an epic (optionally filtered by status).
 {
   epicId?: string,
   status?: string[],
+  ids?: string[],            // only these 1 to 50 tasks, by full or short id ("task-1a2b3c4d"); see note
   includeArchived?: boolean, // default: false — see note
   limit?: number,  // default: 100, max: 500
   offset?: number  // default: 0
@@ -1373,11 +1393,19 @@ context. They are returned only when `includeArchived: true` or when `ARCHIVED`
 is named in the `status` filter. `counts.archived` always reflects the true
 total regardless, so the existence of archived tickets is never hidden.
 
+**`ids`** returns the summaries of the named tasks in one call: the state, assignee,
+dependencies and step counts of a few rows, without one `moe.get_context` each and
+without reading `.moe/tasks` files. A named task is returned when it is ARCHIVED
+too. An id that names no task is listed in `idsMissing`; a short id that several
+tasks share, or anything but 1 to 50 strings, is refused `INVALID_INPUT`. `epicId`
+and `status` still filter the named tasks when given.
+
 **Returns:**
 ```typescript
 {
   epicId: string | null,
   epicTitle: string | null,
+  idsMissing?: string[],        // with `ids`: the names that matched no task
   tasks: Array<{
     id, epicId, title, status, priority, order,
     assignedWorkerId, hasWorker, reopenCount, hasPendingQuestion,
@@ -1402,12 +1430,14 @@ Search tasks by query and filters with relevance ranking.
 ```typescript
 {
   query?: string,           // Search query (searches title and description)
+  scope?: 'summary' | 'record', // default: 'summary'. 'record' also searches the rest of each task record
   filters?: {
     status?: string,        // Filter by task status
+    statuses?: string[],    // Filter by any of these statuses, e.g. the open rows: ["PLANNING", "AWAITING_APPROVAL", "WORKING", "REVIEW", "BLOCKED"]
     epicId?: string,        // Filter by epic ID
     assignedWorkerId?: string  // Filter by assigned worker ID
   },
-  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or filters.status === 'ARCHIVED'
+  includeArchived?: boolean, // default: false — ARCHIVED excluded unless set, or a status filter names ARCHIVED
   limit?: number,           // Maximum results (default: 20, max: 200)
   detail?: 'summary' | 'full', // default: 'summary'
   maxDescriptionChars?: number // summary preview budget (default: 240, max: 2000)
@@ -1421,11 +1451,13 @@ Search tasks by query and filters with relevance ranking.
   totalMatches: number,     // Matching tasks before limit
   query: string | null,     // The search query used
   filters: object,          // Filters that were applied
-  detail: 'summary' | 'full'
+  detail: 'summary' | 'full',
+  scope: 'summary' | 'record'
 }
 ```
 
 **Notes:**
+- `scope: "record"` also searches the task id, `definitionOfDone`, `taskRails`, every plan step (description, amended description, note, affected, new and modified files), comments (id, author, text), `completionSummary`, `reviewSummary`, `reopenReason`, `blockedReason`, `dependsOn`, `blockedOnTaskIds`, `filesModified` and the verification command. In summary detail each hit then carries `matchedIn` (up to 3 places, for example `implementationPlan[1].affectedFiles` or `comments[comment-…]`) and one `snippet` of at most 162 characters around the first match. Use it for "which tasks touch this file" or "where is this comment" in place of reading `.moe/tasks` files; read one part of a hit with `moe.get_context { taskId, sections }`
 - Title matches are weighted 2x higher than description matches
 - Results are sorted by relevance score (highest first)
 - Filters are applied before search query
@@ -1540,7 +1572,7 @@ Candidates rank by priority first, the same order `wait_for_task` uses, so a hig
     tier: 'light' | 'standard' | 'heavy',  // also on the alreadyAssigned answer (resume relaunch)
     effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max',  // always an allowed level; a qa seat gets at least settings.routing.qa.effort (default xhigh)
     model: string,                  // claude seats: task.model, else settings.routing.<tier>.model, else the default; a qa seat: settings.routing.qa.model when set and allowed for the tier
-    codex: { model: string, effort } // codex seats: task.codexModel, else the codex default; same effort
+    codex: { model: string, effort } // Codex uses task.codexModel or the tier default. QA may override with qa.codexModel
   },
   alreadyAssigned?: {               // hasNext: false — you already hold an active task
     taskId: string,
@@ -1589,7 +1621,7 @@ For a claimer in no team (see **No team membership** below), only one worker can
 - `-32602 INVALID_INPUT`: `executionRoute` present with any value other than `"vm"`. Raised before any write (see **Execution route**).
 - `-32003 EXECUTION_ROUTE_REQUIRED`: an explicit claim without `executionRoute: "vm"` of a `WORKING` or `REVIEW` task whose execution is strict, once `verified-local` is ready. Raised before any write; the ranked pool skips such a row instead (see **Execution route**).
 
-**Plan reuse (CQ-C07):** an unassigned `PLANNING` row whose current approved plan awaits its source assessment (its reuse view `decision` is `pending`: `approvedPlanRevision` equals `planRevision`, it entered PLANNING from a status other than `AWAITING_APPROVAL`/`WORKING`/`REVIEW`, and its `planSourceBasis` is current) is **withheld from the ranked claim pool** (and from `wait_for_task`'s matcher), so a planner does not receive it. Evaluating such a row starts one deduplicated, detached assessment of the plan's referenced paths at the recorded basis commit versus `HEAD`; that is the only trigger (no timer, queue or scheduler). Under the state lock, and only if the row is unchanged (status, assignee, plan revision, approval, planning entry, basis, still pending), the result is recorded as `task.planReuse`: `reuse` or `refresh` resumes the row to `WORKING` under its existing approval of exactly that plan revision (no new plan, approval or `planApprovedAt`), and `reassess` records the reasons and leaves the row in PLANNING for an architect (assumption changed, source unavailable, assessment failed, or `resume-refused:<code>` when the resume was refused). A job failure records `reassess`, so a row never stays pending because of one. A claim reply, for a task that has a reuse view, carries a top-level `planReuse` (the record, or `{ decision, reasons }`). Explicit-`taskId` claims are unchanged. A reuse decision is a recorded assessment and never approval, readiness or evidence.
+**Plan reuse (CQ-C07):** an unassigned `PLANNING` row whose current approved plan awaits its source assessment (its reuse view `decision` is `pending`: `approvedPlanRevision` equals `planRevision`, it entered PLANNING from a status other than `AWAITING_APPROVAL`/`WORKING`/`REVIEW`/`BLOCKED`, and its `planSourceBasis` is current) is **withheld from the ranked claim pool** (and from `wait_for_task`'s matcher), so a planner does not receive it. Evaluating such a row starts one deduplicated, detached assessment of the plan's referenced paths at the recorded basis commit versus `HEAD`; that is the only trigger (no timer, queue or scheduler). Under the state lock, and only if the row is unchanged (status, assignee, plan revision, approval, planning entry, basis, still pending), the result is recorded as `task.planReuse`: `reuse` or `refresh` resumes the row to `WORKING` under its existing approval of exactly that plan revision (no new plan, approval or `planApprovedAt`), and `reassess` records the reasons and leaves the row in PLANNING for an architect (assumption changed, source unavailable, assessment failed, or `resume-refused:<code>` when the resume was refused). A job failure records `reassess`, so a row never stays pending because of one. An entry from `BLOCKED` is an explicit re-plan, like one from `WORKING`: a row parked from `PLANNING` keeps its earlier entry, so only a move of a blocked row to `PLANNING` (by a human, governor or architect) records one, and its approved plan goes to an architect instead of back to a worker. A claim reply, for a task that has a reuse view, carries a top-level `planReuse` (the record, or `{ decision, reasons }`). Explicit-`taskId` claims are unchanged. A reuse decision is a recorded assessment and never approval, readiness or evidence.
 
 ---
 
@@ -2314,6 +2346,8 @@ Non-governor callers are rejected with `NOT_ALLOWED`. Architects on an empty PLA
 }
 ```
 
+The top-level `channels` list supports targeted reads. The recommended wait watches only `#governors` for up to 600,000 ms. Direct and role mentions from other channels still wake it. If the governor channel is missing, the wait uses `channels: []` for routed messages only.
+
 **Side effects:**
 - `worker.status = "GOVERNING"`, `worker.currentTaskId = null`.
 - System message in `#general`: `🧭 {workerId} is now governing — @mention them on stuck workers, rejections, or escalations.`
@@ -2453,7 +2487,7 @@ QA rejects a task in REVIEW status, moving it back to WORKING for fixes — or t
   - the **same DoD item has failed ≥2 times** in `failedDodItems[]`. This flip does not stamp `capReplanAt`.
 - **Hard-cap park:** a rejection that takes `reopenCount` past the cap (`≥ maxReopens + 1`) on a task whose cap re-plan is recorded (`capReplanAt` set) keeps the task in `REVIEW`, unassigned, with `needsHumanReview: true` and `parkedForHuman: true` in the reply. It is out of the QA claim pool (`claim_next_task`, `wait_for_task`) until a human clears it (a workerId-less `qa_approve`, `release_task` or `set_task_status`, or a board move). While parked, `qa_approve`, `qa_reject`, `release_task` and `set_task_status` refuse any supplied `workerId` `NOT_ALLOWED`, and `get_context` offers no `moe.qa_approve` `nextAction`.
 - On auto-flip, posts a heads-up to `#architects`; on every rejection, cross-posts `❌ QA rejected ...` to `#governors`.
-- **Launch escalation:** resets `task.model` and `task.codexModel` to their provider defaults (a failed cheap-model attempt is retried on the strongest model), bumps `task.tier` one step (`light` → `standard` → `heavy`, capped) and `task.effort` one allowed level (`high` → `xhigh` → `max`) for the next attempt, whether it returns to WORKING or PLANNING; an unset tier starts from the plan-size floor and an unset effort from the tier default. A hard-cap park keeps its routing.
+- **Launch escalation:** resets `task.model` and `task.codexModel` to each provider's first model allowed for the raised tier (a failed cheap-model attempt is retried on the strongest model), bumps `task.tier` one step (`light` → `standard` → `heavy`, capped) and `task.effort` one allowed level (`high` → `xhigh` → `max`) for the next attempt, whether it returns to WORKING or PLANNING; an unset tier starts from the plan-size floor and an unset effort from the tier default. A hard-cap park keeps its routing.
 - **Closes the QA seat's attempt:** the flip clears `assignedWorkerId` (the hard-cap park writes `null` explicitly), and that write closes the task's `running`/`reconciling` attempts (see **Close on hand-back** under Ownership & Ordering). A daemon restart after the rejection therefore has nothing of the QA seat's to park, and an explicit `moe.claim_next_task` of the returned row succeeds with the next generation.
 - **Session hand-off — identical to `qa_approve`'s.** No `nextAction`; `sessionHandoff` `END_SESSION` is addressed, and omitted, by the same rule, the hard-cap park included.
 
@@ -2737,7 +2771,7 @@ Read chat messages with cursor-based pagination. Auto-tracks read position per w
 - When no `channel` specified, reads up to `limit` messages per channel, merges them by timestamp, and returns the newest global `limit` messages
 - In all-channel mode, per-channel cursors and unread counts advance/clear only when doing so cannot skip fetched-but-omitted messages; any channel with omitted fetched messages stays unchanged so those messages remain readable on a later call
 - Long message content is truncated by default; pass `maxContentChars: 0` only when exact full text is needed
-- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
+- **Skips the system feed** unless `includeSystem: true`: daemon posts (`sender: "system"`) that @mention nobody, in `#general` (task moved, claimed, step completed, landing reports) plus routine presence lines in any channel: `<id> left (<reason>)`, and a `🔌 <id> deregistered (<reason>); (no tasks held)` banner that released no tasks and dropped no resource claims, and the `🔌 <id> reloading (wrapper_restart); holding N task(s) for its relaunch until <holdUntil>: <taskId>(<status>), …` banner of a hot reload, which holds its tasks instead of releasing them. One line from a seat is feed too, in `#general` only: the launcher's `<role> session ended: task=<id> (CLI exit=0) commit=<sha|none> kind=<kind> paths=N inferred=N unattributed=0`, posted under the seat's own id after every clean session, with or without the no-op suffix ` outcome=nothing code=MOE_COMMIT_NOTHING_TO_COMMIT`. A non-zero exit, any other `outcome=… code=…`, a `held=…` suffix, or unattributed paths change that text, and such a line routes as before. Feed lines are routed to nobody: no unread count, no `chat_wait` wake. The same facts reach agents through their tools; the IDE board reads the channel unfiltered. A system line that @mentions someone is always returned, and so is every other line in role and custom channels, including a deregistration banner that released tasks or dropped resource claims. Hidden lines do not count toward `limit`, and the cursor stays on the last message returned.
 - Feed lines also page nobody: they never raise an unread count, so a worker's unread total counts people, agents and mentions only
 
 ---
@@ -2956,6 +2990,42 @@ Clear chat cursors and return a bounded, token-budgeted message window — for a
 
 **Notes:**
 - Skips the system feed, like `moe.chat_read` without `includeSystem`
+
+### moe.chat_search
+
+Find messages in one channel by text. A lookup, not a catch-up: it is read-only, moves no cursor and clears no unread count.
+
+**Parameters:**
+```typescript
+{
+  channel: string,          // Required: channel id, or name as "general" or "#general"
+  query: string,            // Required: 2 to 200 characters, case ignored; matched against each message's id, sender and content
+  limit?: number,           // Newest matches to return (default 10, max 50)
+  maxContentChars?: number, // Max chars/message in response (default 1000, 0 = full)
+  includeSystem?: boolean,  // Also search the system feed (default false)
+  workerId?: string         // Accepted (the proxy injects it); nothing is read or written for it
+}
+```
+
+**Returns:**
+```typescript
+{
+  channel,                  // the resolved channel id
+  query,
+  totalMatches: number,     // all matches in the searched part (counted up to 1000)
+  messages,                 // the newest `limit` matches, oldest first
+  truncated: number,        // messages whose content was cut to maxContentChars
+  searched: { bytes: number, wholeChannel: boolean },
+  hint?: string,            // present when a message was cut
+  note?: string             // present when nothing matched and older messages were not searched
+}
+```
+
+**Notes:**
+- It reads the newest 8 MiB of the channel's log; `moe.chat_read` and `moe.chat_wait` page through the newest 1 MiB only. `searched.wholeChannel` is false when the channel is larger than that
+- Use it for one earlier line: whether a hold is still open, what a message id said, who mentioned a task. Seats used to read the raw `.moe/messages` file for this
+- Skips the system feed, like `moe.chat_read` without `includeSystem`
+- The reply is bounded like `moe.chat_resync`: when the matches do not fit, the newest are kept
 
 ## Cross-Session Memory
 
@@ -3391,6 +3461,14 @@ Anything else is `INVALID_INPUT` naming `workerId`. When the caller omits it, mo
 - **A seat is gone only when `(!registered || status === 'DEAD') && openAttempts === 0`.** `vm-control.mjs` maps a registered, non-`DEAD` seat to `registered`, else `openAttempts > 0` to `attempt-open`, else `gone`. A malformed reply is `unknown` and keeps the VM.
 - A match never proves a process is alive or dead; the runner's own liveness is the `vm-control.mjs` runner probe.
 
+## Codex account rotation
+
+Host launchers request `moe.lease_account` with `provider: "codex"`. Older callers default to Claude. Codex seats use `requiresCodexAccount: true` at preflight and receive `accountWait` before claiming new work when a configured pool is unavailable. The wrapper requires a Codex response even when the pool is empty. Restart older daemons before starting a Codex seat. It sets `CODEX_HOME` in the child and removes competing API credentials. Claude keeps `CLAUDE_CONFIG_DIR` and its existing sign-in commands.
+
+The default Codex registry is `~/.moe/codex-accounts.json`. A custom `MOE_ACCOUNTS_FILE` with a name other than `claude-accounts.json` gets a sibling with `.codex.json` appended. Codex IDs use `codex.1`, `codex.2` and so on. The IDE receives `supportsCodex: true` and `provider: "codex"` on Codex rows. `ADD_ACCOUNT` accepts an optional `provider`. Both lists share the switch percentage, with separate usage files, available accounts and exhaustion alerts.
+
+The launcher checks `account/read` and `account/rateLimits/read` through the local Codex app server after exit. It reports only sign-in classifications and usage windows through `moe.report_account_usage`. A confirmed usage refusal on the exec stream can also trigger a retry. A generic HTTP 429 alone does not identify a spent account. A running TUI changes accounts on a new launch.
+
 ## Claude Account Rotation
 
 Moe can spread claude seats across several Claude subscription accounts on one machine. Once the active account reaches a set share of its usage limit (90% by default), launches move to the next account.
@@ -3428,14 +3506,14 @@ Moe can spread claude seats across several Claude subscription accounts on one m
 
 ### moe.lease_account
 
-Wrapper-only, so no role sees it in `tools/list`. Picks the account for the calling seat's next claude launch, and records it as `Worker.accountId`.
+Wrapper-only. The daemon picks the account for the seat's next launch and records it as `Worker.accountId`. Claude is the default for older launchers.
 
 **Parameters:**
 ```typescript
-{ workerId: string }
+{ workerId: string, provider?: 'claude' | 'codex' }
 ```
 
-**Returns** one of:
+Each reply has one of the following shapes. Codex replies also include `provider: 'codex'`. If a configured Codex registry is unreadable or needs a subscription login, the wait reply includes `needsSignIn: true`.
 ```typescript
 { rotation: false, reason: null }       // no list, or no accounts: launch as before
 { rotation: false, reason: string }     // accounts exist but none is signed in with a subscription, or the list is invalid
@@ -3591,19 +3669,19 @@ Clients get the token from the `planRevision` returned by `moe.submit_plan` (see
 
 End-to-end behaviour across both IDEs — a human reproduction checklist, the recovery paths, and what this deliberately does *not* fence — is in [`docs/PLAN_APPROVAL_FRESHNESS.md`](PLAN_APPROVAL_FRESHNESS.md).
 
-### Claude accounts — `ADD_ACCOUNT`, `REMOVE_ACCOUNT`, `MOVE_ACCOUNT`, `RENAME_ACCOUNT`, `SET_ACCOUNT_SWITCH_PERCENT`
+### Account edits for Claude and Codex
 
-The JetBrains Accounts tab edits the machine's account list (see **Claude Account Rotation**) with these messages. Each one writes `claude-accounts.json` and broadcasts `ACCOUNTS_UPDATED`. A failure comes back as the usual `ERROR` frame.
+JetBrains and VS Code use these messages to edit the machine's account lists. The daemon chooses the list by provider on add and by account ID on subsequent edits. Both lists use the same switch percentage. The daemon broadcasts `ACCOUNTS_UPDATED` after an edit and returns `ERROR` on failure.
 
 ```typescript
-{ type: 'ADD_ACCOUNT', payload?: { label?: string } }                       // the sender also gets { type: 'ACCOUNT_ADDED', payload: { accountId } }
+{ type: 'ADD_ACCOUNT', payload?: { label?: string, provider?: 'claude' | 'codex' } }                       // the sender also gets { type: 'ACCOUNT_ADDED', payload: { accountId } }
 { type: 'REMOVE_ACCOUNT', payload: { accountId: string } }                  // unregisters only; the folder and its login stay
 { type: 'MOVE_ACCOUNT', payload: { accountId: string, offset: -1 | 1 } }
 { type: 'RENAME_ACCOUNT', payload: { accountId: string, label: string } }
 { type: 'SET_ACCOUNT_SWITCH_PERCENT', payload: { switchAtPercent: number } } // whole number, 1–100
 ```
 
-Sign-in, check and sign-out have no message, because the daemon never runs claude. The IDE runs the `accounts` CLI in a terminal tab, using the node and script paths in `accountRotation.cli`.
+The IDE runs sign-in, check and sign-out through the `accounts` CLI in a terminal tab using the node and script paths in `accountRotation.cli`.
 
 `ACCOUNTS_UPDATED { payload: AccountRotationView }` is broadcast whenever the view changes. That covers a lease or report, an edit, a sign-in through the CLI, another daemon writing usage, and a window resetting with time (a 2-second watch). `STATE_SNAPSHOT` carries the same view as `accountRotation`. The shape is in `docs/SCHEMA.md`.
 
