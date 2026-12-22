@@ -26,7 +26,7 @@ assert.ok(fs.existsSync(daemonEntry), 'Build moe-daemon first');
 assert.ok(fs.existsSync(proxyEntry), 'Build moe-proxy first');
 if (bundle) {
   const cacheHelper = path.join(bundle, 'scripts/prompt-cache.mjs');
-  for (const file of ['prompt-cache.mjs', 'prompt-cache-policy.mjs', 'prompt-cache-usage.mjs',
+  for (const file of ['moe-agent-scratch.mjs', 'prompt-cache.mjs', 'prompt-cache-policy.mjs', 'prompt-cache-usage.mjs',
     'usage-receipt.mjs', 'usage-session.mjs', 'usage-report.mjs', 'analyze-usage.mjs', 'moe-account-lease.mjs', 'codex-account.mjs',
     'local-runner/certified-provider.json', 'local-runner/multipass.mjs', 'local-runner/doctor.mjs', 'local-runner/cli.mjs',
     'local-runner/vm-control.mjs']) {

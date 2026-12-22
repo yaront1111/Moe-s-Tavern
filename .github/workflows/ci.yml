@@ -358,12 +358,12 @@ jobs:
         # About 2 min on ubuntu-latest (bash, plus pwsh 7 for the protected launch). Under Windows PowerShell 5.1
         # and PowerShell 7 the pair takes about 5-6 min on windows-latest, so Windows runs it only in the nightly.
         if: runner.os == 'Linux'
-        run: node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/protected-agent-command.test.mjs
+        run: node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/agent-scratch.test.mjs scripts/tests/protected-agent-command.test.mjs
 
       - name: Test agent Git-write guard and protected agent command (nightly)
         # About 5-6 min on windows-latest: only the nightly runs it there.
         if: inputs.full && runner.os == 'Windows'
-        run: node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/protected-agent-command.test.mjs
+        run: node --test scripts/tests/agent-git-guard.test.mjs scripts/tests/agent-scratch.test.mjs scripts/tests/protected-agent-command.test.mjs
 
       - name: Test Bash routed-mention provenance
         if: runner.os == 'Linux'
