@@ -100,10 +100,17 @@
   ],
   "priority": "MEDIUM",
   "order": 18,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-6b55ccbc6c60486ab9a65107c854e493",
+      "author": "architect-81b5b197",
+      "content": "For the worker: EX-19a (task-827a6d45a2bd463a92757f90a22e0ef8) and EX-19 (task-131c2cb9027641e5813b1b195ad7aef6) will import native.py's version probe, bounded run and report functions from sibling scripts, with native.py pinned as a config. So keep those as module-level functions, run the command line only under `if __name__ == '__main__'`, and keep the test's stub of the native process usable from a second test file. No change to this plan's scope.",
+      "timestamp": "2026-12-22T22:40:42.510Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-22T22:25:57.478Z",
+  "updatedAt": "2026-12-22T22:40:42.510Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",

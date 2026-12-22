@@ -1,0 +1,33 @@
+{
+  "id": "task-827a6d45a2bd463a92757f90a22e0ef8",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-19a] Build check pack",
+  "description": "Split from EX-19 (task-131c2cb9027641e5813b1b195ad7aef6) to stay under the 400-line review limit. Optional templates in examples/native-starters, beside EX-18's native.py: one Python adapter script with four manifest entries (ShellCheck, actionlint, PSScriptAnalyzer, OSV scanner). It imports native.py's probe, bounded-run and report helpers instead of copying them. EX-19 then adds drift definitions and the contract checks (buf, oasdiff) to the same manifest. Real captures, exact commands and version probes: Serena memory decision-toolbox-check-packs. No daemon, proxy or runner change.",
+  "definitionOfDone": [
+    "ShellCheck, actionlint, PSScriptAnalyzer and OSV scanner each turn their captured clean, finding and corrupted output into the right report, checked with the daemon's parseDiagnosticReport",
+    "A missing or different-version binary, module or OSV database gives an incomplete report, never a clean one, and a file ShellCheck cannot check counts as skipped",
+    "OSV scanner runs only offline, against a database pinned by sha256 in the manifest; no adapter installs anything or has a network option",
+    "Config files in the checked tree (.shellcheckrc, actionlint.yaml, osv-scanner.toml, PSScriptAnalyzerSettings.psd1) cannot relax a check",
+    "parseToolboxManifest accepts examples/native-starters/moe-toolbox.json with the four new entries, and only files under examples/native-starters change"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-011ff596cc0c4c2ea10186b74b63e02f"
+  ],
+  "priority": "MEDIUM",
+  "order": 18.9,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T22:40:34.687Z",
+  "updatedAt": "2026-12-22T22:40:34.687Z"
+}

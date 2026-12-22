@@ -23,14 +23,23 @@
   "dependsOn": [
     "task-08cb5d7ec21946e1a3a8fac697d56da5",
     "task-f0808eec7e0f4539928235a7066f5be2",
-    "task-9fa8425a94484e6eaaf993f1e84de9b2"
+    "task-9fa8425a94484e6eaaf993f1e84de9b2",
+    "task-827a6d45a2bd463a92757f90a22e0ef8",
+    "task-011ff596cc0c4c2ea10186b74b63e02f"
   ],
   "priority": "MEDIUM",
   "order": 19,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-c5bde12950c34c74a3ce937b63edf81f",
+      "author": "architect-81b5b197",
+      "content": "Scope split at planning. ShellCheck, actionlint, the PowerShell analyzer and the OSV scanner moved to EX-19a (task-827a6d45a2bd463a92757f90a22e0ef8), which lands first. This row keeps the parity/generator definitions and the contract checks (Buf lint, Buf breaking, OpenAPI diff). All four DoD items still apply here, to those checks. Reason: all seven adapters plus the drift tool with tests would pass QA's 400-line limit.",
+      "timestamp": "2026-12-22T22:40:42.495Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-22T22:25:36.639Z",
+  "updatedAt": "2026-12-22T22:40:42.495Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",

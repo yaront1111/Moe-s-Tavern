@@ -89,14 +89,17 @@
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: race duplicate calls and restart against a failed final write. Check no second run, cross-owner read, stale rebinding, guest-text disclosure or path to protected evidence.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:38:06.754Z"
+      "modifiedFiles": [],
+      "note": "Reviewed both new-file diffs and ran 12 additional snapshot-only probes (12 passed). Three waves of 32 identical requests during a held reservation, failed final write and new StateManager produced one execution and an unchanged interrupted reservation. Late completion could not overwrite a replacement. Checked stale task/candidate/revision/session/owner, malformed inputs/results, absent source, summary text, no checks or landing evidence. Model: a single daemon writes its private store; checksum detects damage, not forgery by a filesystem writer. Invoke outside the reentrant state mutex (EX-05 blocking dispatcher). Final files byte-identical to the review snapshot; 399 lines. Step 5 gate exit 0, 947 passed/2 Win32 skips; parity and lint passed.",
+      "startedAt": "2026-12-22T22:38:06.754Z",
+      "completedAt": "2026-12-22T22:39:53.002Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -132,7 +135,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T22:38:06.754Z",
+  "updatedAt": "2026-12-22T22:40:53.279Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
@@ -142,7 +145,7 @@
     "firstClaimAt": "2026-12-22T20:48:54.995Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -157,7 +160,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:57:16.589Z",
@@ -183,11 +187,41 @@
   "planApprovedAt": "2026-12-22T20:57:16.627Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T20:48:52Z",
-    "at": "2026-12-22T20:57:52.524Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T22:20:07Z",
+    "at": "2026-12-22T22:40:53.279Z"
   },
-  "workStartedAt": "2026-12-22T22:21:23.780Z"
+  "workStartedAt": "2026-12-22T22:21:23.780Z",
+  "reviewStartedAt": "2026-12-22T22:40:35.823Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/invocation{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & p=$!; NO_COLOR=1 npx vitest run src/toolbox src/state/{attemptStore,candidateStore,receiptStore,checkObservationStore,deliveryProjection}.test.ts src/tools/startStepAuthorization.test.ts src/delivery/{requiredChecks,executionPolicyIntegration} | tail -n 15; r=$?; wait $p && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": " Test Files  15 passed (15)\n      Tests  947 passed | 2 skipped (949)\n   Start at  00:37:24\n   Duration  30.55s (tests 85%, transform 12%, import 3%)\n\n",
+    "reportedAt": "2026-12-22T22:40:35.823Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/invocation.ts",
+    "packages/moe-daemon/src/toolbox/invocation.test.ts"
+  ],
+  "completionSummary": "EX-06: added runToolInvocation and readToolInvocation in the daemon plus 16 tests. Both actions fence the current task/attempt, served session, revision, policy and bound candidate, or accept explicit standalone scope with no seat fields. Admission rechecks trust and identity, requires approved environments and rejects patch tools and caller-supplied evidence. A receipts/toolbox reservation precedes detached execution. Matching retries return the same id; orphaned reservations are interrupted, never relaunched. Finalization checks the original reservation. Replies contain bounded advisory references, not guest text. Clean exit-0 diagnostics leave required-check:lint missing with no check, observation or delivery receipt written.\n\nScope per architect: injected executor only. EX-06b provides the host; EX-06c connects MCP and proxy. EX-05's live refusal is unchanged; no live VM or certification. Caller runs outside state.runExclusive (blocking dispatcher). Private receipt checksums detect damage, not malicious rewrites by a disk owner.\n\nFresh checkRefs[0] verbatim, Git Bash snapshot on Node 24.16.0: exit 0 in ~95 s, clean scoped tsc, 15 files, 947 passed / 2 existing Win32 skips / 0 failures. Invocation alone 16 passed. Worktree parity-check.sh && npm run lint passed. 12 extra scratch probes passed, including 96 calls through a held reservation, failed final write and fresh StateManager: one execution. Two new files, 193 + 206 = 399 lines including tests.",
+  "commits": [
+    {
+      "sha": "12c1a97b14689fc19adad88555027e1a99a1d50e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T22:20:07Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T22:40:53.279Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
