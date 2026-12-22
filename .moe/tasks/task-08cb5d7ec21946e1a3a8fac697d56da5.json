@@ -84,8 +84,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -107,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.272Z",
-  "updatedAt": "2026-12-22T20:34:37.157Z",
+  "updatedAt": "2026-12-22T21:06:31.176Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:16.030Z",
@@ -117,7 +117,9 @@
     "firstClaimAt": "2026-12-22T20:04:19.764Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-22T21:06:06.473Z",
+    "wallClockMs": 3706709
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -178,8 +180,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T20:32:46Z",
-    "at": "2026-12-22T20:34:37.157Z"
+    "sessionId": "qa-d3526356@2026-12-22T20:34:46Z",
+    "at": "2026-12-22T21:06:31.176Z"
   },
   "workStartedAt": "2026-12-22T20:22:07.230Z",
   "reviewStartedAt": "2026-12-22T20:31:27.553Z",
@@ -220,5 +222,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T21:06:06.473Z",
+  "reviewCompletedAt": "2026-12-22T21:06:06.473Z",
+  "reviewSummary": "Reviewed completion 0e2f933c (6 files, net +296), contained in moe/work-2026-10-24 and remote tip ea084c89. Tested files are byte-identical to it.\n\nRE-RUN: checkRefs[0] verbatim, snapshot of ea084c89: exit 0, no TS error, 18 files, 975 passed, 2 skipped, 0 failed (worker: 17 / 941; HEAD also holds EX-02's trust tests). Also exit 0: full daemon tsc --noEmit, parity-check, lint, diff --check, 5 structure/doc test files (43 tests). Full daemon suite not run (gate budget rail).\n\nDoD:\n1. First/last failures: 200-finding fixture at exit 1; outputTail lacks case-0, getCheckReport returns all 200 with every field after restart.\n2. Incomplete/malformed: each cause has a row; an altered or missing file reads as malformed.\n3. No skip becomes pass: skipped, timeout and infra-failure keep their outcome with a clean report; one skipped test at exit 0 is inconclusive. Exit/outcome validation precedes the downgrade.\n4. Binding: null when candidateId, treeSha, command, planRevision, environment, runnerId, source or dispatchId leaves the dispatch, and for a record_check_run copy.\n\nEXTRA: 15 mutants, each confirmed applied, all killed (baseline 102/102). 31 scratch probes (hostile input, every truncation): never clean, never throws, no tool text in reasons. checkRunStore.ts, delivery/policy.ts and isAuthenticatedCheckRun unchanged.\n\nNON-BLOCKING: (a) Report text is escaped and capped but not redacted for secrets, like the existing outputTail. Nothing displays it yet; a later display surface must handle it. (b) MCP argument, runner and docs are EX-04b (task-99903fbe), per the contract. (c) ponytail-review: status comparisons beside the sha256 ones are redundant (the digest covers status). net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
