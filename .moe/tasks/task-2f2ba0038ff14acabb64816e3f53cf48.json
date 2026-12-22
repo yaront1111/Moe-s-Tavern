@@ -64,28 +64,41 @@
     {
       "stepId": "step-5",
       "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
       ],
-      "startedAt": "2026-12-22T22:08:03.661Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ],
+      "note": "Machine verification now requests git diff-tree -r -t and keeps all changed leaves, including empty trees. A parent is omitted only if another reported change sits directly under it, so a single valid 100644 edit leaves just the document. Ordinary verification still requests -r, including its board exception. Existing detached recipe, generated contract/scope, measured snapshot, post bytes, mode and no-write checks unchanged. Git 2.54 rejected combined -rt; separate argv corrected it. Isolated Vitest -t 'checks ordinary and machine candidates' GREEN: 16/16 including new docs/spare, own BOARD, wrong bytes, mode, extra files, deleted document, tree vs commit and readOnly checks.",
+      "startedAt": "2026-12-22T22:08:03.661Z",
+      "completedAt": "2026-12-22T22:11:58.108Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Record fresh typecheck and recipe suite output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim as a Git Bash script from this worktree in a fresh mktemp archive with overlays, offline install, tsc -p tt.json clean, Vitest 117/117 in 2 files (80.66 s), exit 0. In a separate archive npx vitest run src/__e2e__/{workstreamComposition,contextInvalidation,plannerBoundaries,rolloutControls}.e2e.test.ts -t recipe passed 29, 48 skipped by filter. Quality gate bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed.",
+      "startedAt": "2026-12-22T22:11:58.142Z",
+      "completedAt": "2026-12-22T22:13:55.661Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: swap the exposed bytes, pass a tree instead of a commit and add the task’s own board edit. Check verification still uses pinned content and accepts only the exact one-file result.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the two-file diff (+21/-8) for delimiter boundaries, bounded raw parsing, unrelated prefixes, empty/malformed input, failure exits and concurrent calls. No shared mutation or additional subprocess. Three isolated scratch Vitest probes passed: (1) parallel verification rejected D docs/spare while accepting the same patch with the subtree preserved; (2) nested exact content passed after swapping returned bytes/hash/path and changing the task, while wrong bytes, tree OID and own board edit refused; (3) root document alone passed but adding an empty sibling tree refused. readOnly snapshots unchanged. Final tracked source matches checkRefs[0] run (117/117), parity, lint, git diff --check green.",
+      "startedAt": "2026-12-22T22:13:55.702Z",
+      "completedAt": "2026-12-22T22:15:02.466Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -107,12 +120,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T22:08:03.661Z",
+  "updatedAt": "2026-12-22T22:16:00.745Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 11,
+    "executedStepCount": 14,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -128,7 +141,10 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [
     {
@@ -157,27 +173,25 @@
   "planApprovedAt": "2026-12-22T21:40:23.351Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-22T21:58:59Z",
-    "at": "2026-12-22T22:04:41.082Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T22:04:30Z",
+    "at": "2026-12-22T22:16:00.745Z"
   },
   "workStartedAt": "2026-12-22T21:41:28.850Z",
-  "reviewStartedAt": "2026-12-22T21:57:57.216Z",
+  "reviewStartedAt": "2026-12-22T22:15:31.717Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/context/recipes/{recipe,docsLiteralReplace,docsLiteralReplace.test}.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/context/recipes\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/context/recipes )",
     "exitCode": 0,
-    "outputTail": " Test Files  2 passed (2)\n      Tests  116 passed (116)\n   Start at  23:55:52\n   Duration  68.11s (tests 98%, transform 2%)\n\n",
-    "reportedAt": "2026-12-22T21:57:57.216Z",
+    "outputTail": "\n Test Files  2 passed (2)\n      Tests  117 passed (117)\n   Start at  00:12:28\n   Duration  80.66s (tests 98%, transform 1%)\n\n",
+    "reportedAt": "2026-12-22T22:15:31.717Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts",
-    "packages/moe-daemon/src/context/recipes/recipe.ts",
     "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
   ],
-  "completionSummary": "EX-12a: prepareDocsPatch(projectRoot, task) now derives a single 100644 docs edit from the bound commit. Returns baseCommit, edit {path, originalSha256, expectedSha256, bytes: Buffer} and a detached verify(postCommit); refusals expose no edit. Shared the committed definition loader, required-check mapping, source calculation and binding guards. Rechecks the instance, one-step scope, entire regenerated contract and measured protected snapshot. No plan-text parsing, application, authorization, wire or Git writes. The ordinary postpatch hook retains its board exception; machine verification has none.\n\nReal Git fixtures cover literal $ substitutions, Unicode/BOM/CRLF, moved HEAD, dirty worktree, drift and read failures, mode, extra paths, caller tampering and no mutation. Self-review found equal but impossible plan revisions could expose bytes; readRecipeInstance now requires a positive safe integer (PLAN_SUBMITTED first stamps 1). Scratch probes also checked concurrent preparation, swapping the returned Buffer/path/hash, tree vs commit and the task's own board JSON.\n\nFinal checkRefs[0] verbatim in Git Bash after all edits: exit 0, scoped tsc clean, 116/116 tests in 2 files (68.11 s). Recipe-filtered E2E: 29 passed, 48 skipped in 4 files. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Only the three planned files changed (+199/-39).",
+  "completionSummary": "EX-12a QA reopen: fixed DoD 3. The machine verifier now includes tree entries in the recursive Git diff. It drops only parents of another changed entry, so both added and deleted empty subtrees are visible without mistaking the approved document's ancestors for additional edits. Ordinary recipe callers retain the prior file-only diff and board exception. No host, activation or wire changes. The pinned derivation, generated contract, scope, required-check snapshot and detached verifier from c130ef02 remain in place.\n\nThe new real-Git mktree/commit-tree regression reproduced {ok:true} before the fix and now reports docs-replace-extra-edits for docs/spare. All 16 paired postcheck rows passed. Three isolated probes also confirmed deletion vs preservation of an empty tree with concurrent calls, nested commits after swapping the edit/task, rejection of a tree OID and the task's board, and root file vs extra root tree. Read-only snapshots unchanged.\n\nFresh executionContract.checkRefs[0] verbatim in a Git Bash script: exit 0, scoped tsc clean, Vitest 117/117 (2 files, 80.66 s). Separate archived npx vitest run src/__e2e__/{workstreamComposition,contextInvalidation,plannerBoundaries,rolloutControls}.e2e.test.ts -t recipe: 29 passed, 48 skipped. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Reopen diff: docsLiteralReplace.ts and docsLiteralReplace.test.ts (+21/-8).",
   "commits": [
     {
       "sha": "c130ef0235868c417982bfdf5c40d6003268d24c",
@@ -192,6 +206,21 @@
       ],
       "recordedBy": "worker-26ae7953",
       "recordedAt": "2026-12-22T21:58:20.510Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "b53c2e4a1236432a675b24a4864cbc2c37e0312e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T22:04:30Z",
+      "paths": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts",
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T22:16:00.745Z",
       "status": "REVIEW",
       "pushed": true
     }
