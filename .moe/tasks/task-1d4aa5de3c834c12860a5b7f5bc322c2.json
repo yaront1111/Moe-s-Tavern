@@ -81,8 +81,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -97,7 +97,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.420Z",
-  "updatedAt": "2026-12-22T20:28:56.218Z",
+  "updatedAt": "2026-12-22T20:32:11.000Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:46.133Z",
@@ -107,7 +107,9 @@
     "firstClaimAt": "2026-12-22T18:23:58.160Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-22T20:31:48.555Z",
+    "wallClockMs": 7670395
   },
   "contextFetchedBy": [
     "architect-81560771",
@@ -205,10 +207,11 @@
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-22T20:21:03Z",
-    "at": "2026-12-22T20:28:41.982Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T20:28:53Z",
+    "at": "2026-12-22T20:32:11.000Z"
   },
   "workStartedAt": "2026-12-22T20:21:27.475Z",
   "reviewStartedAt": "2026-12-22T20:28:26.278Z",
@@ -219,5 +222,9 @@
     "reportedAt": "2026-12-22T20:28:26.278Z",
     "source": "agent-reported"
   },
-  "completionSummary": "EX-02: owner approvals and version pins for project toolbox tools. New packages/moe-daemon/src/toolbox/trust.ts (152 lines) and trust.test.ts (219), plus a `toolbox` row in docs/CONFIGURATION.md. 372 net lines.\n\nDoD:\n- Unapproved/different digest refuses: TOOL_NOT_APPROVED (it prints the exact entry the owner would add), TOOL_DISABLED, TOOL_UNKNOWN, and TOOL_SOURCE_DRIFT when a file on disk differs from its declared sha256.\n- Two projects cannot borrow approvals: proj-a's entry copied verbatim into proj-b is refused; proj-b's own entry works.\n- A running invocation keeps its revision: a V1 pin keeps its identity and bytes, frozen, through a disable, a move to V2 and V2's approval.\n- Restart and rollback: a second StateManager on the same project pins the same and keeps a disable; updateSettings refuses `toolbox` and an unrelated update preserves it; dropping V2's approval refuses V2, and restoring V1's source pins V1 with no new approval.\n\nEvidence: checkRefs[0] verbatim exit 0, tsc silent, 118/118 (34 new). Doc guard tests, npm run lint and parity-check.sh exit 0. 25 of 26 mutants of trust.ts killed; the survivor drops the \"changed while it was read\" check, and the sha256 check still refuses that file. Linux probe (WSL, compiled module, not the vitest suite: its Node 20.18 is too old for this vitest): file symlink, FIFO and unreadable entry refused, no descriptor leak.\n\nDifferences from the plan's test list: the link case is a junction on tools/ instead of an entry symlink, so it is never skipped; the oversize case is a config of exactly SNAPSHOT_MAX_BYTES, which only the total rule refuses; a directory in place of the entry was added. open() also passes O_NONBLOCK so a FIFO cannot hang the daemon.\n\nKnown limits: a pin's bytes are Buffers, which cannot be frozen (EX-03 rehashes them); a host agent that hand-edits project.json could approve a tool, as with checkEnvironments (documented)."
+  "completionSummary": "EX-02: owner approvals and version pins for project toolbox tools. New packages/moe-daemon/src/toolbox/trust.ts (152 lines) and trust.test.ts (219), plus a `toolbox` row in docs/CONFIGURATION.md. 372 net lines.\n\nDoD:\n- Unapproved/different digest refuses: TOOL_NOT_APPROVED (it prints the exact entry the owner would add), TOOL_DISABLED, TOOL_UNKNOWN, and TOOL_SOURCE_DRIFT when a file on disk differs from its declared sha256.\n- Two projects cannot borrow approvals: proj-a's entry copied verbatim into proj-b is refused; proj-b's own entry works.\n- A running invocation keeps its revision: a V1 pin keeps its identity and bytes, frozen, through a disable, a move to V2 and V2's approval.\n- Restart and rollback: a second StateManager on the same project pins the same and keeps a disable; updateSettings refuses `toolbox` and an unrelated update preserves it; dropping V2's approval refuses V2, and restoring V1's source pins V1 with no new approval.\n\nEvidence: checkRefs[0] verbatim exit 0, tsc silent, 118/118 (34 new). Doc guard tests, npm run lint and parity-check.sh exit 0. 25 of 26 mutants of trust.ts killed; the survivor drops the \"changed while it was read\" check, and the sha256 check still refuses that file. Linux probe (WSL, compiled module, not the vitest suite: its Node 20.18 is too old for this vitest): file symlink, FIFO and unreadable entry refused, no descriptor leak.\n\nDifferences from the plan's test list: the link case is a junction on tools/ instead of an entry symlink, so it is never skipped; the oversize case is a config of exactly SNAPSHOT_MAX_BYTES, which only the total rule refuses; a directory in place of the entry was added. open() also passes O_NONBLOCK so a FIFO cannot hang the daemon.\n\nKnown limits: a pin's bytes are Buffers, which cannot be frozen (EX-03 rehashes them); a host agent that hand-edits project.json could approve a tool, as with checkEnvironments (documented).",
+  "completedAt": "2026-12-22T20:31:48.555Z",
+  "reviewCompletedAt": "2026-12-22T20:31:48.555Z",
+  "reviewSummary": "Reviewed completion b83d0bb8 (on origin/moe/work-2026-10-24; its tree equals the candidate's treeSha). 3 files, 372 net lines, in the plan's scope. No existing module imports trust.ts.\n\nRe-run by QA:\n- checkRefs[0] verbatim: exit 0, tsc silent, 118/118.\n- 36 daemon test files that mention docs/ (doc guards included): 1488 passed, 1 skipped. Lint and parity-check exit 0.\n- 25 mutants of my own: 24 killed. The survivor is the disclosed short-read check; sha256 still refuses that file.\n- Linux probe (WSL, compiled module): symlink, FIFO, empty file, appended byte and missing root refused, no hang; linked root pins; no descriptor leak.\n\nDoD:\n1. Unapproved or different digest refuses (TOOL_NOT_APPROVED, TOOL_SOURCE_DRIFT). Met.\n2. proj-a's entry copied into proj-b is refused. Met.\n3. A V1 pin stays unchanged and frozen through disable, V2 source and V2 approval. Met at the pin; no runner exists until EX-03.\n4. Restart and rollback tests present. Met.\nThe file-watcher reload was read in index.ts, not tested: the tests call state.load().\n\nNot blocking:\n- docs/SCHEMA.md lists checkEnvironments and repairPolicy but not toolbox; the plan asked only for the CONFIGURATION.md row. Noted on EX-17.\n- get_context serves project.settings verbatim, so approvals will reach every agent's context. Noted on EX-05.\n- ponytail-review: trust.ts L30, L44-56 shrink: TOOL_ID, text() and list() closely repeat unexported ones in manifest.ts; share them when a task next edits it. net: about -10 lines possible.",
+  "requiredCheckAtDone": null
 }

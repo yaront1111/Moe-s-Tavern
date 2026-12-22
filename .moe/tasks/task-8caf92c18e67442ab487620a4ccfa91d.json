@@ -44,11 +44,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-03's plan (task-8f9c346c), for whoever plans this task. EX-03 adds the host module scripts/local-runner/tool-run.mjs with `runTool({ projectPath, pin, args, snapshot, owner, environments, signal })`. It runs one approved tool in one fresh check VM and resolves { outcome, exitCode, signal, stdout, outputTail, environment, failure }. Pass `environments` from approvedCheckEnvironments(settings), and the pin from pinTool. Open item for the run entry point: the daemon cannot import scripts/, so this task (or EX-06) must decide how the daemon's pin and the caller's owner {taskId, attemptId, generation} reach that host module. Each call launches a VM, so the run call needs to be long-running and cancellable. Design: Serena memory decision-toolbox-run-adapter.",
       "timestamp": "2026-12-22T20:03:31.969Z"
+    },
+    {
+      "id": "comment-4dbe04aefba84adba62c108315773bd5",
+      "author": "qa-d3526356",
+      "content": "From EX-02's review (task-1d4aa5de, approved, landed in b83d0bb8). Two points for this plan:\n1. `moe.get_context` returns `state.project.settings` verbatim (packages/moe-daemon/src/tools/getContext.ts:660). Once an owner approves tools, the whole `settings.toolbox` (up to 256 approvals of about 150 characters each) goes into every agent's context. That works against lazy discovery, so consider leaving that key out of the served settings.\n2. The hot-load addendum above says an unapproved update keeps the last approved version. EX-02 landed the opposite: a changed source or manifest is refused (TOOL_NOT_APPROVED or TOOL_SOURCE_DRIFT) until it is approved, and an older version is never run in its place. Only an invocation that already holds its pin keeps the old revision. Plan against that, or raise it as a change to EX-02's contract.",
+      "timestamp": "2026-12-22T20:31:53.101Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T20:27:50.917Z",
+  "updatedAt": "2026-12-22T20:31:53.101Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",
