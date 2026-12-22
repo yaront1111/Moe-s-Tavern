@@ -15,72 +15,44 @@
     {
       "stepId": "step-1",
       "description": "Write the two tools, the rules file and the manifest under examples/toolbox (about 65 lines). EX-17's approved plan uses these names, so keep them: `tap-summary` (argument `log`, scope.read `logs`) and `orders-schema` (argument `data`, scope.read `data`, config `tools/orders.schema.json`). In the manifest each argument has type path and is required, the entries use runtime node, outcomes are `diagnostics`, the trigger is `on-demand`, and both Linux environments are listed.\nEach tool prints one moeReport 1 object (packages/moe-daemon/src/toolbox/diagnostics.ts) and sets process.exitCode; process.exit() can cut off piped output.\n- tap-summary reads the output of `node --test --test-reporter=tap`. Each `not ok` line, nested or not, is an error finding with the test name as `rule`. A SKIP or TODO line counts as skipped, not failed; node writes a `#` inside a name as `\\#`. `complete` is true only when there is a test and the top-level plan line `1..N` equals the number of unindented test lines, so a log cut short is incomplete too. Exit codes: 0 no failures, 1 failures, 2 incomplete.\n- orders-schema finds its rules through import.meta.url, not the working directory. The rules file is `{\"id\":\"string\",\"total\":\"number\"}`. Each broken rule is one finding with symbol `[index]`, expected and actual type; a null record breaks every rule. A file that is not a JSON array throws, so nothing is printed.\nThe sha256 values are of LF bytes, which .gitattributes gives on every checkout. See mem:gotcha-serena-edit-rewrites-crlf-on-windows.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/toolbox/moe-toolbox.json",
         "examples/toolbox/tools/tap-summary.mjs",
         "examples/toolbox/tools/orders-schema.mjs",
         "examples/toolbox/tools/orders.schema.json"
-      ],
-      "modifiedFiles": [
-        "examples/toolbox/moe-toolbox.json",
-        "examples/toolbox/tools/tap-summary.mjs",
-        "examples/toolbox/tools/orders-schema.mjs",
-        "examples/toolbox/tools/orders.schema.json"
-      ],
-      "note": "Added both node: built-in tools and protocol-1 manifest with byte pins. Verified actual Node TAP syntax for nested and escaped results; direct scratch check changed from missing report to successful reports with expected status.",
-      "startedAt": "2026-12-22T22:25:22.380Z",
-      "completedAt": "2026-12-22T22:26:41.328Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Write examples/toolbox/tools.test.mjs with node:test (about 70 lines). Authors copy this file, so it imports nothing from Moe. A small helper takes a tool object from the manifest, the arguments and a map of source files, and repeats what scripts/local-runner/tool-run.mjs does without the VM: check each pinned file's sha256 (the failure names the file), copy it to tool/<path>, always create source/ even when no file is in scope, copy only files under scope.read into it, and spawn process.execPath there with an empty env and the tool's timeoutMs. Pass the manifest's literal args, then one `--name=value` token per supplied argument in name order, because the daemon's parser sorts them. Throw on a spawn error or timeout. `args`, `configs` and `arguments` are optional in a manifest.\nTests:\n- tap-summary: a log with a pass, a failure, a SKIP and a failing TODO gives the exact report and exit 1.\n- tap-summary: incomplete with exit 2 for a log with no tests, `1..0`, no plan line, and a plan larger than the tests present.\n- orders-schema: one good and one bad record give one finding; text that is not JSON gives no report.\n- A file outside scope.read is not there for the tool.\n- A copy of a tool with an old config sha256 fails with that file's name.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/toolbox/tools.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/toolbox/tools.test.mjs",
-        "examples/toolbox/moe-toolbox.json"
-      ],
-      "note": "Portable node:test harness with a fresh runner-shaped layout, per-file SHA-256 validation, scope filtering, sorted literal argv and bounded spawn. Node v24 Windows run: 15/15. Raised example timeout to 30 s after a 5 s first-spawn timeout under load; CPU limit remains 5 s.",
-      "startedAt": "2026-12-22T22:26:41.372Z",
-      "completedAt": "2026-12-22T22:29:00.683Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0, the example's tests green on Windows and again in WSL, and a last line `manifest ok: tap-summary orders-schema`. A prototype took 12 s. If it stops right after printing file names, those files have CRLF line endings.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] verbatim via Git Bash from the task worktree, using inherited seat temp for the archive: exit 0; Windows and WSL each passed 15/15; LF check passed; manifest ok: tap-summary orders-schema.",
-      "startedAt": "2026-12-22T22:29:00.727Z",
-      "completedAt": "2026-12-22T22:29:27.649Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no log with a missing or unread test gives `complete: true`; (b) the scope and old-sha256 tests fail when the helper's filter or hash check is removed; (c) only examples/toolbox changed and every import is a `node:` one.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "examples/toolbox/tools/tap-summary.mjs",
-        "examples/toolbox/tools.test.mjs",
-        "examples/toolbox/moe-toolbox.json"
-      ],
-      "note": "Self-review used a real Node failure to reproduce TAP-looking text in YAML diagnostics. Three red cases (YAML lookalike, missing and short nested plans) passed after excluding YAML blocks and validating nested counts. Repinned TAP tool. Scratch mutations independently removing scope filtering and hash validation each failed the intended test. All five paths are under examples/toolbox, node: built-ins only. Fresh checkRefs[0] exit 0, 18/18 on both Windows and WSL, manifest accepted; parity-check and lint passed.",
-      "startedAt": "2026-12-22T22:29:27.709Z",
-      "completedAt": "2026-12-22T22:35:04.451Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "One defect (d8e4484c). The rest is verified: checkRefs[0] re-run exit 0 (18/18 Windows, 18/18 WSL, manifest ok), 3 pins match the committed LF bytes, 5 files all under examples/toolbox, node: imports only, DoD 1/3/4/5 met.\n\ntap-summary says complete:false, exit 2 for a FULL `node --test` log when one of several test files fails to import/parse or exits mid-run. Node numbers that file result by file index, not the next ordinal:\n  ok 1 - one / ok 2 - two / not ok 2 - ...imp.test.mjs / 1..3\nAll 3 results and the plan are there, so this is a failing run (complete:true, exit 1), not a cut-short log. Cause: `valid &&= Number(number) === counts[depth];` (tap-summary.mjs:32). Without that line the same logs give complete:true, exit 1. It catches nothing the count check misses: a dropped result line still makes count != N.\n\nRepro: b.test.mjs with two passing tests, imp.test.mjs = `import { nope } from './missing.mjs';`, then `node --test --test-reporter=tap b.test.mjs imp.test.mjs > r.tap` and `node examples/toolbox/tools/tap-summary.mjs --log=r.tap`.\n\nFix: delete that line and the unused `number` capture; in tools.test.mjs replace the 'missing result number' case (it pins the wrong rule, so removing it is intended) with the log above expecting complete:true and status 1; repin tap-summary.mjs sha256 in moe-toolbox.json.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -93,29 +65,30 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:19:07.618Z",
-  "updatedAt": "2026-12-22T22:37:45.475Z",
+  "updatedAt": "2026-12-22T22:41:04.869Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:20:29.140Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "worker-26ae7953",
     "qa-d3526356"
   ],
-  "tier": "standard",
-  "effort": "high",
-  "model": "claude-sonnet-5-6",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report",
+      "rejectedAt": "2026-12-22T22:40:55.393Z",
+      "rejectedBy": "qa-d3526356"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:24:30.327Z",
   "executionContract": {
     "sourceAssumptions": [
@@ -141,10 +114,11 @@
   "planApprovedAt": "2026-12-22T22:24:30.368Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T22:24:50Z",
-    "at": "2026-12-22T22:37:17.748Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T22:37:24Z",
+    "at": "2026-12-22T22:41:04.869Z"
   },
   "workStartedAt": "2026-12-22T22:25:22.380Z",
   "reviewStartedAt": "2026-12-22T22:35:23.203Z",
@@ -183,5 +157,47 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-22T22:40:55.393Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report"
+    ],
+    "issues": [
+      {
+        "type": "other",
+        "file": "examples/toolbox/tools/tap-summary.mjs",
+        "line": 32,
+        "description": "Sequential-ordinal check marks a full real `node --test` log incomplete (exit 2): a test file that fails to import or crashes is numbered out of sequence by Node. Delete the check (count vs plan already catches lost lines) and repin this file's sha256 in moe-toolbox.json."
+      },
+      {
+        "type": "other",
+        "file": "examples/toolbox/tools.test.mjs",
+        "description": "Case 'missing result number' pins the wrong rule. Replace it with 'ok 1 - a\\nok 2 - b\\nnot ok 2 - imp.test.mjs\\n1..3\\n' expecting complete:true, status 1, one finding."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "One defect (d8e4484c). The rest is verified: checkRefs[0] re-run exit 0 (18/18 Windows, 18/18 WSL, manifest ok), 3 pins match the committed LF bytes, 5 files all under examples/toolbox, node: imports only, DoD 1/3/4/5 met.\n\ntap-summary says complete:false, exit 2 for a FULL `node --test` log when one of several test files fails to import/parse or exits mid-run. Node numbers that file result by file index, not the next ordinal:\n  ok 1 - one / ok 2 - two / not ok 2 - ...imp.test.mjs / 1..3\nAll 3 results and the plan are there, so this is a failing run (complete:true, exit 1), not a cut-short log. Cause: `valid &&= Number(number) === counts[depth];` (tap-summary.mjs:32). Without that line the same logs give complete:true, exit 1. It catches nothing the count check misses: a dropped result line still makes count != N.\n\nRepro: b.test.mjs with two passing tests, imp.test.mjs = `import { nope } from './missing.mjs';`, then `node --test --test-reporter=tap b.test.mjs imp.test.mjs > r.tap` and `node examples/toolbox/tools/tap-summary.mjs --log=r.tap`.\n\nFix: delete that line and the unused `number` capture; in tools.test.mjs replace the 'missing result number' case (it pins the wrong rule, so removing it is intended) with the log above expecting complete:true and status 1; repin tap-summary.mjs sha256 in moe-toolbox.json.",
+      "rejectedAt": "2026-12-22T22:40:55.393Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report"
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "examples/toolbox/tools/tap-summary.mjs",
+          "line": 32,
+          "description": "Sequential-ordinal check marks a full real `node --test` log incomplete (exit 2): a test file that fails to import or crashes is numbered out of sequence by Node. Delete the check (count vs plan already catches lost lines) and repin this file's sha256 in moe-toolbox.json."
+        },
+        {
+          "type": "other",
+          "file": "examples/toolbox/tools.test.mjs",
+          "description": "Case 'missing result number' pins the wrong rule. Replace it with 'ok 1 - a\\nok 2 - b\\nnot ok 2 - imp.test.mjs\\n1..3\\n' expecting complete:true, status 1, one finding."
+        }
+      ]
+    }
+  ]
 }
