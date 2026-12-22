@@ -14,39 +14,57 @@
     {
       "stepId": "step-1",
       "description": "Create the pure parser in packages/moe-daemon/src/toolbox/manifest.ts: export `parseToolboxManifest(text: string): ToolboxManifest`, plus its types. It does no IO and keeps no module state, so manifests from any number of projects parse independently. On the first violation it throws `invalidInput(<field path>, reason)` from util/errors.ts, with paths like `tools[1].scope.read[0]` (root problems use `manifest`). Error messages never echo raw values; an unknown key name is JSON-quoted, with non-ASCII escaped, and cut to 64 chars.\nSchema (decided; this is the contract EX-02/03/05 build on):\n- Before parsing: refuse text over 262144 UTF-8 bytes and text that is not JSON. Also refuse a repeated key inside any one object (JSON.parse silently keeps the last), found by a scan of the text that decodes each key token.\n- root: exactly {protocol, tools}. protocol === 1; anything else is `unsupported protocol major`. tools: 1-64 entries, ids unique.\n- tool. Required: id, version, entry, environments, outcomes, triggers, scope, limits. Optional: args, configs, arguments (default []). Any other key is refused.\n- id: ^[a-z][a-z0-9-]{0,63}$\n- version: ^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$\n- entry: {path, sha256, runtime?}. With runtime ('node'|'python3') the entry is a committed script run by that runner toolchain. Without it, the pinned file is the executable.\n- configs: 0-16 {path, sha256}, covering other committed files the tool reads or imports. sha256 is 64 lowercase hex.\n- args: 0-32 literal argv strings, 1-256 chars each, no control chars, order kept, never interpolated.\n- environments: 1+ of 'linux-x64'|'linux-arm64'.\n- arguments: 0-16 {name ^[a-z][a-z0-9_]{0,31}$ unique, type 'string'|'integer'|'boolean'|'path', required? (default false)}.\n- outcomes: 1+ of 'diagnostics'|'patch'|'summary'.\n- triggers: 1+ of 'on-demand'|'after-step'|'before-review'.\n- scope: exactly {read, write}, 0-32 roots each. write must be non-empty if and only if outcomes has 'patch'.\n- limits: exactly {timeoutMs 1000-600000, maxOutputBytes 1024-8388608, maxCpuSeconds 1-600}, safe integers.\n- Every path (entry, configs, scope roots) must pass `snapshotPathRefusal` from context/snapshotManifest.ts, which refuses traversal, absolute and drive paths, backslashes and control segments such as .git and .moe. Paths must be unique after case folding. Enum lists must be unique.\nIn the module comment, do not say the module 'never touches/runs git': util/daemonGitDocs.test.ts greps daemon sources for that phrase.\nIn manifest.test.ts, import from 'vitest' explicitly. Write it.each refusal tables:\n- an unknown key at every object level;\n- duplicate tool ids, argument names, config paths (case-folded) and raw JSON keys;\n- path escapes for entry, configs and scope: ../x, a/../b, /etc/x, C:/x, a\\\\b, .git/x, .moe/x, a//b;\n- protocol 0, 2, \"1\", missing.\nLimits test: each resource limit at min and max is accepted, at min-1 and max+1 refused, and 1.5 or a string is refused. Each count cap is accepted at its maximum and refused at maximum+1. The byte cap is accepted at exactly 262144 and refused at 262145.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/manifest.test.ts"
+      ],
+      "note": "Round 2, per QA comment-05d9a4d7. The parser and original refusal tables are in 9fedabc1. Added only the 'after a nested object' case (second scope before limits) and allowed scope in the repeated-key matcher. Scratch snapshot, NO_COLOR=1 npx vitest run src/toolbox: removing the open.pop() line passed all 83 prior cases; with the new case only it failed (received \"accepted\", 1 failed/83 passed). Restored 9fedabc1's parser in the snapshot: 84/84 passed. No production change.",
+      "startedAt": "2026-12-22T20:07:28.571Z",
+      "completedAt": "2026-12-22T20:08:23.485Z"
     },
     {
       "stepId": "step-2",
       "description": "Add identity in manifest.ts. Each returned tool is its normalized spec plus `identity` = 'sha256:' + hex sha256 of 'moe-toolbox-tool\\0' + canonical JSON of {protocol, tool: normalized spec without identity}.\n- Canonical JSON: object keys sorted recursively in code-unit order (never localeCompare), no whitespace.\n- Normalized spec: defaults filled in. Sort environments, outcomes, triggers and scope roots; sort configs by path and arguments by name. Keep args in authored order. Omit runtime when it is absent.\nIdentity depends only on content, so the same spec in two projects hashes the same; EX-02 binds approvals per project.\nTests in manifest.test.ts:\n(1) Two inline fixture manifests from different projects parse to the expected normalized tools. One is a TypeScript repo with a node script tool and a 'patch' tool that has a write scope. The other is a Python service with a python3 script and a linux-x64-only pinned executable. Parsing A, then B, then A again gives equal results.\n(2) Reordered keys, whitespace, reordered enum/scope lists and explicitly written defaults all keep the same identity. Moving the tool to another position in another manifest keeps it too.\n(3) Each of these changes the identity: version, entry.sha256, a config sha256, one limit, an argument type, and the order of args.\n(4) Golden case: write a small tool's canonical JSON as a literal string in the test, hash it there with node:crypto, and check it equals the parsed tool's identity.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Verified the existing identity implementation is unchanged (manifest.ts blob 9be679fe matches 9fedabc1); both project fixtures, normalization, identity invariance, changes and golden test passed (14 targeted, 70 filtered out). 9fedabc1 +526/-0 plus this round's test-only +2/-1 gives 527 net (235 parser, 292 tests). Filed QA's exact size-only EPIC ADD_RAIL prop-47e5671c65d4419982fa484da38a5336, PENDING human review when submitted, and requested a decision in #governors. No step-2 file changes.",
+      "startedAt": "2026-12-22T20:08:23.504Z",
+      "completedAt": "2026-12-22T20:08:47.250Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract checkRefs[0] exactly, from the task worktree. In a git-archive snapshot it typechecks both new files, then runs vitest on src/toolbox. A pass is exit 0, tsc prints nothing, and vitest shows every test passed. Submit that run as complete_task verification. Leave the mktemp snapshot in place; no inline rm.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim via Git Bash from the worktree in a fresh mktemp snapshot (left intact): exit 0, tsc -p tt.json silent, vitest run src/toolbox 84/84 passed. Scoped regression check in another snapshot: NO_COLOR=1 npx vitest run src/toolbox src/util/daemonGitDocs.test.ts 88/88 passed. Worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint: exit 0 (parity PASS, all three role docs OK). git diff --check clean.",
+      "startedAt": "2026-12-22T20:08:47.272Z",
+      "completedAt": "2026-12-22T20:09:34.829Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check three things. (a) No input can reach the result without validation: a key that is non-enumerable or names a prototype accessor, a nested non-plain value, a repeated key hidden in an escaped form. (b) Identity cannot vary with key order or platform. (c) Error messages stay capped and escaped.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review of the +2/-1 test-only diff and parser contract: original fixture includes scope before limits; replacement creates valid JSON whose last scope would be accepted without per-object duplicate tracking. Scratch tsx checks confirmed exact INVALID_INPUT manifest: repeated key \"scope\" for plain and escaped duplicates, rejected prototype-named keys and a nested array, checked the 64-character escaped key cap and no raw value, and confirmed UTF-16 ordering and unchanged identity after key/root reordering. JSON.parse without a reviver cannot supply custom non-enumerable object keys. No shared mutable state or I/O introduced. No issues found. Fresh checkRefs[0] 84/84, docs regression 88/88 including toolbox, parity and lint passed.",
+      "startedAt": "2026-12-22T20:09:34.847Z",
+      "completedAt": "2026-12-22T20:10:13.516Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -65,7 +83,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.060Z",
-  "updatedAt": "2026-12-22T20:06:32.457Z",
+  "updatedAt": "2026-12-22T20:11:16.343Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:43.953Z",
@@ -75,7 +93,7 @@
     "firstClaimAt": "2026-12-22T18:11:04.695Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4,
+    "executedStepCount": 8,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -87,7 +105,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T18:22:51.803Z",
   "executionContract": {
@@ -156,19 +179,31 @@
       "recordedAt": "2026-12-22T20:02:43.910Z",
       "status": "REVIEW",
       "pushed": true
+    },
+    {
+      "sha": "b1ee5dcb938b9b39cf7c841e3d9c22ef8911c15a",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T20:06:15Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/manifest.test.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T20:11:16.343Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "packages/moe-daemon/src/toolbox/manifest.ts",
     "packages/moe-daemon/src/toolbox/manifest.test.ts"
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T20:02:48Z",
-    "at": "2026-12-22T20:06:32.457Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T20:06:15Z",
+    "at": "2026-12-22T20:11:16.343Z"
   },
   "blockedReason": null,
   "blockedOnTaskIds": null,
@@ -177,15 +212,15 @@
   "blockedAt": null,
   "priorBlockedReason": "MOE_CONTROL_NOT_FOLLOWING: the control checkout is on refs/heads/moe/work-2026-10-24, not refs/heads/moe/control; switch it to moe/control first",
   "workStartedAt": "2026-12-22T19:55:08.233Z",
-  "reviewStartedAt": "2026-12-22T20:02:29.601Z",
+  "reviewStartedAt": "2026-12-22T20:10:56.424Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp --parents packages/moe-daemon/src/toolbox/manifest.ts packages/moe-daemon/src/toolbox/manifest.test.ts \"$S\" && cd \"$S/packages/moe-daemon\" && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox )",
     "exitCode": 0,
-    "outputTail": " RUN  v5.1.2 D:/projexts/moes/.scratch/worker-66e0abfe/tmp-X6kaH6/tmp.FfKXfQFpQo/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  83 passed (83)\n   Start at  22:01:50\n   Duration  200ms (transform 49%, tests 32%, import 14%, worker 5%)\n\nexit=0",
-    "reportedAt": "2026-12-22T20:02:29.601Z",
+    "outputTail": "\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-79284a81/tmp-tl37z5/tmp.rTt47U9MyA/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  84 passed (84)\n   Start at  22:09:06\n   Duration  215ms (transform 44%, tests 35%, import 16%, worker 5%)\n\n",
+    "reportedAt": "2026-12-22T20:10:56.424Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Added packages/moe-daemon/src/toolbox/manifest.ts: a pure parseToolboxManifest(json) for toolbox protocol 1, with its types, plus manifest.test.ts. Nothing calls it yet; EX-02/03/05 build on it.\n\nDoD:\n- Two projects: a TypeScript repo and a Python service manifest parse to normalized tools, independent of parse order.\n- Refusals: unknown keys at every object level, duplicate tool ids, argument names, paths, set entries and raw JSON keys (also escaped ones), path escapes in entry, configs and scope, and any protocol other than 1.\n- Identity: sha256 over tagged canonical JSON of the normalized spec. Reordering, whitespace and written-out defaults keep it, content changes alter it, and a literal golden string pins it.\n- Limits: each resource limit and count cap is tested at its edges, and the text cap at 262144 and 262145 bytes.\n\nVerification: the plan's gate exits 0 with tsc clean and 83/83 tests. parity-check.sh and the role-doc lint also pass. A scratch probe of 18 single-line mutants found one weak test input, now fixed; all 18 are killed.\n\nFor QA, choices the plan left open:\n- A config that repeats the entry path is refused as a duplicate, since it could pin a second digest for one file.\n- An args string with a lone surrogate is refused with control characters, since spawn would replace it. The 256 cap counts code points.\n- Protocol is checked before unknown root keys, so a later major gets the version refusal.\n- foldCase is a one-line copy of the unexported helper in context/snapshotManifest.ts, because the plan's scope and gate cover only the two new files.",
+  "completionSummary": "EX-01 round 2 (QA comment-05d9a4d7). Kept the protocol-1 manifest parser, path and limit validation, and canonical content identity from 9fedabc1 unchanged (manifest.ts blob 9be679fe). Only manifest.test.ts changed: a repeated scope following a nested object and the corresponding repeated-key matcher. Removing the open.pop() line in a scratch snapshot still passed all 83 old tests but failed just the new case, returning \"accepted\". Restoring the original parser passed 84/84. Plain and escaped variants both report exactly manifest: repeated key \"scope\".\n\nSize decision needed before QA approval: EPIC ADD_RAIL prop-47e5671c65d4419982fa484da38a5336 (PENDING at submission), routed to #governors in msg-709227eb. 9fedabc1 +526/-0 plus this round +2/-1 = 527 net (235 parser, 292 tests). This is a request, not an approved waiver. Confirm the human decision before sign-off.\n\nFresh checkRefs[0] via Git Bash in a git archive: exit 0, tsc -p tt.json clean, vitest run src/toolbox 84/84 passed, including both projects, refusals, limits and identity. Separate scoped regression: npx vitest run src/toolbox src/util/daemonGitDocs.test.ts 88/88 passed. Worktree bash scripts/tests/parity-check.sh && npm run lint passed. git diff --check clean.",
   "reviewCompletedAt": "2026-12-22T20:06:16.530Z",
   "rejectionDetails": {
     "issues": [
