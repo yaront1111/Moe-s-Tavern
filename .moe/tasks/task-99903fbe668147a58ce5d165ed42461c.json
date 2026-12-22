@@ -15,47 +15,75 @@
     {
       "stepId": "step-1",
       "description": "Design: mem:decision-diagnostic-report-contract. In check-dispatch.mjs:\n- `landedRunCheck`'s function takes an optional `onOutput`. Only when given, it wraps the session step (`steps.session ?? runCheckSession`) to add it: runCheckJob refuses unknown input keys and drops stdout. Without it, `steps` passes through untouched, as EX-03's runTool sets its own.\n- `runOnce` passes an `onOutput` keeping stdout only, at most 262145 bytes: the daemon's cap plus one, so a cut report is recorded incomplete there. It must never throw, which would kill the check. If the UTF-8 text matches /^\\s*\\{\\s*\"moeReport\"\\s*:/ the observation gets `report`, whatever the outcome; else no new key.\n- A result's `outcome` is the answer's `checkRun.outcome`, or 'inconclusive' if it has none. The exit code follows. Update both doc comments on outcomes.\nIn local-runner-dispatch.test.mjs the fakes answer no checkRun: make harness() and ENTRY_DRIVER echo args.outcome as checkRun.outcome unless scripted. Await the scripted answer first (CD5's is a promise). The `short` seams in CD5 and CD7 must drop onOutput before runCheckJob.\nNew test rows, through landedRunCheck:\n- a report split over chunks with stderr between is sent byte for byte, also on code-failure and timeout\n- stderr-only, after an npm banner line, or plain text: exactly today's observation\n- over the cap: exactly 262145 bytes sent\n- a recorded 'inconclusive', or an answer without checkRun, prints inconclusive and exits 2\n- without onOutput the session input has no such key",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/check-dispatch.mjs",
         "scripts/tests/local-runner-dispatch.test.mjs"
       ],
-      "startedAt": "2026-12-22T22:20:50.760Z"
+      "modifiedFiles": [
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "The dispatcher captures stdout into a fixed 262145-byte buffer through runCheckSession's onOutput, sends it as `report` only when it starts with {\"moeReport\":, and takes each result's outcome from the daemon's recorded checkRun (inconclusive when absent). RED: DR1 and DR2 failed before the change. GREEN: dispatch + check suites 89 pass, 0 fail, 31 skipped (Windows/KVM rows). Six mutations of the new code (cap minus one, stderr captured, both outcome fallbacks, unanchored prefix, always-present onOutput key) each fail a DR row.",
+      "startedAt": "2026-12-22T22:20:50.760Z",
+      "completedAt": "2026-12-22T22:24:43.458Z"
     },
     {
       "stepId": "step-2",
       "description": "In recordCheckObservation.ts add the optional string `report` to FIELDS and inputSchema. The tool description says it can only lower a pass to inconclusive, and names CHECK_REPORT_IMMUTABLE. A non-string report, null included, must be INVALID_INPUT naming `report` before any write: if EX-04's store does not refuse it, refuse it in this handler.\nTests in recordCheckObservation.test.ts, joining both halves: run the real `runDispatchCli` (dynamic import as in src/delivery/repairPolicy.test.ts). Its `open` returns a `call` that answers get_context from a small literal and sends the other two tools to the real handlers. Its `loadRunCheck` is a fake VM that calls onReady, then onOutput in chunks. Rows:\n- 200 failures at exit 1: the stored outputTail lacks the first, getCheckReport returns it with every field, exit 2\n- at exit 0: a clean report is passed, exit 0; zero checked is recorded and printed inconclusive, exit 2; past the cap is stored incomplete and inconclusive, exit 2; plain text has no report and passes, exit 0\n- a non-string report is refused and writes nothing\nThese rows also pin the runner's cap to the daemon's MAX_REPORT_BYTES. An architect prototype of steps 1 and 2 passed at about 65 net lines, before step 1's new rows; keep the whole diff under 300, docs included.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/recordCheckObservation.ts",
         "packages/moe-daemon/src/tools/recordCheckObservation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/recordCheckObservation.ts",
+        "packages/moe-daemon/src/tools/recordCheckObservation.test.ts"
+      ],
+      "note": "moe.record_check_observation accepts an optional string `report` (schema, description, CHECK_REPORT_IMMUTABLE named). The store records a non-string as malformed, so the handler refuses it as INVALID_INPUT `report` before any write. T8 runs the real runDispatchCli against the real handlers: RED 4 failed before the field, then the 2 non-string rows failed until the refusal. GREEN 31/31, test tsc and full `tsc --noEmit` exit 0, in a git-archive snapshot. A runner cap one or two bytes smaller fails the past-the-cap row, so the two caps are pinned together.",
+      "startedAt": "2026-12-22T22:24:43.499Z",
+      "completedAt": "2026-12-22T22:26:27.722Z"
     },
     {
       "stepId": "step-3",
       "description": "Docs, written from the landed EX-04 code (toolbox/diagnostics.ts, checkObservationStore.ts), not from its plan.\n- docs/MCP_SERVER.md `moe.record_check_observation`: the `report?` parameter and its 262144-byte cap; what a check must print (the JSON object as its whole stdout, `moeReport` first, so an `npm run` banner needs --silent); that a report can only lower a pass, so a runner must act on the returned checkRun.outcome; the replay rule; and CHECK_REPORT_IMMUTABLE plus the INVALID_INPUT case, at their real place in the ordered Errors list.\n- docs/SCHEMA.md `## CheckObservation`: the optional `report: { sha256, status }`, and the stored .moe/checks/reports/<checkRunId>.json: fields, the three statuses and their causes, text limits, what the fingerprint covers, the write order (run, report, marker), reading only through getCheckReport, and that it is never evidence by itself. Add its rules to `### CheckObservation` in the validation section.\nLeave docs/ARCHITECTURE.md to the epic's final docs sweep.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/SCHEMA.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md"
+      ],
+      "note": "MCP_SERVER.md: the report parameter and its cap, what a check prints, why a runner acts on the returned outcome, the replay rule, and the Errors list split so CHECK_REPORT_IMMUTABLE sits where the store checks it (after the run's field rules, before CHECK_RUN_IMMUTABLE). SCHEMA.md: the marker's report field, the stored report's shape, statuses, text limits, fingerprint, write order and reader, plus two validation rules. Written from diagnostics.ts and checkObservationStore.ts. ARCHITECTURE.md left to the epic's docs sweep, as planned. Whole diff: 173 insertions, 20 deletions.",
+      "startedAt": "2026-12-22T22:26:27.769Z",
+      "completedAt": "2026-12-22T22:27:41.551Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0 with no `not ok`, FAIL or `error TS` line. It took 15 s on Windows and 36 s in WSL. It needs node 22.22 or later first on PATH: WSL's default node is v20, where vitest stops with `Cannot find native binding`. On Windows 26 or more supervisor rows skip, as expected. Keep --test-force-exit: local-runner-check.test.mjs sometimes never exits on Windows after its last row. Submit that run as complete_task verification.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim from the task worktree (node v24.16.0): exit 0, no `not ok`, FAIL or `error TS` line. Daemon: 6 files, 298/298 passed, test tsc clean. Runner: 89 pass, 0 fail, 31 skipped (supervisor and KVM rows skip on Windows). The project's qualityGate also passes: parity-check exit 0, role-doc lint exit 0.",
+      "startedAt": "2026-12-22T22:27:41.598Z",
+      "completedAt": "2026-12-22T22:28:22.954Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no output, however large, binary or chunked, can throw out of onOutput or grow memory past the cap; (b) no path prints passed or exits 0 unless the daemon recorded passed, and a retried observation resends the same id and report; (c) a check that prints no report sends the same observation as before, key for key.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the full diff: no fix needed, so no edit since the gate run. (a) A probe of the capture code with 256 MiB of 0xff bytes, NULs and a 4-byte character split at each cap offset never threw, kept at most 262145 bytes, and never decoded to fewer bytes than captured, so a cut report always reads as over the cap. Worst-case frame 1.67 MB, under the 2 MiB limit. (b) The printed outcome and exit code come only from the daemon's checkRun; settle() resends the same args object, so a retry keeps its id and report. A lowered pass is `inconclusive`, which decideRepair escalates, so the runner never loops on it. (c) DR1 compares the whole observation for five no-report outputs. Wider daemon run (tools/index, server, util, repair, acceptance): 1257 passed, 24 skipped, 2 failed. Both are gitExecutable.test.ts, fail the same at HEAD without my files, pass with TEMP on C:, and are already filed as task-124632e5.",
+      "startedAt": "2026-12-22T22:28:23.008Z",
+      "completedAt": "2026-12-22T22:29:33.156Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -79,11 +107,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T22:20:50.761Z",
+  "updatedAt": "2026-12-22T22:31:00.663Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 6
+    "plannedDistinctFileCount": 6,
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -96,7 +125,13 @@
   "planSizeWarnings": [
     "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:26:21.096Z",
   "executionContract": {
@@ -125,11 +160,49 @@
   "planApprovedAt": "2026-12-22T20:26:21.139Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T20:13:42Z",
-    "at": "2026-12-22T20:27:15.130Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-22T22:20:02Z",
+    "at": "2026-12-22T22:31:00.663Z"
   },
-  "workStartedAt": "2026-12-22T22:20:50.760Z"
+  "workStartedAt": "2026-12-22T22:20:50.760Z",
+  "reviewStartedAt": "2026-12-22T22:30:10.653Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && F=packages/moe-daemon/src/tools/recordCheckObservation && T=scripts/tests/local-runner && git archive HEAD | tar -x -C \"$S\" && cp --parents $F{,.test}.ts scripts/local-runner/check-dispatch.mjs $T-dispatch.test.mjs docs/{MCP_SERVER,SCHEMA}.md \"$S\" && cd \"$S\" && { NO_COLOR=1 node --test --test-force-exit --test-reporter=tap $T-{dispatch,check}.test.mjs > n.log 2>&1 & n=$!; cd packages/moe-daemon && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/recordCheckObservation.test.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; NO_COLOR=1 npx vitest run src/tools/recordCheck src/state/check src/util/{daemonGit,executionContract}Docs; r=$?; wait $t || r=1; wait $n || r=1; grep -E '^(not ok|# (pass|fail|skipped))' ../../n.log; exit $r; }; } )",
+    "exitCode": 0,
+    "outputTail": " Test Files  6 passed (6)\n      Tests  298 passed (298)\n   Start at  00:27:52\n   Duration  3.13s (tests 56%, transform 37%, import 7%)\n\n# pass 89\n# fail 0\n# skipped 31",
+    "reportedAt": "2026-12-22T22:30:10.653Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/check-dispatch.mjs",
+    "scripts/tests/local-runner-dispatch.test.mjs",
+    "packages/moe-daemon/src/tools/recordCheckObservation.ts",
+    "packages/moe-daemon/src/tools/recordCheckObservation.test.ts",
+    "docs/MCP_SERVER.md",
+    "docs/SCHEMA.md"
+  ],
+  "completionSummary": "A check that prints a diagnostic report now has it sent with its observation, and the dispatch CLI believes only the outcome the daemon recorded.\n\n- Runner (check-dispatch.mjs): keeps at most 262145 bytes of stdout (the daemon's cap plus one) and sends them unparsed as `report` when they start with {\"moeReport\":. Any other output sends the same observation as before, key for key. An answer without checkRun counts as inconclusive. runCheckJob is unchanged.\n- Daemon (moe.record_check_observation): optional string `report`. A non-string, null included, is INVALID_INPUT and writes nothing; the store alone would have recorded it as malformed.\n- Docs: MCP_SERVER.md and SCHEMA.md. ARCHITECTURE.md is left to the epic's docs sweep, as planned.\n\nDoD evidence: DR1-DR3 in local-runner-dispatch.test.mjs, and T8 in recordCheckObservation.test.ts, which runs the real runDispatchCli against the real handlers. T8 covers 200 failures with the first one outside the tail, the exact cap, one byte past it, nothing checked, plain text, and a non-string report. Six mutations of the runner code each fail a DR row; shrinking the runner's cap fails T8.\n\nVerification: checkRefs[0] exit 0. Daemon 298/298; runner 89 pass, 0 fail, 31 skipped (supervisor/KVM rows on Windows). parity-check and lint exit 0.\n\nWider daemon run (tools/index, server, util, repair, acceptance): 1257 passed, 24 skipped, 2 FAILED. Both are gitExecutable.test.ts. They fail the same at HEAD without my files and pass with TEMP on C: (already filed: task-124632e5).\n\nFor QA:\n- Test-only edits to existing rows: the scripted daemon now answers checkRun.outcome, and the CD5 and CD7 seams drop onOutput because they call runCheckJob directly.\n- Not exercised on a real VM: the VM session, export and get_context are fakes in every new row.",
+  "commits": [
+    {
+      "sha": "3891dc79c41ab5d78509d967933b983fd41ffa73",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-22T22:20:02Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "packages/moe-daemon/src/tools/recordCheckObservation.test.ts",
+        "packages/moe-daemon/src/tools/recordCheckObservation.ts",
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-22T22:31:00.663Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

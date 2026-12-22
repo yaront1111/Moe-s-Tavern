@@ -14,40 +14,61 @@
     {
       "stepId": "step-1",
       "description": "Test first with ToolTestHarness, a pinTool fixture and deferred executor. Add runToolInvocation(state, request, pin, execute) and readToolInvocation(state, request). Only the daemon supplies pin and execute. Accept invocationId (inv- plus 32 lowercase hex), scope and caller identity; run also takes tool, identity, args and optional candidateId. Refuse extra fields, including results and approval claims. At admission match project, tool and expected identity (covers version) to the pin, recheck assertToolTrusted and allow only on-demand non-patch tools. Test each refusal: no write or execution.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
       ],
-      "startedAt": "2026-12-22T22:21:23.780Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Test-first admission: real ToolTestHarness, pinTool with two approved versions, deferred executor. Reject wrong id/project/tool/identity, uncallable tools, disabled pins and extra fields before writing or executing. Snapshot npx vitest run src/toolbox/invocation.test.ts: RED (wrong version resolved), then 1 passed. Durable dispatch/read follows in steps 2–4; EX-05 unchanged.",
+      "startedAt": "2026-12-22T22:21:23.780Z",
+      "completedAt": "2026-12-22T22:24:04.994Z"
     },
     {
       "stepId": "step-2",
       "description": "Under state.runExclusive, fence run and read. Task scope requires taskId, workerId, attemptId, generation and sessionId. Reuse assertWorkerHoldsTask and assertExecutionAuthorized; require the caller's running currentAttempt and matching served session even on legacy. Bind revision and policy snapshots. If candidateId is supplied require the latest listCandidatesForTask entry from that attempt and pin its tree. Explicit project scope forbids all task/seat fields; never fall back to it. Apply assertExecutionProfileReady including the attempt floor. Pin nonempty approvedCheckEnvironments on run. Test both scopes, missing/mixed/stale identities, candidate supersession, readiness and cross-owner reads.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Both actions now authorize inside state.runExclusive. Require a running owner and matching served identity/revisions on legacy too, bind policy snapshots, fence stale and foreign candidates, forbid seat fields in standalone mode and enforce readiness plus a nonempty environment list on run. Three red tests resolved; snapshot invocation suite 4/4 and toolbox tsc passed. Stored binding comparisons for reads come with the receipt in step 3.",
+      "startedAt": "2026-12-22T22:24:05.021Z",
+      "completedAt": "2026-12-22T22:25:32.772Z"
     },
     {
       "stepId": "step-3",
       "description": "Reserve via state.writeEntity('receipts/toolbox', invocationId, pending), not a DeliveryReceipt. Read by id with persistence.readJson: only ENOENT means absent. Bind caller, policy, tool, candidate and a sorted-key digest of bounded flat args. Replay an identical authorized request; conflict on differing input. Return the id without awaiting execution. Launch once after releasing the mutex; serialize finalization against the original reservation. Track active ids per StateManager: orphaned pending means interrupted, never relaunch. Test concurrent duplicates, reordered/changed args, write failures, corrupt records and restart before/after completion.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Reserved a checksummed receipt under receipts/toolbox before launch. Match the entire normalized request and caller on replay; a missing live launch renders a pending id interrupted, never executable. Detached launch and serialized final compare/write leave delivery stores untouched. Snapshot Vitest RED 4 failures (no durable read/launch); GREEN 8 passed, toolbox tsc clean, including two fresh-StateManager restart paths, stale policy/seat and write errors.",
+      "startedAt": "2026-12-22T22:25:32.813Z",
+      "completedAt": "2026-12-22T22:28:06.316Z"
     },
     {
       "stepId": "step-4",
       "description": "For the single launch, capturePlanSourceBasis on the stored workspace (project root if standalone). Give execute that commit, workspace, projectPath, owner or null, candidate tree if bound, pin, args and environments. Require matching source and approved environment for completed results. For diagnostics use parseDiagnosticReport on strict UTF-8 stdout (finished iff completed); compare report.tool to the pin. Keep only advisory outcome, source, timing, exit, report status/coverage and fingerprint/severity references. Cap replies. Test reload mid-run, rejection, timeout, wrong tree/tool, malformed bytes and no raw secrets. With clean exit-0 diagnostics, evaluateDeliveryEvidence must still list the same missing protected check; no check, observation or landing receipt appears.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:28:06.368Z"
     },
     {
       "stepId": "step-5",
@@ -100,7 +121,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T22:21:23.780Z",
+  "updatedAt": "2026-12-22T22:28:06.368Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
@@ -109,7 +130,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T20:48:54.995Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -119,7 +141,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:57:16.589Z",
   "executionContract": {

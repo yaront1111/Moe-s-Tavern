@@ -10,10 +10,83 @@
     "language tool result normalized without model."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In examples/native-starters write the node:test harness for native.py first. Use test-driven-development: replay the reduced captures in mem:decision-toolbox-native-starters at the native process boundary, never via a production fixture flag. Use python on Windows, python3 elsewhere. For each of the eight IDs assert clean, finding and corrupted cases through the daemon's parseDiagnosticReport and isCleanReport, checking exact exit, tool, coverage, rule and available location. No real toolchain needed for tests.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In native.py (Python 3 stdlib) dispatch only fixed id/version tuples. Probe exact versions at fixed approved Linux guest paths before running literal argv, with bounded time/output and no PATH fallback, installer, shell or model. Emit only one EX-04 moeReport (≤262144 bytes), with safe stable labels, scoped relative paths and one-based positions, not source or logs. Exit 0 clean, 1 findings, 2 tool-unavailable for absent/unsupported capability, 3 tool-failed for bad data or execution; 2/3 incomplete. Test missing and mismatched versions stop before execution, unsafe args, timeout, overflow, traversal and secret-bearing output.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Go starter: one package ./src, Go 1.26.3 with GOTOOLCHAIN=local, GOPROXY=off and read-only modules. go-test: parse go test -json events, count terminal tests and skips, require package closure; test no tests, a missing terminal and no double-counted package failure. go-vet: read go vet -json analyzer findings even at exit 0. golangci-lint 2.11.4: use uncapped JSON Issues without config or fixes, not the stderr summary. For non-test tools count one completed check on nonempty scope, not its findings.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Python starter: pytest 7.4.4 writes JUnit to a fresh private temp file, always cleaned up. Parse bounded UTF-8 XML without DTDs; reconcile suite counts with failures, errors and skips. Test missing XML, zero tests, skipped-only and mismatched totals never pass. ruff 0.15.21: use isolated check JSON on src with fixes and cache off; map code and location, ignore edit payloads.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Rust starter: one 2021 library. Use direct Rust/Cargo 1.96.0 binaries, not rustup shims. Share the --frozen JSON stream reader for cargo-check and clippy (0.1.96, deny warnings). Map compiler-message codes and primary spans; test exit 101 with diagnostics vs missing or contradictory build-finished. For rustfmt 1.9.0-stable use --check --files-with-diff on src/lib.rs; accept only in-scope file names and distinguish a diff from a failed invocation.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Finish the copyable protocol-1 moe-toolbox.json in the example only. Give each check its own on-demand diagnostics entry with python3 runtime, actual native.py SHA, native version plus literal id/version args, minimal read roots, no writes or caller options. In the script header show how to copy just the desired entries, adjust scope and re-pin for owner approval per EX-17; explain unavailable exits. Test parseToolboxManifest, all eight IDs, pins, hash and argv against the fixture runs. Do not register tools in Moe itself.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify from the worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0 and all eight fixture groups passing without skips; use the fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: can a version probe trigger a download, concurrent runs share a stale report, or an empty, partial or conflicting native result look clean?",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,16 +103,50 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-22T22:17:42.306Z",
+  "updatedAt": "2026-12-22T22:25:57.478Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:17:40.336Z"
+    "firstClaimAt": "2026-12-22T22:17:40.336Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:25:39.898Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD \"$D\" | tar -x -C \"$S\" && cp --parents examples/native-starters/{native.py,native.test.mjs,moe-toolbox.json} \"$S\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && node --import tsx --test ../../examples/native-starters/native.test.mjs )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b53c2e4a1236432a675b24a4864cbc2c37e0312e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:25:39.959Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T22:17:37Z",
+    "at": "2026-12-22T22:25:57.478Z"
+  }
 }

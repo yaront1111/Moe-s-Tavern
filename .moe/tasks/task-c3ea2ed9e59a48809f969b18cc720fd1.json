@@ -11,10 +11,65 @@
     "Node built-ins only, and no file outside examples/toolbox changes"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Write the two tools, the rules file and the manifest under examples/toolbox (about 65 lines). EX-17's approved plan uses these names, so keep them: `tap-summary` (argument `log`, scope.read `logs`) and `orders-schema` (argument `data`, scope.read `data`, config `tools/orders.schema.json`). In the manifest each argument has type path and is required, the entries use runtime node, outcomes are `diagnostics`, the trigger is `on-demand`, and both Linux environments are listed.\nEach tool prints one moeReport 1 object (packages/moe-daemon/src/toolbox/diagnostics.ts) and sets process.exitCode; process.exit() can cut off piped output.\n- tap-summary reads the output of `node --test --test-reporter=tap`. Each `not ok` line, nested or not, is an error finding with the test name as `rule`. A SKIP or TODO line counts as skipped, not failed; node writes a `#` inside a name as `\\#`. `complete` is true only when there is a test and the top-level plan line `1..N` equals the number of unindented test lines, so a log cut short is incomplete too. Exit codes: 0 no failures, 1 failures, 2 incomplete.\n- orders-schema finds its rules through import.meta.url, not the working directory. The rules file is `{\"id\":\"string\",\"total\":\"number\"}`. Each broken rule is one finding with symbol `[index]`, expected and actual type; a null record breaks every rule. A file that is not a JSON array throws, so nothing is printed.\nThe sha256 values are of LF bytes, which .gitattributes gives on every checkout. See mem:gotcha-serena-edit-rewrites-crlf-on-windows.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/toolbox/moe-toolbox.json",
+        "examples/toolbox/tools/tap-summary.mjs",
+        "examples/toolbox/tools/orders-schema.mjs",
+        "examples/toolbox/tools/orders.schema.json"
+      ],
+      "modifiedFiles": [
+        "examples/toolbox/moe-toolbox.json",
+        "examples/toolbox/tools/tap-summary.mjs",
+        "examples/toolbox/tools/orders-schema.mjs",
+        "examples/toolbox/tools/orders.schema.json"
+      ],
+      "note": "Added both node: built-in tools and protocol-1 manifest with byte pins. Verified actual Node TAP syntax for nested and escaped results; direct scratch check changed from missing report to successful reports with expected status.",
+      "startedAt": "2026-12-22T22:25:22.380Z",
+      "completedAt": "2026-12-22T22:26:41.328Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Write examples/toolbox/tools.test.mjs with node:test (about 70 lines). Authors copy this file, so it imports nothing from Moe. A small helper takes a tool object from the manifest, the arguments and a map of source files, and repeats what scripts/local-runner/tool-run.mjs does without the VM: check each pinned file's sha256 (the failure names the file), copy it to tool/<path>, always create source/ even when no file is in scope, copy only files under scope.read into it, and spawn process.execPath there with an empty env and the tool's timeoutMs. Pass the manifest's literal args, then one `--name=value` token per supplied argument in name order, because the daemon's parser sorts them. Throw on a spawn error or timeout. `args`, `configs` and `arguments` are optional in a manifest.\nTests:\n- tap-summary: a log with a pass, a failure, a SKIP and a failing TODO gives the exact report and exit 1.\n- tap-summary: incomplete with exit 2 for a log with no tests, `1..0`, no plan line, and a plan larger than the tests present.\n- orders-schema: one good and one bad record give one finding; text that is not JSON gives no report.\n- A file outside scope.read is not there for the tool.\n- A copy of a tool with an old config sha256 fails with that file's name.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "examples/toolbox/tools.test.mjs"
+      ],
+      "modifiedFiles": [
+        "examples/toolbox/tools.test.mjs",
+        "examples/toolbox/moe-toolbox.json"
+      ],
+      "note": "Portable node:test harness with a fresh runner-shaped layout, per-file SHA-256 validation, scope filtering, sorted literal argv and bounded spawn. Node v24 Windows run: 15/15. Raised example timeout to 30 s after a 5 s first-spawn timeout under load; CPU limit remains 5 s.",
+      "startedAt": "2026-12-22T22:26:41.372Z",
+      "completedAt": "2026-12-22T22:29:00.683Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0, the example's tests green on Windows and again in WSL, and a last line `manifest ok: tap-summary orders-schema`. A prototype took 12 s. If it stops right after printing file names, those files have CRLF line endings.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim via Git Bash from the task worktree, using inherited seat temp for the archive: exit 0; Windows and WSL each passed 15/15; LF check passed; manifest ok: tap-summary orders-schema.",
+      "startedAt": "2026-12-22T22:29:00.727Z",
+      "completedAt": "2026-12-22T22:29:27.649Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no log with a missing or unread test gives `complete: true`; (b) the scope and old-sha256 tests fail when the helper's filter or hash check is removed; (c) only examples/toolbox changed and every import is a `node:` one.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T22:29:27.709Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -31,11 +86,57 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:19:07.618Z",
-  "updatedAt": "2026-12-22T22:20:33.766Z",
+  "updatedAt": "2026-12-22T22:29:27.709Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:20:29.140Z"
+    "firstClaimAt": "2026-12-22T22:20:29.140Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
-  ]
+    "architect-81b5b197",
+    "worker-26ae7953"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:24:30.327Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/toolbox.ts: Moe reads the manifest from moe-toolbox.json at the project root",
+      "packages/moe-daemon/src/toolbox/manifest.ts parseToolboxManifest: args, configs and arguments are optional; arguments are sorted by name",
+      "scripts/local-runner/tool-run.mjs buildJob: cwd is source/, pinned files are at ../tool/<path>, and source/ always exists"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( E=examples/toolbox; T=\"$E/tools.test.mjs\"; S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && cd \"$S\" && ! grep -rlU $'\\r' $E && node --test $T && case $(uname -s) in Linux) ;; *) MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -e bash -c \"PATH=\\$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1):\\$PATH node --test $T\";; esac && cd packages/moe-daemon && npm ci --no-audit --no-fund --loglevel=error >/dev/null && npx tsx -e 'import { readFileSync } from \"node:fs\"; import { parseToolboxManifest } from \"./src/toolbox/manifest.ts\"; console.log(\"manifest ok:\", parseToolboxManifest(readFileSync(\"../../examples/toolbox/moe-toolbox.json\", \"utf8\")).tools.map(t => t.id).join(\" \"));' )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b53c2e4a1236432a675b24a4864cbc2c37e0312e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:24:30.368Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T22:20:24Z",
+    "at": "2026-12-22T22:25:01.668Z"
+  },
+  "workStartedAt": "2026-12-22T22:25:22.380Z"
 }
