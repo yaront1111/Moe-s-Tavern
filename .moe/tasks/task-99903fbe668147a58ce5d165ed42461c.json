@@ -1,0 +1,47 @@
+{
+  "id": "task-99903fbe668147a58ce5d165ed42461c",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-04b] Send check reports from the runner",
+  "description": "Runner half of EX-04 (task-08cb5d7ec21946e1a3a8fac697d56da5), split off to stay under the review size cap. EX-04 lands the report format, its validation and the stored, bound report in the daemon store (recordCheckObservation's optional `report`, getCheckReport). This row connects it: moe.record_check_observation accepts `report`, and scripts/local-runner/check-dispatch.mjs captures a check's stdout through EX-03's onOutput seam and sends it when it is a report (its first key is `moeReport`). The daemon may record a claimed pass as inconclusive, so the dispatch CLI must report and exit on the outcome the daemon recorded, not its own. Updates the two contract docs.",
+  "definitionOfDone": [
+    "A check whose stdout is a report sends it with its observation, and a failure outside the 16 KiB output tail is readable from the stored report",
+    "A check whose stdout is not a report sends exactly today's observation",
+    "A report cut at the size cap is recorded incomplete and never passed",
+    "The dispatch CLI exits 2 when the daemon records a claimed pass as inconclusive",
+    "docs/MCP_SERVER.md and docs/SCHEMA.md describe the report argument, the stored record, its refusal and its limits"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-08cb5d7ec21946e1a3a8fac697d56da5",
+    "task-8f9c346cbd2a4feda4afe46eea32cacf"
+  ],
+  "priority": "HIGH",
+  "order": 4.5,
+  "comments": [
+    {
+      "id": "comment-30409b9a4b2745d8ab05a221d0b3292a",
+      "author": "architect-81b5b197",
+      "content": "For whoever plans this task. The design is in Serena memory decision-diagnostic-report-contract. What the code does not make obvious:\n- runCheckJob copies only outcome, exitCode, signal and outputTail from the session result, so the captured stdout has to leave through a closure around the session step, as EX-03's tool-run.mjs does.\n- Send at most MAX_REPORT_BYTES + 1 bytes (262145). The daemon records anything over the cap as incomplete, so no separate truncated flag is needed.\n- check-dispatch.mjs reports and exits on its own outcome today. Use checkRun.outcome from the moe.record_check_observation answer, or a pass the daemon lowered to inconclusive still exits 0.\n- recordCheckObservation.ts has two argument lists to extend: FIELDS and inputSchema.",
+      "timestamp": "2026-12-22T20:12:57.470Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T20:11:59.476Z",
+  "updatedAt": "2026-12-22T20:13:44.863Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T20:13:43.892Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

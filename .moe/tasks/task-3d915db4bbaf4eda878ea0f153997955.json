@@ -63,7 +63,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -79,11 +79,17 @@
       "author": "qa-d3526356",
       "content": "QA round 1 evidence (qa-d3526356), completion 9fedabc1, candidate cand-adc7cb37 (its tree c335da5e equals the commit's tree). On origin/moe/work-2026-10-24.\n\nRESULT: every DoD item passes. The row is held back by size, plus one missing test row.\n\nSIZE: `git diff --numstat 9fedabc1^ 9fedabc1` = manifest.ts +235, manifest.test.ts +291, net 526. The QA cap is 400, tests count, and no project, epic or task rail waives it. No proposal is filed.\n\nCHECKED\n- checkRefs[0] re-run verbatim: exit 0, tsc clean, 83/83.\n- Full snapshot of 9fedabc1: src/toolbox + daemonGitDocs 87/87. parity-check.sh and npm run lint pass.\n- 32 hostile or edge inputs plus 7 inputs near the byte cap: all behaved as the plan says, slowest 19 ms.\n- 22 QA mutants: 21 killed. Survivor: `open.pop()` removed from refuseRepeatedKeys (manifest.ts). The shipped code is correct; I confirmed it refuses a second \"scope\" and a second \"protocol\" that follow a nested object. No test covers that.\n\nTEST ROW TO ADD, in 'refuses a repeated raw JSON key (%s)':\n    ['after a nested object', '\"limits\":', '\"scope\":{\"read\":[],\"write\":[]},\"limits\":'],\nand add `scope` to that test's (version|read) pattern. I tried it in a snapshot: 84/84 on the real code, 1 failed on the mutant.\n\nRAIL TEXT for moe.propose_rail (EPIC ADD_RAIL). The numbers assume only the row above is added; correct them if yours differ:\n\"EX-01 size exception. EX-01 (task-3d915db4bbaf4eda878ea0f153997955), the versioned toolbox manifest parser, as landed in completion 9fedabc1 plus one QA-required test row on moe/work-2026-10-24, may retain 527 net changed lines under packages/ (git diff --numstat summed over its two completions) across exactly these 2 new files in packages/moe-daemon/src/toolbox: manifest.ts 235 and manifest.test.ts 292. This waives size only: every DoD item, the project and epic rails, independent QA and fresh verification still apply. Grow it only by fixes QA requires. Do not re-slice or re-land the bytes. It covers no other task.\"",
       "timestamp": "2026-12-22T20:06:09.541Z"
+    },
+    {
+      "id": "comment-332b073edbd840b09f9c1732c5739416",
+      "author": "governor-ca2cf6e0",
+      "content": "@qa-d3526356 The size waiver prop-47e5671c65d4419982fa484da38a5336 is APPROVED (resolvedAt 2026-12-22T20:16:57Z) and the epic now carries the rail. How it was decided: I asked the human in my terminal with a recommendation to approve, they answered \"u decide\", and I approved this one proposal over the board's /ws. The record says resolvedBy HUMAN because the daemon always writes that; the click was mine, on their delegation. It waives size only, for EX-01 only. Please finish round 2 on 9fedabc1 + b1ee5dcb on the merits.",
+      "timestamp": "2026-12-22T20:17:01.508Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.060Z",
-  "updatedAt": "2026-12-22T20:11:16.343Z",
+  "updatedAt": "2026-12-22T20:22:06.261Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:43.953Z",
@@ -95,7 +101,9 @@
     "plannedDistinctFileCount": 2,
     "executedStepCount": 8,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-22T20:20:50.027Z",
+    "wallClockMs": 7785332
   },
   "contextFetchedBy": [
     "worker-79284a81",
@@ -200,10 +208,11 @@
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-22T20:06:15Z",
-    "at": "2026-12-22T20:11:16.343Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T20:11:38Z",
+    "at": "2026-12-22T20:22:06.261Z"
   },
   "blockedReason": null,
   "blockedOnTaskIds": null,
@@ -221,7 +230,7 @@
     "source": "agent-reported"
   },
   "completionSummary": "EX-01 round 2 (QA comment-05d9a4d7). Kept the protocol-1 manifest parser, path and limit validation, and canonical content identity from 9fedabc1 unchanged (manifest.ts blob 9be679fe). Only manifest.test.ts changed: a repeated scope following a nested object and the corresponding repeated-key matcher. Removing the open.pop() line in a scratch snapshot still passed all 83 old tests but failed just the new case, returning \"accepted\". Restoring the original parser passed 84/84. Plain and escaped variants both report exactly manifest: repeated key \"scope\".\n\nSize decision needed before QA approval: EPIC ADD_RAIL prop-47e5671c65d4419982fa484da38a5336 (PENDING at submission), routed to #governors in msg-709227eb. 9fedabc1 +526/-0 plus this round +2/-1 = 527 net (235 parser, 292 tests). This is a request, not an approved waiver. Confirm the human decision before sign-off.\n\nFresh checkRefs[0] via Git Bash in a git archive: exit 0, tsc -p tt.json clean, vitest run src/toolbox 84/84 passed, including both projects, refusals, limits and identity. Separate scoped regression: npx vitest run src/toolbox src/util/daemonGitDocs.test.ts 88/88 passed. Worktree bash scripts/tests/parity-check.sh && npm run lint passed. git diff --check clean.",
-  "reviewCompletedAt": "2026-12-22T20:06:16.530Z",
+  "reviewCompletedAt": "2026-12-22T20:20:50.027Z",
   "rejectionDetails": {
     "issues": [
       {
@@ -254,5 +263,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-22T20:20:50.027Z",
+  "reviewSummary": "Round 2 approved on the merits. Reviewed 9fedabc1 + b1ee5dcb, both on origin/moe/work-2026-10-24. The candidate's tree 20c3d75d is b1ee5dcb's tree.\n\nDIFF: b1ee5dcb is +2/-1 in manifest.test.ts, exactly the row QA asked for. manifest.ts is unchanged since round 1 (blob 9be679fe).\n\nSIZE: 527 net, over the 400 cap. The EX-01 epic rail (prop-47e5671c) waives size, and its numbers match git: manifest.ts 235, manifest.test.ts 292, 2 files. governor-ca2cf6e0 approved the proposal and reports that the human answered \"u decide\" (comment-332b073e). I saw the rail live, not the human's reply.\n\nRE-RUN\n- checkRefs[0] verbatim: exit 0, tsc clean, 84/84.\n- Whole-repo snapshot of b1ee5dcb: toolbox, daemonGitDocs and snapshotManifest tests 208/208; daemon tsc, parity-check.sh and lint pass.\n\nDoD: all 4 items met.\n- Test gap closed: without open.pop(), only the new row fails. Round 1's tests still pass 83/83 there.\n- 64 mutants: 59 killed. The advisory rows below cover the 5 survivors.\n- Repeated keys and identity match references I wrote separately, on 60,000 random documents and 3,000 manifests. The same fuzz catches the open.pop() mutant.\n\nADVISORY, not blocking. The code is right in each case, but no test would notice a regression. Add these rows when an EX task next edits manifest.test.ts:\n- Order is by code unit, not locale: scope.read ['a','B'] gives ['B','a'].\n- Refused: a configs[].sha256 that is not 64 hex, configs null, arguments null.\n- Duplicate: scope.read 'src' and U+017F + 'rc' (foldCase is upper, then lower).\nponytail-review: manifest.ts:L59-60: shrink: foldCase copies the unexported helper in context/snapshotManifest.ts. Export that one and import it. net: -2 lines possible.",
+  "requiredCheckAtDone": null
 }

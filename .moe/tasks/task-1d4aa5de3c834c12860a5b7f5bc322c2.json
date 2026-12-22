@@ -14,12 +14,13 @@
     {
       "stepId": "step-1",
       "description": "Create packages/moe-daemon/src/toolbox/trust.ts on EX-01's manifest.ts, whose tool `identity` is content-only.\n- `readToolboxTrust(settings: unknown)` decodes settings.toolbox, owner-edited in .moe/project.json: `{ approvals?: {project, tool, identity}[] (max 256), disabled?: toolId[] (max 64) }`, exact keys (requirePlainObject/rejectUnknownFields, state/validators.ts). project: non-blank, max 128 chars, no control chars; tool and disabled ids: ^[a-z][a-z0-9-]{0,63}$; identity: ^sha256:[0-9a-f]{64}$. Absent or null approves nothing; anything else throws invalidInput at a path like `toolbox.approvals[2].identity`. Leave types/schema.ts alone.\n- `assertToolTrusted(project: Pick<Project,'id'|'settings'>, manifest, toolId)` returns the parsed tool or throws MoeError: NOT_FOUND `TOOL_UNKNOWN`; NOT_ALLOWED `TOOL_DISABLED`; NOT_ALLOWED `TOOL_NOT_APPROVED` unless an approval matches project.id, the tool id and its current identity exactly (a blank project id matches nothing). Its message names tool id, version, current identity and project id, and notes a different approved identity: MCP drops error context, and the owner copies the identity from it. Echo caller values through renderGot (state/candidateStore.ts).\nTests in trust.test.ts (import from 'vitest'): the decode refusals; each code; two ToolTestHarness projects (proj-a, proj-b) on one manifest: equal identities, A's approval trusted in A, B refused with no entry and with A's entry copied verbatim, B's own entry trusted.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts",
         "packages/moe-daemon/src/toolbox/trust.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T20:21:27.475Z"
     },
     {
       "stepId": "step-2",
@@ -54,7 +55,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -69,7 +70,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.420Z",
-  "updatedAt": "2026-12-22T18:40:22.313Z",
+  "updatedAt": "2026-12-22T20:21:27.475Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:46.133Z",
@@ -81,7 +82,8 @@
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-81560771"
+    "architect-81560771",
+    "worker-66e0abfe"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -156,5 +158,6 @@
     "kind": "checkpoint",
     "sessionId": "architect-81560771@2026-12-22T18:23:56Z",
     "at": "2026-12-22T18:40:22.313Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T20:21:27.475Z"
 }
