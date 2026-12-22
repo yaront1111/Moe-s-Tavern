@@ -1178,9 +1178,9 @@ const CHECK_SSH = join(tmpdir(), 'moe-stream', 'ssh');
 const CHECK_KEYS = join(tmpdir(), 'moe-stream', 'keys');
 const INFO = { state: 'Running', image_hash: 'a'.repeat(64), image_release: '24.04 LTS', cpu_count: '2', memory: {}, disks: { sda1: {} }, mounts: {},
   ipv4: ['10.0.0.2'] };
-const infoOf = info => async (executable, args) => {
-  if (JSON.stringify(args) !== JSON.stringify(['info', NAME, '--format', 'json'])) throw new Error('unexpected provider call');
-  return { stdout: JSON.stringify({ errors: [], info: { [NAME]: info } }), stderr: '' };
+const infoOf = (info, name = NAME) => async (executable, args) => {
+  if (JSON.stringify(args) !== JSON.stringify(['info', name, '--format', 'json'])) throw new Error('unexpected provider call');
+  return { stdout: JSON.stringify({ errors: [], info: { [name]: info } }), stderr: '' };
 };
 const infoRun = infoOf(INFO);
 const CHECK_ROUTE = Object.freeze({ run: infoRun, ssh: CHECK_SSH, keyDir: CHECK_KEYS });
@@ -1260,7 +1260,7 @@ const hostCheck = (proc, options = {}) => runCheckSession({ name: NAME, check: H
 
 test('C3 invalid input rejects with CHECK_SESSION_INPUT_INVALID before any spawn; an abort, spawn failure or bad child is infra-failure', async () => {
   const provider = patch => spawn => ({ provider: { ...CHECK_ROUTE, spawn, ...patch } });
-  const rows = [{ name: 'vm' }, { name: undefined }, { check: withCheck({ id: '' }) }, { check: null }, { provider: null }, { provider: 'multipass' },
+  const rows = [{ name: 'vm' }, { name: undefined }, { check: withCheck({ id: '' }) }, { check: null }, { provider: null }, { provider: 'multipass' }, { onOutput: null },
     provider({ spawn: 'spawn' }), provider({ executable: ' ' }), provider({ executable: 'multi\npass' }), provider({ executable: 7 }),
     ...[0, 1.5, '1', MAX_BUDGET_MS + 1, undefined].map(budgetMs => ({ budgetMs })), ...[0, 60_001, null].map(timeoutMs => ({ timeoutMs })), { signal: {} }];
   for (const [index, row] of rows.entries()) {
@@ -1276,6 +1276,18 @@ test('C3 invalid input rejects with CHECK_SESSION_INPUT_INVALID before any spawn
   for (const spawn of [() => { throw new Error('ENOENT'); }, () => null, () => ({ ...checkProvider(), kill: undefined }), () => ({ ...checkProvider(), stderr: null })]) {
     assert.deepEqual(await hostCheck(checkProvider(), { provider: { ...CHECK_ROUTE, spawn } }), ended('infra-failure'));
   }
+});
+
+test('C3 onOutput sees exact bytes in frame order, and a throw stops the session after keeping that frame', async () => {
+  const proc = checkProvider(), seen = [];
+  const promise = hostCheck(proc, { onOutput(stream, data) {
+    seen.push([stream, data]);
+    if (stream === 'stderr') throw new Error('stop');
+  } });
+  proc.send(HELLO, out([0xff]), out('err', 'stderr'), out('late'), OBS);
+  proc.exit(0);
+  assert.deepEqual(await promise, ended('infra-failure', null, null, '\ufffderr'));
+  assert.deepEqual(seen, [['stdout', Buffer.of(255)], ['stderr', Buffer.from('err')]]);
 });
 
 test('C4 the check frame is the first and only stdin write, under the fixed argv, and stdin stays open while the job runs', async () => {
@@ -1449,9 +1461,10 @@ test('C6 outputTail is the last 16384 UTF-8 bytes of the combined output, starti
 
 // C7's harness is the supervisor's own main(), as root, with the test user as the check identity and no mounts. Its stdin
 // is the session's pipe, which stays open, so the check frame really travels as the session's first write.
-const SESSION_HARNESS = `${PLANT({ 'a.txt': 'A\n' })}m.protect_mounts = lambda workspace, paths: None
+const CHECK_MAIN = `m.protect_mounts = lambda workspace, paths: None
 sys.exit(m.main(['check'], geteuid=lambda: 0, workspace=workspace, sessions=sessions, identity=(os.getuid(), os.getgid(), None), netns=False))
 `;
+const SESSION_HARNESS = PLANT({ 'a.txt': 'A\n' }) + CHECK_MAIN;
 
 test('C7 through the real supervisor check mode, real exit codes give passed, code-failure, skipped and inconclusive',
   { skip: NO_GUEST || (process.platform !== 'linux' && 'the busy-host guard reads /proc'), timeout: 60_000 }, async t => {
@@ -1478,6 +1491,216 @@ test('C7 through the real supervisor check mode, real exit codes give passed, co
       assert.deepEqual(existsSync(join(dir, 'sessions')) ? readdirSync(join(dir, 'sessions')).length : 0, homes, command);
     }
   });
+
+// EX-03. The same supervisor as C7, over the real check lifecycle and ledger but no VM, mounts or network namespace.
+import { runTool } from '../local-runner/tool-run.mjs';
+const TOOL_ENV = checkEnvironment({ ...VALID, dependencyDigest: null });
+const toolTest = (title, fn) => test(title, { skip: NO_GUEST || (process.platform !== 'linux' && 'needs /proc'), timeout: 60_000 }, t =>
+  userTasks() >= 1792 ? t.skip('too near RLIMIT_NPROC') : fn(t));
+const source = (path, text) => ({ kind: 'file', path, executable: false, data: Buffer.from(text) });
+const toolPin = (script, runtime = 'python3') => {
+  const entry = { path: 'bin/action', sha256: sha(script) }, config = { path: 'cfg', sha256: sha('pinned') };
+  const tool = { id: 'test', entry: runtime ? { ...entry, runtime } : entry, configs: [config], args: ['literal arg'],
+    arguments: ['boolean', 'integer', 'path', 'string'].map(type => ({ name: type, type, required: type === 'path' })),
+    scope: { read: ['src'], write: ['out'] }, environments: ['linux-x64'],
+    limits: { maxCpuSeconds: 1, maxOutputBytes: 1024, timeoutMs: 10_000 } };
+  return { tool, entry: { ...entry, data: Buffer.from(script) }, configs: [{ ...config, data: Buffer.from('pinned') }] };
+};
+
+function toolCase(t, script, runtime) {
+  const dir = scratchDir(t), ws = join(dir, 'job'), projectPath = join(dir, 'project');
+  mkdirSync(projectPath);
+  const input = { pin: toolPin(script, runtime), args: { path: 'src/data' }, projectPath, environments: [TOOL_ENV],
+    owner: { taskId: 'task-test', attemptId: 'attempt-tr', generation: 1 },
+    snapshot: { version: 1, base: validateImport([source('src/data', 'base'), source('src2/private', 'secret')]),
+      overlay: validateImport([source('src/data', 'overlay'), source('out', 'write')]) } };
+  const seen = { removed: [], sessions: [] };
+  const spawn = () => {
+    const child = spawnChild('python3', ['-I', '-B', '-c', PY_LOAD + CHECK_DIRS + CHECK_MAIN, SUPERVISOR, dir, 'job'],
+      { env: { ...process.env, HOST_ONLY_TR: 'private' } });
+    t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
+    return child;
+  };
+  const steps = {
+    provision: async ({ ledger, owner }) => {
+      seen.name = (await ledger.reserve(owner)).instance;
+      return { provisioned: true, instance: seen.name, bootstrapReady: true, failures: [], supervisorSha256: VALID.supervisorSha256,
+        image: { source: { arch: 'x64', sha256: VALID.sourceImageSha256 }, provider: { imageHash: VALID.providerImageHash } } };
+    },
+    toolchain: () => ({ sha256: VALID.toolchainSha256 }), installToolchain() {}, verify: () => 'intact',
+    materialize({ snapshot }) {
+      for (const { path, data, executable } of snapshot.base.entries) {
+        mkdirSync(dirname(join(ws, path)), { recursive: true });
+        writeFileSync(join(ws, path), data, { mode: executable ? 0o755 : 0o644 });
+      }
+    },
+    session(job) {
+      seen.sessions.push(job);
+      return runCheckSession({ ...job, provider: { ...CHECK_ROUTE, run: infoOf(INFO, job.name), spawn } });
+    },
+    remove({ name }) { seen.removed.push(name); return 'deleted'; },
+  };
+  const run = async () => {
+    const previous = process.env.MOE_RUNNER_STATE_DIR;
+    process.env.MOE_RUNNER_STATE_DIR = join(dir, 'state');
+    try { return await runTool(input, steps); } finally {
+      if (previous === undefined) delete process.env.MOE_RUNNER_STATE_DIR; else process.env.MOE_RUNNER_STATE_DIR = previous;
+    }
+  };
+  return { ws, input, seen, steps, run };
+}
+
+toolTest('TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit', async t => {
+  const f = toolCase(t, `import os, json
+print(json.dumps([open("src/data").read(),open("out").read(),open("../tool/cfg").read(),
+                  os.path.exists("src2/private"),os.getenv("HOST_ONLY_TR")]))
+raise SystemExit(3)`);
+  const pending = f.run();
+  f.input.pin.configs[0].data.fill(0); // a pin's Buffer is mutable, the running job is not
+  f.input.environments.length = 0;
+  const result = await pending;
+  assert.ok(Object.isFrozen(result));
+  assert.deepEqual([result.outcome, result.exitCode, result.environment, result.failure], ['completed', 3, TOOL_ENV, null]);
+  assert.deepEqual(JSON.parse(result.stdout), ['overlay', 'write', 'pinned', false, null]);
+  assert.deepEqual(f.seen.sessions[0].check.protected.map(e => e.path), ['launch.py', 'request.json', 'tool/bin/action', 'tool/cfg']);
+  const native = toolCase(t, '#!/bin/sh\nprintf native', null);
+  native.input.pin.tool.scope = { read: [], write: [] };
+  native.input.pin.tool.arguments = [];
+  native.input.args = {};
+  assert.deepEqual((await native.run()).stdout, Buffer.from('native'));
+});
+
+toolTest('TR2 untrusted text is one literal value, never shell or extra argv', async t => {
+  const text = "--fix $(touch pwned) `touch pwned` '\"";
+  const f = toolCase(t, 'import json,sys;print(json.dumps(sys.argv[1:]))');
+  f.input.args = { string: text, path: 'out', integer: -3, boolean: false };
+  const result = await f.run();
+  assert.equal(f.seen.sessions[0].check.command, 'exec /usr/bin/python3 -I launch.py');
+  assert.deepEqual(JSON.parse(result.stdout), ['literal arg', '--boolean=false', '--integer=-3', '--path=out', '--string=' + text]);
+  for (const dir of [f.ws, join(f.ws, 'source')]) assert.equal(existsSync(join(dir, 'pwned')), false);
+  const node = toolCase(t, 'process.exit(0)', 'node');
+  node.input.args.string = '\u{1f600}'.repeat(4096);
+  node.steps.session = () => ended('passed', 0); // no Node installation in the test workspace
+  assert.equal((await node.run()).outcome, 'completed');
+  assert.deepEqual(JSON.parse(readFileSync(join(node.ws, 'request.json'))), {
+    argv: ['/opt/moe/toolchain/bin/node', '../tool/bin/action', 'literal arg', '--path=src/data', '--string=' + node.input.args.string],
+    cpuSeconds: 1,
+  });
+});
+
+test('TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner', async t => {
+  const { input } = toolCase(t, 'pass');
+  let calls = 0;
+  const rejects = (patch, code) => assert.rejects(runTool({ ...input, ...patch }, { load: () => { calls++; } }), { code });
+  for (const path of ['../x', '/src/x', 'src/../private', 'src2/private', 'src/.git/x', 'src\\x'])
+    await rejects({ args: { path } }, 'TOOL_PATH_REFUSED');
+  for (const args of [{}, null, [], ...[{ extra: 1 }, { boolean: 'false' }, { integer: 1.5 }, { integer: 2 ** 53 },
+    { path: 0 }, { string: true }, { string: 'a'.repeat(4097) }, { string: '\ud800' }, { string: 'x\u0085' }]
+    .map(fields => ({ ...input.args, ...fields }))]) await rejects({ args }, 'TOOL_ARGUMENT_INVALID');
+  for (const part of ['base', 'overlay']) {
+    const link = { ...source('src/link', 'target'), kind: 'symlink' };
+    await rejects({ snapshot: { ...input.snapshot, [part]: { entries: [link] } } }, 'TOOL_SOURCE_INVALID');
+  }
+  await rejects({ snapshot: { ...input.snapshot, overlay: { entries: [{ kind: 'delete', path: '../x' }] } } }, 'TOOL_SOURCE_INVALID');
+  const escaped = toolPin('pass');
+  escaped.tool.entry.path = escaped.entry.path = '../source/action';
+  await rejects({ pin: escaped }, 'TOOL_PIN_INVALID');
+  for (const part of ['entry', 'config']) {
+    const pin = toolPin('pass');
+    (part === 'entry' ? pin.entry : pin.configs[0]).data[0] ^= 1;
+    await rejects({ pin }, 'TOOL_PIN_INVALID');
+  }
+  assert.equal(calls, 0);
+});
+
+async function stopTree(t, cancel) {
+  const f = toolCase(t, `import os, subprocess, time
+child = subprocess.Popen(["sleep", "30"])
+print(os.getpid(), child.pid, flush=True)
+time.sleep(30)`);
+  if (cancel) {
+    const controller = new AbortController(), session = f.steps.session;
+    f.input.signal = controller.signal;
+    f.steps.session = job => session({ ...job, onOutput(...args) { job.onOutput(...args); controller.abort(); } });
+  } else f.input.pin.tool.limits.timeoutMs = 1500;
+  const result = await f.run();
+  assert.deepEqual([result.outcome, result.stdout, f.seen.removed], [cancel ? 'cancelled' : 'timeout', null, [f.seen.name]]);
+  assert.match(result.outputTail, /^\d+ \d+\n$/);
+  const pids = result.outputTail.trim().split(' ');
+  const running = pid => {
+    try { return readFileSync(`/proc/${pid}/stat`, 'latin1').split(')').at(-1).trim()[0] !== 'Z'; }
+    catch (error) { if (['ENOENT', 'ESRCH'].includes(error.code)) return false; throw error; }
+  };
+  for (let i = 0; i < 50 && pids.some(running); i++) await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(pids.filter(running), []);
+}
+
+toolTest('TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams', async t => {
+  await stopTree(t, false);
+  const spin = await toolCase(t, 'while True: pass').run();
+  assert.deepEqual([spin.outcome, spin.signal, spin.stdout], ['cpu-limit', 'SIGXCPU', null]);
+  for (const n of [1, 2]) {
+    const result = await toolCase(t, `import os;os.write(1,b"\\xff"*1023);os.write(2,b"x"*${n})`).run();
+    assert.deepEqual([result.outcome, result.stdout], n === 1 ? ['completed', Buffer.alloc(1023, 255)] : ['output-limit', null]);
+  }
+  const big = toolCase(t, 'import sys;sys.stdout.write("x"*70000);sys.exit(82)');
+  big.input.pin.tool.limits.maxOutputBytes = 70_000;
+  const result = await big.run();
+  assert.deepEqual([result.exitCode, result.stdout?.length, result.outputTail.length], [82, 70_000, MAX_CHECK_TAIL_BYTES]);
+});
+
+toolTest('TR5 cancellation before provisioning and after both processes start', async t => {
+  const f = toolCase(t, 'pass');
+  f.input.signal = AbortSignal.abort();
+  const result = await f.run();
+  assert.deepEqual([result.outcome, result.stdout, f.seen], ['cancelled', null, { removed: [], sessions: [] }]);
+  const staging = toolCase(t, 'pass'), controller = new AbortController();
+  staging.input.signal = controller.signal;
+  staging.steps.materialize = () => controller.abort();
+  const stopped = await staging.run();
+  assert.deepEqual([stopped.outcome, stopped.stdout, staging.seen.sessions, staging.seen.removed], ['cancelled', null, [], [staging.seen.name]]);
+  await stopTree(t, true);
+});
+
+test('TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed', { timeout: 60_000 }, async t => {
+  const marker = join(scratchDir(t), 'host');
+  for (const [failure, override] of [
+    ['TOOL_UNAVAILABLE', { load: () => null }],
+    ['TOOL_UNAVAILABLE', { load: () => { throw new Error('private'); } }],
+    ['CHECK_PROVISION_UNAVAILABLE', { provision: () => ({ provisioned: false }) }],
+    ['CHECK_PROVISION_FAILED', { provision: () => { throw new Error('private'); } }],
+    ['TOOLCHAIN_ARCH_UNSUPPORTED'], ['TOOL_ENVIRONMENT_NOT_APPROVED'],
+  ]) {
+    const f = toolCase(t, `open(${JSON.stringify(marker)}, "w").close()`);
+    Object.assign(f.steps, override);
+    if (failure === 'TOOLCHAIN_ARCH_UNSUPPORTED') f.input.pin.tool.environments = ['linux-arm64'];
+    if (failure === 'TOOL_ENVIRONMENT_NOT_APPROVED') f.input.environments = [];
+    const result = await f.run();
+    assert.deepEqual([result.outcome, result.failure, result.stdout, f.seen.sessions, existsSync(marker)], ['unavailable', failure, null, [], false]);
+    if (f.seen.name) assert.deepEqual(f.seen.removed, [f.seen.name]);
+    if (!f.input.environments.length) assert.equal(result.environment, TOOL_ENV);
+  }
+  const f = toolCase(t, 'pass');
+  f.steps.session = () => ended('code-failure', 3);
+  f.steps.remove = () => 'delete-failed';
+  const result = await f.run();
+  assert.deepEqual([result.outcome, result.failure, result.stdout], ['failed', 'CHECK_VM_DELETE_FAILED', null]);
+  for (const observation of [refusedCandidate, ended('inconclusive', 0), ended('infra-failure'), ended('passed', 0, null, null)]) {
+    const fault = toolCase(t, 'pass');
+    fault.steps.session = () => observation;
+    const aborted = await fault.run();
+    assert.deepEqual([aborted.outcome, aborted.stdout], ['failed', null]);
+  }
+  const refused = toolCase(t, 'pass');
+  refused.input.environments = [];
+  refused.steps.remove = () => { throw new Error('private'); };
+  const unclean = await refused.run();
+  assert.deepEqual([unclean.outcome, unclean.failure, unclean.stdout], ['failed', 'CHECK_VM_DELETE_FAILED', null]);
+  if (process.platform === 'linux' && userTasks() < 1792) {
+    const bad = await toolCase(t, 'not an executable', null).run();
+    assert.deepEqual([bad.outcome, bad.signal, bad.stdout], ['failed', 'SIGABRT', null]);
+  }
+});
 
 // task-42e9990c: the dependency phase through C7's real supervisor main() and the real runCheckSession. INSTALL plants an
 // honest project in '.' and the fake toolchain, and each row breaks one thing. The harness writes hostile bytes to the

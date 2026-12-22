@@ -28,7 +28,7 @@ const LOCKFILE = 'package-lock.json';
 const CODE_RE = /^RUNNER_[A-Z0-9_]{1,60}$/, NAME_RE = /^[A-Z][A-Z0-9_]{0,63}$/, ENVIRONMENT_ID_RE = /^moe-local-vm-v1:[0-9a-f]{64}$/;
 const fixed = (value, pattern) => typeof value === 'string' && pattern.test(value);
 const newId = prefix => `${prefix}-${randomBytes(16).toString('hex')}`;
-const under = (path, roots) => roots.some(root => path === root || path.startsWith(`${root}/`));
+export const under = (path, roots) => roots.some(root => path === root || path.startsWith(`${root}/`));
 // Only fixed codes leave this module: never an error message, which may carry upstream text.
 const stopOf = (error, extra = {}) => ({ code: fixed(error?.code, CODE_RE) ? error.code : 'RUNNER_CALL_FAILED',
   ...(fixed(error?.codeName, NAME_RE) ? { codeName: error.codeName } : {}), ...extra });
@@ -48,7 +48,7 @@ function metaOf(source) {
 
 // A run's known {vm?, failure} from the seam's cleanup reports, then its result. A failed or unconfirmed delete from any source
 // wins every conflict as {vm: 'delete-failed', failure: CHECK_VM_DELETE_FAILED}; {} when no source says anything (an older seam).
-function cleanupOf(sources) {
+export function cleanupOf(sources) {
   const metas = sources.map(metaOf);
   if (metas.some(meta => meta.vm === 'delete-failed' || meta.failure === DELETE_FAILED)) return { vm: 'delete-failed', failure: DELETE_FAILED };
   const [vm, failure] = [metas.find(meta => meta.vm)?.vm, metas.find(meta => meta.failure)?.failure];
@@ -220,8 +220,8 @@ export async function landedRunCheck(projectPath, steps = {}) {
   const [{ platformFor }, { createLedger }, { imageCacheDir, ownedLedgerDir }] = await Promise.all([import('./cli.mjs'), import('./lifecycle.mjs'), import('./vm-control.mjs')]);
   const [stateDir, cacheDir] = [ownedLedgerDir(projectPath), imageCacheDir(projectPath)];
   const [platform, ledger, supervisor] = [platformFor(process.platform), createLedger(stateDir), await readFile(new URL('./guest-supervisor.py', import.meta.url))];
-  return ({ snapshot, check, dependencies, owner, onReady, onCleanup, signal }) => runCheckJob({ platform, ledger, owner, cacheDir,
-    supervisor, credential: randomBytes(32), snapshot, check, dependencies, budgetMs: CHECK_BUDGET_MS, onReady, onCleanup, signal, timeoutMs: 60_000 }, steps);
+  return ({ snapshot, check, dependencies, owner, onReady, onCleanup, signal, budgetMs = CHECK_BUDGET_MS }) => runCheckJob({ platform, ledger, owner, cacheDir,
+    supervisor, credential: randomBytes(32), snapshot, check, dependencies, budgetMs, onReady, onCleanup, signal, timeoutMs: 60_000 }, steps);
 }
 
 // The /runner channel, reopened for the next call once it drops, so a same-id retry after RUNNER_DISCONNECTED can land. Closed

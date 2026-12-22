@@ -49,18 +49,19 @@ const result = (outcome, observation = null, outputTail = '') =>
  * info read, plus its optional ssh, keyDir and spawn = child_process.spawn; it is copied at entry. A transport refusal
  * (bad client or key path, no address) spawns nothing and is 'infra-failure'. timeoutMs (1-60000) bounds the stdin write
  * and the wait for the provider to exit once stdin is closed. Invalid input rejects with CHECK_SESSION_INPUT_INVALID
- * before any spawn; nothing after that rejects.
+ * before any spawn; nothing after that rejects. Optional synchronous onOutput(stream, data) receives each output
+ * frame's raw bytes in order. Throwing stops the session as an infrastructure failure.
  */
 export async function runCheckSession(input) {
   let options;
   try {
-    const { name, check, provider = {}, budgetMs, timeoutMs = 30_000, signal } = input;
+    const { name, check, provider = {}, budgetMs, timeoutMs = 30_000, signal, onOutput } = input;
     const { executable = 'multipass', spawn = spawnProcess } = isRecord(provider) ? provider : { spawn: null };
     if (isOwnedInstanceName(name) && typeof executable === 'string' && executable.trim() !== '' && !CONTROL.test(executable)
       && typeof spawn === 'function' && within(budgetMs, MAX_BUDGET_MS) && within(timeoutMs, MAX_TIMEOUT_MS)
-      && (signal === undefined || signal instanceof AbortSignal)) {
+      && (signal === undefined || signal instanceof AbortSignal) && (onOutput === undefined || typeof onOutput === 'function')) {
       // executable and run still drive the info read; a later caller edit cannot change the route.
-      options = { name, provider: Object.freeze({ ...provider, executable, spawn }), frame: checkFrame(check), budgetMs, timeoutMs, signal };
+      options = { name, provider: Object.freeze({ ...provider, executable, spawn }), frame: checkFrame(check), budgetMs, timeoutMs, signal, onOutput };
     }
   } catch { options = undefined; }
   if (!options) throw Object.assign(new Error('Check session input was invalid.'), { code: 'CHECK_SESSION_INPUT_INVALID' });
@@ -101,7 +102,7 @@ function watch(s) {
   } catch { stop(s, true); }
 }
 
-// Hello first and once, then output, then exactly one observation and nothing after it. Output data only feeds the tail.
+// Hello first and once, then output, then exactly one observation and nothing after it.
 function receive(s, chunk) {
   if (s.closing) return; // stdout keeps draining, unread, after teardown
   try {
@@ -110,7 +111,10 @@ function receive(s, chunk) {
       if (s.opened === (frame.kind === 'hello') || s.observation || frame.kind === 'request') throw new Error('protocol');
       if (frame.kind === 'hello') s.opened = true;
       else if (frame.kind === 'observation') s.observation = frame;
-      else keep(s, frame.data);
+      else {
+        keep(s, frame.data);
+        s.options.onOutput?.(frame.stream, frame.data);
+      }
     }
   } catch { stop(s, true); }
 }
