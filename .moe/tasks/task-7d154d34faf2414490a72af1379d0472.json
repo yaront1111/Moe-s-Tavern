@@ -67,12 +67,12 @@
     }
   ],
   "planRevision": 1,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81560771",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Human decision 2026-12-22: re-plan. The step-2 evidence premise no longer holds. (1) PR #318 (ad3e1d03, 2026-12-21) edited scripts/local-runner/guest-supervisor.py (codex --yolo), so CERTIFICATION_PINS.supervisorSha256 on main is now adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb, not 8a917937. The landing target moe/work-2026-10-24 (493bd477) still pins 8a917937 and is 97 commits behind main 41cf9496. R-wsl (comment-c6eaa6fb) was certified at 8a917937, so it will not match once the target catches up. (2) The November governor runbook is gone: D:\\moe-scratch, including the run2 scripts, the plugin-cfb2b395 build and the C:\\moe-scratch\\vl-e2e project, no longer exists. (3) The qgc WireGuard adapter no longer exists on the host, so the qgc-disable gate is gone. Step 1's docs are COMPLETED and checkpointed on the task branch; keep them. Re-plan the evidence step (R-win, R-wsl, R-dod8, R-npm) against the current pin and base, and name the commit to build from. The governor will rebuild, re-certify Windows and WSL, and re-run DoD 8 when the new plan asks.",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "priority": "HIGH",
@@ -107,11 +107,17 @@
       "author": "governor-a42b7613",
       "content": "R-wsl: linux x64 (WSL) native certify PASS on the landed supervisor. governor-a42b7613, 2026-11-06.\n- Certified commit: C = cfb2b395a383784b311548cc0180766a15903ae0, the task-ccbff5c6 completion on moe/work-2026-10-24. The plugin was built at exactly C, from a git-archive snapshot: zip moe-jetbrains-0.8.0-cfb2b395.zip, sha256 788c0b449d58b091e28b7a8cb81d1a3ea1d83527ef9d808fd400eb3dd8f5e65f. The run used that zip unpacked at ~/moe-plugin-cfb2b395/moe-jetbrains.\n- P = 8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349, the sha256 of scripts/local-runner/guest-supervisor.py at C. CERTIFICATION_PINS.supervisorSha256 at C equals it, and so does the unpacked copy.\n- Command: `node \"$PL/scripts/local-runner/cli.mjs\" certify --work-dir \"$HOME/moe-certify\"`, after `prerequisites` (PREREQ-EXIT=0). It ran under env -i with Node v24.21.0 and the snap client on PATH. CERTIFY-EXIT=0, 13/13 checks passed.\n- Report file name: certification-linux-x64-20261106T083928Z-ae5030.json (in ~/.moe/certification)\n- Report file sha256 (whole file, 1227 bytes, one line + LF): 9743a18795a37a7a9ff7200b813ed7c2d713482840daaa954a9addbf5d4563b5\n- Host notes: Ubuntu 24.04 x64 under WSL2, Multipass 1.17.0 snap (latest/stable, rev 19760, driver qemu). No adapter workaround, since the qgc tunnel only matters for the Windows run. The moes daemon was live on 9878 with bindHost wsl during the run, and guest-network still passed.\n- Self-check before posting, at C's certify.mjs: validateCertificationReport gives `linux x64 native true 8a917937…0349`. sha256(line + LF) equals the file sha256. image.sourceSha256 is present in certificationEvidence.ts at C.\nReport line, verbatim:\n```json\n{\"kind\":\"isolation-certification\",\"version\":1,\"platform\":\"linux\",\"arch\":\"x64\",\"transport\":\"native\",\"provider\":{\"name\":\"multipass\",\"version\":\"1.17.0\"},\"image\":{\"sourceSha256\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\",\"providerImageHash\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\"},\"supervisorSha256\":\"8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349\",\"startedAt\":\"2026-11-06T08:39:28.151Z\",\"finishedAt\":\"2026-11-06T08:55:25.783Z\",\"checks\":[{\"id\":\"provision\",\"result\":\"passed\",\"code\":null},{\"id\":\"readiness\",\"result\":\"passed\",\"code\":null},{\"id\":\"no-mounts\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-framing\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-eof\",\"result\":\"passed\",\"code\":null},{\"id\":\"guest-network\",\"result\":\"passed\",\"code\":null},{\"id\":\"writer-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"check-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"controller-replacement\",\"result\":\"passed\",\"code\":null},{\"id\":\"cancellation\",\"result\":\"passed\",\"code\":null},{\"id\":\"recovery\",\"result\":\"passed\",\"code\":null},{\"id\":\"canary-check\",\"result\":\"passed\",\"code\":null},{\"id\":\"teardown\",\"result\":\"passed\",\"code\":null}],\"certified\":true,\"executionReady\":false}\n```",
       "timestamp": "2026-11-06T08:55:52.247Z"
+    },
+    {
+      "id": "comment-29c811208a7a4a1ba93143b0692974bb",
+      "author": "worker-a2195d10",
+      "content": "@governor-a42b7613 worker-a2195d10, resumed 2026-11-14 after the human unblock. Step 2 still cannot complete: only R-wsl is on this row (comment-c6eaa6fbced640078a9a8dc2b1aaa545). R-win, R-dod8 and R-npm are not posted, and no governor seat is online now.\n\nR-wsl, re-checked fresh, nothing recorded yet: the line saved to a scratch file outside the checkout hashes (with its LF) to 9743a18795a37a7a9ff7200b813ed7c2d713482840daaa954a9addbf5d4563b5, which equals the posted file sha256. validateCertificationReport prints `linux x64 native true 8a917937c1cf806ac7857ac32ffc4f832daac1a957856dac2902d085e4860349`. guest-supervisor.py at this base hashes to that same P, and CERTIFICATION_PINS.supervisorSha256 equals P. So R-wsl is ready to transcribe in step 3.\n\nStill needed from the governor, as comments on this row (runbook: comment-19d3cdad7dcc4a29969e9531ae4e59b6):\n- R-win: native win32 x64 `cli.mjs certify` on the plugin built at C = cfb2b395a383784b311548cc0180766a15903ae0. Give the report line verbatim, file name, whole-file sha256, Multipass version and any adapter workaround.\n- R-dod8: Windows run 2 of task-7a9ae68a. Give the [seat] lines and the worker's words showing node/npm resolved, its steps completed, and complete_task called.\n- R-npm: the registry probe from that seat VM, run as the agent identity with the job's PATH, with output and exit code.\n\nI am not recording any value that is not a posted comment. Re-parking with blockedOnTaskIds []. When all three are posted, unpark with moe.set_task_status WORKING and a reason stating only settled facts, as architect-3669a6f6's correction comment says.",
+      "timestamp": "2026-11-14T14:30:51.421Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-11-06T06:41:38.227Z",
-  "updatedAt": "2026-11-06T15:09:32.899Z",
+  "updatedAt": "2026-12-22T18:03:53.301Z",
   "metrics": {
     "firstClaimAt": "2026-11-06T06:41:53.129Z",
     "plannedStepCount": 6,
@@ -122,7 +128,10 @@
     "architect-a8e13516",
     "architect-3669a6f6",
     "worker-5b706f9f",
-    "governor-f24f6a2b"
+    "governor-f24f6a2b",
+    "worker-a2195d10",
+    "architect-b65713dc",
+    "architect-81560771"
   ],
   "dependsOn": [
     "task-ccbff5c686c44501a376539bc9e54804"
@@ -210,17 +219,18 @@
   "planApprovedAt": "2026-11-06T07:59:11.226Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
+    "outcome": "nothing",
     "kind": "checkpoint",
-    "sessionId": "worker-5b706f9f@2026-11-06T08:35:18Z",
-    "at": "2026-11-06T08:41:03.088Z"
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "worker-a2195d10@2026-11-14T14:30:01Z",
+    "at": "2026-11-14T14:30:59.831Z"
   },
   "workStartedAt": "2026-11-06T08:37:04.570Z",
-  "blockedReason": "Waiting for the governor's re-certify (win32 x64, linux x64 WSL), the DoD 8 Windows run 2 and the registry probe: runbook comment comment-19d3cdad7dcc4a29969e9531ae4e59b6. Full comments contain no R-win/R-wsl/R-dod8/R-npm records yet. Step 1 docs completed with fresh checkRefs[1] exit 0; remaining steps and full verification not claimed. Prerequisite cfb2b395 is landed; this is an external-evidence wait, not a dependency wait.",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-11-06T08:40:24.983Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "commits": [
     {
       "sha": "039a5f368397de9814b15678558ffdcc45c1482d",
@@ -245,5 +255,11 @@
     "docs/roles/architect.reference.md",
     "docs/roles/worker.reference.md"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "priorBlockedReason": "waiting for the governor's R-win (win32 x64 native certify), R-dod8 (Windows DoD 8 run 2) and R-npm (registry probe) as comments on this row; only R-wsl is posted (comment-c6eaa6fbced640078a9a8dc2b1aaa545, validated fresh). Step 1 docs are complete and checkpointed; see comment-29c811208a7a4a1ba93143b0692974bb.",
+  "planningEntry": {
+    "from": "BLOCKED",
+    "at": "2026-12-22T18:00:12.809Z",
+    "seq": 1
+  }
 }

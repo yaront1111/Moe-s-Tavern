@@ -1,0 +1,34 @@
+{
+  "id": "task-3d915db4bbaf4eda878ea0f153997955",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-01] Versioned toolbox manifest",
+  "description": "Define a small declarative schema for tool id, protocol major, tool/version/config digest, supported environments, typed arguments and outcomes, triggers, declared scope and resource limits. Project tool specs may point to committed scripts or explicit pinned executables; no arbitrary in-daemon code.",
+  "definitionOfDone": [
+    "Parse valid manifests across two projects",
+    "refuse unknown keys/duplicate names/path escape and unsupported major",
+    "stable canonical identity",
+    "unit tests cover limits."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 540.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:38.060Z",
+  "updatedAt": "2026-12-22T18:03:43.953Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T18:03:43.953Z",
+    "seq": 1
+  }
+}

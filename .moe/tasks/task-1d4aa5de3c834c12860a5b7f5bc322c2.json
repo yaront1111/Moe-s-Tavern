@@ -1,0 +1,37 @@
+{
+  "id": "task-1d4aa5de3c834c12860a5b7f5bc322c2",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-02] Project trust and version pins",
+  "description": "Bind explicit project owner enablement to approved manifest, implementation and dependencies. Reuse protected check and policy concepts. Define disable/reload rollback and safe handling of source drift.",
+  "definitionOfDone": [
+    "Unapproved/different-digest tool refuses",
+    "two projects cannot borrow approvals",
+    "running invocation retains pinned revision",
+    "restart and rollback tests."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955"
+  ],
+  "priority": "HIGH",
+  "order": 541.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:38.420Z",
+  "updatedAt": "2026-12-22T18:03:46.133Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T18:03:46.133Z",
+    "seq": 1
+  }
+}
