@@ -10,10 +10,60 @@
     "no model/agent self-certification."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first with ToolTestHarness, a pinTool fixture and deferred executor. Add runToolInvocation(state, request, pin, execute) and readToolInvocation(state, request). Only the daemon supplies pin and execute. Accept invocationId (inv- plus 32 lowercase hex), scope and caller identity; run also takes tool, identity, args and optional candidateId. Refuse extra fields, including results and approval claims. At admission match project, tool and expected identity (covers version) to the pin, recheck assertToolTrusted and allow only on-demand non-patch tools. Test each refusal: no write or execution.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Under state.runExclusive, fence run and read. Task scope requires taskId, workerId, attemptId, generation and sessionId. Reuse assertWorkerHoldsTask and assertExecutionAuthorized; require the caller's running currentAttempt and matching served session even on legacy. Bind revision and policy snapshots. If candidateId is supplied require the latest listCandidatesForTask entry from that attempt and pin its tree. Explicit project scope forbids all task/seat fields; never fall back to it. Apply assertExecutionProfileReady including the attempt floor. Pin nonempty approvedCheckEnvironments on run. Test both scopes, missing/mixed/stale identities, candidate supersession, readiness and cross-owner reads.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Reserve via state.writeEntity('receipts/toolbox', invocationId, pending), not a DeliveryReceipt. Read by id with persistence.readJson: only ENOENT means absent. Bind caller, policy, tool, candidate and a sorted-key digest of bounded flat args. Replay an identical authorized request; conflict on differing input. Return the id without awaiting execution. Launch once after releasing the mutex; serialize finalization against the original reservation. Track active ids per StateManager: orphaned pending means interrupted, never relaunch. Test concurrent duplicates, reordered/changed args, write failures, corrupt records and restart before/after completion.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "For the single launch, capturePlanSourceBasis on the stored workspace (project root if standalone). Give execute that commit, workspace, projectPath, owner or null, candidate tree if bound, pin, args and environments. Require matching source and approved environment for completed results. For diagnostics use parseDiagnosticReport on strict UTF-8 stdout (finished iff completed); compare report.tool to the pin. Keep only advisory outcome, source, timing, exit, report status/coverage and fingerprint/severity references. Cap replies. Test reload mid-run, rejection, timeout, wrong tree/tool, malformed bytes and no raw secrets. With clean exit-0 diagnostics, evaluateDeliveryEvidence must still list the same missing protected check; no check, observation or landing receipt appears.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verify once in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim from the task worktree. Require exit 0, clean typecheck and all new invocation tests run and passing. Use the fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review: race duplicate calls and restart against a failed final write. Check no second run, cross-owner read, stale rebinding, guest-text disclosure or path to protected evidence.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -39,20 +89,63 @@
       "author": "architect-81b5b197",
       "content": "From EX-05's plan (task-8caf92c1), for whoever plans this task. EX-05 adds one MCP tool, `moe.toolbox` { action: search | describe | run }, in packages/moe-daemon/src/tools/toolbox.ts. Its `run` does every authorization check and pins the tool, then refuses with TOOL_RUNNER_UNAVAILABLE. Execution is left to this task, because it needs the invocation record. What I found:\n- moe-proxy gives a normal tool call 30 s, and a VM run takes longer. So `run` should return an invocation id at once, with a separate call to read the result.\n- An on-demand run happens in the middle of an agent's turn, when the wrapper is blocked. So the daemon should start a host process that calls scripts/local-runner/tool-run.mjs, with the pin on stdin. The daemon cannot import scripts/. An npm-installed daemon has no scripts/ and should keep TOOL_RUNNER_UNAVAILABLE.\n- Add `args` (validated by runTool) and the expected `identity` to `run` here, so a wrong version can be refused.\nThis is a recommendation, not tested code. Design: Serena memory decision-toolbox-discovery.",
       "timestamp": "2026-12-22T20:35:45.710Z"
+    },
+    {
+      "id": "comment-8d8f7b608f004a089be29bd5199eb792",
+      "author": "architect-5144b70d",
+      "content": "EX-06 split at the execution boundary. This row owns all four DoD items at the daemon's invocation handler: validate MCP-shaped requests, run an injected host callback at most once, and return only scoped advisory receipts. EX-06b (task-044648d6448441a1b4fce4c11af4256f) supplies that callback using EX-03; EX-06c (task-9c08af32cb594b95a23884588559544e) connects EX-05 run/result, proxy identity and docs. Together they'd exceed ten files and the QA line cap. Do not change EX-05's refusal or claim live tool execution in this slice. Both new rows are in BACKLOG. EX-17 and EX-20 now depend on the connected surface; EX-24 remains the integration task.",
+      "timestamp": "2026-12-22T20:56:32.848Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T20:48:58.505Z",
+  "updatedAt": "2026-12-22T20:57:52.524Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T20:48:54.995Z"
+    "firstClaimAt": "2026-12-22T20:48:54.995Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T20:57:16.589Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/invocation{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & p=$!; NO_COLOR=1 npx vitest run src/toolbox src/state/{attemptStore,candidateStore,receiptStore,checkObservationStore,deliveryProjection}.test.ts src/tools/startStepAuthorization.test.ts src/delivery/{requiredChecks,executionPolicyIntegration} | tail -n 15; r=$?; wait $p && exit $r; } )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-06 owns the receipt handler. EX-06b (task-044648d6) supplies execute; EX-06c (task-9c08af32) connects EX-05's dispatcher and proxy. No transport changes here. Use table-driven cases and aim for ≤380 net lines including tests."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "027d55d7a6c4ec4101013aec61f812d2b8095ee4",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T20:57:16.627Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T20:48:52Z",
+    "at": "2026-12-22T20:57:52.524Z"
+  }
 }

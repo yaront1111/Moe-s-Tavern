@@ -1,0 +1,35 @@
+{
+  "id": "task-9c08af32cb594b95a23884588559544e",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-06c] Connect moe.toolbox run and result",
+  "description": "Expose the EX-06 receipt service and EX-06b host bridge through EX-05's existing moe.toolbox. Replace its unconditional TOOL_RUNNER_UNAVAILABLE branch, retain real unavailable refusals. Deliver daemon actions, proxy identity stamping, Vitest coverage and docs/MCP_SERVER.md. No new listed tool, client result submission, patch application, approval or runner channel change. See mem:decision-toolbox-invocations. Verify on Node 24 in a fresh full snapshot with both dependencies installed: (cd packages/moe-proxy && npm test) && (cd packages/moe-daemon && npx vitest run src/toolbox src/tools/toolbox src/tools/registry src/tools/toolAudience src/server/McpAdapter src/util/daemonGitDocs src/delivery/requiredChecks)",
+  "definitionOfDone": [
+    "Daemon tests drive real MCP dispatch to the receipt service with a controlled executor. Search/describe, trigger, pin, trust, role, no-manifest and disabled behavior from EX-05 remain intact. Read-only run returns an id before a slow VM settles, result reads its advisory receipt; neither waits on a VM under the global mutex.",
+    "Proxy stamps the caller's execution identity on run/result for all supported spellings, rejects substitution (including worker) and leaves discovery unchanged. Standalone project scope requires an explicit non-task call, not an omitted or mismatching attempt.",
+    "Tests exercise task and approved project calls, wrong task/attempt/candidate/version, forged result/approval, replay/recovery and unchanged protected evidence with a clean diagnostic. No other caller can read a task receipt.",
+    "Update the two-project proxy integration test for real refusal and activation behavior; same daemon and open session, in-flight pin survives reload, next run observes new trust, and unavailable runner has no fallback.",
+    "Document parameters, bounded return fields, refusal codes, source/owner binding, interrupted replay and the advisory-only limit in docs/MCP_SERVER.md."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f0808eec7e0f4539928235a7066f5be2",
+    "task-044648d6448441a1b4fce4c11af4256f",
+    "task-8caf92c18e67442ab487620a4ccfa91d"
+  ],
+  "priority": "HIGH",
+  "order": 6.2,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T20:54:54.251Z",
+  "updatedAt": "2026-12-22T20:54:54.251Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "task-044648d6448441a1b4fce4c11af4256f",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-06b] Isolated toolbox host bridge",
+  "description": "Connect the trusted EX-06 execution callback (see its plan and mem:decision-toolbox-invocations) to EX-03 runTool. Deliver a daemon-side adapter in packages/moe-daemon/src/toolbox and a single-use scripts/local-runner host child. Use Node fork with private advanced IPC to carry ToolPin buffers, not shell text, imports of scripts into the daemon or an MCP result-submission path. Resolve only the installed Moe bundle's sibling scripts/local-runner or the corresponding real distribution layout, never project or npm-neighbour code. No public MCP, scheduler, approval or check-evidence changes. Verify on Node 24 in a fresh full source snapshot with daemon dependencies installed: node --test --test-force-exit scripts/tests/local-runner-check.test.mjs scripts/tests/local-runner.test.mjs && (cd packages/moe-daemon && npx vitest run src/toolbox)",
+  "definitionOfDone": [
+    "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",
+    "Export only the authorized workspace's fixed commit via exportSourceSnapshot, empty overlay as check-dispatch does. Refuse wrong candidate tree or commit before any VM, return measured source identity. No fallback to dirty files.",
+    "Task calls carry the stored owner, project calls have no invented board task/attempt. Test standalone VM cleanup using the existing seat-owner ledger and host child identity (check-lifecycle currently accepts attempt owners only); keep protected dispatch authorization unchanged.",
+    "Run only via runTool with pinned environments, bounded response and cancellation on disconnect/deadline. Tests cover child loss, malformed reply, cleanup failure and successful advisory stdout without tails, host details, check writes or repeated execution.",
+    "Extend the existing runner harness and toolbox Vitest tests without a live VM; exercise Linux-only rows on Linux/WSL. No certification claim."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 6.1,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T20:54:41.300Z",
+  "updatedAt": "2026-12-22T20:54:41.300Z"
+}
