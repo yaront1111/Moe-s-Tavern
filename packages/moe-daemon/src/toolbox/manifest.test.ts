@@ -185,10 +185,11 @@ describe('toolbox manifest refusals', () => {
     ['plain', '"version":"1.0.0"', '"version":"0.9.0","version":"1.0.0"'],
     ['escaped', '"version":"1.0.0"', '"v\\u0065rsion" : "0.9.0","version":"1.0.0"'],
     ['nested', '"read":["src"]', '"read":["{"],"read":["src"]'],
+    ['after a nested object', '"limits":', '"scope":{"read":[],"write":[]},"limits":'],
   ])('refuses a repeated raw JSON key (%s)', (_name, from, to) => {
     const text = manifest(tool());
     expect(text).toContain(from);
-    expect(outcome(text.replace(from, () => to))).toMatch(/^manifest: repeated key "(version|read)"$/);
+    expect(outcome(text.replace(from, () => to))).toMatch(/^manifest: repeated key "(version|read|scope)"$/);
   });
 
   it('allows one key name in sibling objects and key-like text inside strings', () => {
