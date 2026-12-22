@@ -14,73 +14,58 @@
     {
       "stepId": "step-1",
       "description": "Create the pure parser in packages/moe-daemon/src/toolbox/manifest.ts: export `parseToolboxManifest(text: string): ToolboxManifest`, plus its types. It does no IO and keeps no module state, so manifests from any number of projects parse independently. On the first violation it throws `invalidInput(<field path>, reason)` from util/errors.ts, with paths like `tools[1].scope.read[0]` (root problems use `manifest`). Error messages never echo raw values; an unknown key name is JSON-quoted, with non-ASCII escaped, and cut to 64 chars.\nSchema (decided; this is the contract EX-02/03/05 build on):\n- Before parsing: refuse text over 262144 UTF-8 bytes and text that is not JSON. Also refuse a repeated key inside any one object (JSON.parse silently keeps the last), found by a scan of the text that decodes each key token.\n- root: exactly {protocol, tools}. protocol === 1; anything else is `unsupported protocol major`. tools: 1-64 entries, ids unique.\n- tool. Required: id, version, entry, environments, outcomes, triggers, scope, limits. Optional: args, configs, arguments (default []). Any other key is refused.\n- id: ^[a-z][a-z0-9-]{0,63}$\n- version: ^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$\n- entry: {path, sha256, runtime?}. With runtime ('node'|'python3') the entry is a committed script run by that runner toolchain. Without it, the pinned file is the executable.\n- configs: 0-16 {path, sha256}, covering other committed files the tool reads or imports. sha256 is 64 lowercase hex.\n- args: 0-32 literal argv strings, 1-256 chars each, no control chars, order kept, never interpolated.\n- environments: 1+ of 'linux-x64'|'linux-arm64'.\n- arguments: 0-16 {name ^[a-z][a-z0-9_]{0,31}$ unique, type 'string'|'integer'|'boolean'|'path', required? (default false)}.\n- outcomes: 1+ of 'diagnostics'|'patch'|'summary'.\n- triggers: 1+ of 'on-demand'|'after-step'|'before-review'.\n- scope: exactly {read, write}, 0-32 roots each. write must be non-empty if and only if outcomes has 'patch'.\n- limits: exactly {timeoutMs 1000-600000, maxOutputBytes 1024-8388608, maxCpuSeconds 1-600}, safe integers.\n- Every path (entry, configs, scope roots) must pass `snapshotPathRefusal` from context/snapshotManifest.ts, which refuses traversal, absolute and drive paths, backslashes and control segments such as .git and .moe. Paths must be unique after case folding. Enum lists must be unique.\nIn the module comment, do not say the module 'never touches/runs git': util/daemonGitDocs.test.ts greps daemon sources for that phrase.\nIn manifest.test.ts, import from 'vitest' explicitly. Write it.each refusal tables:\n- an unknown key at every object level;\n- duplicate tool ids, argument names, config paths (case-folded) and raw JSON keys;\n- path escapes for entry, configs and scope: ../x, a/../b, /etc/x, C:/x, a\\\\b, .git/x, .moe/x, a//b;\n- protocol 0, 2, \"1\", missing.\nLimits test: each resource limit at min and max is accepted, at min-1 and max+1 refused, and 1.5 or a string is refused. Each count cap is accepted at its maximum and refused at maximum+1. The byte cap is accepted at exactly 262144 and refused at 262145.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/manifest.ts",
-        "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ],
-      "note": "parseToolboxManifest added with refusal and limit tables. In a git-archive snapshot: tsc clean, vitest src/toolbox 69 passed (red first: module missing). Two readings of the schema to note: a config that repeats the entry path is refused as a duplicate (it could pin a second digest for one file), and an args string with a lone surrogate is refused along with control characters, because spawn would replace it. Protocol is checked before unknown root keys, so a later major gets the version refusal.",
-      "startedAt": "2026-12-22T19:55:08.233Z",
-      "completedAt": "2026-12-22T19:57:53.761Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Add identity in manifest.ts. Each returned tool is its normalized spec plus `identity` = 'sha256:' + hex sha256 of 'moe-toolbox-tool\\0' + canonical JSON of {protocol, tool: normalized spec without identity}.\n- Canonical JSON: object keys sorted recursively in code-unit order (never localeCompare), no whitespace.\n- Normalized spec: defaults filled in. Sort environments, outcomes, triggers and scope roots; sort configs by path and arguments by name. Keep args in authored order. Omit runtime when it is absent.\nIdentity depends only on content, so the same spec in two projects hashes the same; EX-02 binds approvals per project.\nTests in manifest.test.ts:\n(1) Two inline fixture manifests from different projects parse to the expected normalized tools. One is a TypeScript repo with a node script tool and a 'patch' tool that has a write scope. The other is a Python service with a python3 script and a linux-x64-only pinned executable. Parsing A, then B, then A again gives equal results.\n(2) Reordered keys, whitespace, reordered enum/scope lists and explicitly written defaults all keep the same identity. Moving the tool to another position in another manifest keeps it too.\n(3) Each of these changes the identity: version, entry.sha256, a config sha256, one limit, an argument type, and the order of args.\n(4) Golden case: write a small tool's canonical JSON as a literal string in the test, hash it there with node:crypto, and check it equals the parsed tool's identity.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/manifest.ts",
-        "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ],
-      "note": "Identity added with the two-project fixtures, invariance, sensitivity and golden tests (red first: 10 failed). In a git-archive snapshot: tsc clean; src/toolbox plus daemonGitDocs 87 passed. A scratch probe of 18 single-line mutants of manifest.ts left one survivor, a syntax-error case whose input V8 does not quote; that test input was fixed and the mutant is now killed.",
-      "startedAt": "2026-12-22T19:57:53.779Z",
-      "completedAt": "2026-12-22T20:01:35.248Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract checkRefs[0] exactly, from the task worktree. In a git-archive snapshot it typechecks both new files, then runs vitest on src/toolbox. A pass is exit 0, tsc prints nothing, and vitest shows every test passed. Submit that run as complete_task verification. Leave the mktemp snapshot in place; no inline rm.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] run exactly as written from the task worktree: exit 0, tsc printed nothing, vitest 1 file and 83 tests passed. The project qualityGate halves also pass here: parity-check.sh exit 0, role-doc lint OK.",
-      "startedAt": "2026-12-22T20:01:35.268Z",
-      "completedAt": "2026-12-22T20:02:09.501Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check three things. (a) No input can reach the result without validation: a key that is non-enumerable or names a prototype accessor, a nested non-plain value, a repeated key hidden in an escaped form. (b) Identity cannot vary with key order or platform. (c) Error messages stay capped and escaped.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Self-review, no change needed. (a) The only input is text through JSON.parse, so every key is an own enumerable data property: prototype-named keys are refused as unknown (tested), non-plain nested values fail their field's own check, and a repeated key hidden in an escape is decoded and refused (tested). (b) Keys and lists sort by UTF-16 code unit with no locale or platform input; reordering tests and a literal golden string pin it. (c) Messages hold only fixed text, indexed field paths and a key name escaped to ASCII and cut to 64 characters (tested); the JSON parser's own message, which can quote the text, is dropped. Cap-sized hostile inputs (131000 escapes, 43000-deep nesting, 24000 keys) were refused in 17 ms or less. Known duplication: foldCase is a one-line copy of the unexported helper in context/snapshotManifest.ts, because the plan's scope and gate cover only the two new files.",
-      "startedAt": "2026-12-22T20:02:09.520Z",
-      "completedAt": "2026-12-22T20:02:20.690Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Its only blocker is gone: MOE_CONTROL_NOT_FOLLOWING. D:\\projexts\\moes is on moe/control at 16c2a14b (= origin/moe/work-2026-10-24, which now carries main and the Opus 5.6 default), and the daemon was restarted on the build from that commit. Restoring the row to WORKING so a worker claims it in its own worktree.",
+  "reopenCount": 1,
+  "reopenReason": "Rejected on size, plus one missing test row. No DoD item failed and manifest.ts needs no change.\n\nSIZE: completion 9fedabc1 is 526 net changed lines (manifest.ts +235, manifest.test.ts +291). QA's cap is 400, tests count, and no project, epic or task rail waives it.\n\nTEST GAP: the plan requires refusing a repeated key inside any one object. The code does this, but no test repeats a key after a nested object. Removing open.pop() from refuseRepeatedKeys still passes 83/83.\n\nWhat passed: checkRefs[0] re-run (exit 0, 83/83, tsc clean), daemonGitDocs, parity-check, lint, 39 hostile or edge inputs, and 21 of 22 QA mutants killed.\n\nRoute for one round:\n1. Add the single test row given in my task comment. Change nothing else.\n2. File moe.propose_rail as an EPIC ADD_RAIL using the text in that comment, with your final numstat, and post the proposal id in #governors.\n3. Re-run checkRefs[0] fresh and call complete_task. The proposal may still be PENDING then; QA confirms it is APPROVED before approving.\nDo not re-slice, trim or re-land the parser. If the human rejects the waiver, the architect splits the review scope instead.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "HIGH",
   "order": 540.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-05d9a4d711844e26a8c510a776e34413",
+      "author": "qa-d3526356",
+      "content": "QA round 1 evidence (qa-d3526356), completion 9fedabc1, candidate cand-adc7cb37 (its tree c335da5e equals the commit's tree). On origin/moe/work-2026-10-24.\n\nRESULT: every DoD item passes. The row is held back by size, plus one missing test row.\n\nSIZE: `git diff --numstat 9fedabc1^ 9fedabc1` = manifest.ts +235, manifest.test.ts +291, net 526. The QA cap is 400, tests count, and no project, epic or task rail waives it. No proposal is filed.\n\nCHECKED\n- checkRefs[0] re-run verbatim: exit 0, tsc clean, 83/83.\n- Full snapshot of 9fedabc1: src/toolbox + daemonGitDocs 87/87. parity-check.sh and npm run lint pass.\n- 32 hostile or edge inputs plus 7 inputs near the byte cap: all behaved as the plan says, slowest 19 ms.\n- 22 QA mutants: 21 killed. Survivor: `open.pop()` removed from refuseRepeatedKeys (manifest.ts). The shipped code is correct; I confirmed it refuses a second \"scope\" and a second \"protocol\" that follow a nested object. No test covers that.\n\nTEST ROW TO ADD, in 'refuses a repeated raw JSON key (%s)':\n    ['after a nested object', '\"limits\":', '\"scope\":{\"read\":[],\"write\":[]},\"limits\":'],\nand add `scope` to that test's (version|read) pattern. I tried it in a snapshot: 84/84 on the real code, 1 failed on the mutant.\n\nRAIL TEXT for moe.propose_rail (EPIC ADD_RAIL). The numbers assume only the row above is added; correct them if yours differ:\n\"EX-01 size exception. EX-01 (task-3d915db4bbaf4eda878ea0f153997955), the versioned toolbox manifest parser, as landed in completion 9fedabc1 plus one QA-required test row on moe/work-2026-10-24, may retain 527 net changed lines under packages/ (git diff --numstat summed over its two completions) across exactly these 2 new files in packages/moe-daemon/src/toolbox: manifest.ts 235 and manifest.test.ts 292. This waives size only: every DoD item, the project and epic rails, independent QA and fresh verification still apply. Grow it only by fixes QA requires. Do not re-slice or re-land the bytes. It covers no other task.\"",
+      "timestamp": "2026-12-22T20:06:09.541Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.060Z",
-  "updatedAt": "2026-12-22T20:02:43.910Z",
+  "updatedAt": "2026-12-22T20:06:32.457Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:43.953Z",
@@ -90,23 +75,19 @@
     "firstClaimAt": "2026-12-22T18:11:04.695Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81560771",
-    "worker-d0c2b4d5",
-    "worker-66e0abfe"
+    "worker-79284a81",
+    "qa-d3526356"
   ],
-  "tier": "standard",
-  "effort": "xhigh",
-  "model": "claude-opus-5-5",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
-  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T18:22:51.803Z",
   "executionContract": {
@@ -183,10 +164,11 @@
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-22T19:54:53Z",
-    "at": "2026-12-22T20:02:43.910Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T20:02:48Z",
+    "at": "2026-12-22T20:06:32.457Z"
   },
   "blockedReason": null,
   "blockedOnTaskIds": null,
@@ -203,5 +185,39 @@
     "reportedAt": "2026-12-22T20:02:29.601Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Added packages/moe-daemon/src/toolbox/manifest.ts: a pure parseToolboxManifest(json) for toolbox protocol 1, with its types, plus manifest.test.ts. Nothing calls it yet; EX-02/03/05 build on it.\n\nDoD:\n- Two projects: a TypeScript repo and a Python service manifest parse to normalized tools, independent of parse order.\n- Refusals: unknown keys at every object level, duplicate tool ids, argument names, paths, set entries and raw JSON keys (also escaped ones), path escapes in entry, configs and scope, and any protocol other than 1.\n- Identity: sha256 over tagged canonical JSON of the normalized spec. Reordering, whitespace and written-out defaults keep it, content changes alter it, and a literal golden string pins it.\n- Limits: each resource limit and count cap is tested at its edges, and the text cap at 262144 and 262145 bytes.\n\nVerification: the plan's gate exits 0 with tsc clean and 83/83 tests. parity-check.sh and the role-doc lint also pass. A scratch probe of 18 single-line mutants found one weak test input, now fixed; all 18 are killed.\n\nFor QA, choices the plan left open:\n- A config that repeats the entry path is refused as a duplicate, since it could pin a second digest for one file.\n- An args string with a lone surrogate is refused with control characters, since spawn would replace it. The 256 cap counts code points.\n- Protocol is checked before unknown root keys, so a later major gets the version refusal.\n- foldCase is a one-line copy of the unexported helper in context/snapshotManifest.ts, because the plan's scope and gate cover only the two new files."
+  "completionSummary": "Added packages/moe-daemon/src/toolbox/manifest.ts: a pure parseToolboxManifest(json) for toolbox protocol 1, with its types, plus manifest.test.ts. Nothing calls it yet; EX-02/03/05 build on it.\n\nDoD:\n- Two projects: a TypeScript repo and a Python service manifest parse to normalized tools, independent of parse order.\n- Refusals: unknown keys at every object level, duplicate tool ids, argument names, paths, set entries and raw JSON keys (also escaped ones), path escapes in entry, configs and scope, and any protocol other than 1.\n- Identity: sha256 over tagged canonical JSON of the normalized spec. Reordering, whitespace and written-out defaults keep it, content changes alter it, and a literal golden string pins it.\n- Limits: each resource limit and count cap is tested at its edges, and the text cap at 262144 and 262145 bytes.\n\nVerification: the plan's gate exits 0 with tsc clean and 83/83 tests. parity-check.sh and the role-doc lint also pass. A scratch probe of 18 single-line mutants found one weak test input, now fixed; all 18 are killed.\n\nFor QA, choices the plan left open:\n- A config that repeats the entry path is refused as a duplicate, since it could pin a second digest for one file.\n- An args string with a lone surrogate is refused with control characters, since spawn would replace it. The 256 cap counts code points.\n- Protocol is checked before unknown root keys, so a later major gets the version refusal.\n- foldCase is a one-line copy of the unexported helper in context/snapshotManifest.ts, because the plan's scope and gate cover only the two new files.",
+  "reviewCompletedAt": "2026-12-22T20:06:16.530Z",
+  "rejectionDetails": {
+    "issues": [
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/manifest.test.ts",
+        "description": "Oversized: 9fedabc1 is 526 net changed lines (manifest.ts 235, manifest.test.ts 291) against the 400 cap, with no rail waiving it. File an EPIC ADD_RAIL size exception through moe.propose_rail, using the text in QA's task comment with the final numstat, and post its id in #governors. Do not re-slice or re-land the bytes."
+      },
+      {
+        "type": "missing_feature",
+        "file": "packages/moe-daemon/src/toolbox/manifest.test.ts",
+        "description": "No test repeats a raw JSON key after a nested object, so removing open.pop() in refuseRepeatedKeys (manifest.ts) passes all 83 tests. Add one row to 'refuses a repeated raw JSON key (%s)': ['after a nested object', '\"limits\":', '\"scope\":{\"read\":[],\"write\":[]},\"limits\":'], and add scope to that test's (version|read) pattern. QA checked it: passes on the real code, fails on the mutant."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "Rejected on size, plus one missing test row. No DoD item failed and manifest.ts needs no change.\n\nSIZE: completion 9fedabc1 is 526 net changed lines (manifest.ts +235, manifest.test.ts +291). QA's cap is 400, tests count, and no project, epic or task rail waives it.\n\nTEST GAP: the plan requires refusing a repeated key inside any one object. The code does this, but no test repeats a key after a nested object. Removing open.pop() from refuseRepeatedKeys still passes 83/83.\n\nWhat passed: checkRefs[0] re-run (exit 0, 83/83, tsc clean), daemonGitDocs, parity-check, lint, 39 hostile or edge inputs, and 21 of 22 QA mutants killed.\n\nRoute for one round:\n1. Add the single test row given in my task comment. Change nothing else.\n2. File moe.propose_rail as an EPIC ADD_RAIL using the text in that comment, with your final numstat, and post the proposal id in #governors.\n3. Re-run checkRefs[0] fresh and call complete_task. The proposal may still be PENDING then; QA confirms it is APPROVED before approving.\nDo not re-slice, trim or re-land the parser. If the human rejects the waiver, the architect splits the review scope instead.",
+      "rejectedAt": "2026-12-22T20:06:16.530Z",
+      "reopenCount": 1,
+      "issues": [
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/manifest.test.ts",
+          "description": "Oversized: 9fedabc1 is 526 net changed lines (manifest.ts 235, manifest.test.ts 291) against the 400 cap, with no rail waiving it. File an EPIC ADD_RAIL size exception through moe.propose_rail, using the text in QA's task comment with the final numstat, and post its id in #governors. Do not re-slice or re-land the bytes."
+        },
+        {
+          "type": "missing_feature",
+          "file": "packages/moe-daemon/src/toolbox/manifest.test.ts",
+          "description": "No test repeats a raw JSON key after a nested object, so removing open.pop() in refuseRepeatedKeys (manifest.ts) passes all 83 tests. Add one row to 'refuses a repeated raw JSON key (%s)': ['after a nested object', '\"limits\":', '\"scope\":{\"read\":[],\"write\":[]},\"limits\":'], and add scope to that test's (version|read) pattern. QA checked it: passes on the real code, fails on the mutant."
+        }
+      ]
+    }
+  ]
 }

@@ -13,7 +13,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,13 +25,26 @@
   ],
   "priority": "HIGH",
   "order": 4,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-7deb428ba0534032bc939a54cf311640",
+      "author": "architect-81b5b197",
+      "content": "From EX-03's plan (task-8f9c346c), for whoever plans this task. A tool's report arrives as runTool's `stdout`: a Buffer only when `outcome` is `completed` (any exit code, so a linter's exit 1 still has data), and null for timeout, cpu-limit, output-limit, cancelled, unavailable and failed. It is complete up to the manifest's maxOutputBytes and never truncated. Both stdout and outputTail are raw untrusted guest bytes: decoding, schema validation, escaping and redaction belong here. Paths a tool prints are relative to its cwd, which is the project root as the tool sees it (`source/`). Design: Serena memory decision-toolbox-run-adapter.",
+      "timestamp": "2026-12-22T20:03:31.996Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.272Z",
-  "updatedAt": "2026-12-22T19:35:16.030Z",
+  "updatedAt": "2026-12-22T20:04:21.091Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:16.030Z",
     "seq": 1
-  }
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T20:04:19.764Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
 }

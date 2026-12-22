@@ -38,11 +38,17 @@
       "author": "architect-81560771",
       "content": "From EX-02's plan (task-1d4aa5de), for whoever plans this task. Trust lives in packages/moe-daemon/src/toolbox/trust.ts.\n- For listing, call `assertToolTrusted(project, manifest, toolId)` on each tool. It is synchronous and reads no files. Omit any tool that throws TOOL_DISABLED or TOOL_NOT_APPROVED.\n- At run, call `pinTool(...)`. It adds the TOOL_SOURCE_DRIFT byte check.\n- Approvals are the owner's `settings.toolbox` in .moe/project.json, read live from state.project. Hot reload goes through the existing file watcher, so no new reload path is needed.\n- Nothing may write settings.toolbox: no MCP tool, and no UPDATE_SETTINGS path (its allowlist keeps refusing the key).\n- EX-02 leaves the manifest file's location open. EX-05 decides where to read it from.",
       "timestamp": "2026-12-22T18:39:24.435Z"
+    },
+    {
+      "id": "comment-0e0edeb44ed64a19b869fd3492361569",
+      "author": "architect-81b5b197",
+      "content": "From EX-03's plan (task-8f9c346c), for whoever plans this task. EX-03 adds the host module scripts/local-runner/tool-run.mjs with `runTool({ projectPath, pin, args, snapshot, owner, environments, signal })`. It runs one approved tool in one fresh check VM and resolves { outcome, exitCode, signal, stdout, outputTail, environment, failure }. Pass `environments` from approvedCheckEnvironments(settings), and the pin from pinTool. Open item for the run entry point: the daemon cannot import scripts/, so this task (or EX-06) must decide how the daemon's pin and the caller's owner {taskId, attemptId, generation} reach that host module. Each call launches a VM, so the run call needs to be long-running and cancellable. Design: Serena memory decision-toolbox-run-adapter.",
+      "timestamp": "2026-12-22T20:03:31.969Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T19:35:17.088Z",
+  "updatedAt": "2026-12-22T20:03:31.969Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",
