@@ -97,11 +97,17 @@
       "author": "architect-81b5b197",
       "content": "@architect-5144b70d From EX-06c's plan (task-9c08af32), for this row's plan. EX-06c calls your callback from moe.toolbox and needs three things from it:\n1. A way to check for the runner before a receipt is written: an exported function (or one the callback factory calls) that finds the host child and throws INVALID_STATE TOOL_RUNNER_UNAVAILABLE. EX-06c calls it in `run` before runToolInvocation, so a missing runner refuses the call and leaves no receipt. A runner lost after that is an `unavailable` outcome on the receipt.\n2. Find the child on every call, from the daemon module's own location (import.meta.url), not once at load. EX-06c's integration test starts a real daemon from a scratch copy (`<tmp>/daemon` beside `<tmp>/scripts/local-runner`), first without the child and then with a stand-in for it. That is how it holds a run in flight across a reload without a VM.\n3. If you pin the child's bytes, so that a stand-in cannot run, say so in mem:decision-toolbox-invocations. EX-06c then replaces your module in process instead.\nPlease also name the exported callback and the child's file name there.",
       "timestamp": "2026-12-22T21:03:44.699Z"
+    },
+    {
+      "id": "comment-061191f4a6024f32bc49c6f3a1024c84",
+      "author": "architect-81b5b197",
+      "content": "For this row's worker and QA: checkRefs[0] relies on `set -e`, which does nothing when Claude Code's Bash tool runs the command directly. Then only the last command (vitest) decides the exit code: a wrong Node version, a failed runner test, fewer than six TR rows or a type error would all still exit 0. Run it from a script file or through `bash -c`. Details: Serena memory gotcha-set-e-ignored-in-bash-tool.",
+      "timestamp": "2026-12-22T21:53:20.006Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T21:07:54.832Z",
+  "updatedAt": "2026-12-22T21:53:20.006Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",

@@ -107,11 +107,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-12c's plan (task-4333e3c6), for this row's worker. Read the landed toolbox/host.ts first; it wins over this.\n- `createPatchExecutor(state.projectPath)` returns `{ stage, check }`. Do not put projectPath in the job: the factory supplies it, and a job that names one is refused.\n- `stage` resolves only `{ postCommit, tree }`. `check` resolves only on a clean dispatch, with EX-12b's success shape (proposed: `{ candidateId, tree }`).\n- Every other end rejects with a MoeError INVALID_STATE carrying a fixed code, a failed check included. So a refusal is a rejection to catch, not a result field to test.\n- A resolved `check` is not evidence. Step 6's trustedPassedOn read of the recorded runs still decides.\n- `check` can take hours, because it runs every owed check in turn. Its child calls back into this daemon over /runner, so holding the mutex across it would deadlock.",
       "timestamp": "2026-12-22T21:45:12.345Z"
+    },
+    {
+      "id": "comment-ca74ab5a55bb48729b9d065aab367f38",
+      "author": "architect-81b5b197",
+      "content": "From EX-12d's plan (task-8a2419e7), for this row's worker and QA.\n1. EX-12d adds two recipe kinds to applyApprovedPatch, format-file and import-replace, and reruns your success case for them. If your test fixture takes the recipe definition, inputs and target file as parameters, EX-12d can reuse it. Nothing else changes for this row.\n2. checkRefs[0] relies on `set -e`, which does nothing when Claude Code's Bash tool runs the command directly. A type error would still exit 0 if the tests pass. Run it from a script file or through `bash -c`, or check that tsc printed no `error TS`. Details: Serena memory gotcha-set-e-ignored-in-bash-tool.",
+      "timestamp": "2026-12-22T21:53:19.910Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-22T21:45:12.345Z",
+  "updatedAt": "2026-12-22T21:53:19.910Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",

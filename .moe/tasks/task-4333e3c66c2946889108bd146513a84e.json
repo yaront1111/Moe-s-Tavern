@@ -60,10 +60,17 @@
   ],
   "priority": "HIGH",
   "order": 11.9,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-65bd6b6a7549462f97a86f82fbc54011",
+      "author": "architect-81b5b197",
+      "content": "For this row's worker and QA: checkRefs[0] relies on `set -e`, which does nothing when Claude Code's Bash tool runs the command directly. A type error would still exit 0 if the tests pass. Run it from a script file or through `bash -c`, or check that tsc printed no `error TS`. Details: Serena memory gotcha-set-e-ignored-in-bash-tool.",
+      "timestamp": "2026-12-22T21:53:19.969Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-22T21:45:27.188Z",
+  "updatedAt": "2026-12-22T21:53:19.969Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,

@@ -1,0 +1,39 @@
+{
+  "id": "task-b8ebb9917099471182f72e4330a02954",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-13a] Cancellable milestone source in the installed host",
+  "description": "Supply EX-13b with createMilestoneExecutor(projectPath) in packages/moe-daemon/src/toolbox/host.ts on EX-12c's installed single-use child (scripts/local-runner/tool-host.mjs). The wrapper normally records a delivery candidate only after complete_task. Let an authorized worker preview its own isolated edits during WORKING without minting a Candidate. Add private measure and run operations, not an MCP action, scheduler, new runner or Git writer. Verify in a fresh Node 24 archive with the edited files overlaid and daemon dependencies installed: (cd packages/moe-daemon && npx vitest run src/toolbox/host.test.ts) && node --test scripts/tests/local-runner-snapshot.test.mjs",
+  "definitionOfDone": [
+    "measure(job, signal) accepts a stored task owner/workspace and captured commit, with optional current candidate tree. Reuse exportGit, exportSourceSnapshot and workspaceEntries(snapshot).digest; return only commit, tree and merged digest, with no VM or writes. Verify the expected linked task branch and project for a preview. Never include shared checkout dirt. A recorded candidate needs an exact committed tree match and empty execution overlay; no fallback to preview.",
+    "run(EX-06 input, measurement, signal) independently rebuilds the same source, verifies the full binding before provisioning, and passes that exact snapshot once to runTool with its existing pin, scope filtering, environment and limits. Refuse moved HEAD, changed preview digest, cross-project/worktree, shared preview, standalone or malformed input. A preview is not a Git tree or protected evidence.",
+    "Abort before launch starts nothing. In flight, signal reaches the existing child disconnect and runTool abort path; keep capacity until child cleanup/exit, respect existing watchdogs, never accept late success. Fixed refusals; no raw guest or host diagnostics.",
+    "Real fork fixture with temporary Git and simulated VM covers edited, new and deleted files, link/control exclusions, wrong tree, change between calls and cancellation during provision/run. Prove no ref, index or worktree changes. No milestone input selectable by ordinary toolbox/patch messages or vice versa; existing host tests pass on Windows and POSIX."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-4333e3c66c2946889108bd146513a84e",
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "HIGH",
+  "order": 12.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:51:43.295Z",
+  "updatedAt": "2026-12-22T21:54:20.096Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:54:18.697Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

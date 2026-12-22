@@ -10,10 +10,61 @@
     "The existing docs flow, protected checks, workspace cleanup and independent QA remain intact. No project or standalone patch invocation."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In docsLiteralReplace.ts, let a second recipe kind reuse what prepareDocsPatch and assessPostpatch already do, instead of copying it. Take the kind and its bytes-producing function as parameters for: the bound instance and committed definition, the digest guards, regenerating the contract with its scope and check-snapshot comparison, and the post-commit rule (exactly one changed path, mode 100644, expected sha256). Edit in place and export; do not move code to another file. prepareDocsPatch keeps its signature, and every docs-replace-* reason stays the same. docsLiteralReplace.test.ts is the guard: it passes unedited.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Test first. New formatImportPatch.ts registers two recipe kinds, format-file and import-replace. The committed definition carries everything and the request's inputs must be {}, so no agent supplies any part of an edit.\n- format-file params, exactly: path, originalSha256, expectedSha256, tool, identity (the toolbox tool's id and its sha256: identity).\n- import-replace params: the same plus before and after, each one line that starts with import, export or from.\n- Equal hashes, unknown keys, a non-canonical path or one under .moe are refused.\n- assessSource: the committed 100644 text at path must hash to originalSha256. It runs no tool.\n- instantiate: one step and contract like the docs kind's, scope [path], naming the expected hash and the tool identity.\nTests in formatImportPatch.test.ts through instantiateRecipe on a real temporary repo: both kinds instantiate; each refusal above falls back to ordinary planning; once the expected bytes are committed, the same recipe is refused (the no-op case).",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Add the preparation for both kinds on step 1's shared function.\n- Tool: parse moe-toolbox.json from the bound commit with readRepositorySource and parseToolboxManifest, then pinTool against the project root. The pin's identity must equal params.identity. This needs the owner's normal tool approval, separate from the recipe's.\n- Run it once through host.ts createToolExecutor with EX-06's execute input: bound commit, stored workspace and owner, args {}, approvedCheckEnvironments. Do not use runToolInvocation: it refuses patch tools and returns before the run ends. Require completed, exit 0, an approved environment and the bound commit as source.\n- format-file: the pin must have outcome patch and scope.write exactly [path]. Its stdout is the whole new file.\n- import-replace: runStructuralRule returns the preview. Its path, commit, rule tool identity, before, after and both hashes must equal the definition's. Splice after into the committed bytes at the preview's byte span.\n- Either way the bytes are used only if they hash to expectedSha256. Refusals are fixed codes with no tool text.\nTests, with a stand-in executor: exact bytes for both kinds (one file with BOM, CRLF and Unicode); the import literal also in a comment; two real matches; unapproved, disabled, missing or drifted tool; another identity; wrong stdout; exit 1; timeout; wrong source commit; a preview for another path. Every refusal returns no bytes, and pin refusals never reach the executor.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "EX-12 creates approvedPatch.ts and approvedPatch.test.ts; they are under newFiles here only because EX-12 had not landed when this was planned. Extend them.\nIn approvedPatch.ts, choose the preparation from a fixed table of the three kinds; an unlisted kind is refused. The owner's enablement entry uses the kind as its tool id and sha256:<definitionDigest> as its identity, so each kind is approved and disabled on its own. Everything after preparation stays one path for all kinds. The tool run can take an hour: keep it outside the mutex and before the existing revalidation, and make that revalidation re-read the enablement.\nTests: run approvedPatch.test.ts's existing success case for all three kinds, comparing refs, index, checkout and worktree list before and after. For the two new kinds, assert zero stage calls when the recipe is not enabled or is disabled (also mid-run), the attempt is stale, the target is a protected path or a test file, or no check or environment is approved. A staged commit with an extra path records no candidate. The docs rows stay as they are.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verify once from the task worktree in Bash (Git Bash on Windows, Node 24): run executionContract.checkRefs[0] verbatim. It replaces the command in the task description, which does not cover docsLiteralReplace.ts and does not stop on a type error when an agent's Bash tool runs it. Pass = exit 0, no tsc output, and the approvedPatch, formatImportPatch, structuralRules and both recipe test files green.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review of this diff. Can tool output, a preview or a request field change which bytes are staged without matching the definition's hash? Can a tool approval alone, or a recipe approval alone, be enough? Does disabling the recipe during the tool run still stop the candidate? Keep the whole diff under 380 net lines: QA rejects over 400.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,11 +80,53 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:50.403Z",
-  "updatedAt": "2026-12-22T21:46:04.767Z",
+  "updatedAt": "2026-12-22T21:53:39.368Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:46:01.542Z"
+    "firstClaimAt": "2026-12-22T21:46:01.542Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:52:50.677Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/context/repositorySource.ts SOURCE_LIMITS.maxFileBytes is 65536, so a larger manifest or target file is refused",
+      "packages/moe-daemon/src/toolbox/trust.ts pinTool hashes the live entry and config files against the manifest and throws on a missing approval, a disabled tool or drift",
+      "packages/moe-daemon/src/context/recipes/recipe.ts instantiateRecipe accepts empty inputs ({})"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD $P scripts/local-runner | tar -x -C \"$S\" && cp --parents $P/src/toolbox/{approvedPatch,formatImportPatch}{,.test}.ts $P/src/context/recipes/docsLiteralReplace.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund --loglevel=error && printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/*Patch*.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; r=0; NO_COLOR=1 npx vitest run src/toolbox/{approvedPatch,formatImportPatch,structuralRules}.test.ts src/context/recipes | tail -n 30 || r=$?; wait $t && exit $r; } )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-06, EX-06b, EX-11, EX-12a and EX-12 had not landed when this was planned. Their landed types and names win over the ones here (execute input, preview fields, applyApprovedPatch's test seam). Design notes: mem:decision-toolbox-format-import-patches."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b216b7d32f8ea4ae0ea5bb0fd71c871ba41eea53",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:52:50.736Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T21:45:58Z",
+    "at": "2026-12-22T21:53:39.368Z"
+  }
 }

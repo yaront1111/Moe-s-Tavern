@@ -47,30 +47,43 @@
     {
       "stepId": "step-3",
       "description": "Docs. docs/MCP_SERVER.md: a `### moe.toolbox` section under a new `## Project Toolbox` heading before `## Liveness & Diagnostics`: parameters, returns, refusal codes, limits, the role and trigger rule, live reload, that tools/list never names project tools, and that run is refused until the daemon has a tool runner. docs/CONFIGURATION.md `toolbox` row: name the manifest, `moe-toolbox.json` in the project root, and why it is not under `.moe/` (worktree landings never carry a `.moe/` path, so a tool change there could not be reviewed and landed). packages/moe-daemon/CLAUDE.md: add toolbox to the sentence listing tools that opt out of the mutex. util/daemonGitDocs.test.ts refuses phrases such as 'never runs git' in docs, sources and tool descriptions.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/CONFIGURATION.md",
         "packages/moe-daemon/CLAUDE.md"
       ],
-      "startedAt": "2026-12-22T21:50:17.616Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "docs/MCP_SERVER.md, moe.toolbox section, two lines: the INVALID_INPUT row now lists a manifest that is not UTF-8, and the no-manifest note says search answers INVALID_INPUT while settings.toolbox is malformed. docs/CONFIGURATION.md and packages/moe-daemon/CLAUDE.md are still accurate and unchanged this round.",
+      "startedAt": "2026-12-22T21:50:17.616Z",
+      "completedAt": "2026-12-22T21:50:23.692Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. It typechecks and tests the toolbox, registry, audience, adapter and doc contracts in a snapshot, then builds the proxy and runs the two-project test. Pass = exit 0 and every test passed; about 35 s here. Submit that run as complete_task verification.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim in Git Bash from the task worktree: exit 0, tsc clean, 223 daemon tests in 9 files (221 before; the 2 new cases) and 1 proxy test passed. It took 97 s because I ran other suites beside it.\nProject quality gate (scripts/tests/parity-check.sh && npm run lint): exit 0.\nWider run in a snapshot: src/tools 2568 passed (135 files). src/server + src/toolbox + src/util: 1277 passed, 24 skipped, 3 failed, none from this change:\n- src/util/gitExecutable.test.ts, 2 cases: they fail the same way on the untouched base (HEAD). The test expects path.win32.relative(tempFolder, git) to start with '..', which is false when TEMP is on another drive than Git; this seat's TEMP is on D:.\n- src/util/version.test.ts, 1 case: a 5000 ms timeout while five suites ran at once; it passes when run alone.",
+      "startedAt": "2026-12-22T21:50:23.709Z",
+      "completedAt": "2026-12-22T21:54:44.182Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no path returns or runs a tool that is disabled, unapproved, from another project or outside the caller's role, and a malformed setting or manifest refuses instead of listing nothing; (b) no reply or refusal grows with caller input or includes file contents; (c) every file handle and spawned process is closed on failure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the diff, no change needed.\n(a) Trust: the gate every action goes through is unchanged. search now checks settings.toolbox before anything else, so neither a missing manifest nor a query that matches nothing can hide a malformed setting; checked with no manifest for five malformed shapes (refused by search, describe and run) and four valid ones (empty search).\n(b) Size: the two manifest refusals are fixed strings and quote no content. At most 262145 bytes are read, whatever the file size.\n(c) Handles: closed after success, each refusal and a read error (fd -1 in 8 cases). On Linux (WSL) with the same flags: a link gives ELOOP, a directory EISDIR, a FIFO never hangs, /dev/zero stops at the limit, and no descriptor leaks.\nConsidered, no code added: pinTool also reads a file with one call, but it refuses a short read as TOOL_SOURCE_DRIFT, so it fails closed. Windows has no O_NOFOLLOW, so a manifest swapped for a link right after the lstat would be followed; approval binds the content's identity, so an unapproved tool still cannot pass.\nUnrelated bug found and filed: task-124632e53b4442ea90ea0c787a1941d8 (gitExecutable.test.ts fails when TEMP is on another drive than Git).",
+      "startedAt": "2026-12-22T21:54:44.210Z",
+      "completedAt": "2026-12-22T21:55:38.262Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -112,7 +125,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T21:50:17.616Z",
+  "updatedAt": "2026-12-22T21:57:28.128Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",
@@ -122,7 +135,7 @@
     "firstClaimAt": "2026-12-22T20:27:48.490Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 7,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -139,7 +152,10 @@
   ],
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [
     {
@@ -185,32 +201,26 @@
   "planApprovedAt": "2026-12-22T20:35:45.691Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-22T21:20:43Z",
-    "at": "2026-12-22T21:24:02.667Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-22T21:23:57Z",
+    "at": "2026-12-22T21:57:28.128Z"
   },
   "workStartedAt": "2026-12-22T21:06:43.956Z",
-  "reviewStartedAt": "2026-12-22T21:20:11.024Z",
+  "reviewStartedAt": "2026-12-22T21:57:03.283Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && D=packages/moe-daemon && P=packages/moe-proxy && git archive HEAD | tar -x -C \"$S\" && cp --parents docs/{MCP_SERVER,CONFIGURATION}.md $D/CLAUDE.md $D/src/toolbox/manifest.ts $D/src/tools/{index,toolbox,toolbox.test}.ts $P/src/toolbox.integration.test.ts \"$S\" && cd \"$S\" && (cd $D && npm ci --no-audit --no-fund -q >/dev/null 2>&1) && (cd $P && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && npm run build >/dev/null) && cd $D && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\",\"src/tools/toolbox*.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,registry,toolAudience}.test.ts src/util/{daemonGitDocs,taskTimeBudgetDocs}.test.ts src/server/McpAdapter.test.ts && cd ../moe-proxy && NO_COLOR=1 npx vitest run src/toolbox.integration.test.ts )",
     "exitCode": 0,
-    "outputTail": "Test Files  9 passed (9)\n      Tests  221 passed (221)\n   Start at  23:17:50\n   Duration  2.25s\n\n RUN  v5.1.2 packages/moe-proxy\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  23:17:58\n   Duration  9.29s",
-    "reportedAt": "2026-12-22T21:20:11.024Z",
+    "outputTail": " RUN  v5.1.2 .../packages/moe-daemon\n Test Files  9 passed (9)\n      Tests  223 passed (223)\n   Start at  23:53:36\n   Duration  1.57s (transform 75%, import 15%, tests 10%, worker 1%)\n RUN  v5.1.2 .../packages/moe-proxy\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  23:53:41\n   Duration  7.42s (tests 99%)\nexit 0 after 97 s",
+    "reportedAt": "2026-12-22T21:57:03.283Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "packages/moe-daemon/src/tools/index.ts",
-    "packages/moe-daemon/src/toolbox/manifest.ts",
     "packages/moe-daemon/src/tools/toolbox.ts",
     "packages/moe-daemon/src/tools/toolbox.test.ts",
-    "packages/moe-proxy/src/toolbox.integration.test.ts",
-    "docs/MCP_SERVER.md",
-    "docs/CONFIGURATION.md",
-    "packages/moe-daemon/CLAUDE.md"
+    "docs/MCP_SERVER.md"
   ],
-  "completionSummary": "Added moe.toolbox, one MCP tool with search, describe and run for a project's own approved tools. It reads moe-toolbox.json from the project root on every call and the owner's approvals from the live project settings.\n\nDefinition of Done:\n- Runtime discovery: the proxy test runs two real daemons with two projects and keeps two MCP sessions open. A newly approved tool is found on the next call, with no daemon or session restart.\n- Disabled and unapproved tools are left out of search, and describe and run refuse them. So are tools without an on-demand trigger, and patch tools for any agent seat but a worker.\n- Bounded lookup: at most 20 rows, a query of at most 64 characters, tool ids of at most 64, a manifest of at most 256 KiB.\n- Old clients: existing tools and schemas are unchanged, tools/list gains one entry, and a project without a manifest has an empty toolbox.\n\nFor QA:\n- run always ends in TOOL_RUNNER_UNAVAILABLE after checking approval and file hashes. That is the plan: EX-06 adds execution.\n- The role rule guards the workflow; it is not a security boundary.\n- packages/ is 380 net lines, the plan's cap.\n\nChecks, all after the last edit, on Windows only:\n- checkRefs[0]: exit 0, tsc clean, 221 daemon tests and 1 proxy test passed.\n- src/tools, src/server, architectureRules and executionContractDocs: 3171 passed, 18 skipped, 0 failed.\n- parity-check.sh and npm run lint: exit 0.\n- Mutation check: 27 of 29 mutants caught at first; tests added for the other two, which are now caught.\n- Not run: the full daemon suite and the launcher postflight suites.\n\nKnown limit: concurrent run calls are not capped, and each can hash up to 256 MiB of an approved tool's files, outside the state mutex.\nFiled task-5c055c6c: get_context serves settings.toolbox to every agent (QA's comment-4dbe04ae; not in this plan).",
+  "completionSummary": "Fixes for qa_reject #1 (round 1 landed as 9c9d5d73). I reproduced all three findings as failing tests, then fixed them in tools/toolbox.ts:\n1. Malformed UTF-8: the bytes must pass isUtf8 before decoding, else INVALID_INPUT with no content quoted. Your case (approved U+FFFD replaced by byte E9) is refused by search, describe and run; a tool approved with a real U+FFFD stays callable.\n2. Short reads: the manifest is read by a stream to its end or one byte past the limit, and the stream closes the handle. With reads cut to 7, 1000 or 65536 bytes, 262145 bytes is refused and 262144 accepted.\n3. No manifest plus malformed settings.toolbox: search checks the settings first and refuses INVALID_INPUT. Valid or absent settings still give { total: 0, tools: [] }.\nTests: 2 cases added, 1 extended, none removed. 10 of 10 deliberate breaks of the new lines fail a test. docs/MCP_SERVER.md names both new refusals.\n\nAfter the last edit (Windows, Node 24.16): checkRefs[0] verbatim exit 0, 223 daemon + 1 proxy tests. parity-check.sh && npm run lint exit 0. src/tools 2568 passed. The read path was also checked on Linux by script, not with the suites.\n\nRed, not from this change: 2 cases of src/util/gitExecutable.test.ts, which also fail on the untouched base when TEMP and Git are on different drives (filed: task-124632e53b4442ea90ea0c787a1941d8). 1 version.test.ts case timed out while five suites ran at once; it passes alone. Not run: the full daemon suite and the launcher suites.\n\nFor review:\n- packages/ is 400 net lines for the whole task: over the plan's 380, not past QA's 400. The extra 20 are these fixes and tests.\n- The OMITTED list in search is now a second layer. The settings check refuses first, so hiding every error there no longer fails a test, as it did in round 1.",
   "commits": [
     {
       "sha": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
@@ -230,6 +240,22 @@
       ],
       "recordedBy": "worker-66e0abfe",
       "recordedAt": "2026-12-22T21:20:30.524Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "7346923d8cde8f89c9213350677d0a42f4e7c350",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-22T21:23:57Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-22T21:57:28.128Z",
       "status": "REVIEW",
       "pushed": true
     }

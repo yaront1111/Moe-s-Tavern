@@ -1,0 +1,41 @@
+{
+  "id": "task-c4d8965bef9f47799e4a61c7bf463fc6",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-13b] Awaitable advisory milestone invocation",
+  "description": "Give EX-13 one internal runMilestoneInvocation(state, binding, trigger, toolId, signal) in packages/moe-daemon/src/toolbox/invocation.ts. Reuse EX-06 admission, reservation, execution and finalization, EX-13a's measure/run, and export the existing readManifest from tools/toolbox.ts for discovery. No timer, hook, worker notification, new MCP action or evidence store. Verify in a fresh Node 24 archive with changes overlaid and daemon dependencies installed: cd packages/moe-daemon && npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts",
+  "definitionOfDone": [
+    "Only a held WORKING task with workerId, running attemptId/generation, served sessionId, matching positive approved planRevision and unchanged latest candidate binding can run. Reuse EX-06 readiness, owner/environment and policy fences even on legacy. Read current manifest, require exact approved enabled after-step or before-review diagnostic, no patch or required parameters. Use literal configured argv and {} only. Public run still requires on-demand and refuses all internal fields.",
+    "Bind the latest candidate of this attempt by id and tree, else only an isolated worktree preview, never shared dirt. Use EX-13a measurement before reservation. Deterministic inv- id binds project/task, attempt/generation, plan revision, source (candidate id/tree or commit + preview digest), tool identity, args and approved environment set, NOT step or trigger. Persist source binding with the EX-06 receipt. Distinguish automatic from public replay. Concurrent, terminal and restart replays never relaunch or return a fresh notification.",
+    "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
+    "For a fresh terminal run return its authorized receipt and transient numeric location hints keyed by severity + fingerprint, using only EX-06 parsed diagnostics whose path exactly matches a persisted step file (step/file ordinal and optional line). No raw text or path persisted or returned. Non-diagnostic errors use only fixed states. Replays are distinguishable.",
+    "Vitest with deferred host exercises identity and approval refusals, auto-only versus on-demand, duplicate and changed keys, supersession and cancellation while pending, hostile report, committed versus preview source and no protected credit. Existing invocation and comparison tests stay green."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-b8ebb9917099471182f72e4330a02954",
+    "task-9c08af32cb594b95a23884588559544e",
+    "task-5867ee25471f4fe18483fede4ad06bcf"
+  ],
+  "priority": "HIGH",
+  "order": 12.8,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:52:03.222Z",
+  "updatedAt": "2026-12-22T21:54:54.335Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:54:51.009Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

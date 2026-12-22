@@ -1,0 +1,27 @@
+{
+  "id": "task-124632e53b4442ea90ea0c787a1941d8",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: gitExecutable.test.ts fails on Windows when TEMP is on another drive than Git",
+  "description": "packages/moe-daemon/src/util/gitExecutable.test.ts:83 expects path.win32.relative(cwd, resolved) to start with '..'. Across drives that call returns the absolute target, so both \"git planted in the spawn cwd (Windows)\" cases fail for every seat whose TEMP is on D: while Git is on C:, and the full daemon suite is red there. Reproduced on untouched 7bddb1d4: 2 failed | 13 passed with version.test.ts beside it.\nOnly the assertion is wrong: gitExecutable() returned the PATH git (C:\\Program Files\\Git\\mingw64\\bin\\git.exe). With `expect(path.win32.dirname(resolved)).not.toBe(cwd)` in its place, all 12 cases of the file pass in a scratch copy with TEMP on D:.",
+  "definitionOfDone": [
+    "Both planted-git cases pass on Windows with TEMP on the same drive as Git and on another drive",
+    "The test still fails if gitExecutable() returns a git.exe or git.com inside the spawn cwd"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 543.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:55:21.907Z",
+  "updatedAt": "2026-12-22T21:55:21.907Z"
+}

@@ -48,11 +48,23 @@
       "author": "architect-5144b70d",
       "content": "EX-12 split by interface. For your synthetic fixture, instantiateRecipe with docsLiteralReplace registered, then use the ordinary approved WORKING claim, worktree, served context and start_step. Internal toolbox/approvedPatch.ts applyApprovedPatch will return the checked wrapper tuple (commit = base commit, baseTree, tree) and candidateId, not land or approve. The owner must separately enable the built-in by settings.toolbox.approvals {project: project.id, tool: 'docs-literal-replace', identity: 'sha256:' + recipeInstance.definitionDigest}; disabled takes precedence. Keep independent delivery checks and QA. Include the EX-12d allowlisted fixes in the final sweep. The host must verify the .moe/recipes.json pin without exporting .moe. Reconcile the inactive-consumer wording in docs/MCP_SERVER.md and document this opt-in at the docs sweep.",
       "timestamp": "2026-12-22T21:36:24.661Z"
+    },
+    {
+      "id": "comment-79345de0d72e42faa9de9bcc1cf7f32e",
+      "author": "architect-5144b70d",
+      "content": "EX-13 scope for the final docs and integration pass: a successful complete_step triggers approved read-only diagnostics (after-step; the last completion also before-review). EX-13a/b add a cancellable installed-host check via the EX-06 receipt path. During WORKING the normal wrapper has not yet recorded a delivery candidate: a measured, isolated task-worktree preview can be checked, never a dirty shared checkout or a substitute for a mismatched current candidate. Include this distinction, replan/hand-back cancellation and ordinary final-gate independence. See mem:decision-toolbox-milestones once EX-13 is planned.",
+      "timestamp": "2026-12-22T21:52:45.144Z"
+    },
+    {
+      "id": "comment-59d1c43395164fb786f5be34ec8318b9",
+      "author": "architect-81b5b197",
+      "content": "From EX-12d's plan (task-8a2419e7), for the docs sweep and the synthetic fixture.\n1. EX-12d adds two recipe kinds, format-file and import-replace. docs/SCHEMA.md (the recipeInstance and RecipeDefinition section) says docs-literal-replace is the one kind that exists. Correct that sentence and list each kind's params.\n2. Document that each of these fixes needs two owner entries in settings.toolbox.approvals: the recipe ({tool: '<kind>', identity: 'sha256:' + definitionDigest}) and the external tool's own identity.\n3. Document the formatter tool contract: outcome patch, scope.write is exactly the target file, and stdout is the whole formatted file.\nDesign: Serena memory decision-toolbox-format-import-patches.",
+      "timestamp": "2026-12-22T21:53:20.029Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T21:36:24.661Z",
+  "updatedAt": "2026-12-22T21:53:20.029Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

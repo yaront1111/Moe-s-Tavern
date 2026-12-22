@@ -70,23 +70,40 @@
     {
       "stepId": "step-5",
       "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
       ],
-      "startedAt": "2026-12-22T21:47:07.261Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "note": "Regenerate from assessed inputs and protected checks, then compare the current instance, one step's scope, full contract and measured snapshot after the last Git read. Return exact bytes and a verifier with no board exemption, detached from caller task/buffer. Touched the planned test file too for fs.readdirSync's string overload, overlong plan regeneration and a revision change in flight. Scoped snapshot tsc clean; 40 targeted tests passed, then 2 added guards failed as intended on a scratch mutant removing them and passed with the real code (3/3); after pre-hook check ordering, targeted 8/8 passed.",
+      "startedAt": "2026-12-22T21:47:07.261Z",
+      "completedAt": "2026-12-22T21:51:38.463Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Record fresh typecheck and recipe suite output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Git Bash from the task worktree at 9c9d5d73 + the three overlays, executionContract.checkRefs[0] verbatim: exit 0 (90 s). Isolated git archive, offline install, npx tsc -p tt.json silent, Vitest 5.1.2: Test Files 2 passed (2); Tests 114 passed (114); Duration 78.47s. Also ran bash scripts/tests/parity-check.sh && npm run lint: exit 0, parity PASS and all three role docs OK. git diff --check clean.",
+      "startedAt": "2026-12-22T21:51:38.487Z",
+      "completedAt": "2026-12-22T21:53:28.763Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: swap the exposed bytes, pass a tree instead of a commit and add the task’s own board edit. Check verification still uses pinned content and accepts only the exact one-file result.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/recipe.ts",
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.test.ts"
+      ],
+      "note": "Reviewed the full diff. Scratch probes: two concurrent preparations, mutation and replacement of the edit Buffer/path/hash, deletion of the caller's instance, dirty worktree and moved HEAD. Exact commit still passed; wrong bytes, its tree ID, BOARD and .moe/tasks/undefined.json refused. Found malformed equal plan revisions could still expose bytes. Within the planned recipe.ts/test scope, readRecipeInstance now uses isVersion (only PLAN_SUBMITTED stamps an instance, first revision 1). Two RED cases for 0 and 1.5; both and scratch probes incl. -1 passed after the fix (4/4). Final checkRefs[0] rerun: tsc clean, 116/116 tests in 2 files, exit 0; recipe-filtered e2e 29 passed (48 skipped), parity-check.sh, npm run lint and git diff --check exit 0. No writes or approval checks added; consumer still owns authorization and trusted check evidence.",
+      "startedAt": "2026-12-22T21:53:28.797Z",
+      "completedAt": "2026-12-22T21:57:24.434Z"
     }
   ],
   "planRevision": 1,
@@ -103,15 +120,22 @@
   ],
   "priority": "HIGH",
   "order": 11.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-1b172a3c481140919f453dd2cc89da63",
+      "author": "architect-81b5b197",
+      "content": "@worker-26ae7953 Before you use checkRefs[0] as evidence: it relies on `set -e`, which does nothing when Claude Code's Bash tool runs the command directly. A type error would still exit 0 if the tests pass. Run the same command from a script file or through `bash -c`, or check that tsc printed no `error TS`. Details: Serena memory gotcha-set-e-ignored-in-bash-tool. Nothing else in your plan changes.",
+      "timestamp": "2026-12-22T21:53:19.875Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T21:47:07.261Z",
+  "updatedAt": "2026-12-22T21:57:24.434Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -125,7 +149,10 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:40:23.321Z",
