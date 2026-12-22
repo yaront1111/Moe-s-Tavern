@@ -98,8 +98,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -135,7 +135,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T22:40:59.025Z",
+  "updatedAt": "2026-12-22T22:46:20.384Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
@@ -145,7 +145,9 @@
     "firstClaimAt": "2026-12-22T20:48:54.995Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-22T22:46:00.650Z",
+    "wallClockMs": 7025655
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -188,10 +190,11 @@
   "planApprovedAt": "2026-12-22T20:57:16.627Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-22T22:20:07Z",
-    "at": "2026-12-22T22:40:53.279Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T22:40:55Z",
+    "at": "2026-12-22T22:46:20.384Z"
   },
   "workStartedAt": "2026-12-22T22:21:23.780Z",
   "reviewStartedAt": "2026-12-22T22:40:35.823Z",
@@ -224,5 +227,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T22:46:00.650Z",
+  "reviewCompletedAt": "2026-12-22T22:46:00.650Z",
+  "reviewSummary": "Reviewed git show 12c1a97b14689fc19adad88555027e1a99a1d50e and git diff --check d8e4484cfaf6801a35dccad2cb53d2af79da2e00 12c1a97b14689fc19adad88555027e1a99a1d50e; git branch --contains confirms moe/work-2026-10-24. Candidate tree 36f3273b60b01943fcbb63083c37e369e2a5f2d0 matches; +399 lines, two planned files. Re-ran task.verification.command = checkRefs[0] verbatim in Git Bash, pinned clone → git archive, Node 24.16.0: exit 0, scoped tsc clean; Vitest 15 files, 947 passed, 2 existing Windows skips (requiredChecks, requiredChecks.snapshot). bash scripts/tests/parity-check.sh && npm run lint passed. Snapshot vitest run src/toolbox/invocation.test.ts src/toolbox/invocation-qa.test.ts: shipped 16/16 + QA probes 5/5 passed. Verified current owner/attempt/session/revisions and candidate, correct tool identity, trust, approved environments, readiness, explicit standalone scope and rejection of caller evidence. Real Git source capture and candidate supersession checked; bounded advisory output, no guest text. Exit-0 diagnostics still leave required-check:lint missing; receipts/toolbox never writes check, observation or delivery evidence. 96 retries across a delayed reservation, failed final write and restart: one launch and durable interrupted state. Handler + injected executor only per architect split; host, MCP/proxy and docs are EX-06b/c, not a live VM certification.",
+  "requiredCheckAtDone": null
 }

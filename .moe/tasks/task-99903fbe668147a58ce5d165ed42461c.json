@@ -62,15 +62,19 @@
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0 with no `not ok`, FAIL or `error TS` line. It took 15 s on Windows and 36 s in WSL. It needs node 22.22 or later first on PATH: WSL's default node is v20, where vitest stops with `Cannot find native binding`. On Windows 26 or more supervisor rows skip, as expected. Keep --test-force-exit: local-runner-check.test.mjs sometimes never exits on Windows after its last row. Submit that run as complete_task verification.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:44:53.691Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Git Bash from the task worktree (Windows, Node v24.16.0, fresh git archive and npm ci in the inherited temp area), exit 0 in 14s: tsc clean, Vitest 6 files/300 passed, node 89 passed/0 failed/31 platform skips, no not ok, FAIL or error TS lines. Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint and git diff --check also exited 0.",
+      "startedAt": "2026-12-22T22:44:53.691Z",
+      "completedAt": "2026-12-22T22:45:45.697Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no output, however large, binary or chunked, can throw out of onOutput or grow memory past the cap; (b) no path prints passed or exits 0 unless the daemon recorded passed, and a retried observation resends the same id and report; (c) a check that prints no report sends the same observation as before, key for key.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T22:45:45.716Z"
     }
   ],
   "planRevision": 1,
@@ -99,12 +103,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T22:44:53.692Z",
+  "updatedAt": "2026-12-22T22:45:45.716Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 8,
+    "executedStepCount": 9,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -122,7 +126,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {
