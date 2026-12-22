@@ -442,6 +442,10 @@ jobs:
           npm test
         working-directory: moe-vscode
 
+      - name: Test the compiler and lint adapter
+        # Its fixtures run the tsc, ESLint and esbuild that the step above installed in moe-vscode.
+        run: node --test scripts/tests/compiler-lint.test.mjs
+
       - name: Package the VS Code extension and smoke-test its bundle
         # One OS is enough for a packaging smoke. vsce's prepublish re-bundles the daemon and proxy built above, so a
         # .vscodeignore or bundle-manifest.json regression fails the pull request instead of the release.
