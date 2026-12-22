@@ -23,7 +23,7 @@ const OUTCOMES = ['diagnostics', 'patch', 'summary'] as const;
 const TRIGGERS = ['on-demand', 'after-step', 'before-review'] as const;
 
 const TOOL_KEYS = ['id', 'version', 'entry', 'args', 'configs', 'environments', 'arguments', 'outcomes', 'triggers', 'scope', 'limits'];
-const TOOL_ID = /^[a-z][a-z0-9-]{0,63}$/;
+export const TOOL_ID = /^[a-z][a-z0-9-]{0,63}$/;
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 const ARGUMENT_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -77,39 +77,39 @@ function record(field: string, value: unknown): Fields {
 }
 
 /** An object with no key outside keys. A missing key reads as undefined, which its own check refuses or defaults. */
-function fields(field: string, value: unknown, keys: readonly string[]): Fields {
+export function fields(field: string, value: unknown, keys: readonly string[]): Fields {
   const raw = record(field, value);
   const unknown = Object.keys(raw).find(key => !keys.includes(key));
   if (unknown !== undefined) throw invalidInput(field, `unknown key ${showKey(unknown)}`);
   return raw;
 }
 
-function list<T>(field: string, value: unknown, min: number, max: number, item: (field: string, value: unknown) => T): T[] {
+export function list<T>(field: string, value: unknown, min: number, max: number, item: (field: string, value: unknown) => T): T[] {
   if (!Array.isArray(value) || value.length < min || value.length > max) {
     throw invalidInput(field, `must be an array of ${min} to ${max} items`);
   }
   return value.map((entry, i) => item(`${field}[${i}]`, entry));
 }
 
-function text(field: string, value: unknown, pattern: RegExp): string {
+export function text(field: string, value: unknown, pattern: RegExp): string {
   if (typeof value !== 'string' || !pattern.test(value)) throw invalidInput(field, `must match ${pattern.source}`);
   return value;
 }
 
-function oneOf<T extends string>(field: string, value: unknown, options: readonly T[]): T {
+export function oneOf<T extends string>(field: string, value: unknown, options: readonly T[]): T {
   const found = options.find(option => option === value);
   if (found === undefined) throw invalidInput(field, `must be one of ${options.join(', ')}`);
   return found;
 }
 
-function integer(field: string, value: unknown, min: number, max: number): number {
+export function integer(field: string, value: unknown, min: number, max: number): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
     throw invalidInput(field, `must be an integer from ${min} to ${max}`);
   }
   return value;
 }
 
-function projectPath(field: string, value: unknown): string {
+export function projectPath(field: string, value: unknown): string {
   const refusal = typeof value === 'string' ? snapshotPathRefusal(value) : 'SNAPSHOT_PATH_INVALID';
   if (refusal) throw invalidInput(field, `not a portable project path (${refusal})`);
   return value as string;
@@ -204,7 +204,7 @@ function parseTool(field: string, value: unknown): ToolboxTool {
 
 // JSON.parse silently keeps the last of a repeated key. json is already valid JSON here, so a string followed by ':' is a
 // key, and decoding each one also catches a repeat hidden in an escape.
-function refuseRepeatedKeys(json: string): void {
+export function refuseRepeatedKeys(json: string): void {
   const open: Set<string>[] = [];
   for (const [token, colon] of json.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"(\s*:)?|[{}]/g)) {
     if (token === '{') open.push(new Set());

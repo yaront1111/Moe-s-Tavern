@@ -5,6 +5,8 @@
 // refusal precedes the first write, and writeEntity runs before map.set.
 
 import path from 'path';
+import { createHash } from 'node:crypto';
+import { emptyReport, isCleanReport, parseDiagnosticReport, type DiagnosticReport } from '../toolbox/diagnostics.js';
 import type { StateManager } from './StateManager.js';
 import type { RunnerIdentity } from '../server/runnerChannel.js';
 import type { CheckDispatch, CheckObservation, CheckOutcome, CheckRun } from '../types/schema.js';
@@ -13,7 +15,7 @@ import { generateId } from '../util/ids.js';
 import { validateEntityId } from '../util/sanitize.js';
 import { caseVariantId, getCandidate, hasControlChar, listCandidatesForTask, renderGot } from './candidateStore.js';
 import { recordCheckRun, validateCheckRunParams, type RecordCheckRunParams, type RecordCheckRunResult } from './checkRunStore.js';
-import { loadEntities } from './persistence.js';
+import { loadEntities, readJson } from './persistence.js';
 import { MAX_REQUIRED_CHECK_COMMAND_CHARS } from './validators.js';
 
 /** The protected-check id rule of validateRequiredChecks (state/validators.ts). */
@@ -27,7 +29,7 @@ const BINDING_FIELDS = ['candidateId', 'treeSha', 'command', 'planRevision', 'en
 export type RecordCheckDispatchParams = Omit<CheckDispatch, 'id' | 'treeSha' | 'runnerId' | 'createdAt'> & { id?: string };
 /** id is the CheckRun id; an identical retry is idempotent. environment must equal the dispatch's. */
 export type RecordCheckObservationParams = Pick<RecordCheckRunParams, 'exitCode' | 'outputTail'> &
-  { id: string; dispatchId: string; outcome: CheckOutcome; environment: string };
+  { id: string; dispatchId: string; outcome: CheckOutcome; environment: string; report?: string };
 
 const conflict = (codeName: string, message: string, context: Record<string, unknown>): MoeError =>
   new MoeError(MoeErrorCode.STATE_CONFLICT, message, context, codeName);
@@ -138,9 +140,30 @@ export async function recordCheckDispatch(state: StateManager, runner: RunnerIde
   return { dispatch: { ...dispatch }, duplicate: false };
 }
 
-const copyOf = <T extends object>(stored: T | undefined): T | null => (stored ? { ...stored } : null);
+const copyOf = <T extends object>(stored: T | undefined): T | null => (stored ? structuredClone(stored) : null);
 export const getCheckDispatch = (state: StateManager, id: string) => copyOf(mapsOf(state).dispatches.get(id));
 export const getCheckObservation = (state: StateManager, dispatchId: string) => copyOf(mapsOf(state).observations.get(dispatchId));
+
+type StoredReport = DiagnosticReport & { id: string };
+const reportDigest = (record: StoredReport) => createHash('sha256').update(JSON.stringify(record)).digest('hex');
+
+/** The marker commits both writes. Never expose an orphan, an unauthenticated run's diagnostics or altered data. */
+export function getCheckReport(state: StateManager, run: CheckRun): DiagnosticReport | null {
+  if (!isAuthenticatedCheckRun(state, run) || !run.dispatchId) return null;
+  const ref = mapsOf(state).observations.get(run.dispatchId)?.report;
+  if (!ref) return null;
+  try {
+    const file = path.join(state.moePath, 'checks', 'reports', `${validateEntityId(run.id)}.json`);
+    const record = readJson<StoredReport>(file);
+    if (record.id === run.id && record.status === ref.status && reportDigest(record) === ref.sha256) {
+      const { id: _id, ...report } = record;
+      return report;
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyReport('malformed', 'report file missing');
+  }
+  return emptyReport('malformed', 'report file altered or unreadable');
+}
 
 /**
  * The one result of a recorded dispatch, by its runner in its environment, bound ONLY to the dispatch and
@@ -169,12 +192,22 @@ export async function recordCheckObservation(state: StateManager, runner: Runner
       { dispatchId, checkRunId: marker.checkRunId, requestedId: id });
   }
   const { candidateId, treeSha, command, planRevision, environment } = dispatch;
-  const result = await recordCheckRun(state, validateCheckRunParams({
+  const input = validateCheckRunParams({
     id, candidateId, treeSha, command, exitCode: f.exitCode, outputTail: f.outputTail, runnerId,
     source: 'runner-observed', outcome: f.outcome, planRevision, environment, dispatchId,
-  }));
+  });
+  const finished = input.outcome === 'passed' || input.outcome === 'code-failure';
+  const report = params.report === undefined ? undefined : { id, ...parseDiagnosticReport(params.report, finished) };
+  const ref = report && { sha256: reportDigest(report), status: report.status };
+  if (marker && (marker.report?.sha256 !== ref?.sha256 || marker.report?.status !== ref?.status)) {
+    throw conflict('CHECK_REPORT_IMMUTABLE', `Check run ${id} has different diagnostics`, { checkRunId: id });
+  }
+  const downgrade = report && input.outcome === 'passed' && !isCleanReport(report);
+  const result = await recordCheckRun(state, downgrade ? { ...input, outcome: 'inconclusive' } : input);
   if (!marker) {
-    const observation: CheckObservation = { id: dispatchId, checkRunId: id, runnerId, createdAt: new Date().toISOString() };
+    if (report) await state.writeEntity('checks/reports', id, report);
+    const observation: CheckObservation = { id: dispatchId, checkRunId: id, runnerId, createdAt: new Date().toISOString(),
+      ...(ref && { report: ref }) };
     await state.writeEntity('checks/observations', dispatchId, observation);
     observations.set(dispatchId, observation);
   }

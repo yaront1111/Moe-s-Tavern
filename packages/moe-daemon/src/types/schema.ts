@@ -1669,6 +1669,8 @@ export interface CheckDispatch {
   readonly createdAt: string;
 }
 
+export type DiagnosticReportStatus = 'complete' | 'incomplete' | 'malformed';
+
 /**
  * The one CheckRun observed for a dispatch, whose id it carries; .moe/checks/observations/<dispatchId>.json,
  * written only by state/checkObservationStore.ts after that run, never edited. A record_check_run run has none.
@@ -1678,6 +1680,8 @@ export interface CheckObservation {
   readonly checkRunId: string;
   readonly runnerId: string;
   readonly createdAt: string;
+  /** Optional diagnostics, never evidence. Hex digest of JSON.stringify of the checks/reports/<checkRunId>.json record. */
+  readonly report?: { readonly sha256: string; readonly status: DiagnosticReportStatus };
 }
 
 // =============================================================================

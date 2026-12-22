@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { ToolTestHarness } from '../tools/toolTestHarness.js';
 import { recordCheckRunTool } from '../tools/recordCheckRun.js';
-import { getCheckDispatch, getCheckObservation, isAuthenticatedCheckRun, recordCheckDispatch, recordCheckObservation } from './checkObservationStore.js';
+import { getCheckDispatch, getCheckObservation, getCheckReport, isAuthenticatedCheckRun, recordCheckDispatch, recordCheckObservation } from './checkObservationStore.js';
 import type { RecordCheckDispatchParams, RecordCheckObservationParams } from './checkObservationStore.js';
 import { getCheckRun } from './checkRunStore.js';
 import { recordCandidate } from './candidateStore.js';
 import { openAttempt } from './attemptStore.js';
 import { StateManager } from './StateManager.js';
-import { MoeError } from '../util/errors.js';
+import { MoeError, MoeErrorCode } from '../util/errors.js';
 import { CURRENT_SCHEMA_VERSION, type CheckRun } from '../types/schema.js';
 import type { RunnerIdentity } from '../server/runnerChannel.js';
 
@@ -52,7 +53,9 @@ describe('checkObservationStore', () => {
     { id: 'dispatch-1', taskId: 'task-1', candidateId: 'cand-k1', planRevision: 1, command: CMD, environment: ENV, ...o } as RecordCheckDispatchParams);
   const observe = (o: Record<string, unknown> = {}, runner: unknown = RUNNER, state = h.state) => recordCheckObservation(state, runner as RunnerIdentity,
     { id: 'check-obs-1', dispatchId: 'dispatch-1', exitCode: 0, outcome: 'passed', outputTail: 'all green', environment: ENV, ...o } as RecordCheckObservationParams);
-  const observed = async (): Promise<CheckRun> => (await dispatch(), (await observe()).checkRun);
+  const observed = async (report?: string): Promise<CheckRun> => (await dispatch(), (await observe({ report })).checkRun);
+  const coverage = { total: 1, checked: 1, skipped: 0 };
+  const stdout = (over = {}) => JSON.stringify({ moeReport: 1, tool: 'tests', complete: true, coverage, findings: [], ...over });
   const observedRun = (createdAt: string): CheckRun => ({ id: 'check-obs-1', candidateId: 'cand-k1', treeSha: SHA.k1, command: CMD, exitCode: 0,
     outputTail: 'all green', runnerId: RUNNER.runnerId, source: 'runner-observed', outcome: 'passed', planRevision: 1, environment: ENV, dispatchId: 'dispatch-1', createdAt });
   const checks = (...parts: string[]) => path.join(h.moePath, 'checks', ...parts);
@@ -186,9 +189,12 @@ describe('checkObservationStore', () => {
     await dispatch();
     const tool = recordCheckRunTool(h.state);
     const { createdAt: _createdAt, ...args } = observedRun(T1);
-    const forged = (await h.state.runExclusive(() => tool.handler({ ...args, id: 'check-forged', source }, h.state)) as { checkRun: CheckRun }).checkRun;
+    const copy = { ...args, id: 'check-forged', source, report: stdout() };
+    const forged = (await h.state.runExclusive(() => tool.handler(copy, h.state)) as { checkRun: CheckRun }).checkRun;
     expect(isAuthenticatedCheckRun(h.state, forged)).toBe(false);
-    const genuine = (await observe()).checkRun;
+    const genuine = (await observe({ report: stdout() })).checkRun;
+    expect(getCheckReport(h.state, forged)).toBeNull();
+    expect(forged).not.toHaveProperty('report');
     expect([isAuthenticatedCheckRun(h.state, genuine), isAuthenticatedCheckRun(h.state, getCheckRun(h.state, 'check-forged')!)]).toEqual([true, false]);
   });
 
@@ -206,9 +212,10 @@ describe('checkObservationStore', () => {
 
   it.each(Object.entries({ candidateId: 'cand-other', treeSha: SHA.other, command: 'true', planRevision: 2, environment: ENV.trim(),
     runnerId: OTHER.runnerId, source: 'agent-reported', dispatchId: 'dispatch-2' }))('fails closed when the stored run\'s %s leaves its dispatch', async (field, value) => {
-    const altered = { ...(await observed()), [field]: value } as CheckRun;
+    const altered = { ...(await observed(stdout())), [field]: value } as CheckRun;
     h.state.checkRuns.set(altered.id, altered);
     expect(isAuthenticatedCheckRun(h.state, altered)).toBe(false);
+    expect(getCheckReport(h.state, altered)).toBeNull();
   });
 
   it.each(['dispatches', 'observations'])('fails closed after a restart that finds no %s record', async (kind) => {
@@ -239,6 +246,7 @@ describe('checkObservationStore', () => {
     ['another environment', { environment: ENV.trim() }, RUNNER, 'CHECK_ENVIRONMENT_MISMATCH'],
     ['a missing outcome', { outcome: undefined }, RUNNER, 'MISSING_REQUIRED', 'outcome'],
     ['passed with exit 1', { exitCode: 1 }, RUNNER, 'INVALID_INPUT', 'outcome'],
+    ['passed with exit 1 and malformed report', { exitCode: 1, report: '{' }, RUNNER, 'INVALID_INPUT', 'outcome'],
     ['a missing id', { id: undefined }, RUNNER, 'MISSING_REQUIRED', 'id'],
     ['a null runner', {}, null, 'INVALID_INPUT', 'runner'],
   ])('observation refuses %s and writes nothing', async (_name, override, runner, codeName, field) => {
@@ -252,8 +260,12 @@ describe('checkObservationStore', () => {
     await dispatch();
     await supersede();
     setRevisions(2, 2);
-    const { checkRun } = await observe();
+    const { checkRun } = await observe({ report: stdout() });
     expect([checkRun.candidateId, checkRun.treeSha, checkRun.planRevision, isAuthenticatedCheckRun(h.state, checkRun)]).toEqual(['cand-k1', SHA.k1, 1, true]);
+    await dispatch({ id: 'dispatch-2', candidateId: 'cand-k2', planRevision: 2 });
+    const next = await observe({ id: 'check-next', dispatchId: 'dispatch-2' });
+    expect(getCheckReport(h.state, checkRun)?.tool).toBe('tests');
+    expect(getCheckReport(h.state, next.checkRun)).toBeNull();
   });
 
   it('reloads dispatches and markers in a fresh StateManager, never as check runs, with their rules intact', async () => {
@@ -281,5 +293,87 @@ describe('checkObservationStore', () => {
     expect([run.dispatchId, getCheckObservation(h.state, 'dispatch-1'), isAuthenticatedCheckRun(h.state, run)]).toEqual(['dispatch-1', null, false]);
     expect(await observe()).toStrictEqual({ checkRun: run, duplicate: true });
     expect([readJson('observations/dispatch-1.json'), isAuthenticatedCheckRun(h.state, run)]).toEqual([getCheckObservation(h.state, 'dispatch-1'), true]);
+  });
+
+  it('keeps all 200 failures beyond the log tail and verifies the normalized artifact after restart', async () => {
+    await dispatch();
+    const findings = Array.from({ length: 200 }, (_, i) => ({
+      rule: `case-${i}`, severity: 'error', message: 'mismatch', path: 'tests/file.ts', symbol: 'run',
+      range: { startLine: i + 1, startColumn: 4, endLine: i + 2, endColumn: 2 }, expected: '42', actual: String(i),
+    }));
+    const counts = { total: 200, checked: 200, skipped: 0 };
+    const report = stdout({ findings, coverage: counts });
+    const { checkRun } = await observe({ report, outputTail: report, exitCode: 1, outcome: 'code-failure' });
+    expect(checkRun.outcome).toBe('code-failure');
+    expect(checkRun.outputTail).not.toContain('case-0');
+    expect(checkRun.outputTail).toContain('case-199');
+    const state = await restart();
+    const saved = getCheckReport(state, checkRun);
+    expect(saved).toStrictEqual({ tool: 'tests', status: 'complete', reason: null, coverage: counts,
+      findings: findings.map(f => ({ ...f, fingerprint: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) })) });
+    const record = readJson('reports/check-obs-1.json');
+    expect(record).toStrictEqual({ id: checkRun.id, ...saved });
+    const sha256 = createHash('sha256').update(JSON.stringify(record)).digest('hex');
+    const ref = getCheckObservation(state, 'dispatch-1')!.report!;
+    expect(ref).toStrictEqual({ sha256, status: 'complete' });
+    Object.assign(ref, { sha256: 'changed' });
+    expect(getCheckReport(state, checkRun)?.status).toBe('complete');
+  });
+
+  it.each([
+    ['', 'malformed'], [' '.repeat(262_145), 'incomplete'], [stdout({ complete: false }), 'incomplete'],
+    [stdout({ coverage: { total: 0, checked: 0, skipped: 0 } }), 'complete'],
+    [stdout({ coverage: { total: 2, checked: 1, skipped: 1 } }), 'complete'],
+    [stdout({ findings: [{ rule: 'test', severity: 'error', message: 'failed' }] }), 'complete'],
+  ])('downgrades exit zero for unclean report %#', async (report, status) => {
+    const run = await observed(report);
+    expect(run.outcome).toBe('inconclusive');
+    expect(getCheckReport(h.state, run)?.status).toBe(status);
+  });
+
+  it.each(['passed', 'skipped', 'timeout', 'infra-failure', 'inconclusive', 'code-failure'])('clean output never overrides %s', async outcome => {
+    await dispatch();
+    const { checkRun } = await observe({ outcome, report: stdout(), exitCode: outcome === 'code-failure' ? 1 : 0 });
+    expect(checkRun.outcome).toBe(outcome);
+    expect(getCheckReport(h.state, checkRun)?.status).toBe(['passed', 'code-failure'].includes(outcome) ? 'complete' : 'incomplete');
+  });
+
+  it.each(['altered', 'missing'])('exposes an explicit malformed report for a %s artifact', async kind => {
+    const run = await observed(stdout());
+    const file = checks('reports', 'check-obs-1.json');
+    if (kind === 'missing') fs.rmSync(file);
+    else fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"tests"', '"changed"'));
+    expect(getCheckReport(h.state, run)).toMatchObject({ status: 'malformed', reason: expect.stringContaining(kind), findings: [] });
+  });
+
+  it.each([
+    [stdout(), stdout({ tool: 'other' })], [stdout(), '{'], [undefined, stdout()], [stdout(), undefined],
+    [stdout({ complete: false }), undefined],
+  ])('replays without writes but refuses a report change %#', async (report, change) => {
+    const checkRun = await observed(report);
+    const state = await restart();
+    const write = vi.spyOn(state, 'writeEntity');
+    expect(await observe({ report }, RUNNER, state)).toStrictEqual({ checkRun, duplicate: true });
+    await expect(observe({ report: change }, RUNNER, state)).rejects.toMatchObject({
+      code: MoeErrorCode.STATE_CONFLICT, codeName: 'CHECK_REPORT_IMMUTABLE' });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each(['checks/reports', 'checks/observations'])('a failed %s write leaves nothing visible until retry', async kind => {
+    await dispatch();
+    const write = h.state.writeEntity.bind(h.state);
+    vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args) => {
+      if (args[0] === kind) throw new Error('EIO');
+      return write(...args);
+    });
+    const input = { report: stdout() };
+    await expect(observe(input)).rejects.toThrow('EIO');
+    expect(getCheckReport(h.state, getCheckRun(h.state, 'check-obs-1')!)).toBeNull();
+    const state = await restart();
+    const run = getCheckRun(state, 'check-obs-1')!;
+    expect(fs.existsSync(checks('reports', 'check-obs-1.json'))).toBe(kind === 'checks/observations');
+    expect(getCheckReport(state, run)).toBeNull();
+    expect(await observe(input, RUNNER, state)).toStrictEqual({ checkRun: run, duplicate: true });
+    expect(getCheckReport(state, run)?.status).toBe('complete');
   });
 });
