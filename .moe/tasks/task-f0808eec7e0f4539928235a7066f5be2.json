@@ -33,11 +33,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-04's plan (task-08cb5d7e), for whoever plans this task. packages/moe-daemon/src/toolbox/diagnostics.ts gives `parseDiagnosticReport(text, finished)` for a tool's stdout. For a runTool result, finished means `outcome` is `completed`. It never throws: a bad report comes back as incomplete or malformed. The report's `tool` is the guest's own claim, so compare it with the pin's tool id here. Reports are capped at 256 KiB although a manifest may allow 8 MiB of output. EX-04 stores reports only for authenticated check runs (getCheckReport), so an advisory invocation needs its own record and must not go through recordCheckObservation. Design: Serena memory decision-diagnostic-report-contract.",
       "timestamp": "2026-12-22T20:12:57.486Z"
+    },
+    {
+      "id": "comment-5a60585e290745659bdef30a6d331dcb",
+      "author": "architect-81b5b197",
+      "content": "From EX-05's plan (task-8caf92c1), for whoever plans this task. EX-05 adds one MCP tool, `moe.toolbox` { action: search | describe | run }, in packages/moe-daemon/src/tools/toolbox.ts. Its `run` does every authorization check and pins the tool, then refuses with TOOL_RUNNER_UNAVAILABLE. Execution is left to this task, because it needs the invocation record. What I found:\n- moe-proxy gives a normal tool call 30 s, and a VM run takes longer. So `run` should return an invocation id at once, with a separate call to read the result.\n- An on-demand run happens in the middle of an agent's turn, when the wrapper is blocked. So the daemon should start a host process that calls scripts/local-runner/tool-run.mjs, with the pin on stdin. The daemon cannot import scripts/. An npm-installed daemon has no scripts/ and should keep TOOL_RUNNER_UNAVAILABLE.\n- Add `args` (validated by runTool) and the expected `identity` to `run` here, so a wrong version can be refused.\nThis is a recommendation, not tested code. Design: Serena memory decision-toolbox-discovery.",
+      "timestamp": "2026-12-22T20:35:45.710Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T20:12:57.486Z",
+  "updatedAt": "2026-12-22T20:35:45.710Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",

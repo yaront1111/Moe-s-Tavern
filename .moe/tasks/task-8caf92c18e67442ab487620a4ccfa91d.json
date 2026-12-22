@@ -10,10 +10,55 @@
     "old clients remain functional."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add one MCP tool, `moe.toolbox`, in tools/toolbox.ts: `{ action: 'search'|'describe'|'run', query?, tool? }`. Register it in tools/index.ts (import, getTools, TOOL_AUDIENCE row ALL). It writes nothing; set blocking: true, since pinTool may hash 256 MiB.\n- Every call reads `moe-toolbox.json` at state.projectPath, with no cache: bounded by MAX_MANIFEST_BYTES (export it from manifest.ts), regular file, no link. ENOENT is an empty toolbox; other failures are INVALID_INPUT.\n- One check serves all three actions: assertToolTrusted, then TOOL_NOT_CALLABLE (NOT_ALLOWED) unless triggers include on-demand and, for a patch tool, workerId is absent or workerHasRole worker.\n- search: case-insensitive id substring, query at most 64 chars, returns { total, tools: at most 20 of { id, version, outcomes } }. Omit only TOOL_DISABLED, TOOL_NOT_APPROVED and TOOL_NOT_CALLABLE; rethrow the rest.\n- describe: id, version, identity, outcomes, arguments, scope, limits.\n- run: pinTool, then INVALID_STATE TOOL_RUNNER_UNAVAILABLE naming version and identity. EX-06 adds args and execution; build no executor seam here, and never report success.\nTests in toolbox.test.ts (ToolTestHarness, table-driven): no manifest; 25 approved tools give total 25 and 20 rows; disabled and unapproved omitted and refused; patch per role, unknown id and no workerId; no on-demand trigger; malformed, oversize and directory manifest; malformed settings.toolbox refuses search; source drift; unknown action; a 500-char tool id gives a short refusal; exact describe keys.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/index.ts",
+        "packages/moe-daemon/src/toolbox/manifest.ts"
+      ],
+      "newFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add packages/moe-proxy/src/toolbox.integration.test.ts: two projects, each with a real daemon process and one built proxy session kept open throughout. Spawn the daemon as src/index.ts `_run --project <dir> --port <free port>` with tsx resolved from the daemon package, a scrubbed env and a scratch HOME, as index.relativeProject.test.ts does; read the port from daemon.json. Session A is a worker seat with dotted names; B is a qa seat with MOE_TOOL_NAME_STYLE=underscore. Kill only the children you spawned.\nScenario:\n- no manifest: search is empty and moe.list_tasks answers;\n- write a different tool in each project: omitted from search, run refused TOOL_NOT_APPROVED;\n- the owner edits settings.toolbox in project.json: the same session lists and describes it, and run gives TOOL_RUNNER_UNAVAILABLE; the other project's id is TOOL_UNKNOWN;\n- V2 source and manifest: refused until approved, then describe shows V2;\n- disable: search omits it and the remembered id is TOOL_DISABLED.\nAfter all that, daemon pid and startedAt are unchanged, both proxies are still running, and tools/list equals its first answer. That last check shows native listing does not refresh; the dispatcher is what reaches new tools.\nWait for a reload by polling, not a fixed sleep. Keep the packages/ diff of the whole task at or under 380 net lines.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Docs. docs/MCP_SERVER.md: a `### moe.toolbox` section under a new `## Project Toolbox` heading before `## Liveness & Diagnostics`: parameters, returns, refusal codes, limits, the role and trigger rule, live reload, that tools/list never names project tools, and that run is refused until the daemon has a tool runner. docs/CONFIGURATION.md `toolbox` row: name the manifest, `moe-toolbox.json` in the project root, and why it is not under `.moe/` (worktree landings never carry a `.moe/` path, so a tool change there could not be reviewed and landed). packages/moe-daemon/CLAUDE.md: add toolbox to the sentence listing tools that opt out of the mutex. util/daemonGitDocs.test.ts refuses phrases such as 'never runs git' in docs, sources and tool descriptions.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/CONFIGURATION.md",
+        "packages/moe-daemon/CLAUDE.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. It typechecks and tests the toolbox, registry, audience, adapter and doc contracts in a snapshot, then builds the proxy and runs the two-project test. Pass = exit 0 and every test passed; about 35 s here. Submit that run as complete_task verification.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no path returns or runs a tool that is disabled, unapproved, from another project or outside the caller's role, and a malformed setting or manifest refuses instead of listing nothing; (b) no reply or refusal grows with caller input or includes file contents; (c) every file handle and spawned process is closed on failure.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -22,7 +67,8 @@
   "parentTaskId": null,
   "dependsOn": [
     "task-3d915db4bbaf4eda878ea0f153997955",
-    "task-1d4aa5de3c834c12860a5b7f5bc322c2"
+    "task-1d4aa5de3c834c12860a5b7f5bc322c2",
+    "task-08cb5d7ec21946e1a3a8fac697d56da5"
   ],
   "priority": "HIGH",
   "order": 5,
@@ -54,16 +100,65 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T20:31:53.101Z",
+  "updatedAt": "2026-12-22T20:36:15.794Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T20:27:48.490Z"
+    "firstClaimAt": "2026-12-22T20:27:48.490Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 8
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T20:35:45.662Z",
+  "executionContract": {
+    "invariants": [
+      "An unapproved or changed tool is refused; no older approved version is served in its place (EX-02's landed contract, which overrides the 'keep the last approved version' line in comment-0e8620f3).",
+      "Every existing tool, its listing and its schema stay as they are; a project without a manifest behaves as before."
+    ],
+    "reuse": [
+      "packages/moe-daemon/src/toolbox/trust.ts assertToolTrusted and pinTool: all trust decisions and source checks",
+      "packages/moe-daemon/src/index.ts FileWatcher callback: reloads project.json under the same daemon PID, so approvals need no new reload path",
+      "packages/moe-proxy/src/workerType.integration.test.ts: a built proxy session driven from a test"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && D=packages/moe-daemon && P=packages/moe-proxy && git archive HEAD | tar -x -C \"$S\" && cp --parents docs/{MCP_SERVER,CONFIGURATION}.md $D/CLAUDE.md $D/src/toolbox/manifest.ts $D/src/tools/{index,toolbox,toolbox.test}.ts $P/src/toolbox.integration.test.ts \"$S\" && cd \"$S\" && (cd $D && npm ci --no-audit --no-fund -q >/dev/null 2>&1) && (cd $P && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && npm run build >/dev/null) && cd $D && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\",\"src/tools/toolbox*.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,registry,toolAudience}.test.ts src/util/{daemonGitDocs,taskTimeBudgetDocs}.test.ts src/server/McpAdapter.test.ts && cd ../moe-proxy && NO_COLOR=1 npx vitest run src/toolbox.integration.test.ts )"
+    ]
+  },
+  "planningNotes": {
+    "risks": "An architect prototype of this design passed on Windows on 2026-12-22: two real daemons, two open proxy sessions, an approval visible in about 0.35 s with the same PIDs. A manifest caught half-written is INVALID_INPUT for that one call. gitExecutable.test.ts already fails in scratch snapshots here and is not in the gate."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "0e2f933cd172b7a7fea2881f6d7cb71baf5bfc3d",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T20:35:45.691Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T20:27:46Z",
+    "at": "2026-12-22T20:36:15.794Z"
+  }
 }

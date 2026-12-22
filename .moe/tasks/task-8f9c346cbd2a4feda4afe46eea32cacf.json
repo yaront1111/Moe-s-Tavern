@@ -14,59 +14,98 @@
     {
       "stepId": "step-1",
       "description": "Open the two seams a tool run needs in the check runner. With neither passed, behaviour is unchanged.\n- check-session.mjs `runCheckSession`: optional `onOutput(stream, data)`, called in receive() right after keep() for each output frame. A non-function is CHECK_SESSION_INPUT_INVALID. A throw from it takes receive()'s existing catch, so the session stops, the supervisor kills the job on host EOF, and the outcome is infra-failure.\n- check-dispatch.mjs `landedRunCheck`: the function it returns takes `budgetMs = CHECK_BUDGET_MS` and passes it to runCheckJob.\nTests in local-runner-check.test.mjs: a C3 refusal row for a non-function onOutput; one row where onOutput sees both streams' exact bytes in order, and where its throw ends the session as infra-failure.\nDo not edit guest-supervisor.py: its sha256 is certified (CERTIFICATION_PINS) and part of every environment id.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/check-session.mjs",
         "scripts/local-runner/check-dispatch.mjs",
         "scripts/tests/local-runner-check.test.mjs"
       ],
-      "startedAt": "2026-12-22T20:33:34.228Z"
+      "modifiedFiles": [
+        "scripts/local-runner/check-session.mjs",
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "note": "Optional onOutput after keep(), synchronous throw uses existing receive teardown; landedRunCheck forwards the requested budget with original default. New C3 assertions red (missing refusal and passed instead of infra-failure) then WSL node --test --test-name-pattern=\"^C[346] \" scripts/tests/local-runner-check.test.mjs 4/4. Inline landedRunCheck check for omitted vs zero budget red then green; TR4 will exercise a positive budget through the supervisor. No supervisor/certification change.",
+      "startedAt": "2026-12-22T20:33:34.228Z",
+      "completedAt": "2026-12-22T20:34:42.280Z"
     },
     {
       "stepId": "step-2",
       "description": "Create scripts/local-runner/tool-run.mjs: `runTool({ projectPath, pin, args, snapshot, owner, environments, signal }, { load = landedRunCheck, ...steps } = {})`. `pin` is EX-02's ToolPin. This step builds the job; a bad input rejects with a fixed code before `load`.\n- Workspace (one validateImport base, empty overlay): `tool/<path>` = the pin's entry and configs (entry executable only without a runtime); `source/<path>` = the workspaceEntries(snapshot) files under scope.read or scope.write, nothing else; `launch.py`; `request.json` {argv, cpuSeconds}. The first, third and fourth are the check's `protected` entries (git blob oids, byte order). Rehash pin bytes: TOOL_PIN_INVALID. Bad snapshot, symlink entries included: TOOL_SOURCE_INVALID.\n- The command is always `exec /usr/bin/python3 -I launch.py`; no manifest or model text enters it. launch.py reads request.json, chdirs to source/ (created if absent), sets RLIMIT_CPU to (n, n+1) and os.execv's argv; any failure is os.abort().\n- argv: runtime (/opt/moe/toolchain/bin/node or /usr/bin/python3) if any, `../tool/<entry>`, manifest args, then one `--name=value` token per supplied argument in manifest order.\n- TOOL_ARGUMENT_INVALID: unknown, missing required, wrong type, over 4096 chars, lone surrogate or control character. TOOL_PATH_REFUSED: a path failing validateImportPath or outside the scope roots.\nThe header comment documents this layout for tool authors: cwd is source/, configs are at ../tool/<path>, and a tool can import only pinned files.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-run.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/local-runner/check-dispatch.mjs"
+      ],
+      "note": "Built private buildJob for runTool (the public entry and invocation follow in step 3). Exported check-dispatch.mjs’s existing under predicate rather than duplicating its root/child test. Explicitly guard overlay kinds: workspaceEntries assumes a sealed overlay, treating any non-delete as file. Inline Node ESM builder assertions red then green: protected paths, constant command, Node argv order and CPU, and all four fixed refusals including overlay symlink with file fields. validateImport copies/sorts entries; checkFrame enforces the existing protected-path boundary before load.",
+      "startedAt": "2026-12-22T20:34:42.300Z",
+      "completedAt": "2026-12-22T20:36:06.931Z"
     },
     {
       "stepId": "step-3",
       "description": "In tool-run.mjs, run that job through `load(projectPath, steps)`: dependencies [], budgetMs = limits.timeoutMs, the caller's signal. No child_process import, no host path.\n- Wrap the session step to pass onOutput: count stdout plus stderr, keep stdout, throw past limits.maxOutputBytes.\n- Wrap the toolchain step to throw TOOLCHAIN_ARCH_UNSUPPORTED unless tool.environments has `linux-<arch>`.\n- onReady throws TOOL_ENVIRONMENT_NOT_APPROVED unless `environments` lists the id. That id hashes the image, supervisor and Node toolchain, so it binds the runtime EX-02 left open. Callers pass approvedCheckEnvironments(settings); add no new setting.\nAfter load is called, always resolve a frozen { outcome, exitCode, signal, stdout, outputTail, environment, failure }. failure is a fixed code or null; environment is reported even when unapproved, so the owner can copy it. stdout is a Buffer only for `completed`, else null.\nOutcomes:\n- completed: the tool exited, any exit code\n- output-limit, timeout\n- cpu-limit: ended by SIGXCPU\n- cancelled: signal aborted before completion\n- unavailable: the session never started (no runner, unsupported host, provisioning, arch, environment)\n- failed: anything else, including another signal and CHECK_VM_DELETE_FAILED\nSay in the header that stdout and outputTail are untrusted bytes, and that RLIMIT_CPU is per process while timeoutMs bounds the whole tree.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-run.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/local-runner/check-dispatch.mjs"
+      ],
+      "note": "runTool now loads only landedRunCheck by default and wraps the session and pinned toolchain. Exported and reused dispatch’s cleanupOf to prioritize a failed VM delete even after onReady throws. Environment approval list copied at entry. Only a clean session plus confirmed delete yields stdout; bounded preallocated capture counts both streams. Inline Node ESM probes red then green with real ledger, job and fake VM steps: unapproved environment, nonzero exit, frozen result, output overrun, failed removal and absent runner.",
+      "startedAt": "2026-12-22T20:36:06.948Z",
+      "completedAt": "2026-12-22T20:37:06.454Z"
     },
     {
       "stepId": "step-4",
       "description": "Add rows TR1-TR6 to local-runner-check.test.mjs. The gate counts exactly these names. TR1, TR2, TR4 and TR5 run the real landedRunCheck, runCheckSession and guest-supervisor.py as C7 does (same skip), with provision, toolchain, installToolchain, materialize (writes the entries to the temp ws), verify and remove faked. The instance name comes from ledger.reserve, so the info fake must answer for input.name; set and restore MOE_RUNNER_STATE_DIR.\n- TR1 data: a python3 tool returns JSON read from source/ and its ../tool config and exits 3: completed. A file outside scope is absent, no host variable is in its env. A pinned executable without a runtime runs.\n- TR2 injection: `$(touch pwned)`, backticks, quotes and a leading `--fix` arrive as one literal token; no file appears; the check command is the constant.\n- TR3 refusals, no step called: ../x, absolute, src/../private, out-of-scope, a symlink snapshot entry, changed pin bytes, each TOOL_ARGUMENT_INVALID cause.\n- TR4 limits: timeout leaves the tool and its child gone and the VM removed once; a CPU spin is cpu-limit; output at the cap completes, one byte more is output-limit.\n- TR5 cancel: before the start, and mid-run with both processes gone and the VM removed.\n- TR6: no runner, provisioned false, a provision throw, wrong arch and an unlisted environment are each unavailable with stdout null, no session call and no host marker file; a failed delete and an unstartable entry are failed.\nPoll for process death (at most 5 s, a zombie counts as gone): mem:gotcha-local-runner-supervisor-tests.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-check.test.mjs"
       ],
       "newFiles": [
         "scripts/local-runner/tool-run.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/local-runner-check.test.mjs",
+        "scripts/local-runner/tool-run.mjs"
+      ],
+      "note": "TR1–TR6 use the real landedRunCheck and C7’s Python main harness (VM steps, mounts and netns faked). WSL node --test --test-name-pattern=\"^TR\" scripts/tests/local-runner-check.test.mjs 6/6, none skipped: data, argv, confinement/drift, process-tree timeout and cancellation, CPU and combined byte cap, unavailable paths and deletion failures. A new TR6 case was red: a no-frame supervisor exit 82 is also code-failure. Guard against the host-only tail without any output frame; TR4 still accepts real exit 82 and 70000 bytes. Windows focused C3/TR run 4 passed, 4 Linux-only skips. No live VM or certification claimed.",
+      "startedAt": "2026-12-22T20:37:06.471Z",
+      "completedAt": "2026-12-22T20:40:34.466Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows, where it runs the suites in WSL Ubuntu-24.04), from the task worktree. Pass = exit 0, no `not ok` line, `# fail 0`, and TR1-TR6 all ok with none skipped. It took 1m45s on the base commit, and exits 1 there because the TR rows do not exist yet. Submit that run as complete_task verification.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Git Bash -> WSL Ubuntu-24.04, exit 0, no not-ok lines. Also bash scripts/tests/parity-check.sh && npm run lint: exit 0.\nok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\n# tests 521\n# pass 513\n# fail 0\n# skipped 8\n",
+      "startedAt": "2026-12-22T20:40:34.483Z",
+      "completedAt": "2026-12-22T20:42:22.472Z"
     },
     {
       "stepId": "step-6",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no manifest, argument or path text can reach the shell command, or name a file outside tool/ and source/; (b) every way a run can end short of a clean tool exit gives stdout null and a non-completed outcome, truncated output included; (c) no branch runs the tool on the host, and an abort or refusal at any point still deletes a launched VM.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "note": "Adversarial review of all four paths: no model/manifest text in the constant command, scoped validated source and protected pinned bytes copied before await, no host subprocess path or evidence recording. Session/guest EOF teardown and runCheckJob finally cover cancellation/refusals; cleanup failure wins. Inline four concurrent real-ledger jobs (VM fakes) had separate names/outputs and matching deletes. Found null outputTail from a broken injected session could reject after load; TR6 red, guarded and green. Strengthened TR1 approval snapshot and TR5 materialization abort. Trust assumptions: EX-02 approved frozen pin and controller-supplied owner/approvedCheckEnvironments; stdout/tail untrusted, per-process CPU and session wall time only. After edits, checkRefs[0] verbatim again: exit 0, 521 tests, 513 pass, 8 skips, 0 failures, TR1–6 unskipped. Windows C3/TR: 4 pass/4 guest skips. parity-check.sh + npm run lint, node --check tool-run.mjs, git diff --check passed. 368 net lines.",
+      "startedAt": "2026-12-22T20:42:22.503Z",
+      "completedAt": "2026-12-22T20:45:34.125Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -89,7 +128,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.781Z",
-  "updatedAt": "2026-12-22T20:33:34.228Z",
+  "updatedAt": "2026-12-22T20:46:14.325Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:14.981Z",
@@ -98,7 +137,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T19:35:20.166Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 4
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-81560771",
@@ -109,7 +149,14 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:03:07.209Z",
   "executionContract": {
@@ -149,11 +196,45 @@
   "planApprovedAt": "2026-12-22T20:03:07.240Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T19:54:14Z",
-    "at": "2026-12-22T20:03:47.155Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T20:32:05Z",
+    "at": "2026-12-22T20:46:14.325Z"
   },
-  "workStartedAt": "2026-12-22T20:33:34.228Z"
+  "workStartedAt": "2026-12-22T20:33:34.228Z",
+  "reviewStartedAt": "2026-12-22T20:45:53.851Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac && MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v2[2-9]*/bin 2>/dev/null | tail -1); T=scripts/tests/local-runner; O=$(env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-reporter=tap $T-check.test.mjs $T-dispatch.test.mjs $T-pinned-client.test.mjs $T.test.mjs); S=$?; grep -E \"^(not ok|ok [0-9]+ - TR|# (tests|pass|fail|skipped))\" <<<\"$O\"; [ $S = 0 ] && [ $(grep -E \"^ok [0-9]+ - TR[1-6] \" <<<\"$O\" | grep -vc \"# SKIP\") = 6 ]'",
+    "exitCode": 0,
+    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\n# tests 521\n# pass 513\n# fail 0\n# skipped 8\n",
+    "reportedAt": "2026-12-22T20:45:53.851Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/check-session.mjs",
+    "scripts/local-runner/check-dispatch.mjs",
+    "scripts/tests/local-runner-check.test.mjs",
+    "scripts/local-runner/tool-run.mjs"
+  ],
+  "completionSummary": "EX-03: Added scripts/local-runner/tool-run.mjs runTool for approved EX-02 ToolPins. Rehash/copy pinned entry and configs, merge and scope source, and validate typed arguments before loading the runner. Only a constant command reaches the shell; protected launch.py reads request.json, sets RLIMIT_CPU and execv's the argv. Reused landedRunCheck with a per-job budget, session output callback and cleanup handling. Checks guest arch and the approved environment id, reports unlisted id to the caller. Only clean tool exits (including nonzero) after confirmed VM deletion return stdout. No host fallback or check evidence; supervisor, CHECK_BOUNDARIES and environment identity unchanged.\n\nTR1–TR6 cover fixture data, literal arguments and path/pin refusals, time/CPU/combined output limits, child cleanup, cancellation, unavailable isolation and failed deletion. Real ledger, check lifecycle, session and Python supervisor harness, with fake VM steps, mounts and netns (not live isolation certification). TR6 distinguishes the no-frame supervisor refusal from an actual exit 82. See mem:gotcha-toolbox-run-boundaries.\n\nFinal checkRefs[0] verbatim via Git Bash/WSL Ubuntu-24.04: exit 0, 521 tests, 513 passed, 8 skipped, 0 failed, all six TR rows ran. Windows focused C3/TR 4 pass/4 Linux-only skips. Parity + lint, node --check and git diff --check clean. Four files, 368 net lines.",
+  "commits": [
+    {
+      "sha": "027d55d7a6c4ec4101013aec61f812d2b8095ee4",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T20:32:05Z",
+      "paths": [
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/local-runner/check-session.mjs",
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T20:46:14.325Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
