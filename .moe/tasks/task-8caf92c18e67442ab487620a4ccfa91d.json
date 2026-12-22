@@ -14,7 +14,7 @@
     {
       "stepId": "step-1",
       "description": "Add one MCP tool, `moe.toolbox`, in tools/toolbox.ts: `{ action: 'search'|'describe'|'run', query?, tool? }`. Register it in tools/index.ts (import, getTools, TOOL_AUDIENCE row ALL). It writes nothing; set blocking: true, since pinTool may hash 256 MiB.\n- Every call reads `moe-toolbox.json` at state.projectPath, with no cache: bounded by MAX_MANIFEST_BYTES (export it from manifest.ts), regular file, no link. ENOENT is an empty toolbox; other failures are INVALID_INPUT.\n- One check serves all three actions: assertToolTrusted, then TOOL_NOT_CALLABLE (NOT_ALLOWED) unless triggers include on-demand and, for a patch tool, workerId is absent or workerHasRole worker.\n- search: case-insensitive id substring, query at most 64 chars, returns { total, tools: at most 20 of { id, version, outcomes } }. Omit only TOOL_DISABLED, TOOL_NOT_APPROVED and TOOL_NOT_CALLABLE; rethrow the rest.\n- describe: id, version, identity, outcomes, arguments, scope, limits.\n- run: pinTool, then INVALID_STATE TOOL_RUNNER_UNAVAILABLE naming version and identity. EX-06 adds args and execution; build no executor seam here, and never report success.\nTests in toolbox.test.ts (ToolTestHarness, table-driven): no manifest; 25 approved tools give total 25 and 20 rows; disabled and unapproved omitted and refused; patch per role, unknown id and no workerId; no on-demand trigger; malformed, oversize and directory manifest; malformed settings.toolbox refuses search; source drift; unknown action; a 500-char tool id gives a short refusal; exact describe keys.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/index.ts",
         "packages/moe-daemon/src/toolbox/manifest.ts"
@@ -22,84 +22,47 @@
       "newFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/tools/index.ts",
-        "packages/moe-daemon/src/toolbox/manifest.ts",
-        "packages/moe-daemon/src/tools/toolbox.ts",
-        "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ],
-      "note": "moe.toolbox added (search/describe/run), registered for ALL roles, blocking. Tests were written first and failed on the missing module; now toolbox, registry, audience and src/toolbox suites: 175 passed, tsc clean. A malformed settings.toolbox refuses search even when the query matches nothing.",
-      "startedAt": "2026-12-22T21:06:43.956Z",
-      "completedAt": "2026-12-22T21:09:38.264Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Add packages/moe-proxy/src/toolbox.integration.test.ts: two projects, each with a real daemon process and one built proxy session kept open throughout. Spawn the daemon as src/index.ts `_run --project <dir> --port <free port>` with tsx resolved from the daemon package, a scrubbed env and a scratch HOME, as index.relativeProject.test.ts does; read the port from daemon.json. Session A is a worker seat with dotted names; B is a qa seat with MOE_TOOL_NAME_STYLE=underscore. Kill only the children you spawned.\nScenario:\n- no manifest: search is empty and moe.list_tasks answers;\n- write a different tool in each project: omitted from search, run refused TOOL_NOT_APPROVED;\n- the owner edits settings.toolbox in project.json: the same session lists and describes it, and run gives TOOL_RUNNER_UNAVAILABLE; the other project's id is TOOL_UNKNOWN;\n- V2 source and manifest: refused until approved, then describe shows V2;\n- disable: search omits it and the remembered id is TOOL_DISABLED.\nAfter all that, daemon pid and startedAt are unchanged, both proxies are still running, and tools/list equals its first answer. That last check shows native listing does not refresh; the dispatcher is what reaches new tools.\nWait for a reload by polling, not a fixed sleep. Keep the packages/ diff of the whole task at or under 380 net lines.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-proxy/src/toolbox.integration.test.ts",
-        "packages/moe-daemon/src/tools/toolbox.ts",
-        "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ],
-      "note": "Two real daemons and two open proxy sessions (worker dotted, qa underscore) pass the whole scenario in about 6 s, 5 runs of 5. The approval the test adds is parsed from the TOOL_NOT_APPROVED refusal, so the owner's flow is covered too. packages/ diff: 380 net lines. The tool description now says run is refused until a runner exists.",
-      "startedAt": "2026-12-22T21:09:38.281Z",
-      "completedAt": "2026-12-22T21:13:25.916Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Docs. docs/MCP_SERVER.md: a `### moe.toolbox` section under a new `## Project Toolbox` heading before `## Liveness & Diagnostics`: parameters, returns, refusal codes, limits, the role and trigger rule, live reload, that tools/list never names project tools, and that run is refused until the daemon has a tool runner. docs/CONFIGURATION.md `toolbox` row: name the manifest, `moe-toolbox.json` in the project root, and why it is not under `.moe/` (worktree landings never carry a `.moe/` path, so a tool change there could not be reviewed and landed). packages/moe-daemon/CLAUDE.md: add toolbox to the sentence listing tools that opt out of the mutex. util/daemonGitDocs.test.ts refuses phrases such as 'never runs git' in docs, sources and tool descriptions.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/CONFIGURATION.md",
         "packages/moe-daemon/CLAUDE.md"
-      ],
-      "modifiedFiles": [
-        "docs/MCP_SERVER.md",
-        "docs/CONFIGURATION.md",
-        "packages/moe-daemon/CLAUDE.md"
-      ],
-      "note": "New \"## Project Toolbox\" section with moe.toolbox; the toolbox settings row names moe-toolbox.json and why it is not under .moe/; the daemon guide lists toolbox among the tools outside the mutex. Doc contract tests: 21 passed.",
-      "startedAt": "2026-12-22T21:13:25.940Z",
-      "completedAt": "2026-12-22T21:14:06.964Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. It typechecks and tests the toolbox, registry, audience, adapter and doc contracts in a snapshot, then builds the proxy and runs the two-project test. Pass = exit 0 and every test passed; about 35 s here. Submit that run as complete_task verification.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/tools/toolbox.ts",
-        "packages/moe-daemon/src/tools/toolbox.test.ts",
-        "packages/moe-proxy/src/toolbox.integration.test.ts"
-      ],
-      "note": "checkRefs[0] verbatim from the task worktree: exit 0, tsc clean, 221 daemon tests and 1 proxy test passed, 54 s with other suites running beside it. Also green: src/tools, src/server, architectureRules and executionContractDocs (156 files, 3171 passed, 18 skipped), parity-check.sh and npm run lint.",
-      "startedAt": "2026-12-22T21:14:06.981Z",
-      "completedAt": "2026-12-22T21:18:16.431Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no path returns or runs a tool that is disabled, unapproved, from another project or outside the caller's role, and a malformed setting or manifest refuses instead of listing nothing; (b) no reply or refusal grows with caller input or includes file contents; (c) every file handle and spawned process is closed on failure.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Read the whole diff; no code changed in this step. (a) search, describe and run share one gate, assertCallable. search hides only TOOL_DISABLED, TOOL_NOT_APPROVED and TOOL_NOT_CALLABLE; a malformed manifest or setting refuses. (b) Bad arguments are refused without echoing them, a manifest read error gives only the errno code, and search returns at most 20 rows. (c) The manifest handle closes in finally; the proxy test stops only its own child processes in afterEach. Mutation check: 27 of 29 mutants were caught at first. I added a test for each of the two missed ones (a read error treated as an empty toolbox; blocking turned off), and both are now caught. Theoretical, no code added: concurrent run calls are not limited, and each can hash up to 256 MiB of an approved tool's files. Filed task-5c055c6c for something outside this plan: get_context serves settings.toolbox to every agent.",
-      "startedAt": "2026-12-22T21:18:16.461Z",
-      "completedAt": "2026-12-22T21:19:54.124Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human asked to move more rows out of BACKLOG",
+  "reopenCount": 1,
+  "reopenReason": "Reviewed completion 9c9d5d73 on moe/work-2026-10-24 (candidate tree 93a915cb; 380 net packages/ LOC + 56 docs). Re-ran checkRefs[0] verbatim at that HEAD in Git Bash, verified all eight archive overlay hashes: exit 0, tsc/build clean, 221 daemon and 1 proxy tests passed. parity-check.sh and npm run lint passed. Stable native listings, two live sessions, upgrades/disable and legacy list_tasks worked. TOOL_RUNNER_UNAVAILABLE after pin is correct for EX-05. However, direct snapshot handler probes showed malformed bytes can retain approval (DoD 2, epic fail-closed rule), an oversize manifest can pass on a short read (DoD 3), and search can silently hide a malformed setting (plan steps 1/5, docs/MCP_SERVER.md:3369). Fix the three boundaries below and rerun the gate.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -137,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.758Z",
-  "updatedAt": "2026-12-22T21:20:30.524Z",
+  "updatedAt": "2026-12-22T21:24:02.667Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.088Z",
@@ -147,27 +110,34 @@
     "firstClaimAt": "2026-12-22T20:27:48.490Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
+    "qa-a19b17a1",
     "worker-66e0abfe"
   ],
   "tier": "heavy",
-  "effort": "xhigh",
+  "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "disabled/untrusted names omitted and calls refused",
+      "rejectedAt": "2026-12-22T21:23:54.876Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "tool-id/schema lookup bounded",
+      "rejectedAt": "2026-12-22T21:23:54.876Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:35:45.662Z",
   "executionContract": {
     "invariants": [
@@ -200,10 +170,11 @@
   "planApprovedAt": "2026-12-22T20:35:45.691Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-22T21:06:22Z",
-    "at": "2026-12-22T21:20:30.524Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T21:20:43Z",
+    "at": "2026-12-22T21:24:02.667Z"
   },
   "workStartedAt": "2026-12-22T21:06:43.956Z",
   "reviewStartedAt": "2026-12-22T21:20:11.024Z",
@@ -248,5 +219,63 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-22T21:23:54.876Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "disabled/untrusted names omitted and calls refused",
+      "tool-id/schema lookup bounded"
+    ],
+    "issues": [
+      {
+        "type": "regression",
+        "file": "packages/moe-daemon/src/tools/toolbox.ts",
+        "line": 34,
+        "description": "readManifest uses lossy Buffer.toString('utf8'). I approved a valid tool with U+FFFD in args, then replaced that character with a single Latin-1 E9 byte before the quote. Invalid UTF-8 still listed, described with the same identity, and reached TOOL_RUNNER_UNAVAILABLE. Reject malformed UTF-8 with INVALID_INPUT before normalization (strict decoder, no contents in errors). Add a malformed-byte case."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/tools/toolbox.ts",
+        "line": 33,
+        "description": "One handle.read need not fill the buffer. A valid JSON manifest padded with spaces to 262145 bytes correctly refused normally, but simulating 64 KiB reads on that same file returned a successful search. Read through EOF up to MAX_MANIFEST_BYTES+1, or check size on the opened handle and refuse short reads, so only a complete bounded file is parsed. Cover the short-read boundary."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/tools/toolbox.ts",
+        "line": 90,
+        "description": "When moe-toolbox.json is absent, flatMap never calls assertCallable. With settings.toolbox={approvals:\"all\"} I got {total:0,tools:[]} from search, whereas describe refused INVALID_INPUT. The documented malformed-setting error must not look like an empty toolbox. Use readToolboxTrust for the empty case too and test it; retain empty search when settings are valid."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "Reviewed completion 9c9d5d73 on moe/work-2026-10-24 (candidate tree 93a915cb; 380 net packages/ LOC + 56 docs). Re-ran checkRefs[0] verbatim at that HEAD in Git Bash, verified all eight archive overlay hashes: exit 0, tsc/build clean, 221 daemon and 1 proxy tests passed. parity-check.sh and npm run lint passed. Stable native listings, two live sessions, upgrades/disable and legacy list_tasks worked. TOOL_RUNNER_UNAVAILABLE after pin is correct for EX-05. However, direct snapshot handler probes showed malformed bytes can retain approval (DoD 2, epic fail-closed rule), an oversize manifest can pass on a short read (DoD 3), and search can silently hide a malformed setting (plan steps 1/5, docs/MCP_SERVER.md:3369). Fix the three boundaries below and rerun the gate.",
+      "rejectedAt": "2026-12-22T21:23:54.876Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "disabled/untrusted names omitted and calls refused",
+        "tool-id/schema lookup bounded"
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "packages/moe-daemon/src/tools/toolbox.ts",
+          "line": 34,
+          "description": "readManifest uses lossy Buffer.toString('utf8'). I approved a valid tool with U+FFFD in args, then replaced that character with a single Latin-1 E9 byte before the quote. Invalid UTF-8 still listed, described with the same identity, and reached TOOL_RUNNER_UNAVAILABLE. Reject malformed UTF-8 with INVALID_INPUT before normalization (strict decoder, no contents in errors). Add a malformed-byte case."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/tools/toolbox.ts",
+          "line": 33,
+          "description": "One handle.read need not fill the buffer. A valid JSON manifest padded with spaces to 262145 bytes correctly refused normally, but simulating 64 KiB reads on that same file returned a successful search. Read through EOF up to MAX_MANIFEST_BYTES+1, or check size on the opened handle and refuse short reads, so only a complete bounded file is parsed. Cover the short-read boundary."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/tools/toolbox.ts",
+          "line": 90,
+          "description": "When moe-toolbox.json is absent, flatMap never calls assertCallable. With settings.toolbox={approvals:\"all\"} I got {total:0,tools:[]} from search, whereas describe refused INVALID_INPUT. The documented malformed-setting error must not look like an empty toolbox. Use readToolboxTrust for the empty case too and test it; retain empty search when settings are valid."
+        }
+      ]
+    }
+  ]
 }

@@ -10,10 +10,65 @@
     "no edits in advisory mode."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development). Round-trip duplicateUnusedReport through parseDiagnosticReport(json, true). Use compact native JSON fixtures: Knip alone (orphan file and unused export with symbol/line/column), jscpd alone (both exact ranges, also a same-file pair), then both. Assert stable fingerprints on reversed endpoints and line shifts, warning/info only, no patch, no change to frozen inputs or the synthetic source files. Include the scope, evidence and failure cases below.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Export a pure duplicateUnusedReport for a pinned project entry. Accept knip and jscpd as optional native JSON strings (omitted = disabled, null = requested but missing/unfinished). Emit one EX-04 JSON string, moeReport first, tool 'duplicate-unused'. Map Knip issues[].file with files and exports; jscpd duplicates[] with firstFile/secondFile name, start and end (one-based lines). Sort endpoints by project path, then range. Put the first in path/range, the full peer location in actual and a stable peer identity in the fingerprinted fields. Keep line numbers and evidence out of the fingerprint. Never include fragments, blame or raw messages.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Bound native inputs and output with MAX_REPORT_BYTES. Reuse manifest validators including refuseRepeatedKeys. Count coverage in requested reports, not findings or source files. Neither requested, null, malformed JSON/shape, repeated keys, invalid or escaping paths/ranges and overflow must never yield a clean report. Return bounded incomplete diagnostics with fixed reasons, not exceptions or raw values. Table-test these, a valid empty scan, and secret sentinels in fragments and reference content. Keep the two files under 400 net lines.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Scope both current and baseline findings identically. Validate every location with manifest.projectPath and the caller’s authorized read roots (exact file or slash descendant). Optional narrower focus keeps a pair if either end matches, retaining both; never expose an unauthorized peer. Keep Knip suppressed entries visible as baseline debt. Honor jscpd isNew only when the caller confirms the same pinned scan identity and roots for its native baseline; false alone also occurs without a baseline. Keep unknown distinct from existing and new. Record these annotations outside the fingerprint. Test src vs src2, one-end focus, out-of-focus debt, and absent/mismatched versus matching baseline. Leave cross-run comparison to EX-07.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Join unused exports to captured context/semanticSource SemanticQuery[] and SemanticSource by commit, path, symbol and unique query id. Only served caller/references results from find_referencing_symbols count. Decode Serena’s path → kind → symbols map; normalize Windows separators, validate read scope and retain only bounded caller path and one-based enclosing symbol line from body_location, never the snippet. Test a real-shaped positive; wrong-symbol/commit, empty, truncated, unavailable and literal fallback answers mean unknown, never proof of absence. Every orphan warning must explicitly say dynamic registration or public API use remains uncertain even without visible references.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify once from the task worktree with executionContract.checkRefs[0] verbatim (Node 24, Bash; Git Bash on Windows). Require exit 0, clean typecheck and all four test files passing; use the fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: try a reversed cross-scope clone, stale caller evidence and concurrent scans with different baselines. Check for false certainty, disclosure, edits or any path to protected proof.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,16 +84,53 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T21:15:58.225Z",
+  "updatedAt": "2026-12-22T21:21:27.270Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:15:56.283Z"
+    "firstClaimAt": "2026-12-22T21:15:56.283Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:21:04.080Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && (set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD \"$P\" | tar -x -C \"$S\" && cp \"$P\"/src/toolbox/duplicateUnused{,.test}.ts \"$S/$P/src/toolbox/\" && cd \"$S/$P\" && npm ci --no-audit --no-fund -q >/dev/null && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/duplicateUnused*.ts\"],\"exclude\":[]}' > ex10.json && { node_modules/.bin/tsc -p ex10.json & t=$!; NO_COLOR=1 node_modules/.bin/vitest run src/toolbox/duplicateUnused.test.ts src/toolbox/diagnostics.test.ts src/toolbox/manifest.test.ts src/context/semanticSource.test.ts; r=$?; wait \"$t\" && exit \"$r\"; })"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "Native formats: [Knip JSON](https://knip.dev/features/reporters) and [jscpd JSON](https://jscpd.dev/reference/reporters/json). EX-04 fingerprints tool, rule, path, symbol and message; actual is capped at 2,000 characters. EX-06 owns invocation and receipts. This report-only adapter does not start tools, enable a manifest, write files or change MCP or the check path."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9c9d5d737e965b3e3737675f0f85211b0e709d6f",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:21:04.118Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:15:55Z",
+    "at": "2026-12-22T21:21:27.270Z"
+  }
 }
