@@ -15,110 +15,68 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development with separate scratch install and project fixtures. Export synchronous createToolExecutor(projectPath) in host.ts returning EX-06’s execute callback. On every call derive the root from the real module URL only: daemon/toolbox/host.js or packages/moe-daemon/dist/toolbox/host.js. Require a regular, unredirected scripts/local-runner/tool-host.mjs under that root. Mirror executionReadiness’s real-path disjointness and pathKey casing. Test both layouts, missing then installed, links/junctions, src, node_modules neighbours and project-local copies. Unsafe or absent throws MoeError INVALID_STATE / TOOL_RUNNER_UNAVAILABLE before launch. Mock module location only in tests; no path override.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.ts",
-        "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "note": "Verified EX-06 ToolExecutor/perform and executionReadiness's real path checks. createToolExecutor preflights from the module URL each time, allowing only the two installed layouts with a regular unredirected host outside project/.moe. Snapshot (git archive HEAD + overlays; npm ci --prefer-offline), npx vitest run src/toolbox/host.test.ts: 7 RED on scratch-only missing behavior, 7 GREEN. Execution remains unavailable until step 3; no production path override.",
-      "startedAt": "2026-12-22T22:46:51.016Z",
-      "completedAt": "2026-12-22T22:48:57.763Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Add tool-host.mjs, private IPC only. Accept one EX-06 input, no argv or options from the project. Use exportGit against projectPath, then exportSourceSnapshot with that git, stored workspace as repoDir and the captured commit. Match snapshot.commit and any bound candidate tree before provisioning; replace overlay with validateImport([]). Pass only this snapshot, projectPath, pin, literal args, pinned environments, stored owner (explicit null for EX-06a standalone) and local abort signal to runTool once. Reply only with measured commit/tree and bounded EX-06 result fields (stdout capped before send); no outputTail, exception text or host paths.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-host.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/local-runner/tool-host.mjs"
-      ],
-      "note": "Added a single-message child: exportGit(projectPath) then exportSourceSnapshot(workspace, captured commit) with its own Git guard, candidate and commit check, empty validateImport overlay, explicit runTool fields only. No dispatch or host details. Node 24 scratch IPC probe with real Git, disposable stand-in runTool: RED without controller, then 3/3 passed (binary pin and committed bytes only, wrong tree, oversized stdout). Source entries are Uint8Arrays, decoded via Buffer.from in the probe. Disconnect handling follows step 5.",
-      "startedAt": "2026-12-22T22:48:57.786Z",
-      "completedAt": "2026-12-22T22:51:14.780Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "In host.ts recheck the installation against the bound project and execution workspace at launch. fork the fixed child with process.execPath, trusted cwd, execArgv: [], ignored standard streams and one IPC channel (serialization: 'advanced'). Allowlist only needed host paths and platform/ledger context; exclude project executables, secrets and Node overrides. Send the pin including Buffers in one message. In host.test.ts use a real fork, child, Git repo and runTool with fake VM stages in the installed fixture. Assert binary pin and literal args, scrubbed env/flags, fixed base despite dirt or moved HEAD, measured identity and zero VM calls on wrong commit/tree.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.ts",
-        "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "note": "Added launch-time binding/project/workspace checks and fork with absolute execPath, clean execArgv, trusted cwd, advanced IPC, ignored streams and a minimal path/platform/ledger env. Pin buffers and argv survive to the real runTool + ledger in a disposable install. Git repo moves HEAD and has dirty source; fixture sees only captured base. Tree/commit refusals leave the ledger empty. Snapshot Vitest host.test.ts went RED (unavailable vs completed), then 10/10 passed; scoped tsc -p tt.json clean. Node fork propagates NODE_V8_COVERAGE even on a clean env unless explicitly overridden; covered.",
-      "startedAt": "2026-12-22T22:51:14.807Z",
-      "completedAt": "2026-12-22T22:54:36.139Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Add failing tests for both owner modes across IPC: stored tuple unchanged; standalone reservation records the child PID and no attempt, then same-owner cleanup. Assert exact advisory stdout and no tails, host diagnostics or check writes. Exercise unapproved environment, failed deletion, child loss, malformed/oversized or duplicate replies, repeated input and disconnect/deadline during a run. Count executions and observe cleanup; use controllable clocks and fixture children, never a live VM.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "note": "Snapshot Vitest host.test.ts: 13 expected RED (malformed/oversized/wrong source or environment/duplicate messages accepted, deadline failed to abort before session); 15 passed incl. real ledger owner shapes + deletion, double input/one session, unapproved VM, failed remove and controller loss/abnormal exit. No live VM. Proceeding directly to step 5 to make these green.",
-      "startedAt": "2026-12-22T22:54:36.165Z",
-      "completedAt": "2026-12-22T22:55:54.957Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "scripts/local-runner/tool-host.mjs"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.ts",
-        "scripts/local-runner/tool-host.mjs",
-        "packages/moe-daemon/src/toolbox/host.test.ts"
-      ],
-      "note": "Validated reply shape/source/approval/Buffer and clean exit; fail closed once on send failure, malformed data, duplicate or loss. Independent hour bounds, disconnect-driven AbortController and real lifecycle cleanup. Added a per-preflight stat stamp after a regular controller swap probe went RED; no hardcoded hash. Scope: also touched host.test.ts for this probe, deadline through standalone callback and awaited bounded Windows teardown. Native Node 24.16 proved parent disconnect can suppress close; see mem:gotcha-toolbox-host-ipc. Scoped tsc -p tt.json and Vitest host.test.ts 28/28 GREEN. 399 lines total.",
-      "startedAt": "2026-12-22T22:55:54.985Z",
-      "completedAt": "2026-12-22T23:01:14.366Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the worktree on Node 24 in Bash (Git Bash + Ubuntu-24.04 WSL on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0, Linux tool rows and new bridge tests executed; save fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] verbatim in Git Bash script from worktree, exit 0 (~2 min). Full git archive + three cmp-verified overlays, npm ci added 75 packages. WSL Ubuntu-24.04 Node 24.21.0 runner: 483 tests, 475 passed, 0 failed, 8 skipped; TR1–TR9 ran. Windows Node 24.16.0 scoped tsc clean; Vitest src/toolbox: 5 files, 190 tests passed, no skips (incl. 28 bridge tests). Worktree bash scripts/tests/parity-check.sh && npm run lint: exit 0. No live VM or certification.",
-      "startedAt": "2026-12-22T23:01:14.382Z",
-      "completedAt": "2026-12-22T23:03:39.754Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a controller swap, concurrent calls and disconnect during provisioning through cleanup. Confirm no fallback, second launch, cross-owner deletion or path to protected evidence.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Read git diff --no-index for all 399 lines and checked whitespace. No public registry, dispatch, or evidence writer. EX-06 alone reserves retries. Each callback uses independent IPC and a new owner-fenced lifecycle; wrong source stops before runTool. Swaps between factory/launch lose the invocation; as planned, the installed bundle itself remains trusted (not attestation against an install writer). Deadline disconnect reached real standalone deletion during fake provisioning with zero sessions. Extra scratch probes: compiled host.js in both layouts, Windows and WSL, 6 concurrent calls per OS, 6 distinct deleted owners and 1 session each, no check writes; controller swap, early loss/large send and serialization errors failed closed. Used per-PID scratch logs after a shared WSL append lost a byte. No code changed after checkRefs[0]: 475 runner passes, 8 skips, 190 toolbox passes incl. 28 bridge tests; tsc, parity/lint green.",
-      "startedAt": "2026-12-22T23:03:39.799Z",
-      "completedAt": "2026-12-22T23:06:32.874Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "DoD 1 (host isolation) and 4 (reply validation) work in testing, but their implementations fail the mandatory no-duplication review in docs/roles/qa.md:22. The new host copies two existing daemon rules. Share the rules, not the trust decisions: retain all checks at both boundaries. No new public API, change of policy or new test suite is needed. The existing gate overlays only three paths on HEAD; ensure any changed internal exports are in the verification snapshot too, coordinating scope with the architect if needed.\nVerified 6087d511 on moe/work-2026-10-24, candidate tree 6472deba, +399 lines across 3 paths identical to worker checkpoint. Re-ran task.verification.command = checkRefs[0] verbatim from the pinned scratch clone: exit 0, WSL Node 24.21.0 runner 475 passed/8 skipped/0 failed including TR1–9, Windows Node 24.16.0 scoped tsc clean, Vitest 213 passed (28 host; the 23 extra tests vs worker are EX-07 comparison.test.ts on the landing base). Parity/lint passed. Compiled callback smoke passed on both OSes and both layouts with concurrent task/standalone owners and cleanup. No live VM or certification.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -149,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:07:58.700Z",
+  "updatedAt": "2026-12-22T23:19:19.376Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -159,27 +117,31 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
-    "worker-79284a81",
+    "worker-66e0abfe",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",
+      "rejectedAt": "2026-12-22T23:19:10.755Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "Run only via runTool with pinned environments, bounded response and cancellation on disconnect/deadline. Tests cover child loss, malformed reply, cleanup failure and successful advisory stdout without tails, host details, check writes or repeated execution.",
+      "rejectedAt": "2026-12-22T23:19:10.755Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:07:32.788Z",
   "executionContract": {
     "checkRefs": [
@@ -204,10 +166,11 @@
   "planApprovedAt": "2026-12-22T21:07:32.827Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-22T22:46:06Z",
-    "at": "2026-12-22T23:07:24.348Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T23:07:51Z",
+    "at": "2026-12-22T23:19:19.376Z"
   },
   "workStartedAt": "2026-12-22T22:46:51.016Z",
   "reviewStartedAt": "2026-12-22T23:07:03.141Z",
@@ -242,5 +205,51 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-22T23:19:10.755Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",
+      "Run only via runTool with pinned environments, bounded response and cancellation on disconnect/deadline. Tests cover child loss, malformed reply, cleanup failure and successful advisory stdout without tails, host details, check writes or repeated execution."
+    ],
+    "issues": [
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/host.ts",
+        "line": 12,
+        "description": "DoD 1: inside (called by installation:34 and hostEnv:39) copies the entire predicate in delivery/executionReadiness.ts:111–114 used by controlPlaneProtected:132 and runnerKeyFiled:151. Share that internal predicate instead of maintaining another trust-boundary rule. Preserve pathKey folding, equality, disjointness in both directions and the existing overlap/junction cases in host.test.ts and executionReadiness.test.ts."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/host.ts",
+        "line": 62,
+        "description": "DoD 4: parseReply repeats the exact seven-value list in toolbox/invocation.ts:21 (OUTCOMES), which defines ToolExecutionResult.outcome:23 and feeds perform:155. A new valid outcome can be added there while this subset still compiles and maps it to unavailable. Share the existing immutable vocabulary between the two oneOf checks. Keep strict IPC shape/size checks, receipt validation and malformed-reply tests."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD 1 (host isolation) and 4 (reply validation) work in testing, but their implementations fail the mandatory no-duplication review in docs/roles/qa.md:22. The new host copies two existing daemon rules. Share the rules, not the trust decisions: retain all checks at both boundaries. No new public API, change of policy or new test suite is needed. The existing gate overlays only three paths on HEAD; ensure any changed internal exports are in the verification snapshot too, coordinating scope with the architect if needed.\nVerified 6087d511 on moe/work-2026-10-24, candidate tree 6472deba, +399 lines across 3 paths identical to worker checkpoint. Re-ran task.verification.command = checkRefs[0] verbatim from the pinned scratch clone: exit 0, WSL Node 24.21.0 runner 475 passed/8 skipped/0 failed including TR1–9, Windows Node 24.16.0 scoped tsc clean, Vitest 213 passed (28 host; the 23 extra tests vs worker are EX-07 comparison.test.ts on the landing base). Parity/lint passed. Compiled callback smoke passed on both OSes and both layouts with concurrent task/standalone owners and cleanup. No live VM or certification.",
+      "rejectedAt": "2026-12-22T23:19:10.755Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",
+        "Run only via runTool with pinned environments, bounded response and cancellation on disconnect/deadline. Tests cover child loss, malformed reply, cleanup failure and successful advisory stdout without tails, host details, check writes or repeated execution."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/host.ts",
+          "line": 12,
+          "description": "DoD 1: inside (called by installation:34 and hostEnv:39) copies the entire predicate in delivery/executionReadiness.ts:111–114 used by controlPlaneProtected:132 and runnerKeyFiled:151. Share that internal predicate instead of maintaining another trust-boundary rule. Preserve pathKey folding, equality, disjointness in both directions and the existing overlap/junction cases in host.test.ts and executionReadiness.test.ts."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/host.ts",
+          "line": 62,
+          "description": "DoD 4: parseReply repeats the exact seven-value list in toolbox/invocation.ts:21 (OUTCOMES), which defines ToolExecutionResult.outcome:23 and feeds perform:155. A new valid outcome can be added there while this subset still compiles and maps it to unavailable. Share the existing immutable vocabulary between the two oneOf checks. Keep strict IPC shape/size checks, receipt validation and malformed-reply tests."
+        }
+      ]
+    }
+  ]
 }

@@ -69,21 +69,31 @@
     {
       "stepId": "step-5",
       "description": "In excellenceReport.test.ts prove invalid lists and pre-abort read nothing. Abort during a deferred read on both resolve and reject: null, no next call. Spy after fixture setup on project-only requests, writes, execution, process launch and model/network calls; snapshot held task, worker, attempt and evidence before/after. Assert zero side effects and no task text, paths, settings, keys, diagnostic strings or thrown details in serialized output.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:14:47.399Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts"
+      ],
+      "note": "Proved validation/pre-abort before reads, late resolve/reject on both final and intermediate reads, project-only copied requests, held board/worker/attempt and evidence unchanged, no execution/provider/network/writes or raw output. Snapshot scoped tsc and npx vitest run src/toolbox/excellenceReport.test.ts: 26/26. Scratch-only mutations caught late validation, ignored abort, reused input, extra seat field, ownership change, write, fetch, account command and launch. A named Node spawn import initially bypassed the default spy: synchronized built-in exports and re-proved named and default spawn mutants fail on the spy. Recorded gotcha-vitest-node-builtin-named-spies.",
+      "startedAt": "2026-12-22T23:14:47.399Z",
+      "completedAt": "2026-12-22T23:18:31.594Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree in Git Bash with Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and new tests passing; use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh executionContract.checkRefs[0] verbatim from task root in Git Bash / Node 24.16.0: exit 0, 14.7 s, clean scoped tsc and Vitest 8/8 files, 254 passed, no failures or skips (26/26 EX-20a separately). Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint also exited 0: parity PASS and all role docs OK.",
+      "startedAt": "2026-12-22T23:18:31.615Z",
+      "completedAt": "2026-12-22T23:19:08.811Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: race cancellation with the last read, mix same-id projects, and check that neither a truncated prefix nor repeated rows can manufacture recurrence or leak data.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:19:08.828Z"
     }
   ],
   "planRevision": 1,
@@ -103,12 +113,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T23:14:47.399Z",
+  "updatedAt": "2026-12-22T23:19:08.828Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -122,7 +132,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:41:28.463Z",
