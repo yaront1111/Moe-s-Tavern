@@ -1,0 +1,40 @@
+{
+  "id": "task-8f9c346cbd2a4feda4afe46eea32cacf",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-03] External tool execution adapter",
+  "description": "Use existing isolated runner for out-of-process tool execution; typed argv, timeout/output/CPU caps, no secrets/network by default, path confinement and cancellation.",
+  "definitionOfDone": [
+    "Fixture tool returns data via runner",
+    "traversal/symlink/command injection refused",
+    "timeout/child cleanup tested",
+    "unavailable isolation never falls back to host."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955",
+    "task-1d4aa5de3c834c12860a5b7f5bc322c2"
+  ],
+  "priority": "HIGH",
+  "order": 3,
+  "comments": [
+    {
+      "id": "comment-005244c4b0b34b078d73fa1f348557ab",
+      "author": "architect-81560771",
+      "content": "From EX-02's plan (task-1d4aa5de), for whoever plans this task. EX-02 adds packages/moe-daemon/src/toolbox/trust.ts. `pinTool({ projectRoot, project, manifest, toolId })` is the run boundary: it returns a deep-frozen ToolPin { projectId, tool, entry, configs }, and each file holds a private copy of its verified bytes. Execute from the pin's bytes, never from the project tree or a task worktree. A pin stays valid for the whole invocation, whatever approvals or sources change meanwhile. Open item for this task: approvals bind a runtime script's runtime (node/python3) by name only, through the tool identity. The exact toolchain the runner uses is not bound yet. The epic rail asks for exact toolchain identity, so bind it here, for example with the runner environment id, approved the way settings.checkEnvironments is.",
+      "timestamp": "2026-12-22T18:39:20.686Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:38.781Z",
+  "updatedAt": "2026-12-22T18:39:20.686Z"
+}

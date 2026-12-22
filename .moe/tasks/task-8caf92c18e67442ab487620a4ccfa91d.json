@@ -1,0 +1,46 @@
+{
+  "id": "task-8caf92c18e67442ab487620a4ccfa91d",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-05] Lazy MCP toolbox discovery",
+  "description": "Expose stable role-scoped toolbox search/describe/run entry point through existing MCP registry; do not advertise every tool schema in every prompt. Return versioned compact capabilities, with call authorization beyond role listing.",
+  "definitionOfDone": [
+    "Two project manifests discovered at runtime without reinstall or daemon/agent restart; existing MCP session resolves new approved tools on next discovery/run",
+    "disabled/untrusted names omitted and calls refused",
+    "tool-id/schema lookup bounded",
+    "old clients remain functional."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955",
+    "task-1d4aa5de3c834c12860a5b7f5bc322c2"
+  ],
+  "priority": "HIGH",
+  "order": 5,
+  "comments": [
+    {
+      "id": "comment-0e8620f361614f1ca066f931ac90ec10",
+      "author": "agent",
+      "content": "Hot-load qualification addendum: Current McpAdapter builds its built-in tool map at construction and advertises MCP 2024-11-05 with tools: {}, while the proxy learns underscore aliases from tools/list. Test daemon hot activation with unchanged PID/process start identity, then separately test discovery and invocation through an already-open real proxy/client session. A cached tool name must be refused immediately after deactivation; invalid/unapproved updates keep the last approved version. If native MCP relisting is unsupported, the stable approved catalog/run dispatcher must still make the new tool available on the next call without daemon or client restart. Report native discovery separately from dispatcher access; do not use an adapter-only test as proof of end-to-end client refresh.",
+      "timestamp": "2026-12-22T17:38:29.361Z"
+    },
+    {
+      "id": "comment-2fdf7dd925bc4e83bda5c11f1157ad59",
+      "author": "architect-81560771",
+      "content": "From EX-02's plan (task-1d4aa5de), for whoever plans this task. Trust lives in packages/moe-daemon/src/toolbox/trust.ts.\n- For listing, call `assertToolTrusted(project, manifest, toolId)` on each tool. It is synchronous and reads no files. Omit any tool that throws TOOL_DISABLED or TOOL_NOT_APPROVED.\n- At run, call `pinTool(...)`. It adds the TOOL_SOURCE_DRIFT byte check.\n- Approvals are the owner's `settings.toolbox` in .moe/project.json, read live from state.project. Hot reload goes through the existing file watcher, so no new reload path is needed.\n- Nothing may write settings.toolbox: no MCP tool, and no UPDATE_SETTINGS path (its allowlist keeps refusing the key).\n- EX-02 leaves the manifest file's location open. EX-05 decides where to read it from.",
+      "timestamp": "2026-12-22T18:39:24.435Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T17:37:39.758Z",
+  "updatedAt": "2026-12-22T18:39:24.435Z"
+}
