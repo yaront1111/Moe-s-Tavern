@@ -10,10 +10,68 @@
     "report verified candidate id."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development) with two candidate commits in a tiny Git fixture. Under EX16_REAL=1 the EX-06 executor fixture must run the actual guest script on committed bytes under pair/ in the archive. Change one line to export const positive = (n: number) => n > 0; leave a second mutable line unchanged. A nested Vitest check of positive(1) leaves n >= 0 alive; adding positive(0) is false kills that mutant. Assert both candidate IDs, exact mutant and covering/killing test locations, no other line mutated, and unchanged checkout/index.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add runMutation(state, candidateId, job, execute) at EX-06’s admitted executor boundary using its landed types. Match the request’s stored candidate to the task, attempt and bound tree, never a preview. Require a pinned on-demand Node diagnostics tool stryker with just target (path) and line (integer). Read one portable src/<simple-stem>.ts and its sibling .test.ts within scope using readRepositorySource at the captured commit. Require complete files. Via openProjectGit use bounded diff-tree -r -p -U0 --no-ext-diff --no-textconv --no-renames on the literal target from full baseRevision to that commit. Require a line ≤512 bytes within a nonempty added-side hunk. Test no launch for wrong binding, unsafe/test paths, unchanged/deleted line or incomplete reads.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Add the guest-only Node entry. Accept only --line=N and --target=path. Require approved project-local @stryker-mutator/core and @stryker-mutator/vitest-runner 10.2.0 with Vitest 5.1.2; missing or incompatible → exit 2, no install or fallback. Stage only those two regular files and fixed JSON config in a fresh directory under the disposable source root. Run node_modules/@stryker-mutator/core/bin/stryker.js via process.execPath and argv run <config>, Vitest plugin only, mutate [target:N-N], concurrency 1, inPlace/incremental/symlinkNodeModules false. Suppress child logs. Forward only fresh bounded native JSON privately on success, other failures exit 3. Clean in finally; EX-03 limits the whole process tree and removes the VM.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/toolbox/stryker.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Execute the unchanged job once. Only after completion with matching measured commit/tree and approved environment attach the stored candidateId to the advisory report. Validate schema 1.0, StrykerJS version, exact files and source bytes, and 1–64 unique in-range mutants. Join coveredBy/killedBy to testFiles[path].tests by ID. Emit EX-04 findings with mutator + replacement digest, one-based source span and bounded test path:line:column references in actual. Survived is a review warning (possibly equivalent), never proof of a bug; Killed is info. Return {result, report}; only normalized result goes to EX-06. No raw sources, test names or errors in either.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Make executor timeout, native Timeout, unsupported-runner (exit 2) and tool failure explicit non-successes. Zero tests, NoCoverage or invalid evidence cannot count as tested. Bound input/output by pin limits and MAX_REPORT_BYTES; use fatal UTF-8, refuseRepeatedKeys and parseDiagnosticReport. Test each failure, duplicate/dangling IDs, truncated/oversized or stale reports, wrong environment/tree and forged guest ID. Exercise the callback through runToolInvocation/readToolInvocation: candidate-bound advisory receipt, no raw secrets or check writes. Assert scratch cleanup on success and failure.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "packages/moe-daemon/src/toolbox/mutation.test.ts",
+        "scripts/toolbox/stryker.mjs"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review: race two scratch runs, dirty the checkout and substitute a stale report. Check that neither temporary files nor a result attributed to the wrong candidate can escape.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), Node 24. Require clean typecheck and passing focused suites including the real weak/strong test. Record fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,16 +87,54 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-22T22:06:15.909Z",
+  "updatedAt": "2026-12-22T22:17:05.868Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T22:06:13.321Z"
+    "firstClaimAt": "2026-12-22T22:06:13.321Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T22:16:32.804Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/stryker.mjs $P/src/toolbox/mutation{,.test}.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund -q && mkdir pair && npm install --prefix pair --offline --ignore-scripts --no-audit --no-fund --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 vitest@5.1.2 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/mutation.test.ts\"],\"exclude\":[]}' > tt.json && { node node_modules/typescript/bin/tsc -p tt.json & t=$!; EX16_REAL=1 NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/{mutation,diagnostics,invocation,vitestAdapter}.test.ts --testTimeout=120000; r=$?; wait $t && exit $r; } )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "Opt-in adapter, not activation. EX-06 owns admission and receipts. EX-03 currently supplies no npm dependencies (EX-06d separate), so expect unsupported-runner there. Gate uses Git Bash on Windows with the cached test-only pair in a disposable archive. Real fixture results and JSON fields: mem:decision-toolbox-mutation.",
+    "risks": "Keep all three files together below 400 net lines. No MCP, manifest, lockfile, runner or dependency policy changes."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b53c2e4a1236432a675b24a4864cbc2c37e0312e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T22:16:32.855Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T22:06:10Z",
+    "at": "2026-12-22T22:17:05.868Z"
+  }
 }

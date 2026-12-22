@@ -1,0 +1,41 @@
+{
+  "id": "task-c3ea2ed9e59a48809f969b18cc720fd1",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-17a] Example toolbox project",
+  "description": "Split from EX-17 (task-9fa8425a94484e6eaaf993f1e84de9b2) to stay inside the task-size limits: together they need nine files. This row delivers examples/toolbox, a small project an author can copy: a manifest, two project-owned tools (a test-log summarizer and a project-specific schema checker with a pinned rules file) and the author's own local test harness. It needs only the landed manifest, runner and report contracts (EX-01, EX-03, EX-04). EX-17 then writes the author guide and proves approval and hot reload with a live daemon and an open MCP session, using these files. No daemon, proxy or runner source changes.",
+  "definitionOfDone": [
+    "examples/toolbox/moe-toolbox.json is accepted by parseToolboxManifest, and every sha256 in it matches the committed bytes on Windows and Linux",
+    "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report",
+    "The schema checker reads its rules from a pinned config file and reports each record that breaks them",
+    "The local test harness runs each tool with the runner's layout: pinned files in ../tool/, only scope.read files in the working directory, one --name=value token per argument; a stale sha256 fails with the file's name",
+    "Node built-ins only, and no file outside examples/toolbox changes"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-3d915db4bbaf4eda878ea0f153997955",
+    "task-8f9c346cbd2a4feda4afe46eea32cacf",
+    "task-08cb5d7ec21946e1a3a8fac697d56da5"
+  ],
+  "priority": "MEDIUM",
+  "order": 16.9,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T22:19:07.618Z",
+  "updatedAt": "2026-12-22T22:20:33.766Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-22T22:20:29.140Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}
