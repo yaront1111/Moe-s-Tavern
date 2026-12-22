@@ -68,8 +68,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -86,14 +86,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:19:07.618Z",
-  "updatedAt": "2026-12-22T22:45:07.767Z",
+  "updatedAt": "2026-12-22T22:47:35.384Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:20:29.140Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
     "executedStepCount": 8,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-22T22:47:18.195Z",
+    "wallClockMs": 1609055
   },
   "contextFetchedBy": [
     "qa-d3526356",
@@ -141,10 +143,11 @@
   "planApprovedAt": "2026-12-22T22:24:30.368Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-22T22:41:09Z",
-    "at": "2026-12-22T22:45:02.390Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-22T22:45:05Z",
+    "at": "2026-12-22T22:47:35.384Z"
   },
   "workStartedAt": "2026-12-22T22:25:22.380Z",
   "reviewStartedAt": "2026-12-22T22:44:37.517Z",
@@ -198,7 +201,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T22:40:55.393Z",
+  "reviewCompletedAt": "2026-12-22T22:47:18.195Z",
   "rejectionDetails": {
     "failedDodItems": [
       "The test-log summarizer reports each failed test as a finding and counts skipped tests; a log without tests gives an incomplete report"
@@ -239,5 +242,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-22T22:47:18.195Z",
+  "reviewSummary": "Approved 3f01095b (reviewed with d8e4484c). It is on moe/work-2026-10-24 and origin, and its tree 4bcd8497 equals the current candidate's. Net size about 253 lines over both commits, all 5 files under examples/toolbox.\n\nRound 1 defect fixed: the ordinal check and the unused `number` capture are gone, tap-summary is repinned, and the 'missing result number' case is replaced by the 1,2,2 import-failure log with an exact report assertion (that removal was requested).\n\nCommands I ran:\n- checkRefs[0] verbatim: exit 0 in 10 s, 18/18 on Windows, 18/18 in WSL, no skips, no CR bytes, 'manifest ok: tap-summary orders-schema'.\n- Real `node --test --test-reporter=tap` logs: import failure, mid-run process.exit, syntax error, nested with SKIP/TODO and a '#' name, --test-isolation=none, and all files together. Each gave complete:true, exit 1 and the right findings; an all-pass log gave exit 0.\n- Completeness: deleted each result/plan line of two real logs one at a time, and cut them at every line before the plan (189 cuts). All gave exit 2, except two fake TAP lines I had planted inside a YAML diagnostic, which are rightly ignored.\n- parity-check.sh and npm run lint: exit 0. git diff --check: clean.\n\nDoD: (1) the parser accepts the manifest and all 3 sha256 values match the committed bytes; (2) shown by the runs above; (3) orders-schema reads the pinned rules file through import.meta.url and reports per record and field, null records included; (4) the harness uses ../tool/, the scope.read filter and --name=value tokens, and a stale pin names the file; (5) every import is node:, nothing outside examples/toolbox changed.\n\nNot covered here: live daemon approval and hot reload, which EX-17 owns.",
+  "requiredCheckAtDone": null
 }

@@ -15,12 +15,13 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development with separate scratch install and project fixtures. Export synchronous createToolExecutor(projectPath) in host.ts returning EX-06’s execute callback. On every call derive the root from the real module URL only: daemon/toolbox/host.js or packages/moe-daemon/dist/toolbox/host.js. Require a regular, unredirected scripts/local-runner/tool-host.mjs under that root. Mirror executionReadiness’s real-path disjointness and pathKey casing. Test both layouts, missing then installed, links/junctions, src, node_modules neighbours and project-local copies. Unsafe or absent throws MoeError INVALID_STATE / TOOL_RUNNER_UNAVAILABLE before launch. Mock module location only in tests; no path override.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:46:51.016Z"
     },
     {
       "stepId": "step-2",
@@ -107,7 +108,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T22:46:09.931Z",
+  "updatedAt": "2026-12-22T22:46:51.016Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -157,5 +158,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:00:04Z",
     "at": "2026-12-22T21:07:54.832Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T22:46:51.016Z"
 }

@@ -14,12 +14,13 @@
     {
       "stepId": "step-1",
       "description": "Add the pure `compareReports(base, candidate)` in toolbox/comparison.ts. A side is `{ identity: string | null, exitCode: number | null, report: { status, coverage, findings } | null }`, generic over findings with `fingerprint` and `severity`, so check reports and EX-06 receipts both fit. It returns `{ gaps: string[], coverage: { base, candidate }, new, unchanged, resolved, unknown: { base, candidate } }`. Every input finding comes back whole in exactly one list; gaps are fixed phrases with no tool text.\nRules:\n- Match on severity plus fingerprint, by count: identical findings share a fingerprint, and a warning that became an error is new.\n- Identities null or unequal: match nothing, all findings unknown.\n- A side is partial when its report is null or not complete, checked nothing, skipped anything, or exited nonzero with no error finding. A match stays unchanged; an extra candidate finding is new only if base is not partial; a missing base finding is resolved only if candidate is not partial and checked at least as many items as base. Otherwise unknown.\n- Each of these causes adds a gap. The header comment says a comparison is advisory and one with gaps is never green.\nTests: one fixture with pre-existing, shifted, new (in a file the change never touched) and resolved findings; duplicate counts; raised severity; each partial cause on each side; empty gaps for two clean reports.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/comparison.ts",
         "packages/moe-daemon/src/toolbox/comparison.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T22:46:43.985Z"
     },
     {
       "stepId": "step-2",
@@ -69,7 +70,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.395Z",
-  "updatedAt": "2026-12-22T22:46:13.474Z",
+  "updatedAt": "2026-12-22T22:46:43.985Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.380Z",
@@ -122,5 +123,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T21:07:40Z",
     "at": "2026-12-22T21:13:05.797Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T22:46:43.985Z"
 }
