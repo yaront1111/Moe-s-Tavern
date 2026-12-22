@@ -11,10 +11,50 @@
     "docs/MCP_SERVER.md and docs/SCHEMA.md describe the report argument, the stored record, its refusal and its limits"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Design: mem:decision-diagnostic-report-contract. In check-dispatch.mjs:\n- `landedRunCheck`'s function takes an optional `onOutput`. Only when given, it wraps the session step (`steps.session ?? runCheckSession`) to add it: runCheckJob refuses unknown input keys and drops stdout. Without it, `steps` passes through untouched, as EX-03's runTool sets its own.\n- `runOnce` passes an `onOutput` keeping stdout only, at most 262145 bytes: the daemon's cap plus one, so a cut report is recorded incomplete there. It must never throw, which would kill the check. If the UTF-8 text matches /^\\s*\\{\\s*\"moeReport\"\\s*:/ the observation gets `report`, whatever the outcome; else no new key.\n- A result's `outcome` is the answer's `checkRun.outcome`, or 'inconclusive' if it has none. The exit code follows. Update both doc comments on outcomes.\nIn local-runner-dispatch.test.mjs the fakes answer no checkRun: make harness() and ENTRY_DRIVER echo args.outcome as checkRun.outcome unless scripted. Await the scripted answer first (CD5's is a promise). The `short` seams in CD5 and CD7 must drop onOutput before runCheckJob.\nNew test rows, through landedRunCheck:\n- a report split over chunks with stderr between is sent byte for byte, also on code-failure and timeout\n- stderr-only, after an npm banner line, or plain text: exactly today's observation\n- over the cap: exactly 262145 bytes sent\n- a recorded 'inconclusive', or an answer without checkRun, prints inconclusive and exits 2\n- without onOutput the session input has no such key",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In recordCheckObservation.ts add the optional string `report` to FIELDS and inputSchema. The tool description says it can only lower a pass to inconclusive, and names CHECK_REPORT_IMMUTABLE. A non-string report, null included, must be INVALID_INPUT naming `report` before any write: if EX-04's store does not refuse it, refuse it in this handler.\nTests in recordCheckObservation.test.ts, joining both halves: run the real `runDispatchCli` (dynamic import as in src/delivery/repairPolicy.test.ts). Its `open` returns a `call` that answers get_context from a small literal and sends the other two tools to the real handlers. Its `loadRunCheck` is a fake VM that calls onReady, then onOutput in chunks. Rows:\n- 200 failures at exit 1: the stored outputTail lacks the first, getCheckReport returns it with every field, exit 2\n- at exit 0: a clean report is passed, exit 0; zero checked is recorded and printed inconclusive, exit 2; past the cap is stored incomplete and inconclusive, exit 2; plain text has no report and passes, exit 0\n- a non-string report is refused and writes nothing\nThese rows also pin the runner's cap to the daemon's MAX_REPORT_BYTES. An architect prototype of steps 1 and 2 passed at about 65 net lines, before step 1's new rows; keep the whole diff under 300, docs included.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/recordCheckObservation.ts",
+        "packages/moe-daemon/src/tools/recordCheckObservation.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Docs, written from the landed EX-04 code (toolbox/diagnostics.ts, checkObservationStore.ts), not from its plan.\n- docs/MCP_SERVER.md `moe.record_check_observation`: the `report?` parameter and its 262144-byte cap; what a check must print (the JSON object as its whole stdout, `moeReport` first, so an `npm run` banner needs --silent); that a report can only lower a pass, so a runner must act on the returned checkRun.outcome; the replay rule; and CHECK_REPORT_IMMUTABLE plus the INVALID_INPUT case, at their real place in the ordered Errors list.\n- docs/SCHEMA.md `## CheckObservation`: the optional `report: { sha256, status }`, and the stored .moe/checks/reports/<checkRunId>.json: fields, the three statuses and their causes, text limits, what the fingerprint covers, the write order (run, report, marker), reading only through getCheckReport, and that it is never evidence by itself. Add its rules to `### CheckObservation` in the validation section.\nLeave docs/ARCHITECTURE.md to the epic's final docs sweep.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0 with no `not ok`, FAIL or `error TS` line. It took 15 s on Windows and 36 s in WSL. It needs node 22.22 or later first on PATH: WSL's default node is v20, where vitest stops with `Cannot find native binding`. On Windows 26 or more supervisor rows skip, as expected. Keep --test-force-exit: local-runner-check.test.mjs sometimes never exits on Windows after its last row. Submit that run as complete_task verification.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no output, however large, binary or chunked, can throw out of onOutput or grow memory past the cap; (b) no path prints passed or exits 0 unless the daemon recorded passed, and a retried observation resends the same id and report; (c) a check that prints no report sends the same observation as before, key for key.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -37,11 +77,55 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T20:13:44.863Z",
+  "updatedAt": "2026-12-22T20:27:15.130Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T20:13:43.892Z"
+    "firstClaimAt": "2026-12-22T20:13:43.892Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 6
   },
   "contextFetchedBy": [
     "architect-81b5b197"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T20:26:21.096Z",
+  "executionContract": {
+    "invariants": [
+      "The runner only forwards bytes: it never parses a report or decides an outcome from one."
+    ],
+    "sourceAssumptions": [
+      "scripts/local-runner/check-lifecycle.mjs runCheckJob refuses an input key outside KEYS and copies only outcome, exitCode, signal and outputTail from the session",
+      "packages/moe-daemon/src/server/WebSocketServer.ts caps a frame at 2 MiB; a capped report plus the tail is at most 1.7 MB even when every character is escaped"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && F=packages/moe-daemon/src/tools/recordCheckObservation && T=scripts/tests/local-runner && git archive HEAD | tar -x -C \"$S\" && cp --parents $F{,.test}.ts scripts/local-runner/check-dispatch.mjs $T-dispatch.test.mjs docs/{MCP_SERVER,SCHEMA}.md \"$S\" && cd \"$S\" && { NO_COLOR=1 node --test --test-force-exit --test-reporter=tap $T-{dispatch,check}.test.mjs > n.log 2>&1 & n=$!; cd packages/moe-daemon && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/recordCheckObservation.test.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; NO_COLOR=1 npx vitest run src/tools/recordCheck src/state/check src/util/{daemonGit,executionContract}Docs; r=$?; wait $t || r=1; wait $n || r=1; grep -E '^(not ok|# (pass|fail|skipped))' ../../n.log; exit $r; }; } )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b1ee5dcb938b9b39cf7c841e3d9c22ef8911c15a",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T20:26:21.139Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-22T20:13:42Z",
+    "at": "2026-12-22T20:27:15.130Z"
+  }
 }

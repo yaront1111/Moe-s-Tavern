@@ -14,48 +14,75 @@
     {
       "stepId": "step-1",
       "description": "Create packages/moe-daemon/src/toolbox/trust.ts on EX-01's manifest.ts, whose tool `identity` is content-only.\n- `readToolboxTrust(settings: unknown)` decodes settings.toolbox, owner-edited in .moe/project.json: `{ approvals?: {project, tool, identity}[] (max 256), disabled?: toolId[] (max 64) }`, exact keys (requirePlainObject/rejectUnknownFields, state/validators.ts). project: non-blank, max 128 chars, no control chars; tool and disabled ids: ^[a-z][a-z0-9-]{0,63}$; identity: ^sha256:[0-9a-f]{64}$. Absent or null approves nothing; anything else throws invalidInput at a path like `toolbox.approvals[2].identity`. Leave types/schema.ts alone.\n- `assertToolTrusted(project: Pick<Project,'id'|'settings'>, manifest, toolId)` returns the parsed tool or throws MoeError: NOT_FOUND `TOOL_UNKNOWN`; NOT_ALLOWED `TOOL_DISABLED`; NOT_ALLOWED `TOOL_NOT_APPROVED` unless an approval matches project.id, the tool id and its current identity exactly (a blank project id matches nothing). Its message names tool id, version, current identity and project id, and notes a different approved identity: MCP drops error context, and the owner copies the identity from it. Echo caller values through renderGot (state/candidateStore.ts).\nTests in trust.test.ts (import from 'vitest'): the decode refusals; each code; two ToolTestHarness projects (proj-a, proj-b) on one manifest: equal identities, A's approval trusted in A, B refused with no entry and with A's entry copied verbatim, B's own entry trusted.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts",
         "packages/moe-daemon/src/toolbox/trust.test.ts"
       ],
-      "startedAt": "2026-12-22T20:21:27.475Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts",
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ],
+      "note": "readToolboxTrust and assertToolTrusted. RED: suite failed on the missing module; GREEN: 25/25 in trust.test.ts. TOOL_NOT_APPROVED prints the exact settings.toolbox.approvals entry the owner would add (tool, version, project id, current identity) and only says that a different identity is approved, without printing the stale one, so it cannot be copied by mistake. Only the toolbox key itself may be null; a null approvals/disabled is malformed.",
+      "startedAt": "2026-12-22T20:21:27.475Z",
+      "completedAt": "2026-12-22T20:23:55.509Z"
     },
     {
       "stepId": "step-2",
       "description": "Add `pinTool({ projectRoot, project, manifest, toolId })` to trust.ts: the run-boundary pin, read from the daemon's project root, never a task worktree. After assertToolTrusted it reads the entry and configs, returning a deep-frozen `ToolPin { projectId, tool, entry, configs }`, files `{ path, sha256, data }` with private copies of the verified bytes. Clone the tool before freezing.\nRefuse NOT_ALLOWED `TOOL_SOURCE_DRIFT`, naming path and reason, when realpath(file) fails or differs from path.join(realpath(projectRoot), ...segments) (a link or junction), the open fails, fstat of the handle is not a regular file, the total passes SNAPSHOT_MAX_BYTES (context/snapshotManifest.ts), the read length differs from fstat, or the sha256 differs from the declared digest. Open with O_NOFOLLOW where defined (benchmarks/workloadSnapshot.ts) and close every handle.\nTests on a ToolTestHarness project (owner edit: rewrite .moe/project.json, then state.load()):\n- drift: entry bytes, config bytes, missing entry, oversize entry (fs.truncateSync), entry symlink (skip if symlinks are refused);\n- in-flight pin: p1 at V1; disable, re-enable, move the source to V2, approve V2: p1 keeps V1's identity and bytes, frozen; a new pin is V2;\n- restart: a second StateManager pins the same; disabled survives; updateSettings({ toolbox }) is refused INVALID_INPUT; an unrelated update keeps settings.toolbox;\n- rollback: drop V2's entry, refused; restore V1's source, pins V1 with no new approval.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts",
         "packages/moe-daemon/src/toolbox/trust.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts",
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ],
+      "note": "pinTool and ToolPin. RED: 9 new cases failed (pinTool missing); GREEN: src/toolbox 118/118 on Windows, tsc clean. Mutation check in a scratch snapshot: 25 of 26 mutants of trust.ts killed; the survivor drops the \"changed while it was read\" check, and the sha256 check still refuses that file, only with another reason. Three small differences from the plan's test list, each at least as strong: (1) the link case is a junction on the tools directory instead of an entry symlink, so it runs on hosts without symlink rights and is never skipped; (2) the oversize case is a config of exactly SNAPSHOT_MAX_BYTES, which only the total rule refuses; (3) added a directory in place of the entry, for the regular-file check. open() also passes O_NONBLOCK, as certificationEvidence.ts does, so a FIFO cannot hang the daemon.",
+      "startedAt": "2026-12-22T20:23:55.541Z",
+      "completedAt": "2026-12-22T20:26:21.598Z"
     },
     {
       "stepId": "step-3",
       "description": "Add a `toolbox` row after `checkEnvironments` in the docs/CONFIGURATION.md settings table: the shape; the owner edits it in .moe/project.json and the daemon reads it live (file-watcher reload, no restart), while UPDATE_SETTINGS refuses it, so the IDE never edits it; approve = an entry with this project's id and the exact identity a TOOL_NOT_APPROVED message names (another project's entry approves nothing); disable/enable = the disabled list; a manifest or source change is a new identity, refused until approved and never served from an older version; rollback = revert the source to an approved version, or remove an entry to revoke; in-flight invocations keep their pin; the refusal codes; malformed is INVALID_INPUT wherever read. State the limit: as with checkEnvironments, a host agent that hand-edits project.json could approve a tool. Neither this row nor a trust.ts comment may say the code 'never runs/touches git': util/daemonGitDocs.test.ts greps docs and daemon sources for such phrases.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/CONFIGURATION.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/CONFIGURATION.md"
+      ],
+      "note": "Added the `toolbox` row after `checkEnvironments`. daemonGitDocs, executionContractDocs and taskTimeBudgetDocs tests exit 0 in the full worktree; npm run lint and parity-check.sh exit 0. Also probed trust.ts on Linux (WSL, plain node on the compiled module): a file symlink, a FIFO and an unreadable entry are refused as TOOL_SOURCE_DRIFT without hanging, a symlinked project root still pins, and 50 refusals leak no file descriptor.",
+      "startedAt": "2026-12-22T20:26:21.626Z",
+      "completedAt": "2026-12-22T20:27:36.193Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, from the task worktree. In a git-archive snapshot it typechecks src/toolbox (the harness import pulls in the daemon graph) and runs vitest on it, EX-01's manifest tests included. Pass = exit 0, tsc silent, every test passed. Submit that run as complete_task verification. Leave the mktemp snapshot in place; no inline rm.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim from the task worktree via Git Bash after the last edit: exit 0, tsc silent, vitest src/toolbox 2 files, 118/118 passed (84 from EX-01, 34 new).",
+      "startedAt": "2026-12-22T20:27:36.218Z",
+      "completedAt": "2026-12-22T20:28:02.182Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no malformed, foreign-project or different-identity approval reaches a pin; (b) a returned pin cannot change: deep-frozen tool, private byte copies; (c) no read leaves projectRoot or follows a link, and every handle closes on a refusal.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review found nothing to change. (a) pinTool gets the tool only from assertToolTrusted, which decodes strictly and compares project id, tool id and identity exactly; each comparison's mutant is killed. (b) The tool is a frozen JSON copy taken before the first await; entry, configs and the pin are frozen; each file has its own Buffer.alloc copy (a Buffer itself cannot be frozen, noted on PinnedFile, and EX-03 rehashes). (c) realpath must equal the path below the real project root, open adds O_NOFOLLOW and O_NONBLOCK, and finally closes the handle; 50 refusals on Linux leaked no descriptor. If a parent directory is swapped for a link between realpath and open, only bytes matching the approved sha256 can be returned. Theoretical only, no code added: many concurrent pins of up to 256 MiB each; the run boundary's caller owns concurrency. Only trust.test.ts imports trust.ts, and it contains no write call.",
+      "startedAt": "2026-12-22T20:28:02.197Z",
+      "completedAt": "2026-12-22T20:28:16.883Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -70,7 +97,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:38.420Z",
-  "updatedAt": "2026-12-22T20:21:27.475Z",
+  "updatedAt": "2026-12-22T20:28:41.982Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T18:03:46.133Z",
@@ -79,7 +106,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T18:23:58.160Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81560771",
@@ -89,7 +117,13 @@
   "effort": "xhigh",
   "model": "claude-opus-5-5",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T18:39:13.636Z",
   "executionContract": {
@@ -145,19 +179,44 @@
       "treeId": "31c310004d4b110b319ecf5d60f444c3de63e961",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "b83d0bb8bfd2ca343d2a777cab262046b0608911",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-22T20:21:03Z",
+      "paths": [
+        "docs/CONFIGURATION.md",
+        "packages/moe-daemon/src/toolbox/trust.test.ts",
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-22T20:28:41.982Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
-    ".moe/tasks/task-8caf92c18e67442ab487620a4ccfa91d.json",
-    ".moe/tasks/task-8f9c346cbd2a4feda4afe46eea32cacf.json"
+    "packages/moe-daemon/src/toolbox/trust.ts",
+    "packages/moe-daemon/src/toolbox/trust.test.ts",
+    "docs/CONFIGURATION.md"
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "architect-81560771@2026-12-22T18:23:56Z",
-    "at": "2026-12-22T18:40:22.313Z"
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-22T20:21:03Z",
+    "at": "2026-12-22T20:28:41.982Z"
   },
-  "workStartedAt": "2026-12-22T20:21:27.475Z"
+  "workStartedAt": "2026-12-22T20:21:27.475Z",
+  "reviewStartedAt": "2026-12-22T20:28:26.278Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp --parents packages/moe-daemon/src/toolbox/trust.ts packages/moe-daemon/src/toolbox/trust.test.ts \"$S\" && cd \"$S/packages/moe-daemon\" && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox )",
+    "exitCode": 0,
+    "outputTail": "Test Files  2 passed (2)\n      Tests  118 passed (118)\n   Start at  22:27:47\n   Duration  851ms (transform 65%, tests 21%, import 13%, worker 1%)",
+    "reportedAt": "2026-12-22T20:28:26.278Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "EX-02: owner approvals and version pins for project toolbox tools. New packages/moe-daemon/src/toolbox/trust.ts (152 lines) and trust.test.ts (219), plus a `toolbox` row in docs/CONFIGURATION.md. 372 net lines.\n\nDoD:\n- Unapproved/different digest refuses: TOOL_NOT_APPROVED (it prints the exact entry the owner would add), TOOL_DISABLED, TOOL_UNKNOWN, and TOOL_SOURCE_DRIFT when a file on disk differs from its declared sha256.\n- Two projects cannot borrow approvals: proj-a's entry copied verbatim into proj-b is refused; proj-b's own entry works.\n- A running invocation keeps its revision: a V1 pin keeps its identity and bytes, frozen, through a disable, a move to V2 and V2's approval.\n- Restart and rollback: a second StateManager on the same project pins the same and keeps a disable; updateSettings refuses `toolbox` and an unrelated update preserves it; dropping V2's approval refuses V2, and restoring V1's source pins V1 with no new approval.\n\nEvidence: checkRefs[0] verbatim exit 0, tsc silent, 118/118 (34 new). Doc guard tests, npm run lint and parity-check.sh exit 0. 25 of 26 mutants of trust.ts killed; the survivor drops the \"changed while it was read\" check, and the sha256 check still refuses that file. Linux probe (WSL, compiled module, not the vitest suite: its Node 20.18 is too old for this vitest): file symlink, FIFO and unreadable entry refused, no descriptor leak.\n\nDifferences from the plan's test list: the link case is a junction on tools/ instead of an entry symlink, so it is never skipped; the oversize case is a config of exactly SNAPSHOT_MAX_BYTES, which only the total rule refuses; a directory in place of the entry was added. open() also passes O_NONBLOCK so a FIFO cannot hang the daemon.\n\nKnown limits: a pin's bytes are Buffers, which cannot be frozen (EX-03 rehashes them); a host agent that hand-edits project.json could approve a tool, as with checkEnvironments (documented)."
 }

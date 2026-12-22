@@ -14,37 +14,60 @@
     {
       "stepId": "step-1",
       "description": "Create packages/moe-daemon/src/toolbox/diagnostics.ts, pure: MAX_REPORT_BYTES = 262144, `parseDiagnosticReport(text: string, finished: boolean): DiagnosticReport`, `isCleanReport(report): boolean`. Use manifest.ts's field validators and TOOL_ID by exporting them; change nothing else there.\nA tool's whole stdout (header comment, for adapter authors): `{\"moeReport\":1,\"tool\":TOOL_ID,\"complete\":bool,\"coverage\":{total,checked,skipped},\"findings\":[{rule,severity:error|warning|info,message,path?,range?:{startLine,startColumn?,endLine?,endColumn?},symbol?,expected?,actual?}]}`. rule is a rule or test id; path passes snapshotPathRefusal; other keys refused.\nReturns { tool, status, reason, coverage, findings } and never throws:\n- incomplete: over the cap (not parsed), !finished, complete:false, or checked + skipped !== total. Findings are kept when they parse. !finished wins over malformed.\n- malformed: not JSON or an invalid field. findings [], reason names the field, never a value.\n- complete: the rest.\nFindings keep the tool's order. Text is cut (rule 512, symbol 256, message/expected/actual 2000 chars), then control, format and surrogate characters except \\n and \\t become U+FFFD. `fingerprint` = 'sha256:' + hash of JSON [tool, rule, path, symbol, message]: no range, expected or actual, so a shifted line keeps it; adapters keep volatile values out of message.\nisCleanReport: complete, checked > 0, skipped 0, no error finding.\nTests in diagnostics.test.ts: each status and cause; the exact cap and one byte over; fingerprint stable on a moved range, changed by each of its five inputs; ANSI/bidi text and ../x; each reason a report is not clean.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/diagnostics.ts",
         "packages/moe-daemon/src/toolbox/diagnostics.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/manifest.ts",
+        "packages/moe-daemon/src/toolbox/diagnostics.ts",
+        "packages/moe-daemon/src/toolbox/diagnostics.test.ts"
+      ],
+      "note": "Exported existing field validators, TOOL_ID and the repeated-key check (so a duplicate cannot hide a skip); no change to manifest behavior. Added bounded parser, normalization, stable fingerprints and cleanliness tests. Scratch archive: 27/27 failed against an inert test double before implementation, then a new minimal-finding strict equality test failed on undefined properties; fixed by omitting absent keys. npx vitest run src/toolbox: 112 passed, including all 84 manifest tests. npx tsc -p tt.json exit 0.",
+      "startedAt": "2026-12-22T20:22:07.230Z",
+      "completedAt": "2026-12-22T20:25:24.791Z"
     },
     {
       "stepId": "step-2",
       "description": "In checkObservationStore.ts, `recordCheckObservation` takes an optional `report` string.\n- Parse it with finished = outcome is passed or code-failure. Outcome passed at exit 0 with a report that is not clean is recorded `inconclusive`. A report never changes any other outcome, and passed at a nonzero exit is still refused.\n- After the run and before the marker, write `{ id: <check run id>, ...report }` to checks/reports/<check run id>.json. The marker gets `report: { sha256, status }` (sha256 of that record's JSON.stringify); add the optional field to CheckObservation in types/schema.ts. The marker stays the commit point.\n- Once a marker exists, a retry whose report differs, is added or is dropped is STATE_CONFLICT `CHECK_REPORT_IMMUTABLE`, before any write.\n- `getCheckReport(state, run)`: null unless isAuthenticatedCheckRun and the marker names a report. A missing or altered file returns a malformed report that says so.\nWithout `report`, every record stays byte-identical. moe.record_check_run cannot carry one.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/checkObservationStore.ts",
         "packages/moe-daemon/src/types/schema.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/checkObservationStore.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/toolbox/diagnostics.ts"
+      ],
+      "note": "Validated the original exit/outcome before considering any downgrade; persisted the normalized report between run and marker, with an immutable reference and authenticated, digest-checked reader. Changed diagnostics.ts only to share the new schema status type instead of duplicating its union. Kept delivery policy, authentication, checkRunStore and tool surfaces unchanged. Prototyped the step-3 suite only in the scratch archive: 22 failures on old behavior with a null read stub; after changes tsc -p tt.json clean and vitest run src/state/checkObservationStore.test.ts src/toolbox passed 185/185.",
+      "startedAt": "2026-12-22T20:25:24.809Z",
+      "completedAt": "2026-12-22T20:27:54.583Z"
     },
     {
       "stepId": "step-3",
       "description": "Tests in checkObservationStore.test.ts, with its own helpers:\n- a JSON fixture of 200 failures (over the 16 KiB tail) at exit 1: outputTail lacks the first; after restart() getCheckReport returns the first and the last with every field;\n- outcomes: exit 0 with a malformed, over-cap, complete:false, zero-checked, one-skipped or error-finding report is inconclusive; a clean report or none stays passed; skipped, timeout and infra-failure keep their outcome with a clean report, which is stored incomplete;\n- binding: getCheckReport is null when the stored run's candidateId, treeSha, command, planRevision, environment or runnerId leaves its dispatch, and for a moe.record_check_run copy; a superseded candidate's report stays with its own run;\n- an altered and a deleted report file are each malformed;\n- replay: identical is a duplicate that writes nothing; differing, added and dropped reports are refused; a failed report write or marker write is completed by the identical retry.\nKeep the whole diff under 400 net lines, tests included: QA rejects a larger one.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/checkObservationStore.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/checkObservationStore.test.ts"
+      ],
+      "note": "Applied the scratch-tested observation suite with the existing harness and added assertions for defensive marker copies, retry of a downgrade, and immediate as well as restarted invisibility before commit. Covers all 200 findings past tail truncation, all outcome classes, dispatch binding, supersession, forged copies, altered/missing artifacts, replay and both write failures. Extended the existing 285-line test file per plan to reuse its private harness; six files total, +296 net including both new files. Scratch tsc and npx vitest run src/state/checkObservationStore.test.ts src/toolbox passed 186/186; git diff --check clean.",
+      "startedAt": "2026-12-22T20:27:54.607Z",
+      "completedAt": "2026-12-22T20:28:37.426Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. It takes about 35 s: a git-archive snapshot plus this task's six files, then tsc and the check-run suites side by side. Pass = exit 0, no `error TS`, no FAIL line. Submit that run as complete_task verification. Leave the mktemp snapshot in place. src/delivery/certificationEvidence.test.ts is left out on purpose: its HOME/USERPROFILE row already fails on Windows at the base commit.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T20:28:37.444Z"
     },
     {
       "stepId": "step-5",
@@ -77,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.272Z",
-  "updatedAt": "2026-12-22T20:21:09.382Z",
+  "updatedAt": "2026-12-22T20:28:37.444Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:16.030Z",
@@ -86,7 +109,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T20:04:19.764Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 6
+    "plannedDistinctFileCount": 6,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -99,7 +123,11 @@
   "planSizeWarnings": [
     "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:12:27.346Z",
   "executionContract": {
@@ -142,5 +170,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T20:04:18Z",
     "at": "2026-12-22T20:13:11.613Z"
-  }
+  },
+  "workStartedAt": "2026-12-22T20:22:07.230Z"
 }
