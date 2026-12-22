@@ -1,6 +1,7 @@
 // Host-wide cap on agent seat VMs (CQ-M07h; mem:decision-cq-m07-verified-local-activation, decision 2). Each seat VM is
 // 2 CPUs, 4 GiB RAM and 20 GB disk, so at most max(1, min(floor(CPUs / 2), floor((RAM - 8 GiB) / 4 GiB))) run on this
-// host at once, across every project. Check VMs (CQ-R11) keep their own dispatch and never count. A seat over the cap
+// host at once, across every project. Check VMs (CQ-R11) keep their own dispatch and never count. A standalone toolbox
+// VM holds a seat record and counts. An agent seat over the cap
 // is refused SEAT_CAPACITY_FULL before it claims anything; the caller waits and retries and never falls back to the host.
 // The count walks every project's ledger under the runner-state root (vm-control.mjs ownedLedgerDir's parent):
 // reserved and launched seat records count, and so does every unreadable record, which may be a seat VM (fail closed).

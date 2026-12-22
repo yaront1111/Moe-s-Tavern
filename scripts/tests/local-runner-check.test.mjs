@@ -15,7 +15,7 @@ import { checkFrame as hostCheckFrame } from '../local-runner/guest-bridge.mjs';
 import {
   DEPENDENCIES_CANDIDATE_INVALID, DEPENDENCIES_FAILED, MAX_BUDGET_MS, MAX_CHECK_TAIL_BYTES, PROTECTED_CHANGED, PROTECTED_MISMATCH, runCheckSession,
 } from '../local-runner/check-session.mjs';
-import { ownedInstanceName } from '../local-runner/lifecycle.mjs';
+import { createLedger, deleteOwned, jobLeaseResourceId, ownedInstanceName, validSeatOwner } from '../local-runner/lifecycle.mjs';
 import { sshExecutable, sshStreamArgv, transportFiles } from '../local-runner/guest-ssh.mjs';
 import {
   MAX_DEPENDENCY_BYTES, MAX_DEPENDENCY_PACKAGES, MAX_LOCKFILE_BYTES, MAX_LOCKFILES, MAX_PACKAGE_BYTES, OFFLINE_INSTALL_ARGS, admitLockfiles,
@@ -1493,7 +1493,10 @@ test('C7 through the real supervisor check mode, real exit codes give passed, co
   });
 
 // EX-03. The same supervisor as C7, over the real check lifecycle and ledger but no VM, mounts or network namespace.
+import { dispatchFocusedChecks, landedRunCheck } from '../local-runner/check-dispatch.mjs';
+import { runCheckJob } from '../local-runner/check-lifecycle.mjs';
 import { runTool } from '../local-runner/tool-run.mjs';
+import { cleanupReport, localRunnerHost, ownedLedgerDir, runnerProbe } from '../local-runner/vm-control.mjs';
 const TOOL_ENV = checkEnvironment({ ...VALID, dependencyDigest: null });
 const toolTest = (title, fn) => test(title, { skip: NO_GUEST || (process.platform !== 'linux' && 'needs /proc'), timeout: 60_000 }, t =>
   userTasks() >= 1792 ? t.skip('too near RLIMIT_NPROC') : fn(t));
@@ -1540,14 +1543,14 @@ function toolCase(t, script, runtime) {
     },
     remove({ name }) { seen.removed.push(name); return 'deleted'; },
   };
-  const run = async () => {
+  const withState = async fn => {
     const previous = process.env.MOE_RUNNER_STATE_DIR;
     process.env.MOE_RUNNER_STATE_DIR = join(dir, 'state');
-    try { return await runTool(input, steps); } finally {
+    try { return await fn(); } finally {
       if (previous === undefined) delete process.env.MOE_RUNNER_STATE_DIR; else process.env.MOE_RUNNER_STATE_DIR = previous;
     }
   };
-  return { ws, input, seen, steps, run };
+  return { ws, input, seen, steps, withState, run: () => withState(() => runTool(input, steps)) };
 }
 
 toolTest('TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit', async t => {
@@ -1703,6 +1706,176 @@ test('TR6 no host fallback, unapproved environment, failed delete and unstartabl
     const bad = await toolCase(t, 'not an executable', null).run();
     assert.deepEqual([bad.outcome, bad.signal, bad.stdout], ['failed', 'SIGABRT', null]);
   }
+});
+
+// Keep the real ownership/deletion ledger; simulate only the launch and provider commands.
+async function toolLedger(f, { keepOnDelete = false } = {}) {
+  const ledger = await f.withState(() => createLedger(ownedLedgerDir(f.input.projectPath)));
+  const provision = f.steps.provision;
+  const calls = [];
+  let present = true;
+  const provider = { keyDir: join(dirname(f.ws), 'keys'), async run(executable, argv) {
+    calls.push(argv);
+    const name = f.seen.name;
+    if (argv[0] === 'delete') {
+      assert.deepEqual(argv, ['delete', '--purge', name]);
+      present = keepOnDelete;
+      return {};
+    }
+    const info = await infoOf(INFO, name)(executable, argv);
+    if (present) return info;
+    throw Object.assign(new Error('absent'), { code: 2, stderr: `instance "${name}" does not exist` });
+  } };
+  f.steps.provision = async job => {
+    const guest = await provision(job);
+    await job.ledger.update(await job.ledger.read(guest.instance), { phase: 'owned', launchTries: 1 });
+    return guest;
+  };
+  f.steps.remove = job => deleteOwned({ ...job, provider });
+  return { ledger, calls, provider };
+}
+
+toolTest('TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading', async t => {
+  const seats = [];
+  for (const standalone of [true, true, false]) {
+    const f = toolCase(t, 'print("advisory")');
+    const { ledger, calls } = await toolLedger(f);
+    const attempt = { ...f.input.owner };
+    if (standalone) f.input.owner = null;
+    const run = f.run();
+    if (!standalone) Object.assign(f.input.owner, { taskId: 'task-other', attemptId: 'attempt-other', generation: 2 });
+    const result = await run;
+    assert.deepEqual([result.outcome, result.stdout?.toString()], ['completed', 'advisory\n']);
+    const [record] = (await ledger.list()).records;
+    assert.equal(record.phase, 'deleted');
+    assert.deepEqual(calls.map(argv => argv[0]), ['info', 'delete', 'info']);
+    assert.deepEqual(readdirSync(f.input.projectPath), []);
+    const { taskId, attemptId, generation, workerId, runner, host } = record;
+    if (!standalone) {
+      assert.deepEqual({ taskId, attemptId, generation }, attempt);
+      assert.equal(workerId, undefined);
+    } else {
+      const seat = { workerId, runner, host };
+      assert.equal(validSeatOwner(seat), true);
+      assert.match(workerId, /^toolbox-[a-f0-9]{32}$/);
+      assert.match(runner, new RegExp(`^${process.pid}@[a-f0-9]{16}$`));
+      assert.equal(host, localRunnerHost());
+      assert.ok(!Object.hasOwn(record, 'attemptId'));
+      seats.push(seat);
+    }
+  }
+  assert.notEqual(seats[0].workerId, seats[1].workerId);
+  assert.notEqual(seats[0].runner, seats[1].runner);
+});
+
+test('TR8 standalone reservations settle on abort; failed deletion remains recoverable', async t => {
+  await t.test('before or after launch', async t => {
+    for (const launched of [false, true]) {
+      const f = toolCase(t, 'pass');
+      const { ledger, calls } = await toolLedger(f);
+      const controller = new AbortController();
+      Object.assign(f.input, { owner: null, signal: controller.signal });
+      if (launched) f.steps.materialize = () => controller.abort();
+      else f.steps.provision = async ({ ledger, owner }) => {
+        await ledger.reserve(owner);
+        controller.abort();
+        return { provisioned: false };
+      };
+      const result = await f.run();
+      const { records } = await ledger.list();
+      assert.deepEqual([result.outcome, result.failure, result.stdout], ['cancelled', 'CHECK_ABORTED', null]);
+      assert.deepEqual(records.map(record => record.phase), launched ? ['deleted'] : []);
+      assert.deepEqual(calls.map(argv => argv[0]), launched ? ['info', 'delete', 'info'] : []);
+    }
+  });
+
+  await t.test('abort before the reservation is returned', async t => {
+    const ledger = createLedger(scratchDir(t));
+    const controller = new AbortController();
+    const owner = { workerId: 'toolbox-test', runner: `${process.pid}@nonce`, host: localRunnerHost() };
+    const result = await runCheckJob({ owner, ledger: { ...ledger, async reserve(who) {
+      const record = await ledger.reserve(who);
+      controller.abort();
+      await new Promise(resolve => setImmediate(() => setImmediate(resolve)));
+      return record;
+    } }, platform: {}, cacheDir: '', supervisor: '', credential: '', dependencies: [], budgetMs: 1_000,
+    snapshot: { version: 1, base: validateImport([]), overlay: validateImport([]) },
+    check: { id: 'test', command: 'exit 0', protected: [] }, signal: controller.signal, onReady() {} }, {
+      async provision({ ledger, owner }) {
+        await ledger.reserve(owner);
+        return { provisioned: false };
+      },
+    });
+    assert.deepEqual([result.vm, result.failure, (await ledger.list()).records], ['not-launched', 'CHECK_ABORTED', []]);
+  });
+
+  await t.test('failed delete holds until the runner is dead and has neither lease nor attempt', async t => {
+    const f = toolCase(t, 'pass');
+    const { ledger, calls, provider } = await toolLedger(f, { keepOnDelete: true });
+    f.input.owner = null;
+    f.steps.session = ({ onOutput }) => {
+      onOutput('stdout', Buffer.from('advisory'));
+      return ended('passed', 0, null, 'advisory');
+    };
+    const result = await f.run();
+    assert.deepEqual([result.outcome, result.failure, result.stdout], ['failed', 'CHECK_VM_DELETE_FAILED', null]);
+    const instance = f.seen.name;
+    const record = await ledger.read(instance);
+    assert.equal(record.phase, 'owned');
+    const dead = record => runnerProbe(record, { kill: () => { throw Object.assign(new Error('gone'), { code: 'ESRCH' }); } });
+    let openAttempts = 0, leased = true;
+    const call = (tool, args) => {
+      if (tool === 'moe.get_seat_liveness') {
+        assert.deepEqual(args, { workerId: record.workerId });
+        return { ...args, registered: false, openAttempts };
+      }
+      assert.equal(tool, 'moe.list_resources');
+      return { resources: leased ? [{ id: jobLeaseResourceId(instance), holders: [{}] }] : [] };
+    };
+    const cleanup = runnerAlive => cleanupReport({ ledger, provider, call, runnerAlive });
+    assert.deepEqual((await cleanup()).preserved, [{ instance, reason: 'runner-alive' }]);
+    assert.deepEqual((await cleanup(dead)).preserved, [{ instance, reason: 'job-lease-held' }]);
+    leased = false;
+    openAttempts = 1;
+    assert.deepEqual((await cleanup(dead)).preserved, [{ instance, reason: 'seat-attempt-open' }]);
+    assert.deepEqual(calls.map(argv => argv[0]), ['info', 'delete', 'info']);
+    openAttempts = 0;
+    // The simulated VM has since disappeared. Recovery still closes its owned record.
+    provider.run = () => { throw Object.assign(new Error('absent'), { code: 2, stderr: `instance "${instance}" does not exist` }); };
+    assert.deepEqual((await cleanup(dead)).deleted, [instance]);
+    assert.equal((await ledger.read(instance)).phase, 'deleted');
+  });
+});
+
+test('TR9 invalid owners cannot load tooling or provision a protected check', async t => {
+  const f = toolCase(t, 'pass');
+  const seat = { workerId: 'toolbox-test', runner: `${process.pid}@nonce`, host: localRunnerHost() };
+  const missing = { ...f.input };
+  delete missing.owner;
+  let loads = 0, provisions = 0;
+  const load = () => { loads++; return null; };
+  for (const input of [missing, ...[false, {}, { ...f.input.owner, generation: 0 }, seat, { ...f.input.owner, ...seat }]
+    .map(owner => ({ ...f.input, owner }))]) {
+    await assert.rejects(runTool(input, { load }), { code: 'TOOL_OWNER_INVALID' });
+  }
+  f.steps.provision = () => { provisions++; return { provisioned: false }; };
+  const runCheck = await f.withState(() => landedRunCheck(f.input.projectPath, f.steps));
+  const tree = 'a'.repeat(40);
+  const snapshot = { version: 1, tree, base: validateImport([]), overlay: validateImport([]) };
+  const job = { snapshot, check: { id: 'test', command: 'exit 0', protected: [] }, dependencies: [], onReady() {} };
+  for (const owner of [null, { ...seat, runner: 'invalid' }]) {
+    await assert.rejects(runCheck({ ...job, owner }), { code: 'CHECK_JOB_INPUT_INVALID' });
+  }
+  const calls = [];
+  const result = await dispatchFocusedChecks({ taskId: f.input.owner.taskId, snapshot, runCheck, call(tool) {
+    calls.push(tool);
+    return {
+      currentCandidate: { id: 'cand-1', treeSha: tree },
+      servedContext: { planRevision: 1, approvedPlanRevision: 1, attemptId: null, generation: 1 },
+      task: { executionContract: { requiredChecks: [{ id: 'test', command: 'exit 0' }] }, requiredCheckSnapshot: { entries: [] } },
+    };
+  } });
+  assert.deepEqual([result.stopped, result.results, calls, loads, provisions], [{ code: 'RUNNER_CHECK_FAILED' }, [], ['moe.get_context'], 0, 0]);
 });
 
 // task-42e9990c: the dependency phase through C7's real supervisor main() and the real runCheckSession. INSTALL plants an

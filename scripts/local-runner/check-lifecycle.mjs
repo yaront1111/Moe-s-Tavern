@@ -12,7 +12,7 @@ import { MAX_BUDGET_MS, runCheckSession } from './check-session.mjs';
 import { buildDependencyCache, MAX_LOCKFILES } from './dependency-cache.mjs';
 import { GUEST_RESOURCES, IMAGE_ARCHES } from './guest-bootstrap.mjs';
 import { checkFrame } from './guest-bridge.mjs';
-import { deleteOwned, validOwner } from './lifecycle.mjs';
+import { deleteOwned, sameOwner, validOwner, validSeatOwner } from './lifecycle.mjs';
 import { provisionGuest } from './provision.mjs';
 import { installDependencies as copyDependencies, installToolchain as copyToolchain, materializeSnapshot, verifyWorkspace,
   workspaceEntries } from './snapshot-transfer.mjs';
@@ -58,7 +58,9 @@ function parse(input) {
     if (!keys.every(key => KEYS.includes(key)) || !KEYS.every(key => OPTIONAL.includes(key) || keys.includes(key))) return null;
     const { platform, ledger, owner, cacheDir, supervisor, credential, snapshot, check, budgetMs, onReady, dependencies, provider = {}, signal,
       timeoutMs = 30_000, onCleanup } = input;
-    const who = isRecord(owner) ? Object.freeze({ taskId: owner.taskId, attemptId: owner.attemptId, generation: owner.generation }) : null;
+    const who = !isRecord(owner) ? null : Object.freeze(validSeatOwner(owner)
+      ? { workerId: owner.workerId, runner: owner.runner, host: owner.host }
+      : { taskId: owner.taskId, attemptId: owner.attemptId, generation: owner.generation });
     const { id, command, protected: list } = isRecord(check) && Object.keys(check).sort().join() === 'command,id,protected' ? check : {};
     const entries = Array.isArray(list) && list.length <= 2000 ? list.map(entry => (isRecord(entry) ? Object.freeze({ ...entry }) : entry)) : null;
     const approved = Object.freeze({ id, command, protected: Object.freeze(entries) });
@@ -66,14 +68,17 @@ function parse(input) {
     // Validation, and the lockfile bytes: the rest of the merged copy is dropped before provisioning.
     const lockfiles = lockfilesOf(dependencies, workspaceEntries(snapshot).entries);
     const { read, reserve, update, recordImage } = isRecord(ledger) ? ledger : {};
+    const seat = validSeatOwner(who);
+    const retire = seat ? ledger?.retire : undefined;
     // Every call after provisioning uses the platform's pinned client too, as provisioning does, never a bare `multipass`.
     const copy = isRecord(provider) ? { ...provider } : null;
     const executable = copy?.executable ?? platform?.executable;
     const kit = copy && Object.freeze(executable === undefined ? copy : { ...copy, executable });
-    if (lockfiles && kit && validOwner(who) && [read, reserve, update, recordImage, onReady].every(fn => typeof fn === 'function')
+    if (lockfiles && kit && (seat ? typeof retire === 'function' : validOwner(who))
+      && [read, reserve, update, recordImage, onReady].every(fn => typeof fn === 'function')
       && within(budgetMs, MAX_BUDGET_MS) && within(timeoutMs, 60_000) && (signal === undefined || signal instanceof AbortSignal)
       && (onCleanup === undefined || typeof onCleanup === 'function')) {
-      return { platform, ledger: { read, reserve, update, recordImage }, owner: who, cacheDir, supervisor, credential, snapshot,
+      return { platform, ledger: { read, reserve, update, recordImage, ...(seat ? { retire } : {}) }, owner: who, cacheDir, supervisor, credential, snapshot,
         check: approved, budgetMs, onReady, lockfiles, provider: kit, signal, timeoutMs, onCleanup };
     }
   } catch { /* refused below */ }
@@ -91,7 +96,8 @@ function parse(input) {
  * 'changed' for a passed session, else, or when verify fails, 'unverified'. vm is 'deleted', 'not-launched',
  * 'delete-failed' or 'none' (nothing reserved). Rejects CHECK_JOB_INPUT_INVALID or CHECK_ABORTED before any call, and
  * after the delete, onReady's own error unchanged or CHECK_READY_TIMEOUT. input.onCleanup, optional, is told once the delete
- * has settled, on every path past those two refusals and before the run settles, a rejection included: a frozen {vm, failure},
+ * has settled (retiring unused seat reservations), on every path past those two refusals and before the run settles,
+ * a rejection included: a frozen {vm, failure},
  * failure CHECK_VM_DELETE_FAILED for 'delete-failed', else null. It is never awaited, and its throw or rejection is ignored.
  * An abort during provisioning or a host input or transfer step stops waiting for that step (none takes the signal) and
  * deletes the VM at once, after any launch in flight settles, so a caller's stop window is not spent on a download or a
@@ -104,13 +110,19 @@ export async function runCheckJob(input, { provision = provisionGuest, materiali
   if (!o) throw checkError('CHECK_JOB_INPUT_INVALID');
   if (o.signal?.aborted) throw checkError('CHECK_ABORTED');
   const run = { name: null, environment: null, observed: null, workspace: 'unverified', launching: undefined, launched: undefined };
+  let reserving;
   // Provisioning gets this wrapper, never the owner's ledger: it captures this run's own reservation to delete, even after a throw.
   // Once aborted it neither reserves nor launches, so a step the abort left running (unlessAborted) adds no VM after the delete.
   // A launch is in flight from its 'launching' write to the record's next write.
   const ledger = { ...o.ledger,
     reserve: async who => {
       if (o.signal?.aborted) throw checkError('CHECK_ABORTED');
-      const record = await o.ledger.reserve(who); run.name = record?.instance ?? null; return record;
+      const pending = Promise.resolve(o.ledger.reserve(who)).then(record => {
+        run.name = record?.instance ?? null;
+        return record;
+      });
+      if (o.ledger.retire) reserving = pending;
+      return pending;
     },
     update: async (expected, changes) => {
       run.launched?.();
@@ -125,8 +137,11 @@ export async function runCheckJob(input, { provision = provisionGuest, materiali
   try {
     failure = await checkJob(o, run, ledger, { provision, materialize, session, verify, toolchain, dependencies, installToolchain, installDependencies });
   } finally { // 'not-launched': reserved, never launched by this run, so nothing of ours is left to delete.
+    // An abort can win while the seat record is being written. Wait for its name, not for the rest of provisioning.
+    if (reserving) await reserving.catch(() => {});
     if (run.name !== null) vm = await Promise.resolve().then(() => remove({ ledger, name: run.name, owner: o.owner, provider: o.provider }))
       .then(gone => (gone === 'deleted' || gone === 'not-launched' ? gone : 'delete-failed'), () => 'delete-failed');
+    if (vm === 'not-launched' && o.ledger.retire) await retireUnusedSeat(o.ledger, run.name, o.owner);
     notify(o.onCleanup, vm);
   }
   const deleted = vm === 'deleted';
@@ -135,6 +150,13 @@ export async function runCheckJob(input, { provision = provisionGuest, materiali
   return Object.freeze({ ...observed, outcome: observed.outcome === 'passed' && !deleted ? 'inconclusive' : observed.outcome,
     environment: run.environment, workspace: run.workspace, instance: run.name, vm,
     failure: failure ?? (deleted ? null : 'CHECK_VM_DELETE_FAILED'), executionReady: false });
+}
+
+async function retireUnusedSeat(ledger, name, owner) {
+  try {
+    const fresh = await ledger.read(name);
+    if (fresh?.phase === 'reserved' && sameOwner(fresh, owner)) await ledger.retire(fresh);
+  } catch { /* reconcile can retry; there is no VM to delete */ }
 }
 
 // The settled delete, for a caller that never sees the result: a rejection carries onReady's error unchanged, not the vm.

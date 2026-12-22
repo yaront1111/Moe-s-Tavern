@@ -3,13 +3,15 @@
 // configs live separately at ../tool/<path>. Literal args precede one --name=value per supplied argument in
 // manifest order. Writes disappear with the VM; return data on stdout. stdout and outputTail are untrusted.
 // RLIMIT_CPU is per process; timeoutMs bounds the whole job tree (not VM provisioning).
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cleanupOf, landedRunCheck, under } from './check-dispatch.mjs';
 import { runCheckSession } from './check-session.mjs';
 import { checkFrame } from './guest-bridge.mjs';
+import { validOwner, validSeatOwner } from './lifecycle.mjs';
 import { workspaceEntries } from './snapshot-transfer.mjs';
 import { validateImport, validateImportPath } from './source-snapshot.mjs';
 import { fetchNodeToolchain } from './toolchain-cache.mjs';
+import { localRunnerHost } from './vm-control.mjs';
 
 const LAUNCH = `import os
 try:
@@ -93,9 +95,26 @@ function buildJob(pin, args, snapshot) {
   return { check, snapshot: { version: 1, base, overlay: validateImport([]) } };
 }
 
+function toolOwner(owner) {
+  try {
+    if (owner === null) {
+      const seat = { workerId: `toolbox-${randomBytes(16).toString('hex')}`, runner: `${process.pid}@${randomBytes(8).toString('hex')}`,
+        host: localRunnerHost() };
+      if (validSeatOwner(seat)) return Object.freeze(seat);
+    } else if (owner && typeof owner === 'object' && !Array.isArray(owner) && !['workerId', 'runner', 'host'].some(key => key in owner)) {
+      const { taskId, attemptId, generation } = owner;
+      const attempt = { taskId, attemptId, generation };
+      if (validOwner(attempt)) return Object.freeze(attempt);
+    }
+  } catch { /* refuse below */ }
+  refuse('TOOL_OWNER_INVALID');
+}
+
 // No dispatch, observation or check run. environments comes from approvedCheckEnvironments(settings) at pin time.
+// Only literal null from the host requests a standalone run; a caller cannot supply a seat identity.
 export async function runTool({ projectPath, pin, args = {}, snapshot, owner, environments, signal },
   { load = landedRunCheck, toolchain = fetchNodeToolchain, session = runCheckSession, ...steps } = {}) {
+  const who = toolOwner(owner);
   const job = buildJob(pin, args, snapshot);
   const { limits, environments: platforms } = pin.tool;
   const approved = new Set(Array.isArray(environments) ? environments : []);
@@ -118,7 +137,7 @@ export async function runTool({ projectPath, pin, args = {}, snapshot, owner, en
       started = true;
       return session({ ...input, onOutput });
     } });
-    if (run) result = await run({ ...job, dependencies: [], budgetMs: limits.timeoutMs, owner, signal, onReady,
+    if (run) result = await run({ ...job, dependencies: [], budgetMs: limits.timeoutMs, owner: who, signal, onReady,
       onCleanup: report => { cleanup = report; } });
   } catch { /* A loader or lifecycle rejection carries no trusted text. Cleanup still wins below. */ }
   const { failure, vm } = cleanupOf([cleanup, result]);
