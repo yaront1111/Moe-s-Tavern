@@ -106,7 +106,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-a19b17a1",
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -141,7 +141,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:38:16.301Z",
+  "updatedAt": "2026-12-22T23:42:05.041Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",

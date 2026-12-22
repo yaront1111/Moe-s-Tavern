@@ -73,14 +73,17 @@
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:41:05.600Z"
+      "modifiedFiles": [],
+      "note": "Adversarial review of the landed adapter, CI and reopen diff. No new shell, dependency or second compiler run: one internal build-info read under the per-invocation temp path, inside the existing finally. In a scratch project three concurrent checks on the same target containing spaces, a leading -- and punctuation returned TS2322; parent and linked missing targets returned tool-failed/2; files unchanged, temp empty. Gate covers crashes, inconsistent/empty output and partial installs; SIGTERM cleanup passed on WSL. Removing changeFileSet detection failed the tsc 6 JS row; removing bare-ID detection failed the tsc 7 syntax, JSX and missing-types rows. Limit: build info fields are compiler internals; verify on upgrades. SIGKILL of the adapter cannot run finally. No changes after checkRefs[0] (40 passed, 3 skipped, 0 failed) and WSL (34/34), parity/lint and diff checks passed.",
+      "startedAt": "2026-12-22T23:41:05.600Z",
+      "completedAt": "2026-12-22T23:42:28.823Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -109,7 +112,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T23:41:05.600Z",
+  "updatedAt": "2026-12-22T23:43:15.745Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -119,7 +122,7 @@
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 9,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -135,7 +138,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
@@ -166,11 +170,10 @@
   "planApprovedAt": "2026-12-22T21:24:38.873Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T23:19:03Z",
-    "at": "2026-12-22T23:24:23.813Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T23:24:14Z",
+    "at": "2026-12-22T23:43:15.744Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -206,23 +209,37 @@
       "recordedAt": "2026-12-22T23:16:14.978Z",
       "status": "REVIEW",
       "pushed": true
+    },
+    {
+      "sha": "576fdd151c16bfc8abd76bc10bb857aef949adda",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T23:24:14Z",
+      "paths": [
+        "scripts/tests/compiler-lint.test.mjs",
+        "scripts/toolbox/compiler-lint.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T23:43:15.744Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "scripts/toolbox/compiler-lint.mjs",
     "scripts/tests/compiler-lint.test.mjs",
-    ".github/workflows/ci.yml"
+    "scripts/toolbox/compiler-lint.mjs"
   ],
   "unattributedPaths": [],
-  "reviewStartedAt": "2026-12-22T23:15:56.273Z",
+  "reviewStartedAt": "2026-12-22T23:42:52.990Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/compiler-lint.mjs scripts/tests/compiler-lint.test.mjs .github/workflows/ci.yml \"$S\" && cd \"$S\" && ( cd moe-vscode && npm ci --no-audit --no-fund -q >/dev/null 2>&1 ) && NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs scripts/tests/ci-workflows.test.mjs )",
     "exitCode": 0,
-    "outputTail": "1..10\n# tests 38\n# suites 4\n# pass 36\n# fail 0\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 22802.1605\nreal 0m30.199s\ngate exit 0",
-    "reportedAt": "2026-12-22T23:15:56.273Z",
+    "outputTail": "1..10\n# tests 43\n# suites 4\n# pass 40\n# fail 0\n# cancelled 0\n# skipped 3\n# todo 0\n# duration_ms 35478.7803",
+    "reportedAt": "2026-12-22T23:42:52.990Z",
     "source": "agent-reported"
   },
-  "completionSummary": "EX-09: scripts/toolbox/compiler-lint.mjs, one self-contained script that runs the project's own installed tsc or ESLint with the project's own config and prints one EX-04 report. Three files: the script (236 lines), its tests (290), one ci.yml step.\n\nDoD:\n1. Type error and floating promise fixtures give exact structured findings (path, range, symbol such as db.save), on tsc 7 and tsc 6.\n2. Project configs decide: the same source passes once its own tsconfig or ESLint config allows it. No rule, config or --fix flag is passed.\n3. A lint or type failure exits 1, and decideRepair answers `repair`.\n4. A missing tool, module or plugin is named by a `tool-unavailable` finding, exit 2, incomplete.\nAllowlisted edits (--fixable) appear only as actual/expected; nothing is applied or installed.\n\nRuns: checkRefs[0] as written, Git Bash, Node 24.16.0: exit 0, 30 s, 36 passed, 0 failed, 2 skipped (SIGTERM needs POSIX; an existing ci-workflows skip). Adapter suite on WSL Ubuntu, Node 24.21: 29 of 29, SIGTERM included. parity-check, lint and git diff --check pass. On the real moe-vscode both tools check 22 files with no finding.\n\nFor QA:\n- After a syntax error or an unusable option tsc skips its type check, so that report is incomplete; EX-07 would otherwise read the hidden errors as resolved.\n- An earlier WSL run failed: a package folder sharing a parent with the working directory left a host folder name in the message and fingerprint. Fixed; the new test row failed on Windows before the fix.\n- Limits: inside a moe.toolbox run it answers tool-unavailable until EX-06d supplies npm packages. decideRepair also reads exit 2 as a code failure until EX-14. SIGKILL of the adapter leaves its temp folder. A file name with an invisible format character makes the daemon call the report malformed, still with a nonzero exit.",
+  "completionSummary": "EX-09 QA reopen: fixed false complete reports after skipped TypeScript checks. Instead of guessing from TS numbers, read the fresh private incremental JSON tsc already writes. Unchecked files appear in changeFileSet (6) or as bare IDs in semanticDiagnosticsPerFile (7); noCheck sets checkPending. No second invocation. Retest these internal fields on compiler upgrades. Timing was unreliable: 6/10 fast TS1308 runs omitted Check time despite a real check.\n\nRED on 514af115: mismatched JSX, type syntax in JS, and noCheck all falsely complete. GREEN on the revision: all 5 QA examples on both tsc 7.0.2 and 6.0.3 through the daemon's compareReports: TS2322 unknown, no resolutions, candidate incomplete. TS1308 alone and TS2322 alone complete. New junction and POSIX PWD tests caught both surviving mutants; separate deletion of either compiler-specific check was also caught.\n\nFresh checkRefs[0] verbatim, Windows Git Bash Node 24.16.0: exit 0 in 44.8 s, 40 passed, 0 failed, 3 skipped (PWD, SIGTERM, existing CI skip). WSL Ubuntu Node 20.20.2 adapter suite: 34/34 passed. Parity, npm run lint, node --check and git diff --check passed. Both tools checked 22 files clean on real moe-vscode. Structured diagnostics, repair routing, missing tools and allowlisted fixes remain covered.\n\nSize: 514af115 plus +10 net adapter, +10 tests, no CI re-edit = 246 + 300 + 4 = 550. Filed QA's exact EPIC ADD_RAIL as prop-763da36986d64f67b3c24747980edb7b for human review; confirm approval before QA approval. EX-06d/EX-14 integration limits unchanged.",
   "reviewCompletedAt": "2026-12-22T23:24:06.203Z",
   "rejectionDetails": {
     "issues": [
