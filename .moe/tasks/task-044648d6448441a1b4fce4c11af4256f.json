@@ -104,14 +104,17 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a controller swap, concurrent calls and disconnect during provisioning through cleanup. Confirm no fallback, second launch, cross-owner deletion or path to protected evidence.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:03:39.799Z"
+      "modifiedFiles": [],
+      "note": "Read git diff --no-index for all 399 lines and checked whitespace. No public registry, dispatch, or evidence writer. EX-06 alone reserves retries. Each callback uses independent IPC and a new owner-fenced lifecycle; wrong source stops before runTool. Swaps between factory/launch lose the invocation; as planned, the installed bundle itself remains trusted (not attestation against an install writer). Deadline disconnect reached real standalone deletion during fake provisioning with zero sessions. Extra scratch probes: compiled host.js in both layouts, Windows and WSL, 6 concurrent calls per OS, 6 distinct deleted owners and 1 session each, no check writes; controller swap, early loss/large send and serialization errors failed closed. Used per-PID scratch logs after a shared WSL append lost a byte. No code changed after checkRefs[0]: 475 runner passes, 8 skips, 190 toolbox passes incl. 28 bridge tests; tsc, parity/lint green.",
+      "startedAt": "2026-12-22T23:03:39.799Z",
+      "completedAt": "2026-12-22T23:06:32.874Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -146,7 +149,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:03:39.799Z",
+  "updatedAt": "2026-12-22T23:07:24.348Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -156,7 +159,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -172,7 +175,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:07:32.788Z",
@@ -199,11 +203,43 @@
   "planApprovedAt": "2026-12-22T21:07:32.827Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:00:04Z",
-    "at": "2026-12-22T21:07:54.832Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T22:46:06Z",
+    "at": "2026-12-22T23:07:24.348Z"
   },
-  "workStartedAt": "2026-12-22T22:46:51.016Z"
+  "workStartedAt": "2026-12-22T22:46:51.016Z",
+  "reviewStartedAt": "2026-12-22T23:07:03.141Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; [[ $(node -v) = v24.* ]]; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/src/toolbox/host{,.test}.ts scripts/local-runner/tool-host.mjs \"$S\"; cd \"$S\"; case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac; (cd $D && npm ci --no-audit --no-fund --loglevel=error); MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1); env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap scripts/tests/local-runner{-check,}.test.mjs' | tee run.tap | grep -E '^(not ok|ok .* - TR|# (tests|pass|fail|skipped))'; test $(grep -E '^ok [0-9]+ - TR[1-6] ' run.tap | grep -vc SKIP) = 6; cd $D; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; npx vitest run src/toolbox )",
+    "exitCode": 0,
+    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\nok 49 - TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading\nok 50 - TR8 standalone reservations settle on abort; failed deletion remains recoverable\nok 51 - TR9 invalid owners cannot load tooling or provision a protected check\n# tests 483\n# pass 475\n# fail 0\n# skipped 8\n Test Files  5 passed (5)\n      Tests  190 passed (190)\n   Start at  01:03:19\n   Duration  6.54s (tests 85%, transform 12%, import 2%)",
+    "reportedAt": "2026-12-22T23:07:03.141Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/host.ts",
+    "packages/moe-daemon/src/toolbox/host.test.ts",
+    "scripts/local-runner/tool-host.mjs"
+  ],
+  "completionSummary": "EX-06b: createToolExecutor(projectPath) now preflights the installed host before reservation and rechecks controller identity and workspace at launch. Unsafe/missing preflight throws INVALID_STATE / TOOL_RUNNER_UNAVAILABLE. Each execution forks one scrubbed private Node child and sends the binary pin with literal args, approved environments and stored owner or explicit null. The child exports the captured Git commit only, checks the candidate tree, drops dirt and calls runTool once. Completion requires one valid bounded reply and clean exit. Deadline disconnect triggers lifecycle cleanup. No public MCP, authorization, evidence or scheduling changes; EX-06c owns wiring.\n\nVerified checkRefs[0] verbatim via Git Bash script from the worktree, exit 0 in ~2 min. Fresh archive and cmp-verified overlays. Ubuntu-24.04 WSL Node 24.21.0: 475 passed, 8 skipped, 0 failed, TR1–9 ran. Windows Node 24.16.0: tsc clean; Vitest 190 passed in 5 files including all 28 bridge tests. Worktree parity-check.sh && npm run lint passed. Extra compiled scratch probes on Windows and Linux exercised both real install layouts, six concurrent calls per OS with six unique deleted owners, controller swap, IPC send and serialization failure.\n\nThree new files, 399 lines. Trusted installation assumption: checks real paths, regular file and per-call file stamp, not code attestation. Tests use fake provider/VM stages, real Git, runTool and ledger; no live VM or certification.",
+  "commits": [
+    {
+      "sha": "6087d511622d15d67879ff1a2685e7a1c21dc333",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T22:46:06Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T23:07:24.348Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

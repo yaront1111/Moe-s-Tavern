@@ -74,23 +74,34 @@
     {
       "stepId": "step-5",
       "description": "Join unused exports to captured context/semanticSource SemanticQuery[] and SemanticSource by commit, path, symbol and unique query id. Only served caller/references results from find_referencing_symbols count. Decode Serena’s path → kind → symbols map; normalize Windows separators, validate read scope and retain only bounded caller path and one-based enclosing symbol line from body_location, never the snippet. Test a real-shaped positive; wrong-symbol/commit, empty, truncated, unavailable and literal fallback answers mean unknown, never proof of absence. Every orphan warning must explicitly say dynamic registration or public API use remains uncertain even without visible references.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/duplicateUnused.ts"
       ],
-      "startedAt": "2026-12-22T23:02:02.755Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/duplicateUnused.ts",
+        "packages/moe-daemon/src/toolbox/duplicateUnused.test.ts"
+      ],
+      "note": "Joined same-commit SemanticSource items using validated queries, unique ids, exact symbol and path. Only served caller/references answers from find_referencing_symbols yield an authorized one-based enclosing-symbol location. No content copied; empty, stale, partial, unavailable and fallback evidence remains unknown. Extended the evidence table, including malformed responses unrelated to an otherwise valid caller (red before isolating per-query failures). Scratch tsc -p ex10.json exit 0, Vitest duplicateUnused.test.ts 58/58 passed. 358 net lines in the two new files.",
+      "startedAt": "2026-12-22T23:02:02.755Z",
+      "completedAt": "2026-12-22T23:05:32.570Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the task worktree with executionContract.checkRefs[0] verbatim (Node 24, Bash; Git Bash on Windows). Require exit 0, clean typecheck and all four test files passing; use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim once in Git Bash (Node 24.16.0), isolated git archive: exit 0; scoped tsc clean; Vitest 4 files, 202 tests passed, 0 failed/skipped. Three warnings correspond to existing semanticSource.test.ts injected analyzer/fallback exceptions. Worktree quality gate `bash scripts/tests/parity-check.sh && npm run lint` also exited 0 (parity PASS, 3 role docs OK).",
+      "startedAt": "2026-12-22T23:05:32.598Z",
+      "completedAt": "2026-12-22T23:06:49.984Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: try a reversed cross-scope clone, stale caller evidence and concurrent scans with different baselines. Check for false certainty, disclosure, edits or any path to protected proof.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:06:50.004Z"
     }
   ],
   "planRevision": 1,
@@ -111,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.181Z",
-  "updatedAt": "2026-12-22T23:02:02.755Z",
+  "updatedAt": "2026-12-22T23:06:50.005Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.472Z",
@@ -121,7 +132,7 @@
     "firstClaimAt": "2026-12-22T21:15:56.283Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -135,7 +146,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:21:04.080Z",

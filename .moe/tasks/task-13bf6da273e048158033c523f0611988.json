@@ -11,10 +11,72 @@
     "Assert exact bounded fields and hostile input omissions over /ws, including failures. No paths, arguments, approval records, source text, output or exception detail. No changes to trust, delivery or role authority."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Start test-driven-development in EX-20’s connectAndCollect suite. Exercise tagged and untagged status/start/stop/restart, stale ifRevision, extra or wrong-action keys, and bad ids (type, case, length, nonhex). Assert exact requester-only success and fixed error envelopes, no echo of invalid ids, no mutation on refusal and no dashboard additions to board snapshots.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Test stopped status with missing, malformed and 64/65-tool manifests, malformed trust even with no tools, disabled and owner-approved but unqualified exc- tools. Check the live state reaches trust. Change version and reapprove on one socket. Hold readManifest across restart and approval change: later control and board write finish first; match by id and assert current lease, fresh trust and no extra batch. Cover separate roots and project replacement. Assert exact inventory and no paths, args, approval records, source, output or thrown details in Excellence frames.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Extend PluginMessage and handlePluginMessage only on EXCELLENCE. Validate optional payload.requestId as exactly 32 lowercase hex before any action. Strip only that field before existing strict controller validation; keep ifRevision independent. Echo a valid id in the requester’s EXCELLENCE_STATUS payload or at top level on fixed ERROR with operation EXCELLENCE, even for later validation errors. Use safeSend; bypass the generic error/context echo.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Only for valid tagged status, even stopped, await readManifest from tools/toolbox.ts outside the board mutex. Then take current controller status and live project together; set inventory:null on root/id change, not lease change. Run readToolboxTrust even for []; map all ≤64 tools to {id,version,identity,trust} via assertToolTrusted with live StateManager. Success → approved; only MoeError.codeName TOOL_DISABLED / TOOL_NOT_APPROVED → disabled / not-approved. Other read/trust failures → inventory:null, not partial rows. No manifest → []. No search, pin or batch; controls and untagged status skip inventory.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Drive the real report through /ws with controlled readToolInvocation results. Assert exact runtimes at 0 and 8 eligible sources, repeated historical pins, zero findings, equal timestamps, positive elapsed and missing, reversed, negative, fractional or unsafe times. Mix task/foreign/stale refusals, incomplete and clipped diagnostics. Check project-only read counts, cancellation, coverage, groups and proposals, and no raw times, invocation ids or hostile details in runtime rows.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Extend EX-20a’s landed excellenceReport.ts (newFiles only because its prerequisite has not landed yet). At the existing complete-source count append one {identity,durationMs} per invocation in selection order, not per finding or distinct tool. Use the validated pinned identity; subtract startedAt from finishedAt only for ordered nonnegative safe integers, otherwise durationMs:null. Publish runtimes with the successful report only. No extra reads or changes to cancellation or aggregation.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ]
+    },
+    {
+      "stepId": "step-7",
+      "description": "Verify once from the task worktree with Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and passing protocol and toolbox suites; capture fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-8",
+      "description": "Adversarial self-review: race a late success and failure against stop, project replacement and disconnect. Check that no stale report, foreign grant, raw detail or new authority escapes and the diff stays within 400 net lines.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,11 +92,48 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-22T23:04:09.531Z",
+  "updatedAt": "2026-12-22T23:07:17.394Z",
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:04:08.295Z"
+    "firstClaimAt": "2026-12-22T23:04:08.295Z",
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:06:51.835Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{server/WebSocketServer,server/WebSocketServer.test,toolbox/excellenceReport}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/toolbox/excellenceReport.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/deliveryProjection src/__acceptance__/deliveryBypass )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-13b and EX-21 gate execution. Use their landed exports and the existing EX-20/21 controller; EX-22b sends a fresh id on every dashboard request. Inventory means current manifest grants, not installed bytes or readiness. Report durations describe prior invocations independently of today's manifest."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "954956ad62b6d35a6365323e7feb003241dfefc1",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:06:51.910Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T23:04:06Z",
+    "at": "2026-12-22T23:07:17.394Z"
+  }
 }
