@@ -62,14 +62,21 @@
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no log with a missing or unread test gives `complete: true`; (b) the scope and old-sha256 tests fail when the helper's filter or hash check is removed; (c) only examples/toolbox changed and every import is a `node:` one.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:29:27.709Z"
+      "modifiedFiles": [
+        "examples/toolbox/tools/tap-summary.mjs",
+        "examples/toolbox/tools.test.mjs",
+        "examples/toolbox/moe-toolbox.json"
+      ],
+      "note": "Self-review used a real Node failure to reproduce TAP-looking text in YAML diagnostics. Three red cases (YAML lookalike, missing and short nested plans) passed after excluding YAML blocks and validating nested counts. Repinned TAP tool. Scratch mutations independently removing scope filtering and hash validation each failed the intended test. All five paths are under examples/toolbox, node: built-ins only. Fresh checkRefs[0] exit 0, 18/18 on both Windows and WSL, manifest accepted; parity-check and lint passed.",
+      "startedAt": "2026-12-22T22:29:27.709Z",
+      "completedAt": "2026-12-22T22:35:04.451Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -86,12 +93,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:19:07.618Z",
-  "updatedAt": "2026-12-22T22:29:27.709Z",
+  "updatedAt": "2026-12-22T22:37:17.749Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:20:29.140Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -104,7 +111,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:24:30.327Z",
@@ -132,11 +140,47 @@
   "planApprovedAt": "2026-12-22T22:24:30.368Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T22:20:24Z",
-    "at": "2026-12-22T22:25:01.668Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T22:24:50Z",
+    "at": "2026-12-22T22:37:17.748Z"
   },
-  "workStartedAt": "2026-12-22T22:25:22.380Z"
+  "workStartedAt": "2026-12-22T22:25:22.380Z",
+  "reviewStartedAt": "2026-12-22T22:35:23.203Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( E=examples/toolbox; T=\"$E/tools.test.mjs\"; S=$(mktemp -d) && git archive HEAD packages/moe-daemon | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && cd \"$S\" && ! grep -rlU $'\\r' $E && node --test $T && case $(uname -s) in Linux) ;; *) MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -e bash -c \"PATH=\\$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1):\\$PATH node --test $T\";; esac && cd packages/moe-daemon && npm ci --no-audit --no-fund --loglevel=error >/dev/null && npx tsx -e 'import { readFileSync } from \"node:fs\"; import { parseToolboxManifest } from \"./src/toolbox/manifest.ts\"; console.log(\"manifest ok:\", parseToolboxManifest(readFileSync(\"../../examples/toolbox/moe-toolbox.json\", \"utf8\")).tools.map(t => t.id).join(\" \"));' )",
+    "exitCode": 0,
+    "outputTail": "t results (4575.7541ms)\n✔ incomplete TAP: zero plan (3486.0431ms)\n✔ incomplete TAP: missing plan (6225.6636ms)\n✔ incomplete TAP: short log (7907.915ms)\n✔ incomplete TAP: short nested plan (9846.5739ms)\n✔ incomplete TAP: missing nested plan (9099.9593ms)\n✔ incomplete TAP: missing result number (2559.6191ms)\n✔ incomplete TAP: misplaced plan (8389.2599ms)\n✔ incomplete TAP: duplicate plan (7234.7078ms)\n✔ order checker reports field type errors at the record index (9642.0711ms)\n✔ a null order breaks every pinned rule (9389.0265ms)\n✔ order checker rejects not json without a report (7769.3892ms)\n✔ order checker rejects {} without a report (8213.1234ms)\n✔ a sibling of a scope.read root is not copied (7676.3609ms)\n✔ a stale config pin names the refused file (1.9715ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 120067.7898\n✔ TAP findings include nested failures but not SKIP or TODO (37.71529ms)\n✔ a complete passing TAP log exits zero (33.862726ms)\n✔ TAP text inside a diagnostic block is not a result (38.20122ms)\n✔ incomplete TAP: no test results (37.934847ms)\n✔ incomplete TAP: zero plan (33.543403ms)\n✔ incomplete TAP: missing plan (36.600797ms)\n✔ incomplete TAP: short log (36.42136ms)\n✔ incomplete TAP: short nested plan (45.281842ms)\n✔ incomplete TAP: missing nested plan (32.77334ms)\n✔ incomplete TAP: missing result number (68.643523ms)\n✔ incomplete TAP: misplaced plan (44.194391ms)\n✔ incomplete TAP: duplicate plan (46.600852ms)\n✔ order checker reports field type errors at the record index (45.728392ms)\n✔ a null order breaks every pinned rule (37.201919ms)\n✔ order checker rejects not json without a report (34.119779ms)\n✔ order checker rejects {} without a report (31.680508ms)\n✔ a sibling of a scope.read root is not copied (31.401024ms)\n✔ a stale config pin names the refused file (7.564678ms)\nℹ tests 18\nℹ suites 0\nℹ pass 18\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 795.183606\nmanifest ok: tap-summary orders-schema\n",
+    "reportedAt": "2026-12-22T22:35:23.203Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "examples/toolbox/moe-toolbox.json",
+    "examples/toolbox/tools/tap-summary.mjs",
+    "examples/toolbox/tools/orders-schema.mjs",
+    "examples/toolbox/tools/orders.schema.json",
+    "examples/toolbox/tools.test.mjs"
+  ],
+  "completionSummary": "Delivered five files under examples/toolbox only: a protocol-1 manifest with three LF byte pins, tap-summary, orders-schema with pinned rules, and the built-ins-only author test harness. TAP parsing distinguishes SKIP/TODO from escaped names, checks nested/top-level plans, and excludes YAML diagnostic bodies. The harness reproduces cwd, pinned files, scoped reads and literal argv for trusted fixtures (not VM isolation). Fresh checkRefs[0]: exit 0, 18/18 each on Windows and WSL, LF scan clean, final line “manifest ok: tap-summary orders-schema”. Scope and stale-pin tests independently killed their scratch mutants. Parity-check and npm run lint passed. EX-17 owns the guide and live-daemon reload verification.",
+  "commits": [
+    {
+      "sha": "d8e4484cfaf6801a35dccad2cb53d2af79da2e00",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T22:24:50Z",
+      "paths": [
+        "examples/toolbox/moe-toolbox.json",
+        "examples/toolbox/tools.test.mjs",
+        "examples/toolbox/tools/orders-schema.mjs",
+        "examples/toolbox/tools/orders.schema.json",
+        "examples/toolbox/tools/tap-summary.mjs"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T22:37:17.748Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

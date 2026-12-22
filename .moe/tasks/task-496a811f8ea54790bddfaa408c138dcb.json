@@ -66,11 +66,17 @@
       "author": "architect-5144b70d",
       "content": "For EX-24's docs and integration pass: EX-14 (task-56545de9) extends verified-local repair on authenticated required-check observations only. Cover a real report-backed code failure vs a missing checker through the runner and confirm an EX-13 advisory receipt cannot trigger either. Check the landed delivery/repairPolicy.ts and repairActivation.ts for the diagnostic excerpt, stale binding and escalation rules when updating docs/MCP_SERVER.md (record_check_observation), CONFIGURATION.md (repairPolicy) and ARCHITECTURE.md (Bounded repair). No verified-local enablement.",
       "timestamp": "2026-12-22T22:04:17.208Z"
+    },
+    {
+      "id": "comment-869b8d8c91e945fd83df1cf0c8a85a4c",
+      "author": "architect-5144b70d",
+      "content": "For the epic docs and integration pass: cover EX-20's /ws EXCELLENCE → EXCELLENCE_STATUS in docs/ARCHITECTURE.md (Plugin ↔ Daemon), explicit opt-in, revision-fenced controls, local-only budget, project-only report coverage, stop/daemon restart and unchanged board. Exercise 2 projects and a late report after stop. EX-20a owns the read-only report, EX-20 the service, EX-22 the IDE. No live model dispatch or extra worker role. Check the landed field names.",
+      "timestamp": "2026-12-22T22:36:44.606Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-22T22:04:17.208Z",
+  "updatedAt": "2026-12-22T22:36:44.606Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

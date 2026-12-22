@@ -25,10 +25,17 @@
   ],
   "priority": "MEDIUM",
   "order": 22,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-36b6aca2cff941dca21d570089bab470",
+      "author": "architect-5144b70d",
+      "content": "EX-20 planned operator surface: plugin /ws EXCELLENCE {payload:{action:\"status\"}} → EXCELLENCE_STATUS payload with role:\"excellence\", revision, status (stopped/running/exhausted), budget {maxBatches,batchesUsed,maxModelCalls:0}, latest report or null and a fixed failure indication. Send action start/stop/restart with ifRevision from status. Optional maxBatches (1–32, default 16) and invocationIds (≤8 EX-06 project diagnostics) only on start/restart. Stale or duplicate changes return current state without reapplying. Stop is pause; restart explicitly renews the budget. A daemon restart starts off. Use landed shape. No MCP seat, paid model, task or runner authority.",
+      "timestamp": "2026-12-22T22:36:44.509Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-22T21:00:00.912Z",
+  "updatedAt": "2026-12-22T22:36:44.509Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",

@@ -28,10 +28,17 @@
   ],
   "priority": "MEDIUM",
   "order": 21,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-4604a3f89fdb490f8b6a48199cfa132a",
+      "author": "architect-5144b70d",
+      "content": "EX-20 plan: user-started, observe-only daemon service, not a Worker/TeamRole. Its single fenced batch in packages/moe-daemon/src/server/excellence.ts consumes readExcellenceReport(state, ids, signal) from EX-20a (task-c6c67e62). That result has numeric board aggregates + capped recurring severity/fingerprint groups per tool identity from at most eight selected standalone EX-06 receipts. No task-scope or provider rights. Use the current lease's authorized data, preserve the fence and separate review; don't add a worker or use the human path to submit/approve. Repeated searches, usage and repair signals beyond this report are not supplied by EX-20.",
+      "timestamp": "2026-12-22T22:36:44.482Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-22T21:00:00.877Z",
+  "updatedAt": "2026-12-22T22:36:44.482Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",

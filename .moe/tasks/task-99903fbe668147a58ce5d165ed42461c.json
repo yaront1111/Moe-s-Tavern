@@ -83,7 +83,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-a19b17a1",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -107,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:11:59.476Z",
-  "updatedAt": "2026-12-22T22:31:00.663Z",
+  "updatedAt": "2026-12-22T22:32:42.737Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T20:13:43.892Z",
     "plannedStepCount": 5,
@@ -116,7 +116,9 @@
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-66e0abfe"
+    "worker-66e0abfe",
+    "governor-1606be8f",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "xhigh",
@@ -163,7 +165,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-66e0abfe@2026-12-22T22:20:02Z",
-    "at": "2026-12-22T22:31:00.663Z"
+    "at": "2026-12-22T22:31:04.717Z"
   },
   "workStartedAt": "2026-12-22T22:20:50.760Z",
   "reviewStartedAt": "2026-12-22T22:30:10.653Z",

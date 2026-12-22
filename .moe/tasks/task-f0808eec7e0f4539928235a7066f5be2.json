@@ -63,18 +63,25 @@
     {
       "stepId": "step-4",
       "description": "For the single launch, capturePlanSourceBasis on the stored workspace (project root if standalone). Give execute that commit, workspace, projectPath, owner or null, candidate tree if bound, pin, args and environments. Require matching source and approved environment for completed results. For diagnostics use parseDiagnosticReport on strict UTF-8 stdout (finished iff completed); compare report.tool to the pin. Keep only advisory outcome, source, timing, exit, report status/coverage and fingerprint/severity references. Cap replies. Test reload mid-run, rejection, timeout, wrong tree/tool, malformed bytes and no raw secrets. With clean exit-0 diagnostics, evaluateDeliveryEvidence must still list the same missing protected check; no check, observation or landing receipt appears.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
       ],
-      "startedAt": "2026-12-22T22:28:06.368Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Source capture off-lock on the stored workspace feeds a daemon-only ToolExecutor. Completed results need the measured commit/tree, approved environment, bounded Buffer and valid exit. Diagnostic replies disclose status, coverage, count and at most 64 fingerprint/severity pairs; no guest text. Tests drove fixes for 8 projection/source failures and two further cases (bad stored tree; reservation error disclosure). Snapshot Vitest 16/16, scoped tsc clean. A real required-check:lint deficit is unchanged by clean exit 0, with only receipts/toolbox writes. Two planned files only, 399 lines including tests (above the 380 target to cover recovery and invalid inputs, below QA cap).",
+      "startedAt": "2026-12-22T22:28:06.368Z",
+      "completedAt": "2026-12-22T22:36:03.940Z"
     },
     {
       "stepId": "step-5",
       "description": "Verify once in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim from the task worktree. Require exit 0, clean typecheck and all new invocation tests run and passing. Use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T22:36:03.978Z"
     },
     {
       "stepId": "step-6",
@@ -121,7 +128,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T22:28:06.368Z",
+  "updatedAt": "2026-12-22T22:36:03.978Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
@@ -131,7 +138,7 @@
     "firstClaimAt": "2026-12-22T20:48:54.995Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -144,7 +151,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:57:16.589Z",

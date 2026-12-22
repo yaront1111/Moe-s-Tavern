@@ -1,0 +1,33 @@
+{
+  "id": "task-c6c67e62c1a8421bbbdb29aeae6b7aaf",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-20a] Read-only Excellence report",
+  "description": "Provide the bounded local analysis for EX-20, independently testable before its user controls. Add packages/moe-daemon/src/toolbox/excellenceReport.ts and its test. Export parseExcellenceSources(raw) for the operator's optional list of project invocation ids and readExcellenceReport(state, ids, signal) for one batch. Use computeMetricsAggregate on the project board and EX-06's readToolInvocation for the selected project diagnostics (its landed shape wins). No task/seat authority, direct receipt-file access, provider/runner call, scheduler, UI, new store, proposal or policy change. EX-20 owns the lease and triggers. Verify in Git Bash/Node 24 from the task root: cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/excellenceReport{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/excellenceReport.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/util/metrics.test.ts )",
+  "definitionOfDone": [
+    "Vitest: absent sources select none; accept up to 8 distinct valid invocation ids. Refuse malformed, duplicate, excessive or mixed-scope input before any read.",
+    "Two loaded projects produce separate bounded numeric board summaries using existing metrics, including the empty case and real rejection/reopen counts. No task text, raw paths, settings or keys reach the result.",
+    "Through EX-06 project-only reads, summarize complete authorized diagnostics by tool identity, severity and fingerprint with distinct invocation counts. Cap at 32 groups and mark truncation. A repeated finding in one report alone is not recurrence across reports.",
+    "Test real project and task receipts. A task, foreign, missing, stale, corrupt, pending or incomplete result contributes no findings; show unavailable coverage, never a clean bill or raw error. A cancelled batch stops before further reads and returns no publishable report.",
+    "Tests show no board/ownership or evidence writes, tool execution or model calls."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f0808eec7e0f4539928235a7066f5be2"
+  ],
+  "priority": "MEDIUM",
+  "order": 19.9,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T22:35:47.045Z",
+  "updatedAt": "2026-12-22T22:35:47.045Z"
+}
