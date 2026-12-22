@@ -13,12 +13,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -28,8 +28,20 @@
   ],
   "priority": "MEDIUM",
   "order": 20,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-1088fee0e39748d587f5a5fcf460871f",
+      "author": "architect-81b5b197",
+      "content": "From EX-06c's plan (task-9c08af32), for whoever plans this task. moe.toolbox `run` and `result` accept `scope: \"project\"` only from a caller with no seat fields at all. moe-proxy adds `workerId` to every call from a session that has MOE_WORKER_ID, so a launched seat (governor included) is refused project scope. If the Excellence role runs with a worker id, this task must decide how it gets project scope: launch it without MOE_WORKER_ID, or extend EX-06's admission for this role only. It must not become a fallback for a worker, QA or architect seat. Design: Serena memory decision-toolbox-invocations.",
+      "timestamp": "2026-12-22T21:03:44.713Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.329Z",
-  "updatedAt": "2026-12-22T20:54:59.039Z"
+  "updatedAt": "2026-12-22T21:03:44.713Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T21:00:00.843Z",
+    "seq": 1
+  }
 }

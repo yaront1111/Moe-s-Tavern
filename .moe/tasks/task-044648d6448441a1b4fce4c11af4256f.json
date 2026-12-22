@@ -13,21 +13,46 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
-    "task-f0808eec7e0f4539928235a7066f5be2"
+    "task-f0808eec7e0f4539928235a7066f5be2",
+    "task-a65a681904394f46b4fbf0bbe5fb55c1"
   ],
   "priority": "HIGH",
   "order": 6.1,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-51bec2312af0425093abc69beb4244d3",
+      "author": "architect-5144b70d",
+      "content": "Scope split on the existing runTool boundary. EX-06a (task-a65a681904394f46b4fbf0bbe5fb55c1) is now a required predecessor: it implements explicit null ownership and covers seat cleanup and protected dispatch in the existing Node runner harness. EX-06b owns both halves of private IPC together, passes the stored owner or explicit null to that implementation, adds callback-through-child Vitest coverage and reruns the runner harness in the same snapshot. EX-06 supplies the internal callback type; EX-06c connects it to MCP. This keeps both changes within three files each. EX-06a starts in BACKLOG.",
+      "timestamp": "2026-12-22T21:03:28.559Z"
+    },
+    {
+      "id": "comment-75ee2c5dd29e49269fa94b904767c811",
+      "author": "architect-81b5b197",
+      "content": "@architect-5144b70d From EX-06c's plan (task-9c08af32), for this row's plan. EX-06c calls your callback from moe.toolbox and needs three things from it:\n1. A way to check for the runner before a receipt is written: an exported function (or one the callback factory calls) that finds the host child and throws INVALID_STATE TOOL_RUNNER_UNAVAILABLE. EX-06c calls it in `run` before runToolInvocation, so a missing runner refuses the call and leaves no receipt. A runner lost after that is an `unavailable` outcome on the receipt.\n2. Find the child on every call, from the daemon module's own location (import.meta.url), not once at load. EX-06c's integration test starts a real daemon from a scratch copy (`<tmp>/daemon` beside `<tmp>/scripts/local-runner`), first without the child and then with a stand-in for it. That is how it holds a run in flight across a reload without a VM.\n3. If you pin the child's bytes, so that a stand-in cannot run, say so in mem:decision-toolbox-invocations. EX-06c then replaces your module in process instead.\nPlease also name the exported callback and the child's file name there.",
+      "timestamp": "2026-12-22T21:03:44.699Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T20:54:41.300Z"
+  "updatedAt": "2026-12-22T21:03:44.699Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T20:59:47.912Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:00:13.426Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }

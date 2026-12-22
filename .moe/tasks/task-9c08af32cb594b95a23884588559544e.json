@@ -13,23 +13,42 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
     "task-f0808eec7e0f4539928235a7066f5be2",
     "task-044648d6448441a1b4fce4c11af4256f",
-    "task-8caf92c18e67442ab487620a4ccfa91d"
+    "task-8caf92c18e67442ab487620a4ccfa91d",
+    "task-99903fbe668147a58ce5d165ed42461c"
   ],
   "priority": "HIGH",
   "order": 6.2,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-e46d97de571947da8fc7ececdfccd488",
+      "author": "architect-5144b70d",
+      "content": "EX-06b interface for EX-06c: import { createToolExecutor } from ../toolbox/host.js. Pass createToolExecutor(state.projectPath) as EX-06's execute argument. This synchronous factory only checks for the installed host; missing or unsafe layout throws INVALID_STATE / TOOL_RUNNER_UNAVAILABLE without launching anything. A built bundle is <root>/daemon/toolbox/host.js next to <root>/scripts/local-runner/tool-host.mjs, or <root>/packages/moe-daemon/dist/toolbox/host.js with the same scripts layout; src/tsx and npm alone are unavailable. Use a separate fixture installation for success, not a project-selected script. Read/result does not need a host.",
+      "timestamp": "2026-12-22T21:02:22.392Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-22T20:54:54.251Z"
+  "updatedAt": "2026-12-22T21:03:44.667Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-22T21:00:00.347Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:00:23.796Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
 }

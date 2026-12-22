@@ -1,0 +1,32 @@
+{
+  "id": "task-a65a681904394f46b4fbf0bbe5fb55c1",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "[EX-06a] Standalone toolbox VM ownership",
+  "description": "Provide the project-scope execution path for EX-06b, independent of the daemon transport. In scripts/local-runner/tool-run.mjs, explicit owner: null from the trusted host means a standalone advisory run. Use the existing seat ledger with this process as runner, not a made-up attempt. Carry that owner through check-lifecycle.mjs and extend scripts/tests/local-runner-check.test.mjs (EX-03 toolCase). Leave the protected dispatch, check authorization, guest supervisor, VM-control policy, MCP and IPC untouched. No live VM or certification. Verify on Linux/WSL Node 24 from the root: node --test --test-force-exit scripts/tests/local-runner-check.test.mjs scripts/tests/local-runner.test.mjs scripts/tests/local-runner-dispatch.test.mjs",
+  "definitionOfDone": [
+    "Real runTool → landedRunCheck → runCheckJob tests with fake VM stages show the stored taskId/attemptId/generation survive unchanged, and only explicit null produces an exact validSeatOwner with a unique toolbox workerId, localRunnerHost() and this runner's PID@nonce (as in seat-capacity.mjs). No board seat or invented attempt.",
+    "Use the real ledger to prove standalone reservation and same-owner deletion on success and abort. A failed delete returns CHECK_VM_DELETE_FAILED without stdout. Demonstrate existing cleanup holds a live runner and can reap its dead, unleased, gone seat; use a fake provider, not a real VM.",
+    "Missing, malformed or caller-supplied seat identities never become a standalone run. Tests show no provisioning on invalid owner, protected dispatch still requires its served attempt, and no new evidence or authorization path appears.",
+    "Run all three named suites with the new rows and the Linux tool harness executing, no failures."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8f9c346cbd2a4feda4afe46eea32cacf"
+  ],
+  "priority": "HIGH",
+  "order": 6.05,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:03:15.418Z",
+  "updatedAt": "2026-12-22T21:03:15.418Z"
+}
