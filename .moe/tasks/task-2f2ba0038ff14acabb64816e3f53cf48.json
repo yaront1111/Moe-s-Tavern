@@ -97,8 +97,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -120,14 +120,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T22:16:20.807Z",
+  "updatedAt": "2026-12-22T22:22:38.087Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 14,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-22T22:22:02.975Z",
+    "wallClockMs": 2647897
   },
   "contextFetchedBy": [
     "worker-a1cc53b6",
@@ -173,10 +175,11 @@
   "planApprovedAt": "2026-12-22T21:40:23.351Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-22T22:04:30Z",
-    "at": "2026-12-22T22:16:00.745Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T22:16:17Z",
+    "at": "2026-12-22T22:22:38.087Z"
   },
   "workStartedAt": "2026-12-22T21:41:28.850Z",
   "reviewStartedAt": "2026-12-22T22:15:31.717Z",
@@ -226,7 +229,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T22:04:32.030Z",
+  "reviewCompletedAt": "2026-12-22T22:22:02.975Z",
   "rejectionDetails": {
     "failedDodItems": [
       "The machine postcheck reuses assessPostpatch but rejects ANY additional path including the task's own board JSON; existing ordinary recipe callers retain their documented exception. Test wrong bytes, changed mode and an extra path."
@@ -257,5 +260,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-22T22:22:02.975Z",
+  "reviewSummary": "Verified all four DoD items. git show and git branch --contains confirm c130ef02 and b53c2e4a on moe/work-2026-10-24, last tree a80a10e7 matches the reviewed candidate. Reopen +21/-8; combined 3 files +220/-47 (net 173). Git Bash task.verification.command = checkRefs[0] rerun verbatim as a script in a pinned scratch clone/archive: exit 0, npx tsc -p tt.json clean, npx vitest run src/context/recipes 117/117 (2 files; gate 72.6 s). Recipe-filtered Vitest E2E on workstreamComposition, contextInvalidation, plannerBoundaries and rolloutControls: 29 passed, 48 skipped. bash scripts/tests/parity-check.sh && npm run lint and git diff --check 7346923d b53c2e4a passed. Confirmed real instantiation, unchanged assessment, pinned 100644 BOM/CRLF/Unicode/literal-$ bytes and hashes despite HEAD/worktree drift, strict binding/contract/scope/snapshot refusals without bytes, detached verifier, no task/ref/index/worktree changes. Wrong bytes, modes and extra paths fail, including own board only for machine verification. New empty-tree addition test and independent validateImport/admitCandidate deletion repro both RED on c130ef02, GREEN on b53c2e4a: dropped docs/spare rejected, preserved tree accepted concurrently. Nested Unicode and sibling-prefix probe passed. Internal producer only; no activation, wire or delivery changes.",
+  "requiredCheckAtDone": null
 }
