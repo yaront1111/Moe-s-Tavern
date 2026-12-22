@@ -56,19 +56,25 @@
     {
       "stepId": "step-4",
       "description": "Implement internal prepareDocsPatch(projectRoot, task) in docsLiteralReplace.ts. Use readRecipeInstance, the registered docs kind and the matching definition loaded at instance.commit. Share the postpatch identity, digest and input guards. Factor the existing assessSource calculation so preparation gets the UTF-8 bytes from the same replaceAt while assessSource still returns only its original result. Never read worktree content or accept replacement data from the caller.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
       ],
-      "startedAt": "2026-12-22T21:45:54.210Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ],
+      "note": "Factored replacement() to produce the checked Buffer and its SHA from the existing slice operation. assessSource exposes only its original result. Preparation decodes the current instance, committed definition and shared postpatch guards, failing closed pending step 5's contract checks. Scoped Vitest (binding through changed source and postpatch overrides/never throws) in archive: exit 0, 20 passed, 71 skipped.",
+      "startedAt": "2026-12-22T21:45:54.210Z",
+      "completedAt": "2026-12-22T21:47:07.239Z"
     },
     {
       "stepId": "step-5",
       "description": "Before returning bytes, regenerate with instantiate and the shared check mapping. Require the single generated step’s scope, no new files and structural equality of the complete generated executionContract, including the expected hash; never parse plan text. Compare readRequiredCheckSnapshot with measureRequiredCheckSnapshot at the pinned commit. Fail closed on any drift or read error. Return {ok:true, baseCommit, edit:{path, originalSha256, expectedSha256, bytes}, verify} with verify(postCommit) bound to the detached instance and definition. Reuse assessPostpatch with no exempt path for this call; only the ordinary hook supplies its board exception. No Git or task writes.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T21:47:07.261Z"
     },
     {
       "stepId": "step-6",
@@ -100,12 +106,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:07.443Z",
-  "updatedAt": "2026-12-22T21:45:54.210Z",
+  "updatedAt": "2026-12-22T21:47:07.261Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:37:55.078Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -118,7 +124,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:40:23.321Z",

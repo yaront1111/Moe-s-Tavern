@@ -69,7 +69,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -85,7 +85,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:03:15.418Z",
-  "updatedAt": "2026-12-22T21:46:16.235Z",
+  "updatedAt": "2026-12-22T21:50:20.529Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:24:10.836Z",
@@ -95,11 +95,14 @@
     "firstClaimAt": "2026-12-22T21:25:52.658Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-22T21:49:47.898Z",
+    "wallClockMs": 1435240
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-a1cc53b6"
+    "worker-a1cc53b6",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -142,10 +145,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-22T21:39:38.844Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-22T21:39:02Z",
-    "at": "2026-12-22T21:46:16.235Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T21:46:24Z",
+    "at": "2026-12-22T21:50:20.529Z"
   },
   "reviewStartedAt": "2026-12-22T21:45:39.560Z",
   "verification": {
@@ -181,5 +185,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-22T21:49:47.898Z",
+  "reviewCompletedAt": "2026-12-22T21:49:47.898Z",
+  "reviewSummary": "Reviewed landed b216b7d32 on moe/work-2026-10-24 against its first parent and matched the candidate tree (4 files, +228/-13; git show --check clean). Re-ran task.verification/checkRefs[0] verbatim from a pinned Git archive in WSL Ubuntu-24.04, Node 24.21.0: exit 0, 504 passed, 8 skipped, 0 failed; TR1–TR9 all ran, including the real Linux supervisor harness. Native Windows Node 24.16.0: `node --test --test-name-pattern='^TR[89] ' scripts/tests/local-runner-check.test.mjs` passed 5/5. TR7 verifies pre-load capture of the stored attempt tuple and distinct null-only PID@nonce seat owners; TR8 uses the real ledger for owned deletion and reservation retirement across aborts (including a pending reserve), verifies CHECK_VM_DELETE_FAILED with null stdout, and exercises live/leased/open-attempt holds and dead/gone recovery under a fake provider. TR9 verifies invalid owners do not load or provision, and protected dispatch without its served attempt does not record evidence. Protected dispatch/authorization, VM policy, supervisor and daemon transports are unchanged. No live VM or certification.",
+  "requiredCheckAtDone": null
 }
