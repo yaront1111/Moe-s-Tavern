@@ -1,0 +1,39 @@
+{
+  "protocol": 1,
+  "tools": [
+    {
+      "id": "tap-summary",
+      "version": "1.0.0",
+      "entry": {
+        "path": "tools/tap-summary.mjs",
+        "sha256": "2a54e14d568830976a3bb9a3484d42ae6a3aba652e2797576a17871fe3857201",
+        "runtime": "node"
+      },
+      "environments": ["linux-x64", "linux-arm64"],
+      "arguments": [{ "name": "log", "type": "path", "required": true }],
+      "outcomes": ["diagnostics"],
+      "triggers": ["on-demand"],
+      "scope": { "read": ["logs"], "write": [] },
+      "limits": { "timeoutMs": 30000, "maxOutputBytes": 262144, "maxCpuSeconds": 5 }
+    },
+    {
+      "id": "orders-schema",
+      "version": "1.0.0",
+      "entry": {
+        "path": "tools/orders-schema.mjs",
+        "sha256": "1c87fbe18e036935a44f1317e5b2738c5346970724a60a8fc25263e78d6a3676",
+        "runtime": "node"
+      },
+      "configs": [{
+        "path": "tools/orders.schema.json",
+        "sha256": "6add83e7fdc78ab43404927f95ac0da09c9746a56ba18862e38d2d758b421bda"
+      }],
+      "environments": ["linux-x64", "linux-arm64"],
+      "arguments": [{ "name": "data", "type": "path", "required": true }],
+      "outcomes": ["diagnostics"],
+      "triggers": ["on-demand"],
+      "scope": { "read": ["data"], "write": [] },
+      "limits": { "timeoutMs": 30000, "maxOutputBytes": 262144, "maxCpuSeconds": 5 }
+    }
+  ]
+}
