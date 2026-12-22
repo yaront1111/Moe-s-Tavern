@@ -2,17 +2,16 @@ import { fork } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inside } from '../delivery/executionReadiness.js';
 import { pathKey } from '../util/affectedFiles.js';
 import { MoeError, MoeErrorCode } from '../util/errors.js';
 import type { ToolExecution, ToolExecutionResult, ToolExecutor } from './invocation.js';
 import { fields, integer, oneOf, text } from './manifest.js';
 
+// invocation.ts checks each result against these again before it writes a receipt.
+export const OUTCOMES = ['completed', 'timeout', 'cpu-limit', 'output-limit', 'cancelled', 'unavailable', 'failed'] as const;
+export const TREE_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const unavailable: ToolExecutionResult = Object.freeze({ outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null });
-
-function inside(root: string, target: string) {
-  const rel = path.relative(pathKey(root), pathKey(target));
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-}
 
 function projectRoots(dir: string) {
   if (!path.isAbsolute(dir)) throw new Error();
@@ -59,12 +58,12 @@ function hostEnv(bases: string[]) {
 
 function parseReply(value: unknown, input: ToolExecution): ToolExecutionResult {
   const raw = fields('reply', value, ['outcome', 'source', 'environment', 'stdout', 'exitCode']);
-  const outcome = oneOf('outcome', raw.outcome, ['completed', 'timeout', 'cpu-limit', 'output-limit', 'cancelled', 'unavailable', 'failed']);
+  const outcome = oneOf('outcome', raw.outcome, OUTCOMES);
   const { stdout, environment, exitCode } = raw;
   let source = null;
   if (raw.source !== null) {
     const measured = fields('source', raw.source, ['commit', 'tree']);
-    const tree = text('tree', measured.tree, /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
+    const tree = text('tree', measured.tree, TREE_ID);
     if (measured.commit !== input.commit || (input.candidateTree !== null && tree !== input.candidateTree)) throw new Error();
     source = { commit: input.commit, tree };
   }

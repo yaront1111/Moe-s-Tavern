@@ -15,10 +15,10 @@ import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { logger } from '../util/logger.js';
 import { validateEntityId } from '../util/sanitize.js';
 import { emptyReport, parseDiagnosticReport } from './diagnostics.js';
+import { OUTCOMES, TREE_ID } from './host.js';
 import { fields, integer, oneOf, projectPath, text } from './manifest.js';
 import { assertToolTrusted, type ToolPin } from './trust.js';
 
-const OUTCOMES = ['completed', 'timeout', 'cpu-limit', 'output-limit', 'cancelled', 'unavailable', 'failed'] as const;
 export interface ToolExecutionResult {
   outcome: typeof OUTCOMES[number];
   source: { commit: string; tree: string } | null;
@@ -158,7 +158,7 @@ async function perform(key: Key, projectPath: string, pin: ToolPin, args: Args, 
       || (candidateTree !== null && source.tree !== candidateTree) || !Buffer.isBuffer(stdout) || stdout.length > pin.tool.limits.maxOutputBytes))
       return { outcome: 'failed' as const };
     return { outcome, exitCode: finished ? integer('exitCode', result.exitCode, 0, 255) : null,
-      source: finished && source ? { commit, tree: text('tree', source.tree, /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/) } : null,
+      source: finished && source ? { commit, tree: text('tree', source.tree, TREE_ID) } : null,
       environment: finished ? environment : null,
       report: pin.tool.outcomes.includes('diagnostics') ? diagnostics(pin, finished ? stdout : null, finished) : null };
   } catch { return { outcome: 'failed' as const }; }

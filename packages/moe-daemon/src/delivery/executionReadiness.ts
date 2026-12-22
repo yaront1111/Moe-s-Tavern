@@ -2,7 +2,7 @@
 // mem:decision-cq-m07-verified-local-activation). It computes a snapshot ONLY from facts the daemon observes through injected
 // inputs: no env var, platform, home, persisted label or project file is read here, and a setting can only refuse.
 // LEAF-SAFE: node built-ins, certificationEvidence.ts, runnerChannel.ts (isRunnerKey) and pathKey only, so CQ-M07c's
-// snapshot holder can import these ids and types. Nothing imports this module yet: verified-local stays unavailable.
+// snapshot holder can import these ids and types, and toolbox/host.ts the containment test.
 import { constants, lstat, open, realpath, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import type { CERTIFY_CHECK_IDS, CertificationEvidence, CertificationRefusal } from './certificationEvidence.js';
@@ -108,7 +108,7 @@ const absolute = (value: unknown): value is string => typeof value === 'string' 
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object';
 const nullableString = (value: unknown): value is string | null => value === null || typeof value === 'string';
 // certificationEvidence.ts's copy of commitMaterializer.ts's containment test, case-folded where the file system is.
-function inside(root: string, target: string): boolean {
+export function inside(root: string, target: string): boolean {
   const rel = path.relative(pathKey(root), pathKey(target));
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
