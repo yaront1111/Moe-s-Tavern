@@ -14,32 +14,45 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. In a tiny isolated package fixture, run the installed Vitest JSON reporter directly and via the new adapter on the same two test files. A static source change selects exactly the one passing consumer; an unrelated failing assertion must still fail the unfiltered final run. Compare full test IDs, counts, locations and failures with the native full gate, then compare all-green runs. Parse adapter stdout with parseDiagnosticReport; no banners. Table-drive edge cases below; budget ≤380 net lines including tests.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
-      "startedAt": "2026-12-22T23:18:06.403Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "Loaded explore-before-assume and TDD. Verified pinned Vitest 5.1.2 JsonReporter and EX-04 parser; native fixture reports 2 tests / 3 suites / 1 failure. RED in fresh Git Bash Node 24 archive (npm ci --prefer-offline; node node_modules/vitest/vitest.mjs run src/toolbox/vitestAdapter): 1 expected failed assertion, empty adapter stdout vs moeReport prefix because the opt-in command does not exist yet. Fixture compares full failures and all-green with native IDs/locations and checks the successful focus is incomplete. Edge tables follow with their planned steps.",
+      "startedAt": "2026-12-22T23:18:06.403Z",
+      "completedAt": "2026-12-22T23:20:27.830Z"
     },
     {
       "stepId": "step-2",
       "description": "Add a pure selector for the package's src/**/*.test.ts scope. Only advisory selection can narrow. Trace local dependencies from all tests over the supplied source map using delivery/architectureRules.ts extractImports and resolveImport (.js → .ts); guard cycles. Focus only if the sole related file matches the explicitly approved filter. Return unfiltered for zero/multiple matches, missing or partial inputs, config changes, unknown imports/aliases (allow vitest and Node built-ins) or dynamic loading anywhere in the test graph. Even literal import() needs a guard: extractImports lists it as resolved. Test direct/transitive, dynamic, unresolved and mismatched-filter cases.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "Added pure selectTest over a complete source inventory. Walks all test roots once using extractImports/resolveImport and reverse reachability with cycle guards; lexical guards deliberately over-fallback on dynamic syntax, including literal imports. Only returns the exact approved sole consumer. Archive RED: always-broad control failed both positive cases, always-focused control failed all 14 fallback cases. GREEN: node node_modules/vitest/vitest.mjs run src/toolbox/vitestAdapter -t 'selects only' → 16 passed (pending CLI case filtered); npx --no-install tsc -p tt.json passed.",
+      "startedAt": "2026-12-22T23:20:27.852Z",
+      "completedAt": "2026-12-22T23:21:57.852Z"
     },
     {
       "stepId": "step-3",
       "description": "Convert bounded Vitest 5 JSON to EX-04 wire JSON (moeReport first, tool vitest). Reconcile success, suite/file states, assertion rows, totals and child exit; suite counts include describes. Use refuseRepeatedKeys. Emit a finding per test (stable ID from file/fullName, project-relative path, one-based location, info for pass, warning for skip, error with safe assertion detail for failure) plus checked/skipped coverage. Hash untrusted names, never echo raw stacks, secrets or host paths. Test zero, mixed skip/pending/todo, missing files, duplicate keys, inconsistent counts, truncation, oversized or invalid UTF-8/JSON, nonzero exit and escaped paths: none can pass. Use MAX_REPORT_BYTES and isCleanReport with parseDiagnosticReport, not another pass policy.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:21:57.869Z"
     },
     {
       "stepId": "step-4",
@@ -84,7 +97,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T23:18:06.403Z",
+  "updatedAt": "2026-12-22T23:21:57.869Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -93,7 +106,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:08:27.681Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -103,7 +117,10 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:14:55.066Z",
   "executionContract": {

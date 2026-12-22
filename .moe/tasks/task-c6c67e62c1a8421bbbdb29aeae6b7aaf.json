@@ -91,14 +91,20 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: race cancellation with the last read, mix same-id projects, and check that neither a truncated prefix nor repeated rows can manufacture recurrence or leak data.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:19:08.828Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "note": "Reviewed the two new files (365 lines), diff --check clean. Direct JS arrays could carry seat properties, inherit ids or grow via getters; three new regression rows failed before the in-scope parser fix (own data slots only), then all 29 EX-20a tests passed. Nine extra scratch probes passed, including 50 simultaneous reads of same project and invocation ids in different roots, last-read abort on both settlements, and 64 repeats across six complete sources mixed with clipped and incomplete reports. No cache or publication; EX-20 must fence the lease after awaiting. Fresh post-fix checkRefs[0] verbatim exit 0: scoped tsc, 8 files/257 passed, 0 skipped/failed, 15.4 s. Parity + lint exit 0.",
+      "startedAt": "2026-12-22T23:19:08.828Z",
+      "completedAt": "2026-12-22T23:22:08.164Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -113,12 +119,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:35:47.045Z",
-  "updatedAt": "2026-12-22T23:19:08.828Z",
+  "updatedAt": "2026-12-22T23:23:03.392Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:38:37.911Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -134,7 +140,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:41:28.463Z",
@@ -157,11 +164,41 @@
   "planApprovedAt": "2026-12-22T22:41:28.496Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:38:36Z",
-    "at": "2026-12-22T22:41:56.086Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T23:07:59Z",
+    "at": "2026-12-22T23:23:03.392Z"
   },
-  "workStartedAt": "2026-12-22T23:08:47.781Z"
+  "workStartedAt": "2026-12-22T23:08:47.781Z",
+  "reviewStartedAt": "2026-12-22T23:22:31.686Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/excellenceReport{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/excellenceReport.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/util/metrics.test.ts )",
+    "exitCode": 0,
+    "outputTail": "\n Test Files  8 passed (8)\n      Tests  257 passed (257)\n   Start at  01:21:48\n   Duration  8.09s (tests 81%, transform 16%, import 3%)",
+    "reportedAt": "2026-12-22T23:22:31.686Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+    "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+  ],
+  "completionSummary": "EX-20a adds parseExcellenceSources(raw) and async readExcellenceReport(state, ids, signal) in packages/moe-daemon/src/toolbox/excellenceReport.ts plus 29 tests. Accepts at most eight distinct EX-06 ids, copying and revalidating before reads. Returns {board, coverage:{selected,complete,unavailable}, groups:[{identity,severity,fingerprint,invocationCount}], truncated}; only the eight finite numeric board fields. Invalid lists throw INVALID_INPUT; invalid aggregate throws INVALID_STATE. Cancellation returns null, including a late rejection. EX-20 must still fence publication by its lease.\n\nReads only via project-scope readToolInvocation. Unavailable, incomplete, zero-checked or skipped reports do not contribute. Clipped EX-06 references (>64) discard the whole source and flag truncation. Count once per tuple per invocation, retain error findings, rank by count then tuple before the 32-group cap. Tests use real project and task receipts, same-id roots, delayed completion, and spies on writes, execution, process and network/provider calls. No evidence writes, live runner, model, scheduler or user controls.\n\nFinal checkRefs[0] verbatim in Git Bash/Node 24.16.0: exit 0, scoped tsc clean, 8 files/257 passed, no failures or skips (15.4 s). The one finalization warning is EX-06's existing intentional write-failure fixture. Nine additional scratch probes passed. Worktree bash scripts/tests/parity-check.sh && npm run lint exit 0. Two new files, 365 lines.",
+  "commits": [
+    {
+      "sha": "1e9889d2b6b9a9f375fa5abce8c01a0e9f038efa",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T23:07:59Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T23:23:02.085Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

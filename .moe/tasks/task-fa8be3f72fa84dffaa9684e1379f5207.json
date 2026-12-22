@@ -15,20 +15,26 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend the harness with a Git repo under isolated tmpdir(), a sparse linked .worktrees/<taskId> on moe/task/<taskId>, committed recipe and script. Assert postCommit’s sole parent, tree and one 100644 diff with exact Unicode/CRLF bytes. Compare refs, both indexes, checkout, hook marker and private temp contents on success, refusal and injected failure. Table-test shared/foreign/redirected worktrees, wrong branch, detached or stale HEAD even with equal tree, wrong base tree, MERGE_HEAD alone, staged/dirty/untracked files, missing/linked/executable target, control path, extra edit, no-op, stale hashes and buffer tampering. Use Git modes, not symlink privileges, on Windows and POSIX.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
       ],
-      "startedAt": "2026-12-22T23:18:19.856Z"
+      "modifiedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "Real sparse linked Git fixture, exact bytes and sole parent, concurrent detached jobs, raw state and private temp checks, refusal matrix and failing admission hook. RED node --test --test-name-pattern=^AP scripts/tests/local-runner-dispatch.test.mjs: missing planned approved-patch.mjs. With absent callback represented by an empty result in memory (no disk substitute), all 9 AP rows failed their result assertions; fixture setup incl. junction, symlink modes and foreign repo succeeded.",
+      "startedAt": "2026-12-22T23:18:19.856Z",
+      "completedAt": "2026-12-22T23:21:42.896Z"
     },
     {
       "stepId": "step-2",
       "description": "In approved-patch.mjs strictly validate and detach the two job shapes in planningNotes. Share a worktree guard using validOwner, exportGit outside both roots and openRepository’s bounded Git argv. Check registered .worktrees/<taskId> without link/junction redirects, distinct gitdir and same canonical common dir as project. Require symbolic HEAD refs/heads/moe/task/<taskId>, exact baseCommit and baseTree, clean porcelain with all untracked files and no MERGE_HEAD. Reopen and recheck before returning success; overlay alone misses staged changes.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:21:42.917Z"
     },
     {
       "stepId": "step-3",
@@ -105,11 +111,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:18:19.857Z",
+  "updatedAt": "2026-12-22T23:21:42.917Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -119,7 +126,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",
   "executionContract": {
