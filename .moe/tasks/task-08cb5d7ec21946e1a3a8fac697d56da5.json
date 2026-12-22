@@ -65,20 +65,27 @@
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash, from the task worktree. It takes about 35 s: a git-archive snapshot plus this task's six files, then tsc and the check-run suites side by side. Pass = exit 0, no `error TS`, no FAIL line. Submit that run as complete_task verification. Leave the mktemp snapshot in place. src/delivery/certificationEvidence.test.ts is left out on purpose: its HOME/USERPROFILE row already fails on Windows at the base commit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T20:28:37.444Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim via Git Bash in the task worktree, git-archive snapshot retained (tmp.XGIcS4Fc5o). Exit 0, no error TS, FAIL or unhandled errors. Vitest 17 files, 941 passed, 2 skipped (the existing win32 skips in requiredChecks.test.ts:310 and requiredChecks.snapshot.test.ts:118), 0 failed.",
+      "startedAt": "2026-12-22T20:28:37.444Z",
+      "completedAt": "2026-12-22T20:29:36.380Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no report, however hostile or cut, can turn a run into passed or throw out of the observation; (b) no tool text reaches a reason, a path or a stored string uncapped or with control characters; (c) a crash between any two of the three writes leaves nothing getCheckReport would return, and the identical retry completes it.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review: MCP holds state mutex; exit/outcome validation is before downgrade; policy and isAuthenticatedCheckRun are unchanged. Only validated ids form storage paths, and diagnostic fields are bounded/filtered; malformed reasons omit guest values. Orphans are invisible until marker commit, including across restart. Replays compare the normalized record, not raw stdout or pretty file bytes. Assumes the existing daemon-owned dispatch/marker store; no new proof source. Extra scratch run: 165 cuts x2, 9 edge cases x2 including deep nesting and escaped duplicate keys, three near-cap escaped values and 5000 findings passed. No edits. checkRefs[0]: tsc clean, 941 passed / 2 Windows skips / 0 failed. bash scripts/tests/parity-check.sh && npm run lint and git diff --check exit 0.",
+      "startedAt": "2026-12-22T20:29:36.396Z",
+      "completedAt": "2026-12-22T20:31:18.233Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -100,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:39.272Z",
-  "updatedAt": "2026-12-22T20:28:37.444Z",
+  "updatedAt": "2026-12-22T20:31:47.183Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:16.030Z",
@@ -110,7 +117,7 @@
     "firstClaimAt": "2026-12-22T20:04:19.764Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -126,7 +133,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:12:27.346Z",
@@ -165,11 +174,49 @@
   "planApprovedAt": "2026-12-22T20:12:27.378Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T20:04:18Z",
-    "at": "2026-12-22T20:13:11.613Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T20:21:02Z",
+    "at": "2026-12-22T20:31:47.183Z"
   },
-  "workStartedAt": "2026-12-22T20:22:07.230Z"
+  "workStartedAt": "2026-12-22T20:22:07.230Z",
+  "reviewStartedAt": "2026-12-22T20:31:27.553Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && F=packages/moe-daemon/src && git archive HEAD | tar -x -C \"$S\" && cp --parents $F/toolbox/{manifest,diagnostics,diagnostics.test}.ts $F/types/schema.ts $F/state/checkObservationStore{,.test}.ts \"$S\" && cd \"$S/packages/moe-daemon\" && npm ci --no-audit --no-fund -q >/dev/null 2>&1 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\",\"src/state/checkObservationStore.test.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; NO_COLOR=1 npx vitest run src/toolbox src/state/check src/state/deliveryProjection src/tools/recordCheck src/delivery/re src/__acceptance__/deliveryBypass src/__e2e__/workstream; r=$?; wait $t && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": "Test Files  17 passed (17)\r\n      Tests  941 passed | 2 skipped (943)\r\n   Start at  22:29:01\r\n   Duration  25.19s (tests 84%, transform 13%, import 3%)",
+    "reportedAt": "2026-12-22T20:31:27.553Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/manifest.ts",
+    "packages/moe-daemon/src/toolbox/diagnostics.ts",
+    "packages/moe-daemon/src/toolbox/diagnostics.test.ts",
+    "packages/moe-daemon/src/state/checkObservationStore.ts",
+    "packages/moe-daemon/src/types/schema.ts",
+    "packages/moe-daemon/src/state/checkObservationStore.test.ts"
+  ],
+  "completionSummary": "EX-04 daemon half: normalized, bounded diagnostic reports with stable fingerprints and explicit malformed/incomplete states. Optional report on recordCheckObservation can only lower a validated pass to inconclusive. Run -> normalized report -> observation marker, with an immutable SHA-256/status reference. getCheckReport checks the existing authenticated binding and digest. The marker commits the report; retries compare normalized content, not raw stdout. No change to checkRunStore, isAuthenticatedCheckRun, delivery policy or MCP/runner surfaces. EX-04b owns that wiring and docs.\nTests include all 200 findings after tail truncation/restart, every outcome class, six binding fields, supersession, spoofed copies, artifact damage, immutable replay and crash retries. Six files, +296 net lines including tests. checkRefs[0] verbatim in Git Bash snapshot: exit 0, no TS errors, 17 files, 941 passed, 2 existing win32 skips (requiredChecks and requiredChecks.snapshot), 0 failed. Additional scratch stress cases passed. Worktree parity-check.sh, npm run lint and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "0e2f933cd172b7a7fea2881f6d7cb71baf5bfc3d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T20:21:02Z",
+      "paths": [
+        "packages/moe-daemon/src/state/checkObservationStore.test.ts",
+        "packages/moe-daemon/src/state/checkObservationStore.ts",
+        "packages/moe-daemon/src/toolbox/diagnostics.test.ts",
+        "packages/moe-daemon/src/toolbox/diagnostics.ts",
+        "packages/moe-daemon/src/toolbox/manifest.ts",
+        "packages/moe-daemon/src/types/schema.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-22T20:31:47.183Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
