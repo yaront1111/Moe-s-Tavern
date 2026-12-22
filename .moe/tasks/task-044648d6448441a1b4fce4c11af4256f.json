@@ -11,10 +11,68 @@
     "Extend the existing runner harness and toolbox Vitest tests without a live VM; exercise Linux-only rows on Linux/WSL. No certification claim."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Use test-driven-development with separate scratch install and project fixtures. Export synchronous createToolExecutor(projectPath) in host.ts returning EX-06’s execute callback. On every call derive the root from the real module URL only: daemon/toolbox/host.js or packages/moe-daemon/dist/toolbox/host.js. Require a regular, unredirected scripts/local-runner/tool-host.mjs under that root. Mirror executionReadiness’s real-path disjointness and pathKey casing. Test both layouts, missing then installed, links/junctions, src, node_modules neighbours and project-local copies. Unsafe or absent throws MoeError INVALID_STATE / TOOL_RUNNER_UNAVAILABLE before launch. Mock module location only in tests; no path override.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add tool-host.mjs, private IPC only. Accept one EX-06 input, no argv or options from the project. Use exportGit against projectPath, then exportSourceSnapshot with that git, stored workspace as repoDir and the captured commit. Match snapshot.commit and any bound candidate tree before provisioning; replace overlay with validateImport([]). Pass only this snapshot, projectPath, pin, literal args, pinned environments, stored owner (explicit null for EX-06a standalone) and local abort signal to runTool once. Reply only with measured commit/tree and bounded EX-06 result fields (stdout capped before send); no outputTail, exception text or host paths.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/local-runner/tool-host.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In host.ts recheck the installation against the bound project and execution workspace at launch. fork the fixed child with process.execPath, trusted cwd, execArgv: [], ignored standard streams and one IPC channel (serialization: 'advanced'). Allowlist only needed host paths and platform/ledger context; exclude project executables, secrets and Node overrides. Send the pin including Buffers in one message. In host.test.ts use a real fork, child, Git repo and runTool with fake VM stages in the installed fixture. Assert binary pin and literal args, scrubbed env/flags, fixed base despite dirt or moved HEAD, measured identity and zero VM calls on wrong commit/tree.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Add failing tests for both owner modes across IPC: stored tuple unchanged; standalone reservation records the child PID and no attempt, then same-owner cleanup. Assert exact advisory stdout and no tails, host diagnostics or check writes. Exercise unapproved environment, failed deletion, child loss, malformed/oversized or duplicate replies, repeated input and disconnect/deadline during a run. Count executions and observe cleanup; use controllable clocks and fixture children, never a live VM.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify once from the worktree on Node 24 in Bash (Git Bash + Ubuntu-24.04 WSL on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0, Linux tool rows and new bridge tests executed; save fresh output for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: trace a controller swap, concurrent calls and disconnect during provisioning through cleanup. Confirm no fallback, second launch, cross-owner deletion or path to protected evidence.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -43,16 +101,54 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T21:03:44.699Z",
+  "updatedAt": "2026-12-22T21:07:54.832Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T21:00:13.426Z"
+    "firstClaimAt": "2026-12-22T21:00:13.426Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T21:07:32.788Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; [[ $(node -v) = v24.* ]]; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/src/toolbox/host{,.test}.ts scripts/local-runner/tool-host.mjs \"$S\"; cd \"$S\"; case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac; (cd $D && npm ci --no-audit --no-fund --loglevel=error); MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1); env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap scripts/tests/local-runner{-check,}.test.mjs' | tee run.tap | grep -E '^(not ok|ok .* - TR|# (tests|pass|fail|skipped))'; test $(grep -E '^ok [0-9]+ - TR[1-6] ' run.tap | grep -vc SKIP) = 6; cd $D; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; npx vitest run src/toolbox )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-06 defines the callback in invocation.ts; use its landed types. EX-06a owns the runner harness and null-owner lifecycle; its tests rerun here. EX-06c consumes the factory before reservation. Both plugin builds flatten dist into daemon/ and already copy local-runner. No MCP or bundle changes here.",
+    "risks": "Keep the production bridge free of test switches. In a disposable installed copy wrap the real runTool with the same injected steps as toolCase in scripts/tests/local-runner-check.test.mjs. Keep its ledger outside both install and project. This harness is not isolation certification."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "ea084c897a7676c2e0b73fdaa2585570c5945266",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T21:07:32.827Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-22T21:00:04Z",
+    "at": "2026-12-22T21:07:54.832Z"
+  }
 }

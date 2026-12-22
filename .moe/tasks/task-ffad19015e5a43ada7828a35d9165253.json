@@ -29,10 +29,17 @@
   ],
   "priority": "HIGH",
   "order": 13,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-ff8be3b673a6448cb536eef3b1481176",
+      "author": "architect-81b5b197",
+      "content": "From EX-07's plan (task-5867ee25), for whoever plans this task. EX-07 adds packages/moe-daemon/src/toolbox/comparison.ts: `compareReports(base, candidate)` plus `checkRunSide(state, run)` and `invocationSide(receipt)` to build each side. Three points for this plan:\n1. The comparison does not check that `base` is a real base. An EX-06 run uses the workspace HEAD commit, and in worktree mode a checkpoint puts the task's own work in HEAD. A \"base\" run taken after that already holds the candidate's errors, and they read as unchanged. Take the base run before the first checkpoint, or check its commit.\n2. A result with any entry in `gaps` is never green, even when `new` is empty.\n3. EX-06's plan keeps only fingerprints and severities on a receipt, not paths or messages. A delta built from receipts can say how many errors are new but not where they are. Only check runs (getCheckReport) keep the full findings. This task needs a decision on where the readable text comes from.\nDesign: Serena memory decision-diagnostic-comparison.",
+      "timestamp": "2026-12-22T21:12:40.571Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.999Z",
-  "updatedAt": "2026-12-22T21:00:00.614Z",
+  "updatedAt": "2026-12-22T21:12:40.571Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.614Z",

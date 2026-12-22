@@ -1,0 +1,29 @@
+{
+  "id": "task-5c055c6c671e416789b3ecd392246bba",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: get_context puts every toolbox approval into every agent's context",
+  "description": "moe.get_context returns state.project.settings verbatim (packages/moe-daemon/src/tools/getContext.ts:660), so the owner's settings.toolbox (up to 256 approvals of about 150 characters each) is served to every agent on every read. That works against lazy discovery: moe.toolbox already gives an agent the tools it can use. First raised by QA in comment-4dbe04ae on task-8caf92c1 (EX-05); not in that task's approved plan. Found by reading the code, not measured.",
+  "definitionOfDone": [
+    "moe.get_context does not serve settings.toolbox, for every role and for view:\"full\"",
+    "Every other project setting is served as before",
+    "moe.toolbox still reads the approvals from the live project settings",
+    "A test fails if the key is served again"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 542.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-22T21:19:44.726Z",
+  "updatedAt": "2026-12-22T21:19:44.726Z"
+}

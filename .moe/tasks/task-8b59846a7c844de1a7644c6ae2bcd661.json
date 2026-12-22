@@ -13,7 +13,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -26,13 +26,26 @@
   ],
   "priority": "HIGH",
   "order": 9,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-5fdfb69bf2314fd49dc63aea0decfb31",
+      "author": "architect-81b5b197",
+      "content": "From EX-07's plan (task-5867ee25), for whoever plans this task. EX-07 compares two reports only when the tool, its version and its config are the same. It learns the config from the manifest's `configs` (part of the tool identity) or, for a check run, from the required check's protected files. A tsconfig or eslint config that the adapter only reads from the checked source is in neither, so a candidate that loosens it would make old errors read as resolved. List those files in the manifest's `configs`, or in the check's `configs`. Also: a nonzero exit with no error finding counts as a partial report, so if the tool fails on warnings (for example eslint `--max-warnings 0`), report those as errors. Design: Serena memory decision-diagnostic-comparison.",
+      "timestamp": "2026-12-22T21:12:43.211Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T21:00:00.441Z",
+  "updatedAt": "2026-12-22T21:13:40.143Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
     "seq": 1
-  }
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-22T21:13:38.809Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
 }
