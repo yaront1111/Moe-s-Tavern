@@ -79,15 +79,19 @@
     {
       "stepId": "step-5",
       "description": "Verify once in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim from the task worktree. Require exit 0, clean typecheck and all new invocation tests run and passing. Use the fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T22:36:03.978Z"
+      "modifiedFiles": [],
+      "note": "Git Bash, Node 24.16.0: exact executionContract.checkRefs[0] on a fresh archive plus both files exited 0 (~95s). Clean toolbox tsc, 15 files, 947 passed / 2 existing Windows skips (requiredChecks and requiredChecks.snapshot), 0 failures. Invocation suite separately ran 16/16 with no skips. Worktree qualityGate `bash scripts/tests/parity-check.sh && npm run lint` passed; no whitespace errors.",
+      "startedAt": "2026-12-22T22:36:03.978Z",
+      "completedAt": "2026-12-22T22:38:06.737Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: race duplicate calls and restart against a failed final write. Check no second run, cross-owner read, stale rebinding, guest-text disclosure or path to protected evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T22:38:06.754Z"
     }
   ],
   "planRevision": 1,
@@ -128,7 +132,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.121Z",
-  "updatedAt": "2026-12-22T22:36:03.978Z",
+  "updatedAt": "2026-12-22T22:38:06.754Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T19:35:17.947Z",
@@ -138,7 +142,7 @@
     "firstClaimAt": "2026-12-22T20:48:54.995Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -152,7 +156,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T20:57:16.589Z",
