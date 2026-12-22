@@ -1614,9 +1614,11 @@ test('TR3 invalid arguments, paths, snapshots and pin drift reject before loadin
 });
 
 async function stopTree(t, cancel) {
-  const f = toolCase(t, `import os, subprocess, time
-child = subprocess.Popen(["sleep", "30"])
-print(os.getpid(), child.pid, flush=True)
+  // Root GUARD creates a PID namespace but keeps the outer procfs. Let the child report both IDs in that view.
+  const f = toolCase(t, `import os, time
+parent = os.readlink('/proc/self')
+if os.fork() == 0:
+    print(parent, os.readlink('/proc/self'), flush=True)
 time.sleep(30)`);
   if (cancel) {
     const controller = new AbortController(), session = f.steps.session;
@@ -1627,6 +1629,7 @@ time.sleep(30)`);
   assert.deepEqual([result.outcome, result.stdout, f.seen.removed], [cancel ? 'cancelled' : 'timeout', null, [f.seen.name]]);
   assert.match(result.outputTail, /^\d+ \d+\n$/);
   const pids = result.outputTail.trim().split(' ');
+  assert.notEqual(pids[0], pids[1]);
   const running = pid => {
     try { return readFileSync(`/proc/${pid}/stat`, 'latin1').split(')').at(-1).trim()[0] !== 'Z'; }
     catch (error) { if (['ENOENT', 'ESRCH'].includes(error.code)) return false; throw error; }
