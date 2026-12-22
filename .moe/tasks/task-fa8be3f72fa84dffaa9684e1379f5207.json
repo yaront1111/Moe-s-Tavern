@@ -117,14 +117,20 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race two stages, change ownership between checks and cancel during deletion. Look for false passes, lost protected paths, leaked temp state or writes beyond Git objects.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:39:14.839Z"
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "Self-review exposed two dirty checkouts that passed both porcelain and export: assume-unchanged and skip-worktree on the tracked target. Extended AP4 and the shared guard in the planned files: both RED before fix, both now refused via ls-files -v, allowing the wrapper’s sparse .moe exclusion. AP1–8 cover simultaneous stages, stale ownership between checks, last-delete cancellation, removal failure, no status/index/ref/temp changes and protected checks. Additional stdin probes exercised three different concurrent replacements, invalid inputs, cancellation after admission, lost final binding and same-id retry. Fresh checkRefs[0] Windows: exit 0, 69 tests / 67 passed / 2 existing skips. WSL Ubuntu with native mktemp: 69/69; all 14 new tests ran on both. A preliminary WSL run using Windows-mounted TEMP could not support existing E5/E6/E8 executable-bit/FIFO assertions; native temp required. Quality gate bash scripts/tests/parity-check.sh && npm run lint, node --check and git diff --check clean. Final diff 400 net (+404/-4). Boundary checks are snapshots, not a lock or permission to land.",
+      "startedAt": "2026-12-22T23:39:14.839Z",
+      "completedAt": "2026-12-22T23:44:18.628Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -147,12 +153,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:39:14.839Z",
+  "updatedAt": "2026-12-22T23:45:17.761Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -169,7 +175,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:45:25.483Z",
@@ -195,11 +202,43 @@
   "planApprovedAt": "2026-12-22T21:45:25.514Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:41:14Z",
-    "at": "2026-12-22T21:45:51.897Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T23:17:30Z",
+    "at": "2026-12-22T23:45:17.761Z"
   },
-  "workStartedAt": "2026-12-22T23:18:19.856Z"
+  "workStartedAt": "2026-12-22T23:18:19.856Z",
+  "reviewStartedAt": "2026-12-22T23:44:54.151Z",
+  "verification": {
+    "command": "node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs",
+    "exitCode": 0,
+    "outputTail": "✔ S7 case-folded duplicates and ancestor paths collide (0.7512ms)\n✔ S8 entry-count and byte limits are enforced before elements are read or hashed (50.2458ms)\n✔ S9 sizes and sha256 come from a private copy that the frozen manifest returns (9.8436ms)\n✔ S9b a later getter that grows or rewrites an earlier buffer cannot change its admitted identity (0.3223ms)\n✔ S9c entries sort by UTF-8 path bytes and the digest follows the documented framing (0.3386ms)\n✔ S9d the digest ignores input order and changes with any byte, path, executable bit or kind (0.2804ms)\n✔ S10 the module is pure, ASCII-only, and its fixed messages never echo input (1.0492ms)\n✔ E1 base entries carry the committed bytes, sizes and sha256 values, sealed by validateImport (392.841ms)\n✔ E2 only a full lowercase commit id and bounded listings are exported; refusals come before any blob is read (505.5427ms)\n✔ E3 control paths are left out of base and counted, and a non-portable committed path refuses the export (869.3622ms)\n✔ E4 a tracked symlink or submodule refuses the export, unless it sits at a control path (901.7034ms)\n✔ E5 the overlay holds exactly the dirty worktree bytes, leaving out ignored files, control paths and stat-only changes (629.8911ms)\n﹣ E6 a symlink at or above a dirty path, or a non-regular one, refuses the export without reading through it (0.0768ms) # needs POSIX symlinks and FIFOs\n✔ E7 Git runs in the read-only envelope: no replace objects, no inherited GIT_* state, toplevel repositories only (1345.0582ms)\n✔ E8 an export writes nothing to the repository and runs no fsmonitor hook (378.3353ms)\n✔ E9 a bare, relative or in-repository git is refused before any process spawns, and an omitted git comes only from a fully qualified PATH entry outside the repository (321.9009ms)\nℹ tests 69\nℹ suites 0\nℹ pass 67\nℹ fail 0\nℹ cancelled 0\nℹ skipped 2\nℹ todo 0\nℹ duration_ms 59405.4257\n",
+    "reportedAt": "2026-12-22T23:44:54.151Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/local-runner-dispatch.test.mjs",
+    "scripts/local-runner/approved-patch.mjs",
+    "scripts/local-runner/check-dispatch.mjs"
+  ],
+  "completionSummary": "EX-12b: host-only stageApprovedPatch and checkApprovedPatch in scripts/local-runner/approved-patch.mjs. Exact job keys per planningNotes, including workerId. Keep cancellation host-local: pass {signal} as the SECOND argument, never a field on the serialized job. Stage resolves {ok:true,postCommit,tree}; check resolves {ok:true}. Failures resolve {ok:false,code:'PATCH_STAGE_REFUSED'|'PATCH_CHECK_REFUSED'}. EX-12 still owns authorization, recipe postcheck, candidate recording and verifying recorded evidence; no transport, launch, CLI or landing change.\n\nVerified linked Git registration (including the specific gitdir backlink), exact clean branch/commit/tree, hidden index flags, private single-file admission and unreferenced unsigned child. Check uses the existing authenticated focused dispatch with postCommit bytes only. Before each run, runner writes and success, refresh workspace, child, recipe blob and current binding. Only the proven recipe pin leaves the copied guest frame; ordinary pins, approval and candidate evidence remain intact. Require confirmed deletion and daemon-recorded passes. check-dispatch.mjs changes are exports only.\n\nFinal checkRefs[0] Windows Node 24.16: exit 0, 69 tests / 67 passed / 0 failed / 2 existing POSIX skips. WSL Ubuntu Node 24.21 with Linux-native mktemp: 69/69. All 14 AP cases ran on both. Do not forward Windows TEMP to WSL (existing snapshot mode/FIFO tests need POSIX temp). Quality gate, node --check and git diff --check passed. Three files +404/-4, 400 net. Real temporary Git, scripted runner channel and VM steps, not VM certification. Additional probes included racing distinct patches, late binding drift and same-id transport replay.",
+  "commits": [
+    {
+      "sha": "958eaa20668374402592345a5660797a903ea314",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T23:17:30Z",
+      "paths": [
+        "scripts/local-runner/approved-patch.mjs",
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-22T23:45:17.761Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. In a tiny isolated package fixture, run the installed Vitest JSON reporter directly and via the new adapter on the same two test files. A static source change selects exactly the one passing consumer; an unrelated failing assertion must still fail the unfiltered final run. Compare full test IDs, counts, locations and failures with the native full gate, then compare all-green runs. Parse adapter stdout with parseDiagnosticReport; no banners. Table-drive edge cases below; budget ≤380 net lines including tests.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:44:43.510Z"
     },
     {
       "stepId": "step-2",
@@ -83,7 +84,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T23:41:27.274Z",
+  "updatedAt": "2026-12-22T23:44:43.510Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
