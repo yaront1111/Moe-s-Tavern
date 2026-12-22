@@ -70,18 +70,25 @@
     {
       "stepId": "step-5",
       "description": "Bound both ends. Accept one well-formed reply and clean exit; require matching source and approved environment for completion, Buffer stdout only then and within pin.tool.limits.maxOutputBytes. Preserve failed cleanup over success. Map lost controller to unavailable; fail closed on send errors, extra/malformed replies or abnormal exit. Use a one-hour outer watchdog for provisioning and execution; retain the shorter guest timeout. Disconnect on expiry; abort runTool on disconnect and allow lifecycle cleanup before exit. Settle once, clear timers/listeners and never retry.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "scripts/local-runner/tool-host.mjs"
       ],
-      "startedAt": "2026-12-22T23:28:55.188Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "note": "QA issue 2 fixed. There is now one OUTCOMES list. host.ts exports it, parseReply checks against it, and invocation.ts imports it for ToolExecutionResult and for perform's own check. Both checks stay, as do the IPC shape and size checks and receipt validation.\nAlso shared, though not on QA's list: the tree-id pattern (TREE_ID), which parseReply had copied from perform in the same way.\nWHY host.ts OWNS THEM: I first exported them from invocation.ts. That made host.ts load the whole daemon graph, and host.test.ts failed to load because accountStore.ts resolves its own path at import, under the suite's node:url mock. host.ts needs only types from invocation.ts, so this direction adds no runtime cycle. It also matches EX-13b's plan, where invocation.ts calls into host.ts. manifest.ts already has an unrelated OUTCOMES.\nSCOPE: invocation.ts is outside the plan's three paths; the shared list requires it.\nEvidence, Windows Node 24.16 snapshot: on landed code, adding 'memory-limit' to invocation.ts's list still compiled and the host answered 'unavailable'. Now one added value compiles and the host relays 'memory-limit'. Breaking TREE_ID fails 3 host and 4 invocation cases. Unmutated: toolbox, readiness, readinessHolder, getExecutionReadiness and tools/toolbox suites 446 passed / 2 existing skips; whole-project tsc and the gate's scoped tsc exit 0. host.test.ts is unchanged.",
+      "startedAt": "2026-12-22T23:28:55.188Z",
+      "completedAt": "2026-12-22T23:32:58.530Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the worktree on Node 24 in Bash (Git Bash + Ubuntu-24.04 WSL on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0, Linux tool rows and new bridge tests executed; save fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-22T23:32:58.552Z"
     },
     {
       "stepId": "step-7",
@@ -127,7 +134,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:28:55.188Z",
+  "updatedAt": "2026-12-22T23:32:58.552Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -137,7 +144,7 @@
     "firstClaimAt": "2026-12-22T21:00:13.426Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 11,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -153,7 +160,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [
     {

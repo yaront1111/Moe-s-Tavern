@@ -81,20 +81,31 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: try a stale report, a second filename matching Vitest's substring filter and a green focus hiding a broken full suite. Ensure no focused result can discharge an independent check.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-22T23:26:05.600Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/scripts/vitest-check.ts"
+      ],
+      "note": "Adversarial review extended the same three planned paths to close two reproduced gaps. resolveImport prefers .ts while Vitest loads a real .js sibling, hiding a dynamic dependency: now ambiguous stems force broad. An absent snapshot originally made the child create it and exit 0: now CI mode fails it without writing. Both new cases observed RED → GREEN. Native substring filter matched two green files: adapter refused both. Stale default output ignored; green focus exit 2/incomplete vs failing full exit 1. 42 adapter tests and scoped tsc passed; allowed extra fixture timeout headroom before final gate. Additional archive probes passed: 768 malformed/boundary cases (1450 findings below the wire cap; 1500 over), 3 concurrent private outputs, no guest logs/host marker, partial source broad, junction refused, real 120s timeout exit 2 and cleanup. Only isolated pinned checks are assumed; no new evidence path or claim to validate hostile rewrites of installed code.",
+      "startedAt": "2026-12-22T23:26:05.600Z",
+      "completedAt": "2026-12-22T23:32:52.023Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Use the fresh exit and test counts as complete_task evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh executionContract.checkRefs[0] verbatim in Windows Git Bash, Node 24.16.0, new git archive + three-file overlay: exit 0, scoped tsc clean; Vitest 5.1.2 7/7 files, 355 passed, 0 failed, 0 skipped (14.35s Vitest). Worktree bash scripts/tests/parity-check.sh && npm run lint exit 0. Final adversarial diff and whitespace review of untracked additions: exactly three planned files, +374 lines including 42 adapter tests. No changes to gates, receipts or delivery policy.",
+      "startedAt": "2026-12-22T23:32:52.039Z",
+      "completedAt": "2026-12-22T23:33:44.011Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -111,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-22T23:26:05.600Z",
+  "updatedAt": "2026-12-22T23:34:39.740Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -121,7 +132,7 @@
     "firstClaimAt": "2026-12-22T21:08:27.681Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -135,7 +146,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:14:55.066Z",
@@ -167,11 +180,43 @@
   "planApprovedAt": "2026-12-22T21:14:55.108Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:08:25Z",
-    "at": "2026-12-22T21:15:23.233Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-22T23:17:27Z",
+    "at": "2026-12-22T23:34:39.740Z"
   },
-  "workStartedAt": "2026-12-22T23:18:06.403Z"
+  "workStartedAt": "2026-12-22T23:18:06.403Z",
+  "reviewStartedAt": "2026-12-22T23:34:18.894Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents \"$P\"/{scripts/vitest-check.ts,src/toolbox/vitestAdapter{,.test}.ts} \"$S\" && cd \"$S/$P\" && npm ci --no-audit --no-fund -q && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"rootDir\":\".\",\"types\":[\"node\"]},\"include\":[\"scripts/vitest-check.ts\",\"src/toolbox/vitestAdapter.test.ts\"],\"exclude\":[]}' > tt.json && { npx --no-install tsc -p tt.json & t=$!; NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/vitestAdapter src/toolbox/diagnostics src/delivery/architectureRules src/state/checkObservationStore src/delivery/requiredChecks.delivery 2>&1 | tail -n 35; r=$?; wait $t && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": " Test Files  7 passed (7)\n      Tests  355 passed (355)\n   Start at  01:33:04\n   Duration  14.35s (tests 93%, transform 6%, import 1%)",
+    "reportedAt": "2026-12-22T23:34:18.894Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts",
+    "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+    "packages/moe-daemon/scripts/vitest-check.ts"
+  ],
+  "completionSummary": "EX-08 delivered the opt-in guest command node --import tsx scripts/vitest-check.ts and a Vitest 5 JSON adapter in packages/moe-daemon. No arguments runs full. Literal --advisory and --changed can narrow only to the one approved, statically related test. Dynamic, unknown, partial or ambiguous graphs fall back broad. Focus always reports incomplete, even if the child passes. Only a clean full report exits 0. No changes to approvals, protected gates, dispatch, receipts or delivery policy. Requires pre-provisioned pinned dependencies; no activation, install or live VM certification.\n\nThe fixture compared IDs, locations, coverage and failures with native passing and failing full gates. A passing focus hid nothing from the full run. Checked stale output and a real substring collision. Two RED→GREEN review fixes: .js can shadow .ts despite resolveImport preference; CI=1 stops missing snapshots auto-passing. Also exercised 768 scratch report probes, concurrent private outputs, junction refusal and real 120s timeout cleanup.\n\nFresh checkRefs[0] verbatim Git Bash archive Node 24.16.0: exit 0, scoped tsc clean, Vitest 7 files / 355 tests passed (42 adapter), 0 skipped or failed. Worktree parity-check.sh && npm run lint and diff whitespace checks passed. Three new files, +374 lines. Unusable or over-cap data (262144 bytes), unresolved suite counts and duplicate test IDs fail closed.",
+  "commits": [
+    {
+      "sha": "f0c67929278fe1523e5cab2ea04f3942bc893645",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-22T23:17:27Z",
+      "paths": [
+        "packages/moe-daemon/scripts/vitest-check.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-22T23:34:39.740Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
