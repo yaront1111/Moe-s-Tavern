@@ -105,8 +105,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -141,7 +141,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:41.300Z",
-  "updatedAt": "2026-12-22T23:42:05.041Z",
+  "updatedAt": "2026-12-22T23:51:16.411Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T20:59:47.912Z",
@@ -153,7 +153,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 14,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-22T23:50:27.941Z",
+    "wallClockMs": 10214515
   },
   "contextFetchedBy": [
     "worker-66e0abfe",
@@ -208,10 +210,11 @@
   "planApprovedAt": "2026-12-22T21:07:32.827Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-22T23:19:10Z",
-    "at": "2026-12-22T23:38:16.301Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-22T23:42:03Z",
+    "at": "2026-12-22T23:51:16.411Z"
   },
   "workStartedAt": "2026-12-22T22:46:51.016Z",
   "reviewStartedAt": "2026-12-22T23:37:54.564Z",
@@ -263,7 +266,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T23:19:10.755Z",
+  "reviewCompletedAt": "2026-12-22T23:50:27.941Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Tests run the daemon callback through the child boundary, preserve binary pin and literal args, and prove an absent, untrusted or project-local controller fails closed (TOOL_RUNNER_UNAVAILABLE). Scrub host env and inherited Node flags; no project path chooses code.",
@@ -308,5 +311,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-22T23:50:27.941Z",
+  "reviewSummary": "Verified git show and branch containment of 6087d511 + 78e60615 on moe/work-2026-10-24; worker checkpoint blobs match, current candidate tree a9cacb76, +398 net lines across 5 files. Both reuse findings resolved: shared inside, OUTCOMES and TREE_ID, independent IPC and receipt checks retained. Scratch mutations of inside and TREE_ID failed the expected readiness/host and host/invocation tests. Reran task.verification.command = checkRefs[0] verbatim by Git Bash script in a detached 78e60615 clone, all 5 snapshot paths compared: exit 0. Ubuntu-24.04 WSL Node 24.21 runner 475 passed, 8 unrelated skips, 0 failures; TR1–9 ran. Windows Node 24.16 scoped tsc clean, Vitest src/toolbox 423/423 (28 host). Verified worker f3ceb541 snapshot separately: 213/213 with identical names; EX-10/11/20a/08 added 58/81/29/42 on landing. Full daemon npx tsc --noEmit, bash scripts/tests/parity-check.sh and npm run lint passed; focused readiness/holder/getExecutionReadiness/tools/toolbox 233 passed, 2 skipped. Verified trusted installation or refusal, scrubbed env/flags, binary pins and literal args, captured Git base and mismatches before VM, approved environments, bounded replies, loss/duplicate/deadline and deletion failures. Compiled callback smoke passed both layouts on Windows and Linux: four concurrent task/standalone jobs per OS, one session each, child seat identity, same-owner deletion, advisory stdout only, no project writes. No protected dispatch or public API change. Fake VM stages, no certification. Complexity: net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
