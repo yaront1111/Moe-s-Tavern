@@ -36,6 +36,11 @@ class ManagedVmPresentationTest {
         decode(STATUS, statusLine(vms, provider, flags))
     private fun text(key: String, vararg args: Any) = ManagedVmText(key, args.toList())
     private fun code(code: String) = text(K.CODE_PREFIX + code, code)
+    private val bundle = Properties().apply {
+        checkNotNull(ManagedVmPresentationTest::class.java.getResourceAsStream("/messages/MoeBundle.properties")).use { load(it) }
+    }
+    private fun render(t: ManagedVmText): String =
+        MessageFormat(bundle.getProperty(t.key), Locale.ROOT).format(t.args.map { if (it is ManagedVmText) render(it) else it }.toTypedArray<Any>())
 
     @Test
     fun `P1 provider readiness never implies execution readiness or verification`() {
@@ -86,10 +91,14 @@ class ManagedVmPresentationTest {
     }
 
     @Test
-    fun `P4 strong profile is blocked for every report and nothing activates it`() {
+    fun `P4 no report says verified-local is ready and nothing activates it`() {
+        // The whole sentence: it contains the words "verified-local is ready".
+        val notVerified = "Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready."
         val claims = status(flags = """"executionReady":true,"verified":true""")
         for (report in listOf(null, status(), claims, Unreadable(K.MALFORMED), Refused("VM_CONTROL_FAILED"), decode(CLEANUP, emptyCleanup))) {
-            assertEquals(text(K.STRONG_PROFILE_BLOCKED), ManagedVmPresentation.strongProfile(report))
+            val shown = (ManagedVmPresentation.readiness(report) + ManagedVmPresentation.notes(report)).map(::render)
+            val naming = shown.filter { it.contains("verified-local", ignoreCase = true) }
+            assertEquals("$report", if (report == claims) emptyList() else listOf(notVerified), naming)
         }
         assertEquals(setOf("refresh", "reconcile", "cleanup"), ManagedVmActions::class.java.declaredFields.map { it.name }.toSet())
         assertEquals(listOf("STATUS", "RECONCILE", "CLEANUP"), ManagedVmCommand.values().map { it.name })
@@ -137,8 +146,6 @@ class ManagedVmPresentationTest {
 
     @Test
     fun `P6 producer codes render their own text and the bundle codes are exactly KNOWN_CODES`() {
-        val bundle = Properties()
-        checkNotNull(ManagedVmPresentationTest::class.java.getResourceAsStream("/messages/MoeBundle.properties")).use { bundle.load(it) }
         val codeKey = Regex("""moe\.managedVm\.code\.[A-Z][A-Z0-9_]*""")
         val bundled = bundle.stringPropertyNames().filter { codeKey.matches(it) }.map { it.removePrefix(K.CODE_PREFIX) }.toSet()
         assertEquals(ManagedVmPresentation.KNOWN_CODES, bundled)
@@ -150,8 +157,6 @@ class ManagedVmPresentationTest {
         val errors = ManagedVmPresentation.notes(decode(CLEANUP, cleanup))
         assertEquals(listOf(text(K.CLEANUP_ERROR, d, code("LIFECYCLE_NOT_OWNER")), text(K.CLEANUP_ERROR, e, code("LEDGER_WRITE_FAILED"))), errors)
 
-        fun render(t: ManagedVmText): String =
-            MessageFormat(bundle.getProperty(t.key), Locale.ROOT).format(t.args.map { if (it is ManagedVmText) render(it) else it }.toTypedArray<Any>())
         val notOwner = "This VM record belongs to another task attempt, so Moe left it untouched; reconcile, then refresh."
         val writeFailed = "Its ledger record could not be written; the VM may already be gone. " +
             "Check free space and permissions under ~/.moe/runner-state (or MOE_RUNNER_STATE_DIR), then clean up again."
@@ -163,9 +168,15 @@ class ManagedVmPresentationTest {
     }
 
     @Test
+    fun `no Managed VMs text calls anything unavailable and only notVerified names verified-local`() {
+        val keys = bundle.stringPropertyNames().filter { it.startsWith("moe.managedVm.") }
+        val refused = Regex("unavailable|certified", RegexOption.IGNORE_CASE)
+        assertEquals(emptyList<String>(), keys.filter { refused.containsMatchIn(bundle.getProperty(it)) })
+        assertEquals(listOf(K.NOT_VERIFIED), keys.filter { bundle.getProperty(it).contains("verified-local", ignoreCase = true) })
+    }
+
+    @Test
     fun `every key and code has plain bundle text`() {
-        val bundle = Properties()
-        checkNotNull(ManagedVmPresentationTest::class.java.getResourceAsStream("/messages/MoeBundle.properties")).use { bundle.load(it) }
         val keys = K::class.java.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .map { it.get(null) as String }.filterNot { it.endsWith(".") }
         val all = keys + K.COLUMNS + ManagedVmPresentation.KNOWN_CODES.map { K.CODE_PREFIX + it } + ManagedVmPresentation.REASONS.map { K.REASON_PREFIX + it }

@@ -48,7 +48,6 @@ object ManagedVmKeys {
     const val EXECUTION_NOT_READY = "moe.managedVm.execution.notReady"
     const val VERIFIED = "moe.managedVm.verified"
     const val NOT_VERIFIED = "moe.managedVm.notVerified"
-    const val STRONG_PROFILE_BLOCKED = "moe.managedVm.strongProfile.blocked"
     const val UNKNOWN_CODE = "moe.managedVm.code.unknown"
     const val CODE_PREFIX = "moe.managedVm.code."
     const val REASON_PREFIX = "moe.managedVm.reason."
@@ -78,8 +77,8 @@ object ManagedVmKeys {
  * The Managed VMs tab's contract with CQ-I03a's `vm-control.mjs`, free of IntelliJ classes like [AccountPresentation].
  * - Provider readiness is not execution readiness or verification: three lines, and only a literal JSON `true`
  *   counts for the last two.
- * - The IDE never offers strong-profile (verified-local) activation; the daemon refuses it with
- *   EXECUTION_PROFILE_NOT_READY until isolation, runner evidence and delivery are certified.
+ * - The tab never says whether verified-local is ready: the daemon's held readiness decides, and Start Agent asks
+ *   for it.
  * - Ownership is the producer's R06 ledger and the IDE never names an instance. A report naming anything outside
  *   the owned-name shape, or one name twice, is unreadable as a whole.
  */
@@ -139,10 +138,6 @@ object ManagedVmPresentation {
             ManagedVmText(if (status?.verified == true) ManagedVmKeys.VERIFIED else ManagedVmKeys.NOT_VERIFIED)
         )
     }
-
-    /** Blocked whatever a report claims: activation needs certification this IDE cannot check. */
-    @Suppress("UNUSED_PARAMETER")
-    fun strongProfile(report: ManagedVmReport?): ManagedVmText = ManagedVmText(ManagedVmKeys.STRONG_PROFILE_BLOCKED)
 
     fun rows(report: ManagedVmReport?): List<ManagedVmRow> =
         (report as? ManagedVmReport.Status)?.instances.orEmpty().filter { it.phase !in HIDDEN }

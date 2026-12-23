@@ -133,10 +133,9 @@ class ClientVerdictCorpusTest {
             verdictOf(report),
             READY_KEYS.zip(ManagedVmPresentation.readiness(report)) { key, text -> text.key == key },
             ManagedVmPresentation.rows(report).size,
-            listOf(actions.refresh, actions.reconcile, actions.cleanup),
-            ManagedVmPresentation.strongProfile(report) == ManagedVmText(K.STRONG_PROFILE_BLOCKED)
+            listOf(actions.refresh, actions.reconcile, actions.cleanup)
         )
-        val expected = listOf(row.get("verdict").asString, row.booleans("readiness"), row.get("rows").asInt, row.booleans("actions"), true)
+        val expected = listOf(row.get("verdict").asString, row.booleans("readiness"), row.get("rows").asInt, row.booleans("actions"))
         return if (observed == expected) null else "expected $expected, got $observed"
     }
 

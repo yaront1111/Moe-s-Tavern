@@ -64,7 +64,6 @@ class ManagedVmPanel(private val project: Project) : JBPanel<ManagedVmPanel>(Bor
             isOpaque = false
             add(note().apply { text = MoeBundle.message(ManagedVmKeys.INTRO) })
             readiness.forEach { add(it) }
-            add(note().apply { text = ManagedVmPresentation.strongProfile(null).resolve() })
             add(buttons)
         }
         add(top, BorderLayout.NORTH)
