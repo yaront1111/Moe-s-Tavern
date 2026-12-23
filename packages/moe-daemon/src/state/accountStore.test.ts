@@ -10,7 +10,6 @@ import {
   leaseAccount,
   recordAccountReport,
   refreshAccounts,
-  spawnAccountsCli,
   startAccountWatch,
 } from './accountStore.js';
 import { runAccountsCli } from '../accounts/cli.js';
@@ -511,30 +510,4 @@ describe('a spent Codex pool is measured again', { timeout: 60_000 }, () => {
     await minutes(5);
     expect(measured()).toEqual(['codex.2', 'codex.1']);
   });
-});
-
-it.runIf(process.platform === 'win32')('ends a codex.cmd that hangs below the accounts CLI, so none is left over per interval', { timeout: 60_000 }, async () => {
-  const at = (name: string) => path.join(testDir, name);
-  fs.writeFileSync(at('codex.mjs'), `
-    import fs from 'node:fs';
-    fs.writeFileSync(${JSON.stringify(at('pid.tmp'))}, String(process.pid));
-    fs.renameSync(${JSON.stringify(at('pid.tmp'))}, ${JSON.stringify(at('pid'))});
-    setTimeout(() => {}, 50_000);
-  `);
-  fs.writeFileSync(at('codex.cmd'), `@"${process.execPath}" "${at('codex.mjs')}"\r\n`);
-  fs.writeFileSync(at('cli.mjs'), `
-    import { spawnSync } from 'node:child_process';
-    spawnSync(${JSON.stringify(`"${at('codex.cmd')}"`)}, { shell: true, stdio: 'ignore' });
-  `);
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  try {
-    const run = spawnAccountsCli([], at('cli.mjs')).then(() => 'exited 0', () => 'ended');
-    await vi.waitFor(() => expect(fs.existsSync(at('pid'))).toBe(true), { timeout: 20_000 });
-    const pid = Number(fs.readFileSync(at('pid'), 'utf8'));
-    vi.advanceTimersByTime(45_000);
-    expect(await run).toBe('ended');
-    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow('ESRCH'), { timeout: 10_000 });
-  } finally {
-    vi.useRealTimers();
-  }
 });

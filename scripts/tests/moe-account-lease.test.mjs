@@ -53,8 +53,8 @@ function cleanEnv(extra = {}) {
   return { ...env, ...extra };
 }
 
-function helper(args, { env = cleanEnv(), input = '' } = {}) {
-  return spawnSync(process.execPath, [HELPER, ...args], { env, input, encoding: 'utf8' });
+function helper(args, { env = cleanEnv(), input = '', timeout } = {}) {
+  return spawnSync(process.execPath, [HELPER, ...args], { env, input, timeout, encoding: 'utf8' });
 }
 
 // A fake claude: logs what it was started with (never a token value) and
@@ -1288,6 +1288,30 @@ test('vm-credential renews through an npm-style claude.cmd, keeping the empty --
   assert.equal(calls[0].stdin, RENEW_PROMPT);
   assert.deepEqual(calls[0].seen, []);
   assertNoCredential('claude.cmd', fetch, null);
+});
+
+test('codex-sample gives up on an npm-style codex.cmd that hangs, and ends everything below it', { skip: process.platform !== 'win32' && 'Windows only' }, async (t) => {
+  const dir = tempDir(t);
+  const bin = path.join(dir, 'npm global');
+  const pidFile = path.join(dir, 'pid');
+  const sample = path.join(dir, 'sample.json');
+  fs.mkdirSync(bin);
+  // Ends by itself only long after the helper's 30 s limit below, so that end cannot pass the test.
+  fs.writeFileSync(path.join(bin, 'codex.mjs'),
+    `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\nsetTimeout(() => {}, 60_000);\n`);
+  fs.writeFileSync(path.join(bin, 'codex.cmd'), `@echo off\r\n"${process.execPath}" "%~dp0codex.mjs" %*\r\n`);
+  const run = helper(['codex-sample', 'codex.1', dir, sample, 'codex'],
+    { env: cleanEnv({ PATH: `${bin};${process.env.SystemRoot}\\System32` }), timeout: 30_000 });
+  assert.equal(run.error, undefined, 'the helper ends by itself');
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, 'unknown\n');
+  assert.equal(fs.existsSync(sample), false);
+  const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+  const alive = () => {
+    try { return process.kill(pid, 0); } catch (error) { return error.code !== 'ESRCH'; }
+  };
+  for (let i = 0; i < 50 && alive(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(alive(), false, 'the hung codex is gone');
 });
 
 test('Codex leases never accept Claude replies or honor Claude cloud overrides', () => {

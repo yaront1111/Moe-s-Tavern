@@ -1,8 +1,9 @@
 // Host Codex only. Ask the local app-server for account metadata and quota.
 // Only a sign-in classification and numeric usage windows leave this process.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import os from 'node:os';
+import path from 'node:path';
 
 export function codexWindows(result) {
   const limits = result?.rateLimitsByLimitId?.codex ?? result?.rateLimits;
@@ -25,6 +26,14 @@ export function codexRefused(event) {
     || /^(?:you['’]ve hit your usage limit\b|usage limit reached\b)/i.test(error.message ?? '');
 }
 
+// On Windows codex runs below cmd.exe or codex.js. Killing only that parent would leave codex
+// running, and its open stdout would keep this process alive.
+function endTree(child) {
+  if (process.platform !== 'win32') return child.kill();
+  const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+  spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 30_000 });
+}
+
 function snapshot(plan, dir) {
   return new Promise((resolve) => {
     const env = { ...process.env, CODEX_HOME: dir };
@@ -42,7 +51,7 @@ function snapshot(plan, dir) {
       clearTimeout(timer);
       lines.close();
       child.stdin.end();
-      if (child.exitCode === null && !plan.shell) child.kill();
+      if (child.pid && child.exitCode === null) endTree(child);
       resolve({ state, windows });
     };
     const timer = setTimeout(() => finish(), 8000);

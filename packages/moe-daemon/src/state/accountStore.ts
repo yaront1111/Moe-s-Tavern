@@ -31,7 +31,6 @@
 
 import { execFile } from 'child_process';
 import fs from 'fs';
-import path from 'path';
 import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import type { StateManager } from './StateManager.js';
@@ -78,9 +77,8 @@ const CLI_SCRIPT = fileURLToPath(new URL('../accounts/cli.js', import.meta.url))
 const WATCH_INTERVAL_MS = 2_000;
 /** Each account of a spent Codex pool is measured again this often. */
 const CODEX_REMEASURE_MS = 600_000;
+/** Codex has 8 s to answer; the rest is for starting and ending processes on a busy machine. */
 const CODEX_MEASURE_TIMEOUT_MS = 90_000;
-/** Codex has 8 s to answer; the rest is for starting processes on a busy machine. */
-const CODEX_TREE_TIMEOUT_MS = 45_000;
 
 export type AccountLease =
   | { rotation: false; provider?: ModelProvider; reason: string | null }
@@ -336,20 +334,9 @@ export function refreshAccounts(state: StateManager, nowMs: number = Date.now())
 type AccountsCli = (argv: string[]) => Promise<unknown>;
 
 const execFileAsync = promisify(execFile);
-/**
- * The default AccountsCli; its test passes another `script`. On Windows a codex.cmd
- * that hangs outlives the helper that asked it, so a run that takes too long is ended
- * with everything below it, before the CLI's own 60 s limit cuts that tree apart.
- */
-export function spawnAccountsCli(argv: string[], script: string = CLI_SCRIPT): Promise<unknown> {
-  const run = execFileAsync(process.execPath, [script, ...argv], { windowsHide: true, timeout: CODEX_MEASURE_TIMEOUT_MS });
-  if (process.platform !== 'win32') return run;
-  const taskkill = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
-  const timer = setTimeout(() => {
-    execFile(taskkill, ['/PID', String(run.child.pid), '/T', '/F'], { windowsHide: true }, () => { /* the timeout above is the backstop */ });
-  }, CODEX_TREE_TIMEOUT_MS);
-  return run.finally(() => clearTimeout(timer));
-}
+/** The default AccountsCli. The helper it runs ends a codex that hangs, with everything below it. */
+const spawnAccountsCli: AccountsCli = (argv) =>
+  execFileAsync(process.execPath, [CLI_SCRIPT, ...argv], { windowsHide: true, timeout: CODEX_MEASURE_TIMEOUT_MS });
 
 /**
  * The accounts of a spent Codex pool that are due for a new measurement. Launchers
