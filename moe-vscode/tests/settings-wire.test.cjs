@@ -292,3 +292,25 @@ test('S8: a save whose socket send throws warns, never claims success, and keeps
         assert.equal(client.connectionState, 'disconnected');
     });
 });
+
+const NO_EXCELLENCE = 'Excellence controls and tool status are unavailable in this IDE. Use Moe Settings → Excellence in JetBrains.';
+const HOSTILE = '<img src=x onerror=SECRET>';
+const HOSTILE_TOOLBOX = { approvals: [{ project: HOSTILE, tool: HOSTILE, identity: HOSTILE }], disabled: [HOSTILE] };
+
+for (const [label, settings] of [['no project', undefined], ['hostile toolbox settings', { ...STORED, toolbox: HOSTILE_TOOLBOX }]]) {
+    test(`S12: with ${label} the page says Excellence is unavailable here and offers no control for it`, () => {
+        withSettingsPage(settings, (page, seen) => {
+            // A board update rewrites the policy section, so the notice must stand outside it.
+            const [before, live, after] = seen.html.split(/<section id="landingPolicy">([\s\S]*?)<\/section>/);
+            assert.equal((before + after).split(NO_EXCELLENCE).length - 1, 1, 'the notice appears once outside the policy section');
+            assert.ok(!live.includes('Excellence'), 'the policy section does not carry it');
+            assert.ok(!seen.html.includes('SECRET'), 'no toolbox value reaches the page');
+            const controls = [...seen.html.matchAll(/<(?:a|button|input|select|textarea)\b[^>]*>/g)].map(([tag]) => /\bid="([^"]+)"/.exec(tag)?.[1] ?? tag);
+            assert.deepEqual(controls, ['approvalMode', 'speedModeDelayMs', 'agentCommand', 'enableAgentTeams', 'saveBtn', 'cancelBtn']);
+            assert.deepEqual([seen.frames, seen.posted], [[], []], 'opening the page asks for nothing');
+            page.click('saveBtn');
+            savedPayload(seen);
+            assert.deepEqual(seen.posted.map(message => message.type), ['save']);
+        });
+    });
+}

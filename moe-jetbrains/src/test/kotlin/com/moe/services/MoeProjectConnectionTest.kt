@@ -32,6 +32,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
+import java.awt.Component
+import java.awt.Container
 import java.io.File
 import java.lang.reflect.Proxy
 import java.net.InetSocketAddress
@@ -45,8 +47,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import javax.swing.AbstractButton
+import javax.swing.JComponent
+import javax.swing.JLabel
 import javax.swing.SwingUtilities.invokeAndWait
 import javax.swing.SwingUtilities.invokeLater
+import javax.swing.text.JTextComponent
 import kotlin.concurrent.withLock
 
 class MoeProjectConnectionTest {
@@ -797,6 +803,127 @@ class MoeProjectConnectionTest {
         }
     }
 
+    /** Runs [test] on a panel over the real service. The panel exists before the connection and is always disposed. */
+    private fun withDashboard(
+        pid: Int,
+        create: (MoeProjectService) -> ExcellencePanel = { ExcellencePanel(it) },
+        test: (ConnectionFixture, ExcellencePanel) -> Unit
+    ) = withConnection { fixture ->
+        val errors = CopyOnWriteArrayList<String>()
+        fixture.service.addListener(object : MoeStateListener {
+            override fun onState(state: MoeState) {}
+            override fun onStatus(connected: Boolean, message: String) {}
+            override fun onError(operation: String, message: String) { errors.add(message) }
+            override fun onDaemonError(error: DaemonError) { errors.add(error.message) }
+        })
+        lateinit var panel: ExcellencePanel
+        invokeAndWait { panel = create(fixture.service) }
+        try {
+            fixture.connect(pid)
+            assertEquals("Connecting must not request a status", UNAVAILABLE, panel.settled())
+            test(fixture, panel)
+            assertEquals("An Excellence error reached a generic listener", emptyList<String>(), errors.toList())
+        } finally {
+            invokeAndWait { panel.dispose() }
+        }
+    }
+
+    /** Waits, off the EDT, until the panel's requests have ended. Returns its report after checking all it shows for leaks. */
+    private fun ExcellencePanel.settled(): String {
+        lateinit var report: String
+        lateinit var shown: String
+        awaitUntil("The panel is still waiting for a reply") {
+            var idle = false
+            invokeAndWait { idle = refresh.isEnabled; report = output.text; shown = shownText() }
+            idle
+        }
+        assertFalse(shown, "SECRET" in shown || "<html>" in shown)
+        return report
+    }
+
+    /** Every text and tooltip of this component and its children. */
+    private fun Component.shownText(): String = listOfNotNull(
+        (this as? JComponent)?.toolTipText, (this as? JLabel)?.text, (this as? AbstractButton)?.text, (this as? JTextComponent)?.text
+    ).plus((this as? Container)?.components.orEmpty().map { it.shownText() }).joinToString("\n")
+
+    private val oldPin = "sha256:" + "a".repeat(64)
+    private val newPin = "sha256:" + "b".repeat(64)
+    private val finding = "sha256:" + "c".repeat(64)
+    private val draft = "exc-" + "d".repeat(60)
+    private val group = """{"identity":"$oldPin","severity":"warning","fingerprint":"$finding","invocationCount":2}"""
+    /** The report on three runs of the tool as it was at [oldPin]: two finished, one unavailable. */
+    private val oldRuns = """{"coverage":{"selected":3,"complete":2,"unavailable":1},"groups":[$group],"truncated":false,
+        "runtimes":[{"identity":"$oldPin","durationMs":1200},{"identity":"$oldPin","durationMs":null}],
+        "proposals":[{"toolId":"$draft","version":"1.0.0","source":$group}],"proposalsTruncated":false}"""
+
+    /** A daemon status for [ConnectionFixture.answerExcellence]. Only the reply to a status request has an inventory. */
+    private fun excellence(revision: String, state: String, used: Int, max: Int, tool: String? = null, report: String = "null") =
+        """{"type":"EXCELLENCE_STATUS","payload":{"requestId":"REQUEST_ID","role":"excellence","revision":"$revision","status":"$state",
+            "budget":{"maxBatches":$max,"batchesUsed":$used,"maxModelCalls":0},"report":$report,"unavailable":false
+            ${tool?.let { ""","inventory":[$it]""" }.orEmpty()}}}"""
+
+    @Test
+    fun `Excellence controls act on the revision they show and keep today's grants apart from old runs`() = withDashboard(41056) { fixture, panel ->
+        val (idle, active, paused) = (1..3).map { "excellence-" + "$it".repeat(32) }
+        val sources = (1..3).map { "inv-" + "$it".repeat(32) }
+        val approved = """{"id":"lint","version":"1.0.0","identity":"$oldPin","trust":"approved"}"""
+        val disabled = """{"id":"lint","version":"2.0.0","identity":"$newPin","trust":"disabled"}"""
+        fixture.answerExcellence(listOf(
+            excellence(idle, "stopped", 0, 16, approved),
+            // The panel follows each change with a status request of its own.
+            excellence(active, "running", 0, 2), excellence(active, "running", 0, 2, approved),
+            excellence(active, "running", 1, 2, disabled, oldRuns),
+            excellence(paused, "stopped", 0, 16), excellence(paused, "stopped", 0, 16, disabled),
+            """{"type":"ERROR","operation":"EXCELLENCE","requestId":"REQUEST_ID","message":"<html>SECRET"}"""
+        ).map { it.replace("{", """{"log":"<html>SECRET",""") }) // Every object also has a field the panel does not know.
+        invokeAndWait { panel.budget.text = "2"; panel.ids.text = sources.joinToString() }
+
+        val shown = with(panel) { listOf(refresh, start, refresh, stop, refresh) }.map { button ->
+            invokeAndWait { button.doClick(0) }
+            panel.settled()
+        }
+
+        assertEquals(
+            listOf("stopped    Batches: 0/16", "running    Batches: 0/2", "running    Batches: 1/2", "stopped    Batches: 0/16")
+                .map { "Project Excellence: $it    Model calls allowed: 0" } + UNAVAILABLE,
+            shown.map { it.lines().first() }
+        )
+        invokeAndWait { assertFalse(with(panel) { start.isEnabled || stop.isEnabled || restart.isEnabled }) }
+        val (grants, history) = shown[2].split("Historical advisory pins")
+        assertTrue(grants, "lint 2.0.0 disabled $newPin" in grants && oldPin !in grants)
+        assertFalse(history, newPin in history)
+        for (fact in listOf(
+            "2/3 complete, 1 unavailable", "$oldPin 1200 ms", "$oldPin unknown", "$oldPin warning $finding x2", "$draft 1.0.0 x2",
+            "review only, not board proposals", "Accepted/rejected: unavailable", "Savings: unknown"
+        )) assertTrue("No $fact in $history", fact in history)
+
+        val sent = fixture.frameObjects().groupBy({ it["type"].asString }, { it["payload"].asJsonObject })
+        assertEquals("No task, agent or settings writes", setOf("CLIENT_HELLO", "GET_STATE", "EXCELLENCE"), sent.keys)
+        assertEquals(
+            JsonParser.parseString("""[{"action":"status"},
+                {"action":"start","ifRevision":"$idle","maxBatches":2,"invocationIds":${Gson().toJson(sources)}}, {"action":"status"},
+                {"action":"status"}, {"action":"stop","ifRevision":"$active"}, {"action":"status"}, {"action":"status"}]""").asJsonArray.toList(),
+            sent.getValue("EXCELLENCE").onEach { it.remove("requestId") }
+        )
+    }
+
+    @Test
+    fun `an old daemon's refusal leaves Excellence unavailable and the board live`() = withDashboard(41057, { service ->
+        // The refusal names no request, so only the request's own timeout ends it.
+        ExcellencePanel(service) { action, revision, batches, ids -> service.requestExcellence(action, revision, batches, ids, timeoutMs = 300) }
+    }) { fixture, panel ->
+        invokeAndWait { panel.refresh.doClick(0) }
+        fixture.awaitExcellenceId()
+        fixture.sendFrames(
+            """{"type":"ERROR","message":"Unknown message type: EXCELLENCE"}""",
+            """{"type":"STATE_SNAPSHOT","payload":{"project":{"id":"proj-1","name":"Moe"},"epics":[],"tasks":[]}}"""
+        )
+
+        awaitUntil("The board did not update after the refusal") { fixture.service.getState()?.project?.id == "proj-1" }
+        assertEquals(UNAVAILABLE, panel.settled())
+        invokeAndWait { assertFalse(with(panel) { start.isEnabled || stop.isEnabled || restart.isEnabled }) }
+    }
+
     /** A second loopback endpoint: the daemon its supervisor restarted. */
     private class LoopbackDaemon : AutoCloseable {
         private val started = CountDownLatch(1)
@@ -942,6 +1069,18 @@ class MoeProjectConnectionTest {
             reply = { frame -> message.takeIf { frame.contains("\"GET_EXECUTION_READINESS\"") } }
         }
 
+        /** Answers each EXCELLENCE request with the next of [answers], after a late repeat of the answer before it. */
+        fun answerExcellence(answers: List<String>) {
+            val next = ArrayDeque(answers)
+            var late: String? = null
+            enqueue = { conn, text -> late?.let { conn.send(it) }; conn.send(text); late = text }
+            reply = { frame ->
+                val request = JsonParser.parseString(frame).asJsonObject
+                next.takeIf { request["type"].asString == "EXCELLENCE" }?.removeFirstOrNull()
+                    ?.replace("REQUEST_ID", request.getAsJsonObject("payload")["requestId"].asString)
+            }
+        }
+
         fun close() {
             service.dispose()
             // Bounded and non-throwing: a stuck close must not hang the gate or mask the test's own failure.
@@ -955,6 +1094,7 @@ class MoeProjectConnectionTest {
         private val FAILED_MALFORMED = ReadinessReply.Failed(ReadinessFailure.MALFORMED)
         private val FAILED_TIMEOUT = ReadinessReply.Failed(ReadinessFailure.TIMEOUT)
         private val FAILED_DISCONNECTED = ReadinessReply.Failed(ReadinessFailure.DISCONNECTED)
+        private const val UNAVAILABLE = "Project Excellence unavailable. Refresh for current status."
 
         private fun readiness(payload: String) = """{"type":"EXECUTION_READINESS","payload":$payload}"""
 

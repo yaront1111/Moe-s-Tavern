@@ -476,6 +476,9 @@ export class SettingsPanel {
     </section>
     <div class="hint">${escapeHtml(text['moe.settings.landingPolicyHint'])}</div>
 
+    <h2>Excellence</h2>
+    <div class="hint">Excellence controls and tool status are unavailable in this IDE. Use Moe Settings → Excellence in JetBrains.</div>
+
     <div class="button-row">
         <button class="btn-primary" id="saveBtn">Save</button>
         <button class="btn-secondary" id="cancelBtn">Cancel</button>
