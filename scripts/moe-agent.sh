@@ -885,15 +885,15 @@ start_moe_usage_receipt() {
         codex) requested_model="${ITER_CODEX_MODEL:-}"; requested_effort="${ITER_CODEX_EFFORT:-${MOE_CODEX_REASONING_EFFORT:-xhigh}}" ;;
         *) return 0 ;;
     esac
-    if ! supplied=$("$PYTHON_CMD" -c 'import json,sys
+    if ! supplied=$($PYTHON_CMD -c 'import json,sys
 keys=["taskId","workerId","role","attemptId","requestedModel","requestedEffort","launchMode"]
 print(json.dumps(dict(zip(keys,[v or None for v in sys.argv[1:]]))))' \
         "${PREFLIGHT_TASK_ID:-}" "$WORKER_ID" "$ROLE" "${MOE_ATTEMPT_ID:-}" "$requested_model" "$requested_effort" "$mode" 2>/dev/null); then
         echo '[usage] MOE_USAGE_REPORT_UNAVAILABLE' >&2; return 0
     fi
     prepared=$(MOE_USAGE_CONTEXT_JSON="$supplied" "$NODE_CMD" "$SCRIPT_DIR/usage-session.mjs" "$PROJECT" 2>/dev/null) || prepared=""
-    receipt_file=$("$PYTHON_CMD" -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["context"]["launchId"]; print(d["file"])' "$prepared" 2>/dev/null) || receipt_file=""
-    receipt_context=$("$PYTHON_CMD" -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["context"]))' "$prepared" 2>/dev/null) || receipt_context=""
+    receipt_file=$($PYTHON_CMD -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["context"]["launchId"]; print(d["file"])' "$prepared" 2>/dev/null) || receipt_file=""
+    receipt_context=$($PYTHON_CMD -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["context"]))' "$prepared" 2>/dev/null) || receipt_context=""
     if [ -z "$receipt_file" ] || [ -z "$receipt_context" ]; then
         echo '[usage] MOE_USAGE_REPORT_UNAVAILABLE' >&2; return 0
     fi
@@ -9866,7 +9866,7 @@ get_account_lease() {
 claim_for_launch() {
     CLAIM_RESULT=$(moe_rpc claim_next_task "$CLAIM_ITER_JSON" 2>/dev/null || echo "")
     # Task text can also mention accountWait. Only a top-level true signals a wait.
-    if [[ "$CLAIM_RESULT" == *'"accountWait"'* ]] && "$PYTHON_CMD" -c 'import json,sys; sys.exit(json.load(sys.stdin).get("accountWait") is not True)' <<< "$CLAIM_RESULT" 2>/dev/null; then
+    if [[ "$CLAIM_RESULT" == *'"accountWait"'* ]] && $PYTHON_CMD -c 'import json,sys; sys.exit(json.load(sys.stdin).get("accountWait") is not True)' <<< "$CLAIM_RESULT" 2>/dev/null; then
         get_account_lease before-claim
     fi
 }
@@ -10578,9 +10578,9 @@ sys.stdout.write("\x1f".join([p, "true" if r else "false", ", ".join(clean(x) fo
 }
 
 if [ "$CLI_TYPE" = claude ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate 2>/dev/null)" = go ]; then
-    CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresClaudeAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
+    CLAIM_RPC_JSON=$($PYTHON_CMD -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresClaudeAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
 elif [ "$CLI_TYPE" = codex ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate codex 2>/dev/null)" = go ]; then
-    CLAIM_RPC_JSON=$("$PYTHON_CMD" -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresCodexAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
+    CLAIM_RPC_JSON=$($PYTHON_CMD -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresCodexAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
 fi
 
 # Bash reads scripts incrementally from a saved file offset. An in-place save
@@ -11178,7 +11178,14 @@ except Exception:
                 # 5. Fetch context for the claimed task
                 if [ -n "$PREFLIGHT_TASK_ID" ]; then
                     PREFLIGHT_CONTEXT_ARGS=$($PYTHON_CMD -c "import json,sys; t,s=sys.argv[1:]; print(json.dumps(dict(taskId=t,sessionId=s) if s else dict(taskId=t)))" "$PREFLIGHT_TASK_ID" "${MOE_SESSION_ID:-}" 2>/dev/null || true)
-                    PREFLIGHT_CONTEXT=$(moe_rpc get_context "$PREFLIGHT_CONTEXT_ARGS" 2>/dev/null || echo "")
+                    # One dropped read must not end the seat (MOE_WORKTREE_CONTEXT_FAILED), so a read that
+                    # answers nothing is tried again. An answer, even one without the task, is never retried.
+                    for context_try in 1 2 3; do
+                        PREFLIGHT_CONTEXT=$(moe_rpc get_context "$PREFLIGHT_CONTEXT_ARGS" 2>/dev/null || echo "")
+                        if [ -n "$PREFLIGHT_CONTEXT" ] || [ "$context_try" -eq 3 ]; then break; fi
+                        echo -e "${YELLOW}[WARN]${NC} MOE_CONTEXT_READ_RETRY attempt=$context_try/3: get_context gave no answer for $PREFLIGHT_TASK_ID"
+                        idle_wait $((2 * context_try))
+                    done
                     PREFLIGHT_PROGRESS_MARK="$(plan_progress_mark "$PREFLIGHT_CONTEXT" "$PREFLIGHT_TASK_ID")"
                     # alreadyAssigned carries no chatChannel -- recover it from
                     # the daemon context on the resume path.

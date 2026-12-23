@@ -624,6 +624,7 @@ switch (tool) {
     // 'empty'    => daemon answered but carried no task.
     // 'mismatch' => the pre-fix fallback: some OTHER task comes back.
     // 'error'    => the read fails (a JSON-RPC error), as moe-proxy answers a daemon that is down.
+    // 'error-once' => the first read fails that way, later ones answer.
     // get_context with NO taskId is the post-flight adoption probe
     // (getContext.ts falls back to the caller's currentTaskId). Every other
     // caller passes a taskId, so this cannot disturb the other scenarios.
@@ -633,7 +634,10 @@ switch (tool) {
       break;
     }
     if (process.env.FAKE_GET_CONTEXT_FAIL === 'empty') { ok({}); break; }
-    if (process.env.FAKE_GET_CONTEXT_FAIL === 'error') {
+    const failedOnce = path.join(moe, 'context-failed-once');
+    const errorOnce = process.env.FAKE_GET_CONTEXT_FAIL === 'error-once' && !fs.existsSync(failedOnce);
+    if (errorOnce) fs.writeFileSync(failedOnce, '');
+    if (process.env.FAKE_GET_CONTEXT_FAIL === 'error' || errorOnce) {
       process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id||1,error:{code:-32603,message:'fixture: get_context failed'}}) + '\n');
       break;
     }
