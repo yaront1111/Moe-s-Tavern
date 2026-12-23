@@ -3,6 +3,7 @@ import { hash } from 'node:crypto';
 import fs from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { createMcpCaller } from '../__acceptance__/mcpCall.js';
 import { docsLiteralReplace } from '../context/recipes/docsLiteralReplace.js';
 import { instantiateRecipe, recipeInputsDigest, RECIPE_DEFINITIONS_PATH as defs } from '../context/recipes/recipe.js';
 import { owedChecks } from '../delivery/policy.js';
@@ -10,6 +11,7 @@ import { openAttempt, recordContextReceipt, setAttemptPhase } from '../state/att
 import { recordCandidate } from '../state/candidateStore.js';
 import { isAuthenticatedCheckRun, recordCheckDispatch, recordCheckObservation } from '../state/checkObservationStore.js';
 import { recordCheckRun } from '../state/checkRunStore.js';
+import { RECIPE_ACTOR } from '../tools/submitPlan.js';
 import { ToolTestHarness } from '../tools/toolTestHarness.js';
 import { CURRENT_SCHEMA_VERSION, type RecipeDefinition } from '../types/schema.js';
 import { readOnlyGitEnv } from '../util/cachedPlanPaths.js';
@@ -85,9 +87,10 @@ function producer(kind: string, path: string) {
   const files = { [tool]: 'bin', 'r.yaml': rule, 'moe-toolbox.json': manifest, [path]: before };
   return { run, expected, params, files, approval: { project: h.state.project!.id, tool, identity } };
 }
-async function fixture(def = recipe, args: object = inputs, target = def.kind === recipe.kind ? file : 'a.ts') {
+/** The recipe's approved plan, the owner's approvals and the task worktree. No seat holds the task yet. */
+async function approvedPlan(def = recipe, args: object = inputs, target = def.kind === recipe.kind ? file : 'a.ts') {
   h.init(); h.setupMoeFolder({ schemaVersion: CURRENT_SCHEMA_VERSION }); h.createEpic(); h.createTask({ status: 'PLANNING' });
-  h.createWorker({ status: 'CODING', currentTaskId: seat.taskId });
+  h.createWorker();
   await h.state.load();
   const settings = h.state.project!.settings, workspace = join(h.testDir, '.worktrees', seat.taskId);
   Object.assign(settings, { approvalMode: 'TURBO', consolidationBranch: 'release', checkEnvironments: [environment] });
@@ -101,20 +104,25 @@ async function fixture(def = recipe, args: object = inputs, target = def.kind ==
   git('-C', workspace, 'sparse-checkout', 'set', '--no-cone', '/*', '!/.moe/');
   expect(await instantiateRecipe(h.state, { taskId: seat.taskId, recipeId: def.id, inputs: fix ? {} : args }))
     .toEqual({ instantiated: true, status: 'WORKING', planRevision: seat.planRevision });
-  const t = task();
-  t.assignedWorkerId = seat.workerId; t.implementationPlan[0].status = 'IN_PROGRESS';
-  const approval = { project: h.state.project!.id, tool: def.kind, identity: 'sha256:' + t.recipeInstance!.definitionDigest };
+  const approval = { project: h.state.project!.id, tool: def.kind, identity: 'sha256:' + task().recipeInstance!.definitionDigest };
   Object.assign(settings, { toolbox: { approvals: fix ? [approval, fix.approval] : [approval] } });
+  const executor = vi.spyOn(host, 'createPatchExecutor').mockReturnValue({ stage, check });
+  return { settings, workspace, approval, executor, fix, target, expected: fix?.expected ?? '\ufeffGuide 💡\r\nπ\r\n' };
+}
+/** That plan with a seat set mid-step by hand, so a test can bend one field of it. */
+async function fixture(...args: Parameters<typeof approvedPlan>) {
+  const plan = await approvedPlan(...args), { workspace, target } = plan, t = task();
+  t.assignedWorkerId = seat.workerId; t.implementationPlan[0].status = 'IN_PROGRESS';
+  Object.assign(h.state.getWorker(seat.workerId)!, { status: 'CODING', currentTaskId: seat.taskId });
   await openAttempt(h.state, { ...seat, ...runner, id: 'attempt-1', workspace });
   await setAttemptPhase(h.state, 'attempt-1', 'closed');
   await openAttempt(h.state, { ...seat, ...runner, id: seat.attemptId, workspace, workspaceMode: 'worktree', executionPolicySnapshot: t.executionPolicySnapshot });
   await recordContextReceipt(h.state, { ...seat, approvedPlanRevision: 1, view: 'default', packetId: 'sha256:' + 'a'.repeat(64) });
-  const executor = vi.spyOn(host, 'createPatchExecutor').mockReturnValue({ stage, check });
   const snapshot = () => [git('show-ref', '--head'), git('worktree', 'list', '--porcelain'),
     git('-C', workspace, '--no-optional-locks', 'status', '--porcelain', '-uall'),
     ...[h.testDir, workspace].flatMap(dir => [fs.readFileSync(join(dir, target)),
       fs.readFileSync(git('-C', dir, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim())])];
-  return { t, settings, workspace, approval, executor, snapshot, fix, target, expected: fix?.expected ?? '\ufeffGuide 💡\r\nπ\r\n' };
+  return { ...plan, t, snapshot };
 }
 afterEach(() => { vi.restoreAllMocks(); stage.mockReset(); check.mockReset(); h.state.clearEmitter(); h.cleanup(); });
 
@@ -281,6 +289,62 @@ it.each(['cancelled', 'cleanup failed'])('keeps the candidate and any runs after
   await expect(apply()).rejects.toThrow('already');
   expect([stage.mock.calls.length, check.mock.calls.length, h.state.candidates.size, h.state.checkRuns.size])
     .toEqual([1, 1, 1, reason === 'cancelled' ? 0 : 2]);
+});
+
+it('never takes a clean advisory run on the same candidate for a missing check', slow, async () => {
+  const { approval, settings } = await fixture(), { files, run, approval: tool } = producer('import-replace', 'a.ts');
+  for (const [path, content] of Object.entries(files)) fs.writeFileSync(join(h.testDir, path), content);
+  Object.assign(settings, { toolbox: { approvals: [approval, tool] } });
+  const real = run.getMockImplementation()!, { planRevision: _, ...caller } = seat, { call } = createMcpCaller(h.state);
+  const clean = { moeReport: 1, tool: tool.tool, complete: true, coverage: { total: 2, checked: 2, skipped: 0 }, findings: [] };
+  run.mockImplementation(async input => ({ ...await real(input), stdout: Buffer.from(JSON.stringify(clean)) }));
+  const advisory = { ...caller, scope: 'task', invocationId: 'inv-' + 'a'.repeat(32) };
+  check.mockImplementationOnce(async job => {
+    await call('moe.toolbox', { ...advisory, action: 'run', tool: tool.tool, identity: tool.identity, args: {}, candidateId: job.candidateId });
+    await vi.waitFor(async () => expect(await call('moe.toolbox', { ...advisory, action: 'result' })).toMatchObject({ advisory: true,
+      outcome: 'completed', exitCode: 0, environment, source: { tree: job.tree }, report: { status: 'complete', findingCount: 0 } }), { timeout: 30_000 });
+    return dispatchChecks(job, 'missing');
+  });
+  await expect(apply()).rejects.toThrow('missing authenticated check evidence');
+  expect([task().status, h.state.checkRuns.size, h.state.reviews.size]).toEqual(['WORKING', 1, 0]);
+});
+
+it('takes one docs edit from its recipe to independent approval on a worker identity, with no model', slow, async () => {
+  const { settings, expected } = await approvedPlan(), { taskId } = seat, { call } = createMcpCaller(h.state);
+  await h.state.flushActivityLog();
+  expect(h.state.getActivityLog().filter(e => e.event === 'PLAN_SUBMITTED').map(e => e.workerId)).toEqual([RECIPE_ACTOR]);
+  await expect(h.state.updateSettings({ executionProfile: 'verified-local' })).rejects.toMatchObject({ codeName: 'EXECUTION_PROFILE_NOT_READY' });
+  Object.assign(settings, { worktreeMode: 'on', deliveryPolicy: 'local-branch' });
+  const claim = async (workerId: string, status: string) => {
+    const { attemptId, generation } = await call('moe.claim_next_task', { workerId, statuses: [status], taskId }) as typeof seat;
+    const served = { taskId, workerId, sessionId: workerId + '@run' };
+    await call('moe.get_context', served);
+    return { ...served, attemptId, generation };
+  };
+  const worker = await claim(seat.workerId, 'WORKING'), { stepId } = task().implementationPlan[0];
+  await call('moe.start_step', { ...worker, stepId });
+  const { candidateId, commit, tree } = await apply(worker);
+  expect([...h.state.checkRuns.values()].map(run => [run.candidateId, run.treeSha, isAuthenticatedCheckRun(h.state, run)]))
+    .toEqual([[candidateId, tree, true], [candidateId, tree, true]]);
+  expect([task().status, task().implementationPlan[0].status, h.state.reviews.size]).toEqual(['WORKING', 'IN_PROGRESS', 0]);
+
+  await call('moe.complete_step', { ...worker, stepId, modifiedFiles: [file] });
+  await call('moe.complete_task', { ...worker, verification: { command: 'check docs', exitCode: 0 } });
+  // The wrapper's part: land the checked tree itself, record it and close the attempt.
+  const sha = git('commit-tree', tree, '-p', commit, '-m', 'land').trim();
+  git('update-ref', 'refs/heads/release', sha, commit);
+  await call('moe.record_commit', { taskId, outcome: 'committed', kind: 'completion', sha, treeId: tree, ref: 'release', role: 'worker',
+    sessionId: worker.sessionId, workerId: worker.workerId, paths: [file] });
+  await call('moe.finalize_attempt', { taskId, workerId: worker.workerId, runnerId: worker.workerId, attemptId: worker.attemptId,
+    generation: worker.generation, outcome: 'landed', landedRevision: sha });
+
+  const qa = await claim('qa-1', 'REVIEW');
+  const approve = (id: string) => call('moe.qa_approve', { ...qa, candidateId: id, summary: 'read the landed bytes and both checks' });
+  await expect(approve('other')).rejects.toMatchObject({ codeName: 'CANDIDATE_MISMATCH' });
+  expect(await approve(candidateId)).toMatchObject({ status: 'DONE', deliveryPolicy: 'local-branch', warnings: [] });
+  expect(git('show', 'release:' + file)).toBe(expected);
+  expect([...h.state.reviews.values()]).toMatchObject([{ candidateId, reviewerId: 'qa-1', decision: 'approve' }]);
+  expect([...h.state.attempts.values()].map(a => a.workerId)).toEqual([seat.workerId, 'qa-1']);
 });
 
 it.each(['missing', 'reported', 'failed', 'wrong revision', 'wrong id', 'gate', 'revoked', 'superseded', 'closed'])

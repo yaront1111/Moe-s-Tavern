@@ -7,32 +7,32 @@ import net from 'net';
 import os from 'os';
 import path from 'path';
 import { createInterface } from 'readline';
+import { pathToFileURL } from 'url';
+import WebSocket from 'ws';
 
 type Json = Record<string, unknown>;
 type Reply = { id: number; result?: Json & { content?: Array<{ text: string }> }; error?: { message: string; data?: { codeName?: string } } };
 
-const children: ChildProcess[] = [];
+const children: ChildProcess[] = [], sockets: WebSocket[] = [];
 let scratch = '';
 const bundle = (...parts: string[]) => path.join(scratch, 'moe', ...parts);
-const release = () => fs.writeFileSync(bundle('release'), '');
+/** Ends every wait: childSource's until a file appears, the shared stand-in's while one exists. */
+function release() {
+  fs.writeFileSync(bundle('release'), '');
+  for (const name of fs.readdirSync(bundle())) if (name.startsWith('hold-')) fs.rmSync(bundle(name));
+}
 const repoRoot = path.resolve(__dirname, '../../..');
 const examples = path.join(repoRoot, 'examples/toolbox');
+const { buildDaemon, installRunner } = await import(pathToFileURL(path.join(repoRoot, 'scripts/tests/toolbox-install.mjs')).href) as
+  Record<'buildDaemon' | 'installRunner', (root: string) => void>;
 
 function prepareBundle() {
   scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'moe-toolbox-')));
-  buildBundle();
-}
-
-// The host checks the canonical path of the compiled module. Neither tsx nor the project's scripts qualify.
-function buildBundle() {
-  const cwd = path.resolve(__dirname, '../../moe-daemon'), out = bundle('daemon');
-  execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--noCheck', '--outDir', out,
-    '--declaration', 'false', '--declarationMap', 'false'], { cwd });
-  fs.copyFileSync(path.join(cwd, 'package.json'), path.join(out, 'package.json'));
-  fs.symlinkSync(path.join(cwd, 'node_modules'), path.join(out, 'node_modules'), 'junction');
+  buildDaemon(bundle());
 }
 
 afterEach(async () => {
+  for (const socket of sockets.splice(0)) socket.terminate();
   if (!scratch) return;
   if (fs.existsSync(bundle())) release();
   for (const child of children.splice(0).reverse()) {
@@ -212,6 +212,13 @@ async function exercise(project: Project, other: string, standalone?: Project) {
   }
 }
 
+/** The same daemon pid and startedAt, a live proxy, and the first native listing: only the dispatcher reaches a new tool. */
+async function expectSameSessions(...projects: Project[]) {
+  for (const { dir, daemon, child, list, listed } of projects) {
+    expect([readJson(dir, '.moe/daemon.json'), child.exitCode, child.signalCode, await list()]).toEqual([daemon, null, null, listed]);
+  }
+}
+
 it('open sessions in two projects reach approved, upgraded and disabled tools with the same daemons and proxies', async () => {
   prepareBundle();
   const a = await openProject('lint-a', 'moe.', { MOE_WORKER_ID: 'worker-a' });
@@ -219,94 +226,50 @@ it('open sessions in two projects reach approved, upgraded and disabled tools wi
   const c = { ...a, ...await openProxy(a.dir, 'moe.', {}) };
   await exercise(b, a.tool);
   await exercise(a, b.tool, c);
-
-  for (const { dir, daemon, child, list, listed } of [a, b, c]) {
-    // The same daemon pid and startedAt, a live proxy, and the first native listing: only the dispatcher reaches a new tool.
-    expect([readJson(dir, '.moe/daemon.json'), child.exitCode, await list()]).toEqual([daemon, null, listed]);
-  }
+  await expectSameSessions(a, b, c);
 }, 120_000);
 
-// Test-only VM boundary for trusted Node fixtures. The host exports Git and runTool verifies the pin,
-// filters source, builds argv and captures output before/after this stand-in. No isolation is tested here.
-const vmStandIn = `
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
-import { runTool as real } from './tool-run-real.mjs';
-
-const session = ({ job, onOutput }) => {
-  const [, ...argv] = JSON.parse(readFileSync(join(job, 'request.json'), 'utf8')).argv;
-  const { status, signal, stdout, stderr, error } = spawnSync(process.execPath, argv, {
-    cwd: join(job, 'source'), env: {}, timeout: 5000, windowsHide: true,
-  });
-  if (error) throw error;
-  onOutput('stderr', stderr);
-  onOutput('stdout', stdout);
-  return { outcome: status === 0 ? 'passed' : 'code-failure', exitCode: status, signal };
-};
-
-export const runTool = input => real(input, {
-  session,
-  load: async (_project, { session }) => async ({ snapshot, onReady, onCleanup, signal }) => {
-    onReady('vm');
-    if (input.pin.tool.id === 'tap-summary' && existsSync('hold')) {
-      writeFileSync('waiting-' + input.pin.tool.version, '');
-      while (existsSync('hold')) await wait(25, undefined, { signal });
-    }
-    signal.throwIfAborted();
-    const job = mkdtempSync(join(import.meta.dirname, 'job-'));
-    try {
-      for (const { path, data } of snapshot.base.entries) {
-        const dest = join(job, path);
-        mkdirSync(dirname(dest), { recursive: true });
-        writeFileSync(dest, data);
-      }
-      return await session({ job });
-    } finally {
-      rmSync(job, { recursive: true, force: true });
-      onCleanup({ vm: 'deleted', failure: null });
-    }
-  },
-});`;
-
-const log = 'logs/run.tap', data = 'data/orders.json';
-const tapArgs = { log }, ordersArgs = { data };
 const manifestName = 'moe-toolbox.json';
-const tapId = 'tap-summary', ordersId = 'orders-schema';
 type ToolSpec = Json & { id: string; version: string; entry: { path: string; sha256: string } };
 const sha256 = (source: string) => createHash('sha256').update(source).digest('hex');
+const randomHex = () => randomUUID().replaceAll('-', '');
 
-function setupExamples() {
-  prepareBundle();
-  const runner = bundle('scripts/local-runner');
-  fs.cpSync(path.join(repoRoot, 'scripts/local-runner'), runner, { recursive: true });
-  fs.renameSync(path.join(runner, 'tool-run.mjs'), path.join(runner, 'tool-run-real.mjs'));
-  fs.writeFileSync(path.join(runner, 'tool-run.mjs'), vmStandIn);
-  const dir = path.join(scratch, 'examples');
+/** One example tool in use: input has one fault, and V2 changes the message and adds a clean item to the input. */
+interface Example { id: string; file: string; args: Json; message: string; input: string; nextInput: string }
+const tap: Example = { id: 'tap-summary', file: 'logs/run.tap', args: { log: 'logs/run.tap' }, message: 'Test failed',
+  input: 'not ok 1 - broken\n1..1\n', nextInput: 'not ok 1 - broken\nok 2 - passes\n1..2\n' };
+const orders: Example = { id: 'orders-schema', file: 'data/orders.json', args: { data: 'data/orders.json' }, message: 'Unexpected field type',
+  input: '[{"id":"a","total":"invalid"}]\n', nextInput: '[{"id":"a","total":"invalid"},{"id":"b","total":1}]\n' };
+
+/** A project holding both example tools, open in one session before its owner approves the first of them. */
+async function openExample(example: Example) {
+  const dir = path.join(scratch, example.id);
   fs.cpSync(examples, dir, { recursive: true });
-  for (const file of [log, data]) fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
   fs.writeFileSync(path.join(dir, '.gitattributes'), '* text=auto eol=lf\n');
-  fs.writeFileSync(path.join(dir, log), 'not ok 1 - broken\n1..1\n');
-  fs.writeFileSync(path.join(dir, data), '[{"id":"a","total":"invalid"}]\n');
+  for (const { file, input } of [tap, orders]) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)));
+    fs.writeFileSync(path.join(dir, file), input);
+  }
   const commit = commitFiles(dir, 'install examples', '.');
-  return { dir, commit };
+  const project = await openProject(example.id, 'moe.', {}), approvals: Json[] = [];
+  return { example, project, approvals, commit, v1: await approve(project, approvals, example.id) };
 }
 
 async function approve(project: Project, approvals: Json[], tool: string) {
-  const approval = refusedApproval(await project.toolbox('describe', tool));
+  const approval = refusedApproval(await project.toolbox('run', tool));
   approvals.push(approval);
   ownerSets(project.dir, { approvals });
   await eventually(async () => expect(await project.toolbox('describe', tool)).toMatchObject({ identity: approval.identity }));
   return approval;
 }
 
+/** Returns a reader of the result. Another project's session can use it too, and must be refused. */
 async function requestRun(project: Project, approval: Json, args: Json) {
   const { tool, identity } = approval;
-  const invocationId = 'inv-' + randomUUID().replaceAll('-', '');
+  const invocationId = 'inv-' + randomHex();
   const scope = 'project';
   expect(await project.call('toolbox', { action: 'run', invocationId, scope, tool, identity, args })).toEqual({ invocationId });
-  return () => project.call('toolbox', { action: 'result', scope, invocationId });
+  return ({ call } = project) => call('toolbox', { action: 'result', scope, invocationId });
 }
 
 async function finishRun(read: () => Promise<Json>, approval: Json, commit: string) {
@@ -335,31 +298,64 @@ function commitVersion(dir: string, spec: ToolSpec, source: string, ...files: st
   return commitFiles(dir, `${spec.id} ${spec.version}`, entry, manifestName, ...files);
 }
 
-async function verifyUpgrade(project: Project, approvals: Json[], tap: ToolSpec, v1: Json, orders: Json, baseline: string, commit: string) {
-  const hold = bundle('hold');
-  fs.writeFileSync(hold, '');
+const specOf = (dir: string, id: string) => (readJson(dir, manifestName) as { tools: ToolSpec[] }).tools.find((tool) => tool.id === id)!;
+
+/** Reloads the example to V2 while a V1 run is held, then awaits meanwhile with a run of each version still in flight. */
+async function verifyUpgrade({ example, project, approvals, commit, v1 }: Awaited<ReturnType<typeof openExample>>, meanwhile: (next: string) => Promise<unknown>) {
+  const { id, file, args, message, nextInput } = example, { dir, toolbox } = project;
   const waitForRun = async (version: string, read: () => Promise<Json>) => {
-    await eventually(() => expect(fs.existsSync(bundle(`waiting-${version}`))).toBe(true));
+    await eventually(() => expect(fs.existsSync(bundle(`waiting-${id}-${version}`))).toBe(true));
     expect(await read()).toMatchObject({ outcome: 'pending' });
   };
-  try {
-    const old = await requestRun(project, v1, tapArgs);
-    await waitForRun(tap.version, old);
-    const { dir } = project, version = '2.0.0';
-    const source = fs.readFileSync(path.join(dir, tap.entry.path), 'utf8').replace('Test failed', 'Test failed in V2');
-    fs.writeFileSync(path.join(dir, log), 'not ok 1 - broken\nok 2 - passes\n1..2\n');
-    const next = commitVersion(dir, { ...tap, version }, source, log);
-    const v2 = await approve(project, approvals, tapId);
-    expect(v2.identity).not.toBe(v1.identity);
-    const current = await requestRun(project, v2, tapArgs);
-    await waitForRun(version, current);
-    expectFinding(await finishRun(await requestRun(project, orders, ordersArgs), orders, next), 1);
-    fs.unlinkSync(hold);
-    expect(expectFinding(await finishRun(old, v1, commit), 1)).toBe(baseline);
-    expect(expectFinding(await finishRun(current, v2, next), 2)).not.toBe(baseline);
-  } finally {
-    fs.rmSync(hold, { force: true });
-  }
+  const receipt = await finishRun(await requestRun(project, v1, args), v1, commit), fingerprint = expectFinding(receipt, 1);
+  fs.writeFileSync(bundle(`hold-${id}`), '');
+  const old = await requestRun(project, v1, args);
+  await waitForRun('1.0.0', old);
+
+  const spec = specOf(dir, id), entry = path.join(dir, spec.entry.path);
+  const source = fs.readFileSync(entry, 'utf8').replace(message, `${message} in V2`);
+  fs.writeFileSync(entry, source);
+  expect(await toolbox('run', id)).toMatchObject({ refused: 'TOOL_SOURCE_DRIFT' });
+  fs.writeFileSync(path.join(dir, file), nextInput);
+  const next = commitVersion(dir, { ...spec, version: '2.0.0' }, source, file);
+  const v2 = await approve(project, approvals, id);
+  expect(v2.identity).not.toBe(v1.identity);
+  const current = await requestRun(project, v2, args);
+  await waitForRun('2.0.0', current);
+  await meanwhile(next);
+  fs.unlinkSync(bundle(`hold-${id}`));
+  expect(expectFinding(await finishRun(old, v1, commit), 1)).toBe(fingerprint);
+  expect(expectFinding(await finishRun(current, v2, next), 2)).not.toBe(fingerprint);
+  return { example, project, approvals, v1, v2, next, old, receipt, fingerprint };
+}
+type Upgraded = Awaited<ReturnType<typeof verifyUpgrade>>;
+
+/** What the dashboard sees on /ws: the V1 receipt with the pin it ran under, beside what the owner grants today. */
+async function verifyExcellence({ example, project, v1, v2, receipt, fingerprint }: Upgraded, other: Upgraded, trust: string) {
+  const socket = new WebSocket(`ws://127.0.0.1:${project.daemon.port}/ws`), replies: Json[] = [];
+  sockets.push(socket);
+  socket.on('message', (raw) => {
+    const { type, payload } = JSON.parse(String(raw)) as { type: string; payload: Json };
+    if (type === 'EXCELLENCE_STATUS') replies.push(payload);
+  });
+  await once(socket, 'open');
+  const ask = (action: string, options: Json = {}) => {
+    const requestId = randomHex();
+    socket.send(JSON.stringify({ type: 'EXCELLENCE', payload: { action, requestId, ...options } }));
+    return eventually(() => replies.find((reply) => reply.requestId === requestId) ?? Promise.reject(new Error(`no reply to ${action}`)));
+  };
+  await ask('start', { ifRevision: (await ask('status')).revision, invocationIds: [receipt.invocationId] });
+  const status = await eventually(async () => {
+    const reply = await ask('status');
+    expect(reply.report).not.toBeNull();
+    return reply;
+  });
+  expect(status).toMatchObject({ status: 'running',
+    report: { coverage: { selected: 1, complete: 1, unavailable: 0 }, runtimes: [{ identity: v1.identity }],
+      groups: [{ identity: v1.identity, fingerprint, invocationCount: 1 }], proposals: [] },
+    inventory: [{ id: other.example.id, version: '1.0.0', identity: other.v1.identity, trust: 'not-approved' },
+      { id: example.id, version: '2.0.0', identity: v2.identity, trust }] });
+  expect(await ask('stop', { ifRevision: status.revision })).toMatchObject({ status: 'stopped', report: null });
 }
 
 async function verifyGuide(project: Project, approvals: Json[]) {
@@ -369,34 +365,47 @@ async function verifyGuide(project: Project, approvals: Json[]) {
   const { tools: [spec] } = JSON.parse(/^```json\r?\n([\s\S]*?)^```$/m.exec(doc)![1]) as { tools: ToolSpec[] };
   const commit = commitVersion(project.dir, spec, snippets[0][1].replaceAll('\r\n', '\n'));
   const approval = await approve(project, approvals, spec.id);
-  expect(await finishRun(await requestRun(project, approval, ordersArgs), approval, commit)).toMatchObject({
+  expect(await finishRun(await requestRun(project, approval, orders.args), approval, commit)).toMatchObject({
     exitCode: 0, report: { status: 'complete', coverage: { total: 1, checked: 1, skipped: 0 }, findingCount: 0, findings: [] },
   });
 }
 
 it('runs project-authored tools through approved reloads in one open MCP session', async () => {
-  const { dir, commit } = setupExamples();
-  const project = await openProject(path.basename(dir), 'moe.', {});
-  const approvals: Json[] = [];
-  const v1 = await approve(project, approvals, tapId);
-  const orders = await approve(project, approvals, ordersId);
-  const baseline = expectFinding(await finishRun(await requestRun(project, v1, tapArgs), v1, commit), 1);
-  expectFinding(await finishRun(await requestRun(project, orders, ordersArgs), orders, commit), 1);
-
-  const { tools: [tap] } = readJson(dir, manifestName) as { tools: ToolSpec[] };
-  await verifyUpgrade(project, approvals, tap, v1, orders, baseline, commit);
+  prepareBundle();
+  installRunner(bundle());
+  const main = await openExample(tap), { project, approvals, commit } = main, { dir } = project;
+  const ordersV1 = await approve(project, approvals, orders.id);
+  const runOrders = async (at: string) => expectFinding(await finishRun(await requestRun(project, ordersV1, orders.args), ordersV1, at), 1);
+  await runOrders(commit);
+  await verifyUpgrade(main, runOrders);
   const guestText = 'not a report; private guest text';
-  const broken = commitVersion(dir, { ...tap, version: '3.0.0' }, `console.log(${JSON.stringify(guestText)});\n`);
-  const v3 = await approve(project, approvals, tapId);
-  const malformed = await finishRun(await requestRun(project, v3, tapArgs), v3, broken);
+  const broken = commitVersion(dir, { ...specOf(dir, tap.id), version: '3.0.0' }, `console.log(${JSON.stringify(guestText)});\n`);
+  const v3 = await approve(project, approvals, tap.id);
+  const malformed = await finishRun(await requestRun(project, v3, tap.args), v3, broken);
   expect(malformed).toMatchObject({ exitCode: 0,
     report: { status: 'malformed', coverage: null, findingCount: 0, findings: [] } });
   expect(JSON.stringify(malformed)).not.toContain(guestText);
 
   await verifyGuide(project, approvals);
-  expect(await project.list()).toEqual(project.listed);
-  expect(readJson(dir, '.moe/daemon.json')).toEqual(project.daemon);
-  expect([project.child.exitCode, project.child.signalCode]).toEqual([null, null]);
+  await expectSameSessions(project);
+}, 120_000);
+
+it('reloads one tool in each of two projects from one install, and neither project reaches the other', async () => {
+  prepareBundle();
+  installRunner(bundle());
+  const first = await openExample(tap), second = await openExample(orders);
+  let b!: Upgraded;
+  // B reloads from start to finish while A's V1 and V2 are both still running.
+  const a = await verifyUpgrade(first, async () => { b = await verifyUpgrade(second, async () => {}); });
+  expect(await a.old(b.project)).toMatchObject({ refused: 'NOT_FOUND' });
+  expect(await b.old(a.project)).toMatchObject({ refused: 'NOT_FOUND' });
+
+  ownerSets(a.project.dir, { approvals: a.approvals, disabled: [tap.id] });
+  await eventually(async () => expect(await a.project.toolbox('run', tap.id)).toMatchObject({ refused: 'TOOL_DISABLED' }));
+  expectFinding(await finishRun(await requestRun(b.project, b.v2, orders.args), b.v2, b.next), 2);
+  await verifyExcellence(a, b, 'disabled');
+  await verifyExcellence(b, a, 'approved');
+  await expectSameSessions(a.project, b.project);
 }, 120_000);
 
 it('passes the example project’s local author tests', () => {
