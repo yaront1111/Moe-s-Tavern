@@ -28,16 +28,19 @@
     {
       "stepId": "step-2",
       "description": "Verify and review. From the worktree root in Git Bash, run this exact command (about 160 s, so give the call a 300 s timeout or run it in the background). It runs the whole test file once, then G1 alone in 12 lanes for 150 s:\n\nwsl.exe -d Ubuntu-24.04 -e bash -lc 'f=scripts/tests/local-runner-guard.test.mjs; t() { local want=$1 o; shift; o=$(node --test --test-reporter=tap \"$@\" $f); grep -qx \"# pass $want\" <<<\"$o\" && grep -qx \"# fail 0\" <<<\"$o\" || { echo \"$o\"; return 1; }; }; lane() { local n=0; while ((SECONDS < 150)); do t 1 --test-name-pattern=\"^G1 \" || return 1; ((++n)); done; echo \"$n G1 runs passed\"; }; t 9 && echo \"whole file: 9 passed\" && { SECONDS=0 r=0 p=; for i in {1..12}; do lane & p=\"$p $!\"; done; for x in $p; do wait $x || r=1; done; exit $r; }'\n\nA pass is exit 0, `whole file: 9 passed` and 12 `G1 runs passed` lines. Use -e, not --: with -- wsl.exe expands the $ variables a second time. Then review this task's diff: it touches this one test file and nothing under scripts/local-runner, and both waits stay bounded by `deadline`.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-guard.test.mjs"
       ],
-      "startedAt": "2026-12-23T22:03:44.330Z"
+      "modifiedFiles": [],
+      "note": "Gate passed (exit 0): whole file 9/9, then G1 in 12 lanes for 150 s, 4,660 runs, 0 failures. Diff is this one test file (+5/-2), nothing under scripts/local-runner; both waits are bounded by the existing `deadline`. Quality gate (parity-check.sh && npm run lint) exit 0. Self-review: a leaked descriptor is persistent, so the poll cannot hide it (mutant proven in step 1). The cleanup loop's alive()-then-os.kill has a theoretical race that only matters if a 60 s descendant ended in between; left as is, out of scope.",
+      "startedAt": "2026-12-23T22:03:44.330Z",
+      "completedAt": "2026-12-23T22:06:59.921Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -49,7 +52,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:18:07.285Z",
-  "updatedAt": "2026-12-23T22:03:44.330Z",
+  "updatedAt": "2026-12-23T22:07:09.095Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:55.915Z",
@@ -59,7 +62,7 @@
     "firstClaimAt": "2026-12-23T21:10:25.528Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -73,7 +76,8 @@
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:59:47.451Z",
@@ -100,5 +104,17 @@
     "sessionId": "architect-eef8457c@2026-12-23T21:58:58Z",
     "at": "2026-12-23T22:00:14.749Z"
   },
-  "workStartedAt": "2026-12-23T21:18:06.607Z"
+  "workStartedAt": "2026-12-23T21:18:06.607Z",
+  "reviewStartedAt": "2026-12-23T22:07:09.094Z",
+  "verification": {
+    "command": "wsl.exe -d Ubuntu-24.04 -e bash -lc 'f=scripts/tests/local-runner-guard.test.mjs; t() { local want=$1 o; shift; o=$(node --test --test-reporter=tap \"$@\" $f); grep -qx \"# pass $want\" <<<\"$o\" && grep -qx \"# fail 0\" <<<\"$o\" || { echo \"$o\"; return 1; }; }; lane() { local n=0; while ((SECONDS < 150)); do t 1 --test-name-pattern=\"^G1 \" || return 1; ((++n)); done; echo \"$n G1 runs passed\"; }; t 9 && echo \"whole file: 9 passed\" && { SECONDS=0 r=0 p=; for i in {1..12}; do lane & p=\"$p $!\"; done; for x in $p; do wait $x || r=1; done; exit $r; }'",
+    "exitCode": 0,
+    "outputTail": "whole file: 9 passed\n387 G1 runs passed\n389 G1 runs passed\n389 G1 runs passed\n389 G1 runs passed\n387 G1 runs passed\n388 G1 runs passed\n389 G1 runs passed\n388 G1 runs passed\n390 G1 runs passed\n388 G1 runs passed\n388 G1 runs passed\n388 G1 runs passed\nexit=0",
+    "reportedAt": "2026-12-23T22:07:09.094Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/local-runner-guard.test.mjs"
+  ],
+  "completionSummary": "Fixed both races behind the G1 flake, in scripts/tests/local-runner-guard.test.mjs only (+5/-2; scripts/local-runner untouched). The HARNESS now polls /proc/<job>/fd until [0,1,2] or the existing `deadline`, and alive() also catches ProcessLookupError.\nEvidence: gate exit 0: whole file 9/9, then G1 in 12 lanes for 150 s, 4,660 runs, 0 failures. The unfixed copy under the same gate exited 1. A scratch mutant holding a 4th descriptor (`keep = open(report)`) still fails G1 after 20 s with actual [0,1,2,3]. parity-check.sh && npm run lint exit 0."
 }

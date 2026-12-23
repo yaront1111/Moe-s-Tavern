@@ -42,8 +42,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -58,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:27:37.975Z",
-  "updatedAt": "2026-12-23T22:04:52.091Z",
+  "updatedAt": "2026-12-23T22:07:31.314Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:56.719Z",
@@ -68,7 +68,9 @@
     "firstClaimAt": "2026-12-23T21:10:26.134Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T22:07:15.367Z",
+    "wallClockMs": 3409233
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -109,10 +111,11 @@
   "planApprovedAt": "2026-12-23T22:01:26.243Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-23T22:01:43Z",
-    "at": "2026-12-23T22:04:31.695Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T22:04:42Z",
+    "at": "2026-12-23T22:07:31.314Z"
   },
   "workStartedAt": "2026-12-23T22:02:15.748Z",
   "reviewStartedAt": "2026-12-23T22:04:07.238Z",
@@ -147,5 +150,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:07:15.367Z",
+  "reviewCompletedAt": "2026-12-23T22:07:15.367Z",
+  "reviewSummary": "Reviewed completion 120a8ecc (pushed, on moe/work-2026-10-24; tree and parent match the candidate). Docs only: README.md 9/9, index.html 4/4, RELEASING.md +1, the three planned files.\nRe-ran: checkRefs[0] exit 0 (local README links/anchors, site anchors, no releases/latest, role-doc lint); parity-check.sh exit 0; git diff --check clean.\nDoD 1: the GitHub API and gh show v0.8.0 has the JetBrains ZIP and the .vsix, and 0.9.0 has no files. By git ls-tree/grep at the tags, v0.8.0 launches Claude, Codex, Gemini, Grok only and has no rotation, Toolbox, Excellence or VM mode; 0.9.0 has rotation but no Codex accounts, Toolbox or Excellence. The notes match.\nDoD 2: the index.html credential text matches ARCHITECTURE.md Credentials (ordinary host launches; VM seat gets the short-lived access token or a stored VM token).\nDoD 3: changed links and anchors resolve; lint passes.\nNot blocking: the top \"New since v0.8.0\" line omits Codex accounts (the Install-a-release note covers it). Outside this diff: README \"Use VS Code / Antigravity\" still says the Accounts tab is JetBrains-only, but moe-vscode/package.json has a moe.accounts view.",
+  "requiredCheckAtDone": null
 }

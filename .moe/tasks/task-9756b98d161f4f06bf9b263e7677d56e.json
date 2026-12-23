@@ -48,7 +48,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:19:51.325Z",
-  "updatedAt": "2026-12-23T22:06:27.406Z",
+  "updatedAt": "2026-12-23T22:06:33.092Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:57.537Z",
@@ -63,7 +63,8 @@
   "contextFetchedBy": [
     "architect-1e17afb8",
     "worker-ef737eee",
-    "architect-3d3fe1bb"
+    "architect-3d3fe1bb",
+    "qa-ea1df29e"
   ],
   "tier": "light",
   "effort": "high",
