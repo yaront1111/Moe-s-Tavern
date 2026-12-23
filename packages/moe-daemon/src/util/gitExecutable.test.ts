@@ -80,7 +80,9 @@ describe.runIf(process.platform === 'win32')('git planted in the spawn cwd (Wind
     fs.copyFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe'), path.join(cwd, name));
     const resolved = gitExecutable();
     expect(path.win32.isAbsolute(resolved)).toBe(true);
-    expect(path.win32.relative(cwd, resolved).startsWith('..')).toBe(true);
+    // Windows returns an absolute path when the fixture and Git are on different drives.
+    const relative = path.win32.relative(cwd, resolved);
+    expect(relative === '..' || relative.startsWith(`..${path.win32.sep}`) || path.win32.isAbsolute(relative)).toBe(true);
     expect(await defaultGitRunner(['--version'], cwd)).toMatch(/^git version /);
     expect(await runGit(['--version'], cwd, 10_000)).toMatch(/^git version /);
     const head = await runGitHead(['--version'], cwd, 10_000, 4096);

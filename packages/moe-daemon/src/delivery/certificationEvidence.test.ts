@@ -221,7 +221,9 @@ describe.skipIf(!hostIdentity())('readCertificationStore', () => {
     expect(os.homedir()).toBe(home);
     const dir = certificationStoreDir() as string;
     expect(dir).toBe(path.join(os.userInfo().homedir, '.moe', 'certification'));
-    expect(path.relative(home, dir).startsWith('..')).toBe(true);
+    // The OS account home can be on a different drive from the fake home.
+    const relative = path.relative(home, dir);
+    expect(relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)).toBe(true);
     const result = await readHostCertificationEvidence(tmp());
     expect([planted, 'CERTIFICATION_STORE_UNAVAILABLE']).not.toContain(result.ok ? result.sha256 : result.refusals[0]);
     vi.spyOn(os, 'userInfo').mockImplementation(() => { throw new Error('no account record'); });
