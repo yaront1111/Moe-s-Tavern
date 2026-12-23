@@ -84,7 +84,8 @@ try {
     $homeDir = Join-Path $tempRoot 'home'
     New-Item -ItemType Directory -Force -Path (Join-Path $projectDir '.moe\messages') | Out-Null
     New-Item -ItemType Directory -Force -Path $homeDir | Out-Null
-    Set-Content -Path (Join-Path $projectDir '.moe\project.json') -Value '{"id":"proj-smoke","name":"postflight-smoke","settings":{"autoCommit":false}}' -Encoding UTF8
+    # Match daemon-written UTF-8 JSON: 5.1's Set-Content -Encoding UTF8 adds a BOM.
+    [IO.File]::WriteAllText((Join-Path $projectDir '.moe\project.json'), '{"id":"proj-smoke","name":"postflight-smoke","settings":{"autoCommit":false}}')
     Set-Content -Path (Join-Path $projectDir '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
 
     # The fake daemon+proxy both postflight harnesses share (knobs at its
@@ -1591,7 +1592,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             $idleProject = Join-Path $tempRoot "idle-$idleMode"
             $idleOut = Join-Path $tempRoot "idle-$idleMode.out"
             New-Item -ItemType Directory -Force -Path (Join-Path $idleProject '.moe\messages') | Out-Null
-            Set-Content -Path (Join-Path $idleProject '.moe\project.json') -Encoding UTF8 -Value '{"id":"proj-idle","settings":{"autoCommit":false}}'
+            [IO.File]::WriteAllText((Join-Path $idleProject '.moe\project.json'), '{"id":"proj-idle","settings":{"autoCommit":false}}')
             Set-Content -Path (Join-Path $idleProject '.moe\messages\chan-general.jsonl') -Encoding UTF8 -Value ''
             Set-Content -Path (Join-Path $idleProject '.moe\daemon.json') -Encoding UTF8 -Value (@{port=9876;projectPath=$idleProject} | ConvertTo-Json -Compress)
             $idleCommand = $trueCmd
@@ -1669,7 +1670,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadProject = Join-Path $tempRoot 'reload\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
         Copy-ReloadWrapper $reloadWrapper
-        Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+        [IO.File]::WriteAllText((Join-Path $reloadProject '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
         $reloadOut = Join-Path $tempRoot 'wrapper-reload.out'
@@ -1764,7 +1765,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             Copy-ReloadWrapper $holdCopy
         }
         New-Item -ItemType Directory -Force -Path @((Join-Path $reloadProject '.moe\messages'), (Join-Path $reloadProject '.moe\tasks')) | Out-Null
-        Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+        [IO.File]::WriteAllText((Join-Path $reloadProject '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         # Literal JSON: Write-TaskRecord is defined further down.
         Set-Content -Path (Join-Path $reloadProject '.moe\tasks\task-postflight.json') -Value '{"id":"task-postflight","title":"Postflight smoke","status":"WORKING","filesModified":[]}' -Encoding UTF8
@@ -1901,7 +1902,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         $reloadProject = Join-Path $tempRoot 'reload-refused\project'
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
         Copy-ReloadWrapper $reloadWrapper
-        Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+        [IO.File]::WriteAllText((Join-Path $reloadProject '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
         $reloadOut = Join-Path $tempRoot 'wrapper-reload-refused.out'
@@ -1963,7 +1964,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages')) | Out-Null
             Copy-ReloadWrapper $reloadWrapper
             if ($reloadMode -eq 'deferred') { Initialize-ReloadRepo }
-            Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+            [IO.File]::WriteAllText((Join-Path $reloadProject '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
             Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
             $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
             $reloadOut = Join-Path $tempRoot "wrapper-reload-$reloadMode.out"
@@ -2026,7 +2027,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadRoot '.moe\messages')) | Out-Null
         Copy-ReloadWrapper $reloadWrapper
         [IO.File]::WriteAllText((Join-Path $reloadRoot '.gitignore'), ".moe/`n.mcp.json`nlogs/`n.claude/`n")
-        Set-Content -Path (Join-Path $reloadRoot '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+        [IO.File]::WriteAllText((Join-Path $reloadRoot '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
         Set-Content -Path (Join-Path $reloadRoot '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadRoot '.moe\evidence-rpcs.jsonl'
         $reloadOut = Join-Path $tempRoot 'wrapper-reload-follow.out'
@@ -2103,7 +2104,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
         New-Item -ItemType Directory -Force -Path @((Split-Path $reloadWrapper), (Join-Path $reloadProject '.moe\messages'), $raceTmp) | Out-Null
         Copy-ReloadWrapper $reloadWrapper
         Initialize-ReloadRepo
-        Set-Content -Path (Join-Path $reloadProject '.moe\project.json') -Value '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}' -Encoding UTF8
+        [IO.File]::WriteAllText((Join-Path $reloadProject '.moe\project.json'), '{"id":"proj-reload","name":"postflight-reload","settings":{"autoCommit":false}}')
         Set-Content -Path (Join-Path $reloadProject '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
         $reloadRpcLog = Join-Path $reloadProject '.moe\evidence-rpcs.jsonl'
         $reloadOut = Join-Path $tempRoot 'wrapper-reload-race.out'
@@ -2206,7 +2207,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
             function New-GateProject([string]$dir, [string]$gateCmd) {
                 New-Item -ItemType Directory -Force -Path (Join-Path $dir '.moe\messages') | Out-Null
                 $cfg = @{ id = 'proj-gate'; name = 'postflight-gate'; settings = @{ qualityGate = $gateCmd } } | ConvertTo-Json -Depth 5
-                Set-Content -Path (Join-Path $dir '.moe\project.json') -Value $cfg -Encoding UTF8
+                [IO.File]::WriteAllText((Join-Path $dir '.moe\project.json'), $cfg)
                 Write-TaskRecord $dir @('work.txt')
                 Set-Content -Path (Join-Path $dir '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
                 & git -C $dir init -q 2>$null | Out-Null
@@ -2387,7 +2388,7 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
                     $st = @{}
                     if ($Settings) { $st = $Settings }
                     $cfg = @{ id = 'proj-scope'; name = 'postflight-scope'; settings = $st } | ConvertTo-Json -Depth 5
-                    Set-Content -Path (Join-Path $dir '.moe\project.json') -Value $cfg -Encoding UTF8
+                    [IO.File]::WriteAllText((Join-Path $dir '.moe\project.json'), $cfg)
                     Write-TaskRecord $dir $filesModified $Status $ImplementationPlan
                     Set-Content -Path (Join-Path $dir '.moe\messages\chan-general.jsonl') -Value '' -Encoding UTF8
                     & git -C $dir init -q 2>$null | Out-Null

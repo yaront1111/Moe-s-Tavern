@@ -3508,6 +3508,39 @@ function Get-MoeVmRouteWorktreeMode {
     } catch { return 'cannot be read (.moe/project.json is missing or not a JSON object)' }
 }
 
+# Twin: vm_route_profile_refusal. Use JSON.parse on the original UTF-8 bytes:
+# ConvertFrom-Json alone can accept non-JSON constants and Get-Content strips BOMs.
+function Get-MoeVmRouteProfileRefusal {
+    $unreadable = 'cannot be read (.moe/project.json is missing or not a JSON object)'
+    $program = @'
+const fs = require('node:fs');
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+try {
+    const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    const project = JSON.parse(utf8.decode(fs.readFileSync(process.argv[2])));
+    if (!isObject(project)) throw new Error('not an object');
+    const settings = project.settings;
+    const profile = {};
+    if (isObject(settings) && Object.hasOwn(settings, 'executionProfile')) {
+        profile.executionProfile = typeof settings.executionProfile === 'string' ? settings.executionProfile : null;
+    }
+    process.stdout.write(JSON.stringify(profile));
+} catch { process.exitCode = 1; }
+'@
+    try {
+        $node = if ($script:MoeNode) { $script:MoeNode } else { 'node' }
+        $json = $program | & $node - (Join-Path $moeDir 'project.json') 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $json) { return $unreadable }
+        $profile = ($json | ConvertFrom-Json -ErrorAction Stop).PSObject.Properties['executionProfile']
+    } catch { return $unreadable }
+    if ($null -eq $profile) { return }
+    if ($profile.Value -is [string]) {
+        if ($profile.Value -ceq 'verified-local') { return "is 'verified-local'" }
+        if ($profile.Value -ceq 'legacy' -or $profile.Value -ceq 'observe') { return }
+    }
+    return 'is invalid'
+}
+
 # Twin: verified_local_gate's Python str.isprintable cleaner; preserve Unicode
 # letters (including surrogate pairs), replacing controls/separators except space.
 function ConvertTo-MoeVmRoutePrintable([string]$Value) {
@@ -3531,18 +3564,27 @@ function Stop-MoeVerifiedLocalSeat([string]$Code, [string]$Detail) {
 
 # Twin: verified_local_gate, without its sh-only WSL refusal.
 function Invoke-MoeVerifiedLocalGate {
+    $profile = ''
     try {
         $reply = Invoke-MoeRpc -Tool 'get_execution_readiness' -Args @{} 6>$null
-        if ($reply -isnot [System.Management.Automation.PSCustomObject]) { return }
+        if ($reply -isnot [System.Management.Automation.PSCustomObject]) { throw 'missing readiness reply' }
         $names = @($reply.PSObject.Properties.Name)
-        if ($names -cnotcontains 'profile' -or $names -cnotcontains 'ready' -or $names -cnotcontains 'missingCapabilities') { return }
-        if ($reply.profile -isnot [string] -or @('legacy', 'observe', 'verified-local', 'unreadable') -cnotcontains $reply.profile -or $reply.ready -isnot [bool]) { return }
+        if ($names -cnotcontains 'profile' -or $names -cnotcontains 'ready' -or $names -cnotcontains 'missingCapabilities') { throw 'missing readiness field' }
+        if ($reply.profile -isnot [string] -or $reply.ready -isnot [bool]) { throw 'invalid readiness field' }
         # RAW property access: Get-MoeProp unrolls [] and a single-id array.
         $missing = $reply.PSObject.Properties['missingCapabilities']
-        if ($missing.Value -isnot [array]) { return }
-        foreach ($id in $missing.Value) { if ($id -isnot [string]) { return } }
-        if ($reply.profile -cne 'verified-local') { return }
-    } catch { return } # Unreadable/refused/older daemon: today's path, silently.
+        if ($missing.Value -isnot [array]) { throw 'invalid readiness capability list' }
+        foreach ($id in $missing.Value) { if ($id -isnot [string]) { throw 'invalid readiness capability' } }
+        $profile = $reply.profile
+    } catch { $profile = '' }
+    if ($profile -ceq 'legacy' -or $profile -ceq 'observe') { return }
+    if ($profile -cne 'verified-local') {
+        $clause = Get-MoeVmRouteProfileRefusal
+        if ($clause) {
+            Stop-MoeVerifiedLocalSeat MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE "the daemon gave no usable readiness answer and settings.executionProfile $clause; refusing to start this seat."
+        }
+        return
+    }
     if ($cliType -ne 'claude' -and $cliType -ne 'codex') {
         Stop-MoeVerifiedLocalSeat MOE_VERIFIED_LOCAL_CLI_UNSUPPORTED "this project runs verified-local, whose worker and QA seats run only claude or codex; this seat runs $cliType; refusing to start this seat."
     }

@@ -1839,6 +1839,52 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
         Assert-VmrRefused $r "MOE_VERIFIED_LOCAL_$($a[5])" $a[6]
     }
     Write-Host '[vm route] ok refusals (C1/C2/C3/C4, S1-S6, N1-N4; R1/R2 in vm seat)'
+    Write-Host '[vm route] unusable readiness checks the project declaration'
+    $uStrict = "is 'verified-local'"
+    $uUnreadable = 'cannot be read (.moe/project.json is missing or not a JSON object)'
+    $uRows = @(
+        'U1|worker|fail|"verified-local"|idle|1|'
+        'U2|worker|refuse|"verified-local"|resume||WORKING'
+        'U3|qa|unknown|"verified-local"|resume||REVIEW'
+        'U4|qa|{"profile":"verified-local","ready":"true","missingCapabilities":[]}|"verified-local"|idle|1|'
+        'U5|worker||"verified-local"|||'
+        'U6|worker|fail|"Verified-Local"||||is invalid'
+        "U7|worker|fail|NaN||||$uUnreadable"
+        'U8|worker|{"profile":"unreadable","ready":false,"missingCapabilities":[]}|"verified-local"|||'
+        'U9|worker|fail|null||||is invalid'
+        "U10|worker|fail|bom||||$uUnreadable"
+        "U11|worker|fail|missing||||$uUnreadable"
+    )
+    $script:VmrSetup = {
+        $file = Join-Path $project '.moe\project.json'
+        if ($declaration -ceq 'missing') { Remove-Item -LiteralPath $file; return }
+        $bom = $declaration -ceq 'bom'
+        $value = if ($bom) { '"legacy"' } else { $declaration }
+        $json = '{"id":"proj-vmr","name":"postflight-vm-route","settings":{"autoCommit":false,"worktreeMode":"on","executionProfile":' + $value + '}}'
+        [IO.File]::WriteAllText($file, $json, [Text.UTF8Encoding]::new($bom))
+        if (-not $env:FAKE_READINESS) { Remove-Item Env:\FAKE_READINESS -ErrorAction SilentlyContinue }
+    }
+    try {
+        foreach ($spec in $uRows) {
+            $row, $seatRole, $readiness, $declaration, $claim, $mention, $taskStatus, $clause = $spec -split '\|', 8
+            $env:FAKE_CLAIM_MODE = if ($claim) { $claim } else { $null }
+            $env:FAKE_MENTION = if ($mention) { $mention } else { $null }
+            $env:FAKE_TASK_STATUS = if ($taskStatus) { $taskStatus } else { $null }
+            $r = Invoke-VmrRow $row $seatRole claude $readiness on
+            if (-not $clause) { $clause = $uStrict }
+            Assert-VmrRefused $r MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE "the daemon gave no usable readiness answer and settings.executionProfile $clause; refusing to start this seat."
+        }
+        foreach ($spec in @('UL|"legacy"', 'UO|"observe"')) {
+            $row, $declaration = $spec -split '\|', 2
+            $r = Invoke-VmrRow $row worker claude fail on
+            Assert-VmrLaunched $r
+            if ((Get-VmrNormalized) -cne $baseline) { Stop-Vmr $r 'CLI launch differs from legacy' }
+        }
+    } finally {
+        $script:VmrSetup = $null
+        Remove-Item Env:\FAKE_CLAIM_MODE, Env:\FAKE_MENTION, Env:\FAKE_TASK_STATUS -ErrorAction SilentlyContinue
+    }
+    Write-Host '[vm route] ok unusable readiness (U1-U11, UL, UO)'
     foreach ($seat in @('A1|architect', 'G1|governor')) {
         $a = $seat -split '\|'
         $r = Invoke-VmrRow $a[0] $a[1] claude $vlFalse off

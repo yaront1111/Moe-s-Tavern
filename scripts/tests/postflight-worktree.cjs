@@ -31,8 +31,12 @@ if(process.argv[2]==='cli'){
     env:Object.fromEntries(['MOE_PROJECT_PATH','MOE_WORKTREE_PATH','MOE_TASK_BRANCH','MOE_LAND_TARGET'].map(k=>[k,process.env[k]??null])),
     mcpConfig:at>=0&&argv[at+1]?readOr(argv[at+1]):null,context:ctx?readOr(ctx[1]):
       last==='--verbose'&&argv.includes('--print')&&!process.stdin.isTTY?fs.readFileSync(0,'utf8'):last})+'\n');
-  // WT_CLI_WRITE: {path: bytes}; a relative path is under W (MOE_WORKTREE_PATH), else the cwd.
-  for(const [f,b] of Object.entries(JSON.parse(process.env.WT_CLI_WRITE||'{}')))write(path.resolve(process.env.MOE_WORKTREE_PATH||process.cwd(),f),b);
+  // WT_CLI_WRITE: {path: bytes}, or null bytes to remove a file after pre-flight.
+  // A relative path is under W (MOE_WORKTREE_PATH), else the cwd.
+  for(const [f,b] of Object.entries(JSON.parse(process.env.WT_CLI_WRITE||'{}'))){
+    const target=path.resolve(process.env.MOE_WORKTREE_PATH||process.cwd(),f);
+    if(b===null)fs.unlinkSync(target); else write(target,b);
+  }
   process.exit(0);
 }
 
@@ -1136,8 +1140,7 @@ async function wtSettings(){
     let b=null;
     if(n==='truncated'){b=path.join(root,'wt-settings-origin.git');git(root,'init','-q','--bare',b);git(p.top,'remote','add','origin',b);git(p.top,'push','-q','origin','main');}
     const origin=b&&git(b,'for-each-ref');
-    if(bytes===null)fs.rmSync(pjOf(p));
-    const r=await landRun(p,'wt-settings-'+n,{'src/a.txt':'done\n',...(bytes===null?{}:{[pjOf(p)]:bytes})},{...gated(n),MOE_LAND_NET_BACKOFF_SEC:'0'});
+    const r=await landRun(p,'wt-settings-'+n,{'src/a.txt':'done\n',[pjOf(p)]:bytes},{...gated(n),MOE_LAND_NET_BACKOFF_SEC:'0'});
     const row=done(p),f=unlanded(p);
     assert.deepEqual([mainOf(p),row.map(x=>[x.outcome,x.code,x.pushed]),/^\.moe\/project\.json is missing or malformed/.test(row[0]&&row[0].message),leases(p),
       rpcs(p).filter(x=>x.tool==='record_candidate').length,runs(n),present(journal(p)),git(p.top,'show',p.branch+':src/a.txt'),
