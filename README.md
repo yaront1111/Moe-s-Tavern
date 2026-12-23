@@ -239,7 +239,7 @@ moe-daemon accounts refresh                  # re-measure usage, e.g. after you 
 - **No step is cut short.** A worker whose account reaches the switch point finishes its current step and ends its session. The launcher restarts the same task on the next account, and the new session picks up at the next step. A QA seat moves at its next launch. An architect or governor terminal moves between tasks: after a plan is recorded, or while it waits on chat, its session ends by itself and the launcher restarts it on the next account.
 - **Limits are handled for you.** If Claude refuses a launch at its limit, the launcher retries on the next account at once. When every account is spent, agents keep their tasks and resume at the earliest reset.
 - **You always know which account is in use.** The **Accounts** tab shows each account's sign-in, 5-hour and weekly usage, and status. The tool-window header shows the active account, worker cards name theirs, and `#governors` gets a 🔁 post on every switch.
-- **Credentials stay with Claude.** Each account is its own Claude config folder under `~/.moe/claude-accounts/`. Moe creates the folder and hands its path to Claude; it never reads, copies, or stores a login.
+- **Credentials stay with Claude.** Each account is its own Claude config folder under `~/.moe/claude-accounts/`. Moe creates the folder and hands its path to Claude; for ordinary host launches, it never reads, copies, or stores a login. A Claude seat in [VM mode](#vm-mode) instead receives the account's short-lived access token, or a VM token you chose to store.
 - **Off until you sign an account in.** Until then, or whenever Bedrock, Vertex, or Foundry is configured, Claude launches exactly as before. `MOE_ACCOUNT_ROTATION=off` turns rotation off. Codex has its own account list. Antigravity, Grok Build, and GitHub Copilot use their own login mechanisms.
 
 One account list serves every project on the machine. Each account folder takes the place of `~/.claude` for its sessions, so add any user-level settings, `CLAUDE.md`, agents, skills, or plugins your agents rely on to each folder.
@@ -250,15 +250,15 @@ More: [rotation rules](docs/MCP_SERVER.md#claude-account-rotation) · [environme
 
 ## Project Toolbox
 
-The Project Toolbox lets agents discover and run owner-approved project tools, including shared checks declared in `moe-toolbox.json`. It is off by default: the project owner must approve the exact tool version before it can run. Toolbox runs are advisory, never required checks; patch recipes are proposals, not commands Moe runs. Runs require the installed toolbox host and an approved VM environment. See the [Toolbox guide](docs/TOOLBOX.md) for setup and operation.
+The Project Toolbox lets agents discover and run owner-approved project tools, including shared checks declared in `moe-toolbox.json`. It is off by default: the project owner must approve the exact tool version before it can run. Toolbox runs are advisory, never required checks, and no Moe command runs a patch recipe yet. Runs require the installed toolbox host and an approved VM environment. See the [Toolbox guide](docs/TOOLBOX.md) for setup and operation.
 
 ## Excellence dashboard
 
-In JetBrains, open **Moe → Project Settings → Excellence → Start** to review recurring findings from selected project runs. Excellence is off until started, makes no model calls or board edits, and its drafts grant no approval. It is available in JetBrains only. See [Excellence in the Toolbox guide](docs/TOOLBOX.md#excellence).
+In JetBrains, click the gear in the Moe tool window (**Project Settings**), open the **Excellence** tab and click **Start** to review recurring findings from selected project runs. Excellence is off until started, makes no model calls or board edits, and its drafts grant no approval. It is available in JetBrains only. See [Excellence in the Toolbox guide](docs/TOOLBOX.md#excellence).
 
 ## VM mode
 
-VM mode isolates Claude or Codex worker and QA sessions in local virtual machines, with required checks in separate VMs. Legacy execution remains the default; opt in by setting `executionProfile` to `verified-local` after host certification and readiness checks. Windows x64 is tested end to end; Linux x64 certification is under WSL2 only, with no seat run; macOS is unsupported. See [certification and activation](docs/CERTIFICATION.md#activation) and [configuration](docs/CONFIGURATION.md#worktree-mode).
+VM mode isolates Claude or Codex worker and QA sessions in local virtual machines, with required checks in separate VMs. Legacy execution remains the default; opt in by setting `executionProfile` to `verified-local` after host certification and readiness checks. Windows x64 is tested end to end; Linux x64 certification is under WSL2 only, with no seat run; macOS is unsupported. See [certification and activation](docs/CERTIFICATION.md#activation) and [configuration](docs/CONFIGURATION.md#settings-reference).
 
 ## Extend Moe
 
