@@ -16,13 +16,19 @@
     {
       "stepId": "step-1",
       "description": "Move the job of scripts/moe-tool.mjs (from XA-13) to a background process, so that it outlives the call (contract 6, point 5).\n- Each run has a number. Its files share one stem, <id>-<key>-<n>, with .job, .log and .json; the key is the SHA-256 of id, run text, arguments, platform and `source`. A call claims a run by creating <stem>.job with flag 'wx', with what the job needs as content. Never delete or reuse a .job file to take a run over: claim n+1. On EEXIST, look at the folder again.\n- The call starts this same script detached (internal option, stdio 'ignore', windowsHide). That process runs the job in the caller's worktree, writes the log, then renames the finished .json into place. It sets the mtime of its .job every 10 s. A .job without a .json and older than 60 s means the process is gone. Do not use a PID: a reused one makes a dead job look alive for ever.\n- The call waits for the .json, then prints and exits as in XA-13. The limit is MOE_TOOL_WAIT_SECONDS, default 540; not a key in settings.toolbox, because readToolboxTrust refuses unknown keys there. At the limit it prints that the job still runs, since when, the log path, and to run the command again without --fresh. Exit code 75, which moe-tool uses for nothing else.\n- The 30-day cleanup also takes .job files.\nTests in scripts/tests/moe-tool.test.mjs: a job that waits for a release file, with a limit of 1 s, gives 75; the next call prints its result and the counter is 1. Wait for the 'close' event of the first call with piped output, which proves that the job does not hold the agent's pipe. Keep counters and release files outside the fixture worktree, because a new file there changes the source.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "The job runs in a detached copy of moe-tool.mjs (internal option --job). Files <id>.<key>.<n>.{job,log,json}; .job is created with 'wx' and never taken over. Limit MOE_TOOL_WAIT_SECONDS, default 540, counted from the start of the call; exit 75 at the limit. Two small differences from the plan text, both to report a failure: (1) the background process gets the run's own log as stdout and stderr in place of 'ignore', so its own errors (for example a result that cannot be saved) are in the log; it still does not hold the agent's pipe, which the test proves. (2) the call that started the job sees the process end and reports it at once, without the 60 s wait; other calls use the 60 s rule. The .job is touched every 10 s from a worker thread, because the job and Git block the main one. The cleanup of XA-13 already took every file name, so .job needed only a test.",
       "startedAt": "2026-12-23T21:29:12.005Z",
+      "completedAt": "2026-12-23T21:42:48.278Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -37,12 +43,13 @@
     {
       "stepId": "step-2",
       "description": "Reuse results in the same two files (contract 6, point 4). A call looks at the highest run number of its key:\n- .json there: print it at once, with its exit code, and say that it is a saved result, who made it, when, and that --fresh runs the job again.\n- .job alive: wait for it. This comes before an older saved result, or a --fresh job that passed the limit could never be read.\n- Neither, or the process is gone: claim the next number and start.\n--fresh always claims the next number and waits for its own run. A call starts at most one job: if its own job goes away without a result, it says so with the log path and ends with moe-tool's own error code.\nWhen the job ends, compute the source again. If it differs, save `sourceChanged: true`: only the call that started the run prints this result, every other call starts a new run. XA-15 reads the .json files, so keep the fields of XA-13 as they are.\n`source` must be the same in two worktrees with the same content, staged or not: the commit, plus path, mode and bytes of each changed or new file that Git does not ignore. Leave out the top-level .moe folder: the daemon rewrites tracked board files in the control checkout every few minutes, so QA seats there would never match. Correct XA-13's function if it differs.\nTests, each with the counter: a second call, also from another worktree where the same new file is staged; a change in a tracked file, a new file, other arguments, other run text and --fresh each run again; a change in an ignored file and in .moe/tasks do not; a saved failure keeps its exit code; two calls at the same time give 1; a .job with an old mtime and no .json starts again, one with a new mtime does not; a file changed during the run is not reused.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
+      "startedAt": "2026-12-23T21:42:48.304Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -57,9 +64,16 @@
           "reason": "QA of XA-13 (comment-313dba8d) found that `sourceState` refuses or gives a random source in some work trees, so results are not reused there and a long job can never be read. The step now corrects `sourceState` in three places instead of leaving it as it is, with tests. The third (a new file in a submodule is not seen) came up while checking the first two. The rest of the step is unchanged.",
           "amendedBy": "architect-3d3fe1bb",
           "amendedAt": "2026-12-23T20:33:31.930Z"
+        },
+        {
+          "amendmentId": "amend-3",
+          "description": "Reuse results in the same two files (contract 6, point 4). A call looks at the highest run number of its key:\n- .json there: print it at once, with its exit code, and say that it is a saved result, who made it, when, and that --fresh runs the job again.\n- .job alive: wait for it. This comes before an older saved result, or a --fresh job that passed the limit could never be read.\n- Neither, or the process is gone: claim the next number and start.\n--fresh always claims the next number and waits for its own run. A call starts at most one job: if its own job goes away without a result, it says so with the log path and ends with moe-tool's own error code.\nWhen the job ends, compute the source again. If it differs, save `sourceChanged: true`: only the call that started the run prints this result, every other call starts a new run. XA-15 reads the .json files, so keep the fields of XA-13 as they are.\nUse XA-13's `sourceState` for both computations and keep its whole `moePaths` list: Moe also writes those paths in the control checkout, so with a shorter list a QA seat there would never match a worktree. Correct it in five places, so that equal content always gives an equal source and other content never does:\n- `moePaths`: add `logs/moe-tools`. Without it, one of two first calls in a project can list the new .gitignore there as a new file, and the job runs twice.\n- `fileDigest`: ENOTDIR from `lstatSync` (Linux, a file where a tracked folder was) and a folder without `.git` (where a tracked file was) both give 'deleted'.\n- `fileDigest`: a folder with `.git` (submodule or nested repository) gets a digest of its content in place of `randomUUID()`: path and `fileDigest` of each file from `git ls-files --cached --others --exclude-standard -z`, run in that folder. Do not use its HEAD: a nested repository can have no commit. With a random source, the next call could not find a job that passed the wait limit.\n- `changedFiles`: add `--ignore-submodules=none` to the diff, and `--` at its end. Without the first, Git does not list a submodule whose only change is a new file, and an old result would be reused. Without the second, Git refuses `HEAD` as ambiguous in a project with a top-level file named HEAD (on Windows also `head`).\n- A changed or new path that contains U+FFFD, also inside a nested repository: refuse the call (exit 64) and name the path. On Linux this is a file name that is not valid UTF-8; `fileDigest` does not find that file, so a change in it would not change the source.\nOne correction outside `sourceState`, Windows only: `expand` must also refuse a placeholder directly after a backslash (`src\\<file>`), directly beside a quoted string (`\"my dir/\"<file>`, `<file>\" x\"`) or directly beside another placeholder (`<a><b>`), with the message of `checkPosition`. The job gets a wrong argument there. This holds for placeholders only: `checkPosition(run)` for appended arguments must still accept a run that ends with a quote or a backslash, because a space follows.\nTests, each with the counter: a second call, also from another worktree where the same new file is staged; a change in a tracked file, that change committed (the tree is clean again), a new file, other arguments, other run text and --fresh each run again; a change in an ignored file and in .moe/tasks do not; a saved failure keeps its exit code; two calls at the same time, with no logs/moe-tools folder yet, give 1; a .job with an old mtime and no .json starts again, one with a new mtime does not; a file changed during the run is not reused. For the corrections: a file in place of a tracked folder, and a folder in place of a tracked file, each reuse the result on the second call; a changed file in a submodule, a new file in a submodule, and a nested repository without a commit each run once, reuse on the second call, and run again after another change there; with a changed submodule and a wait limit of 1 s, the first call gives 75 and the next one prints the result of the same job; a project with a top-level file named HEAD runs the job; a new file with a name that is not valid UTF-8 is refused (Linux only). For the placeholders (Windows only): the four positions above are refused; `src/<file>`, `--x=<file>`, `<file>.ts`, `\"<file>\"` and an argument appended to a run that ends with a quoted string arrive unchanged.",
+          "reason": "QA's second review of XA-13 (comment-1d4d44ce) found more points in the landed scripts/moe-tool.mjs. Added to step 2: `logs/moe-tools` in `moePaths`, `--` at the end of the diff, a refusal for file names that are not valid UTF-8, a refusal for four placeholder positions on Windows, and tests for these and for a new commit. The reuse rules and the earlier corrections are unchanged. Step 1 is not affected.",
+          "amendedBy": "architect-3d3fe1bb",
+          "amendedAt": "2026-12-23T21:40:33.188Z"
         }
       ],
-      "activeAmendmentId": "amend-2"
+      "activeAmendmentId": "amend-3"
     },
     {
       "stepId": "step-3",
@@ -80,7 +94,7 @@
       ]
     }
   ],
-  "planRevision": 4,
+  "planRevision": 5,
   "status": "WORKING",
   "assignedWorkerId": "worker-fd09310e",
   "branch": null,
@@ -128,7 +142,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T21:29:12.005Z",
+  "updatedAt": "2026-12-23T21:42:48.304Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",
@@ -137,7 +151,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:05:25.862Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -147,7 +162,9 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:09:40.521Z",
   "executionContract": {

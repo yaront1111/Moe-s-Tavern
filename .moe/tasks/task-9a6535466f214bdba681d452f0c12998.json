@@ -14,22 +14,30 @@
     {
       "stepId": "step-1",
       "description": "In `packages/moe-daemon/src/util/routing.ts`, `resolveLaunch`: resolve the effort twice from the same stored `task.effort`. The Claude `effort` stays as it is (`lowEffortEligible` honoured). `codex.effort` is resolved as if the row were not eligible, so it gets the normal allowed levels and the tier minimum. The QA floor applies to both. Fixing it at launch also covers rows already stored with low or medium, so what submit_plan and qa_reject store does not change. Correct the two comments that this makes false: `ResolvedLaunch.codex` (\"same effort as the claude side\") and the one above the stored-effort floor.\n\nTests in `routing.test.ts`, each asserting `effort` and `codex.effort` together:\n- a docs/tests-only WORKING row at low and at medium, on light, standard and heavy: Claude keeps the pick, Codex gets high, high and xhigh;\n- the same kind of row stored at max: max for both;\n- a qa seat on a low row: xhigh for both.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/util/routing.ts",
         "packages/moe-daemon/src/util/routing.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/routing.ts",
+        "packages/moe-daemon/src/util/routing.test.ts"
+      ],
+      "note": "resolveLaunch resolves the effort twice; codex.effort ignores lowEffortEligible. New table test in routing.test.ts failed first (codex got 'low'), then passed. routing, submitPlan, submitPlan.effortFloor, qaReject, getContext tests: 242/242; tsc --noEmit ok.",
+      "startedAt": "2026-12-23T21:41:14.071Z",
+      "completedAt": "2026-12-23T21:43:03.723Z"
     },
     {
       "stepId": "step-2",
       "description": "Say in every place that describes the docs/tests-only exception that low and medium apply to the Claude launch only, and that a Codex launch of the same task still gets the tier minimum or more:\n- `routing.ts`, `routingInfo` → `lowEffort.note`;\n- `submitPlan.ts`, the `effort` parameter description (\"has no tier minimum\" is now true for Claude only);\n- `docs/MCP_SERVER.md`: the `routing` paragraph under get_context, the `effort?` comment in the submit_plan parameters, the **Launch effort and models** bullet, and the `launch.codex` line in the claim_next_task response;\n- `docs/CONFIGURATION.md`, the `routing` row.\n\nA Copilot seat also reads `launch.effort`, so it follows the Claude value. Say that once, in the **Launch effort and models** bullet; Copilot's behavior does not change here.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/util/routing.ts",
         "packages/moe-daemon/src/tools/submitPlan.ts",
         "docs/MCP_SERVER.md",
         "docs/CONFIGURATION.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:43:03.750Z"
     },
     {
       "stepId": "step-3",
@@ -40,7 +48,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-f7e5d48e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -52,14 +60,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:30:36.170Z",
-  "updatedAt": "2026-12-23T21:36:32.127Z",
+  "updatedAt": "2026-12-23T21:43:03.750Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:33:14.762Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-eef8457c"
+    "architect-eef8457c",
+    "worker-f7e5d48e"
   ],
   "dependsOn": [
     "task-8867404c7a014e92b82c1c77dd1fd583"
@@ -68,7 +78,9 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:35:58.049Z",
   "executionContract": {
@@ -96,5 +108,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-eef8457c@2026-12-23T21:33:05Z",
     "at": "2026-12-23T21:36:32.127Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T21:41:14.071Z"
 }

@@ -28,18 +28,25 @@
     {
       "stepId": "step-2",
       "description": "In packages/moe-daemon/src/state/accountStore.ts, remove the daemon's own tree kill, which step 1 makes redundant: the taskkill timer in `spawnAccountsCli`, `CODEX_TREE_TIMEOUT_MS`, the `script` parameter that only its test used, and the export if nothing else needs it. What stays is the plain execFile of the accounts CLI with `CODEX_MEASURE_TIMEOUT_MS`; correct the comments to match. Delete the Windows test 'ends a codex.cmd that hangs below the accounts CLI, so none is left over per interval' and its import: the step 1 test covers that behavior now. scripts/tests/account-trust-docs.test.mjs pins a sentence in accountStore.ts, so leave the header comment alone. Then correct the two passages about the 45 s tree kill in mem:decision-codex-usage-remeasure.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/accountStore.ts",
         "packages/moe-daemon/src/state/accountStore.test.ts"
       ],
-      "startedAt": "2026-12-23T21:38:52.072Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/accountStore.ts",
+        "packages/moe-daemon/src/state/accountStore.test.ts"
+      ],
+      "note": "Removed the taskkill timer, CODEX_TREE_TIMEOUT_MS, the script parameter, the export, the now unused path import, and the Windows test the helper test replaces. mem:decision-codex-usage-remeasure corrected in both places.",
+      "startedAt": "2026-12-23T21:38:52.072Z",
+      "completedAt": "2026-12-23T21:39:22.760Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify on the Windows host in Git Bash (WSL would skip the new test), about 2 minutes:\n\n(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test --test-name-pattern='[Cc]odex' scripts/tests/moe-account-lease.test.mjs scripts/tests/account-trust-docs.test.mjs & P=$!; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - scripts/codex-account.mjs \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/accountStore.test.ts src/accounts/cli.test.ts 2>&1 | tail -n 14; wait $P)\n\nA pass is exit 0 with the new codex.cmd test listed as passed, not skipped.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:39:22.785Z"
     },
     {
       "stepId": "step-4",
@@ -65,7 +72,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:38:52.072Z",
+  "updatedAt": "2026-12-23T21:39:22.785Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -75,7 +82,7 @@
     "firstClaimAt": "2026-12-23T21:28:00.858Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -86,7 +93,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:35:51.163Z",

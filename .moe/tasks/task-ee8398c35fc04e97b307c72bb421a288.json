@@ -12,30 +12,45 @@
     {
       "stepId": "step-1",
       "description": "Fix the cause and name the failure. The cause and its runs are in the architect's task comment of 2026-12-23 (DoD 1): the 60 s limit per wrapper run kills slow runs with exit 124.\n\nIn `postflight-safe.mjs`:\n- `runPostflight` passes `env` to the child with `MOE_POSTFLIGHT_TIMEOUT_SEC` defaulting to `180`; a value already in `process.env` wins. 180 is what the node suites inside the harness already default to, so only the 60 s runs change. Leave the 60 s defaults in the harness files alone.\n- `lastScenario` accepts names such as `K2`, `AB3` and `WT14D`; today it reads one letter, so every run ends at Z.\n- Add `failedScenario` and `wrapperExit`, taken from the last output line that starts with `SCENARIO <name> FAILED`, plus `exited with <integer>` when that line has it (negative codes too). Both are null on success, for an invalid engine and when no such line exists. Emit only the name and the number, never the rest of the line.\n\npostflight.sh already prints that line through `scope_fail`, so it needs no change. In `postflight.ps1`, the final `catch` writes to stderr only the matched prefix of the exception message (`SCENARIO AB3 FAILED`, or `SCENARIO AB3 FAILED: wrapper exited with 124`), next to `MOE_POSTFLIGHT_FAILURE_LINE`, because Write-Error reformats the message. Update the comment there. Keep the file's UTF-8 BOM: Windows PowerShell 5.1 needs it.\n\nTests in `postflight-safe.test.mjs`: a multi-character last scenario; a failed scenario with exit 124, with a negative exit and with no exit; the bash wording `(a) B's wrapper exited with 124`; both fields null on a pass; the 180 default and a caller's own value. On win32, for `powershell` and `pwsh`, run a temp script made of a throw plus the real catch block cut from postflight.ps1, and pass its output to `summarizePostflight`. Existing tests pin the exact result keys, so update them.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-safe.mjs",
         "scripts/tests/postflight-safe.test.mjs",
         "scripts/tests/postflight.ps1"
       ],
-      "startedAt": "2026-12-23T21:38:08.677Z"
+      "modifiedFiles": [
+        "scripts/tests/postflight-safe.mjs",
+        "scripts/tests/postflight-safe.test.mjs",
+        "scripts/tests/postflight.ps1"
+      ],
+      "note": "Runner now sets MOE_POSTFLIGHT_TIMEOUT_SEC=180 unless the caller set one, reads multi-character scenario names, and reports failedScenario + wrapperExit; postflight.ps1's final catch writes the matched SCENARIO prefix to stderr. TDD: 12 of 20 failed before the change, 20 pass after, 0 skipped. postflight.ps1 parses under 5.1 and pwsh and keeps its BOM.",
+      "startedAt": "2026-12-23T21:38:08.677Z",
+      "completedAt": "2026-12-23T21:40:19.514Z"
     },
     {
       "stepId": "step-2",
       "description": "Verify on native Windows, not WSL, so the two PowerShell cases run: `node --test scripts/tests/postflight-safe.test.mjs`. A pass is exit 0 with 0 skipped. Do not run the full postflight suites.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Native win32 run: `node --test scripts/tests/postflight-safe.test.mjs` 20 pass, 0 fail, 0 skipped, exit 0.",
+      "startedAt": "2026-12-23T21:40:19.534Z",
+      "completedAt": "2026-12-23T21:40:41.917Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this diff. Check that no fixture text beyond the scenario name and the integer can reach the JSON line, that a wrapper log printed before the failure cannot supply the name, and that a passing run still reports exit 0 and failureClass NONE.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review, no code change. Only the bounded scenario name and the integer reach the JSON; the last SCENARIO line wins and the harness writes it after any wrapper log; passing runs keep exit 0 and NONE. No scenario relies on the 60 s kill (none expects 124). Theoretical, not guarded: a bash kill mid-line could glue the SCENARIO line to a partial log line.",
+      "startedAt": "2026-12-23T21:40:41.937Z",
+      "completedAt": "2026-12-23T21:41:19.070Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-9ed3085a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -54,7 +69,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:17:55.820Z",
-  "updatedAt": "2026-12-23T21:38:08.677Z",
+  "updatedAt": "2026-12-23T21:43:08.126Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:02.030Z",
@@ -63,7 +78,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T21:16:39.994Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -74,7 +90,11 @@
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:37:33.031Z",
   "executionPolicySnapshot": {
@@ -91,11 +111,43 @@
   "planApprovedAt": "2026-12-23T21:37:33.065Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T21:16:37Z",
-    "at": "2026-12-23T21:38:03.737Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-23T21:37:36Z",
+    "at": "2026-12-23T21:43:08.126Z"
   },
-  "workStartedAt": "2026-12-23T21:38:08.677Z"
+  "workStartedAt": "2026-12-23T21:38:08.677Z",
+  "reviewStartedAt": "2026-12-23T21:42:32.897Z",
+  "verification": {
+    "command": "node --test scripts/tests/postflight-safe.test.mjs",
+    "exitCode": 0,
+    "outputTail": "✔ postflight.ps1's catch hands the runner the failed scenario and exit only (1239.3108ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 12145.4625",
+    "reportedAt": "2026-12-23T21:42:32.897Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/postflight-safe.mjs",
+    "scripts/tests/postflight-safe.test.mjs",
+    "scripts/tests/postflight.ps1"
+  ],
+  "completionSummary": "Fix: postflight-safe.mjs gives the harness MOE_POSTFLIGHT_TIMEOUT_SEC=180 unless the caller set one, and reports failedScenario + wrapperExit; lastScenario reads names like WT14D. postflight.ps1's final catch writes the SCENARIO prefix to stderr.\n\nDoD 1 limit: the nightly's own scenario and exit code were never kept. Z / exit 124 (60 s wrapper limit under load) comes from the architect's local reproduction on d55c7faa (task comment). CI pwsh passed in 50681670516, 50781045810, 51030679338 and failed only in 51303478473; no newer nightly yet.\n\nThe nightly tests main, so this reaches it only after a PR to main. Not traced: AH run 1 failed once on a busy host.\n\nChecks on native Windows: 20/20, 0 skipped; ci-workflows tests 9 pass, 1 skipped, 0 fail; parity-check + lint exit 0. Full postflight suites not run (outside the gate budget).",
+  "commits": [
+    {
+      "sha": "094d0c5cd53d3506f353194a439beaa342005193",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-23T21:37:36Z",
+      "paths": [
+        "scripts/tests/postflight-safe.mjs",
+        "scripts/tests/postflight-safe.test.mjs",
+        "scripts/tests/postflight.ps1"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-23T21:43:06.092Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
