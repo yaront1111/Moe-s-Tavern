@@ -14,137 +14,83 @@
     {
       "stepId": "step-1",
       "description": "In examples/native-starters write the node:test harness for native.py first. Use test-driven-development: replay the reduced captures in mem:decision-toolbox-native-starters at the native process boundary, never via a production fixture flag. Use python on Windows, python3 elsewhere. For each of the eight IDs assert clean, finding and corrupted cases through the daemon's parseDiagnosticReport and isCleanReport, checking exact exit, tool, coverage, rule and available location. No real toolchain needed for tests.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.test.mjs"
-      ],
-      "note": "RED in a seat-temp git archive (npm ci --prefer-offline --ignore-scripts, node --import tsx --test --test-reporter=spec ../../examples/native-starters/native.test.mjs): 8 groups failed at the expected missing native.py assertion, no skipped tests. Reduced EX-18 captures cover clean/finding/corrupt cases through both daemon report functions. Exported replay for the EX-19 siblings, no production fixture switch.",
-      "startedAt": "2026-12-23T00:29:05.971Z",
-      "completedAt": "2026-12-23T00:33:10.969Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "In native.py (Python 3 stdlib) dispatch only fixed id/version tuples. Probe exact versions at fixed approved Linux guest paths before running literal argv, with bounded time/output and no PATH fallback, installer, shell or model. Emit only one EX-04 moeReport (≤262144 bytes), with safe stable labels, scoped relative paths and one-based positions, not source or logs. Exit 0 clean, 1 findings, 2 tool-unavailable for absent/unsupported capability, 3 tool-failed for bad data or execution; 2/3 incomplete. Test missing and mismatched versions stop before execution, unsafe args, timeout, overflow, traversal and secret-bearing output.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs"
-      ],
-      "note": "Added importable probe/run/finding/report, exact id/version admission and the __main__ guard. The first literal command and location mapping (Ruff) exercise the shared boundary before the remaining Python cases in step 4. RED → GREEN: snapshot node --import tsx --test --test-name-pattern=\"absent|timeout|ruff\" ../../examples/native-starters/native.test.mjs, 3/3 groups passing including absent/drifted probe with no launch, timeout, both size caps, bad positions, traversal and no raw text. Other families follow in steps 3–5.",
-      "startedAt": "2026-12-23T00:33:10.996Z",
-      "completedAt": "2026-12-23T00:34:43.338Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Go starter: one package ./src, Go 1.26.3 with GOTOOLCHAIN=local, GOPROXY=off and read-only modules. go-test: parse go test -json events, count terminal tests and skips, require package closure; test no tests, a missing terminal and no double-counted package failure. go-vet: read go vet -json analyzer findings even at exit 0. golangci-lint 2.11.4: use uncapped JSON Issues without config or fixes, not the stderr summary. For non-test tools count one completed check on nonempty scope, not its findings.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs"
-      ],
-      "note": "Implemented single-package Go event closure/counts, go vet analyzer findings even on exit 0, and version-pinned golangci-lint. RED → GREEN: 4/4 Go groups passed in the archive (node --import tsx --test --test-name-pattern=\"^go|Go requires\" ...). Extra offline scratch runs with real Go 1.26.3 and golangci-lint 2.11.4 found the stats suffix on stdout for exits 0 and 1; --show-stats=false produced pure JSON in both runs. Saved mem:gotcha-toolbox-native-starters.",
-      "startedAt": "2026-12-23T00:34:43.406Z",
-      "completedAt": "2026-12-23T00:38:18.995Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Python starter: pytest 7.4.4 writes JUnit to a fresh private temp file, always cleaned up. Parse bounded UTF-8 XML without DTDs; reconcile suite counts with failures, errors and skips. Test missing XML, zero tests, skipped-only and mismatched totals never pass. ruff 0.15.21: use isolated check JSON on src with fixes and cache off; map code and location, ignore edit payloads.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs"
-      ],
-      "note": "RED → GREEN: pytest/Ruff/overflow groups 5/5 in the archive. Pytest uses a private temporary directory, bounded UTF-8 XML without DTDs, exact case/status counts and a cleanup assertion. Ruff rejects empty scope and null positions, ignores fixes. Also ran the script against actual pytest 7.4.4 via WSL on fresh scratch sources: pass/fail/skipped-only/fixture error → exits 0/1/3/1 respectively, no leftover JUnit file.",
-      "startedAt": "2026-12-23T00:38:19.037Z",
-      "completedAt": "2026-12-23T00:39:48.144Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Rust starter: one 2021 library. Use direct Rust/Cargo 1.96.0 binaries, not rustup shims. Share the --frozen JSON stream reader for cargo-check and clippy (0.1.96, deny warnings). Map compiler-message codes and primary spans; test exit 101 with diagnostics vs missing or contradictory build-finished. For rustfmt 1.9.0-stable use --check --files-with-diff on src/lib.rs; accept only in-scope file names and distinguish a diff from a failed invocation.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs"
-      ],
-      "note": "Rust: direct pinned binaries, frozen library check/Clippy, shared compiler-message and final-event validation, path-checked rustfmt. RED → GREEN: 4/4 Rust groups in the archive, including exit 101 vs contradictory/partial streams and silent rustfmt failure. Ran an extra scratch project with the installed direct 1.96.0 Windows binaries offline, confirming the flags, success artifact, E0308 with primary/secondary spans and failure-note, clippy::needless_bool, and rustfmt exits 0/1.",
-      "startedAt": "2026-12-23T00:39:48.248Z",
-      "completedAt": "2026-12-23T00:40:55.915Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Finish the copyable protocol-1 moe-toolbox.json in the example only. Give each check its own on-demand diagnostics entry with python3 runtime, actual native.py SHA, native version plus literal id/version args, minimal read roots, no writes or caller options. In the script header show how to copy just the desired entries, adjust scope and re-pin for owner approval per EX-17; explain unavailable exits. Test parseToolboxManifest, all eight IDs, pins, hash and argv against the fixture runs. Do not register tools in Moe itself.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs",
         "examples/native-starters/moe-toolbox.json"
-      ],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs",
-        "examples/native-starters/moe-toolbox.json"
-      ],
-      "note": "Added eight opt-in linux-x64 on-demand diagnostics entries under examples/native-starters only, pinned to LF bytes and literal versions. No caller options, writes, registration or extra dependencies. The native.py header covers scope, re-pinning, owner approval and exits. Manifest test RED (absent), then 13/13 groups GREEN with per-ID manifest/argv/hash assertions via node --import tsx --test in the archive. Shared replay also places the pinned script directory on sys.path for sibling imports.",
-      "startedAt": "2026-12-23T00:40:55.949Z",
-      "completedAt": "2026-12-23T00:45:26.714Z"
+      ]
     },
     {
       "stepId": "step-7",
       "description": "Verify from the worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0 and all eight fixture groups passing without skips; use the fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Ran executionContract.checkRefs[0] verbatim from the task worktree in Git Bash, isolated daemon git archive plus three template files, Node 24.16.0 and Python 3.14.5. Exit 0, all 13 tests passed, including all eight per-ID groups, 0 skipped/cancelled. Worktree qualityGate (bash scripts/tests/parity-check.sh && npm run lint) exit 0.",
-      "startedAt": "2026-12-23T00:45:26.746Z",
-      "completedAt": "2026-12-23T00:45:59.811Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: can a version probe trigger a download, concurrent runs share a stale report, or an empty, partial or conflicting native result look clean?",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "examples/native-starters/native.py",
-        "examples/native-starters/native.test.mjs",
-        "examples/native-starters/moe-toolbox.json"
-      ],
-      "note": "Reviewed final diff and tightened the same three paths (re-pinned the entry). Real scratch runs exposed silent filtering by Ruff ignores and pytest.ini; disabled both, and checked nested Python sources. Added coverage for golangci-lint Report.Error, orphan Go pause, malformed labels and Rust E0408 with multiple primary spans. Direct guest binaries, local Go, frozen Cargo and a fresh HOME per run avoid implicit installation or report reuse. Checks remain advisory; native tests can execute project code in the existing isolated runner, not a source of trusted evidence.\n8 concurrent WSL pytest runs: identical reports, stale JUnit untouched, no leftovers. Both real subprocess pipes rejected overflow. 24 extra absent/drift cases returned 2 without checking. Sibling import/replay smoke passed. Fresh checkRefs[0] verbatim after fixes: exit 0, all 13 passed, none skipped. Parity + lint exit 0, diff check clean. +400 lines.",
-      "startedAt": "2026-12-23T00:45:59.831Z",
-      "completedAt": "2026-12-23T00:53:14.633Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "DoD “language tool result normalized without model.” fails for cargo-check and Clippy; malformed output also violates the epic fail-closed rail. Reviewed 7b849c89 against 744f1341 on moe/work-2026-10-24 (candidate tree matches; +400, three declared files). checkRefs[0] rerun verbatim in Git Bash: exit 0, 13/13, no skips. Parity and npm run lint passed. All eight fixture groups, opt-in pins, no installer and missing-tool handling checked. Independent Rust captures and replay uncovered the two gaps below. Re-pin native.py in all eight manifest entries after fixes and rerun the gate.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -164,7 +110,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T00:54:11.067Z",
+  "updatedAt": "2026-12-23T01:03:02.176Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -174,27 +120,26 @@
     "firstClaimAt": "2026-12-22T22:17:40.336Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
-    "worker-1a17a7fd"
+    "worker-a1cc53b6",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7",
-    "step-8"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "language tool result normalized without model.",
+      "rejectedAt": "2026-12-23T01:02:51.597Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:25:39.898Z",
   "executionContract": {
     "checkRefs": [
@@ -215,10 +160,11 @@
   "planApprovedAt": "2026-12-22T22:25:39.959Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T00:28:23Z",
-    "at": "2026-12-23T00:54:10.309Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:54:09Z",
+    "at": "2026-12-23T01:03:02.176Z"
   },
   "workStartedAt": "2026-12-23T00:29:05.971Z",
   "reviewStartedAt": "2026-12-23T00:53:44.038Z",
@@ -253,5 +199,49 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T01:02:51.597Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "language tool result normalized without model."
+    ],
+    "issues": [
+      {
+        "type": "other",
+        "file": "examples/native-starters/native.py",
+        "line": 146,
+        "description": "cargo_report (146,155) counts any compiler-artifact. replay with exit 0, {\"reason\":\"compiler-artifact\",\"target\":null} then {\"reason\":\"build-finished\",\"success\":true} reported clean/checked=1. A bin-only target did too. Require a valid in-scope library target for success. Keep target.kind and target.src_path in the real clean capture (native.test.mjs:104 currently drops both) and test invalid target evidence yields exit 3/incomplete."
+      },
+      {
+        "type": "other",
+        "file": "examples/native-starters/native.py",
+        "line": 154,
+        "description": "cargo_report assumes msg['code']['code']. In a Rust 2021 lib, 'pub fn sample() -> bool { let a = ; }' gave Cargo 1.96.0 and Clippy 0.1.96 exit 101, level error, code:null, primary src/lib.rs:1:35, build-finished success:false. Replay with POSIX paths hits TypeError → exit 3/tool-failed. Use a stable fallback rule for explicit null on a valid diagnostic, preserve its span and return exit 1. Keep malformed fields rejected; add one reduced capture."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD “language tool result normalized without model.” fails for cargo-check and Clippy; malformed output also violates the epic fail-closed rail. Reviewed 7b849c89 against 744f1341 on moe/work-2026-10-24 (candidate tree matches; +400, three declared files). checkRefs[0] rerun verbatim in Git Bash: exit 0, 13/13, no skips. Parity and npm run lint passed. All eight fixture groups, opt-in pins, no installer and missing-tool handling checked. Independent Rust captures and replay uncovered the two gaps below. Re-pin native.py in all eight manifest entries after fixes and rerun the gate.",
+      "rejectedAt": "2026-12-23T01:02:51.597Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "language tool result normalized without model."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "examples/native-starters/native.py",
+          "line": 146,
+          "description": "cargo_report (146,155) counts any compiler-artifact. replay with exit 0, {\"reason\":\"compiler-artifact\",\"target\":null} then {\"reason\":\"build-finished\",\"success\":true} reported clean/checked=1. A bin-only target did too. Require a valid in-scope library target for success. Keep target.kind and target.src_path in the real clean capture (native.test.mjs:104 currently drops both) and test invalid target evidence yields exit 3/incomplete."
+        },
+        {
+          "type": "other",
+          "file": "examples/native-starters/native.py",
+          "line": 154,
+          "description": "cargo_report assumes msg['code']['code']. In a Rust 2021 lib, 'pub fn sample() -> bool { let a = ; }' gave Cargo 1.96.0 and Clippy 0.1.96 exit 101, level error, code:null, primary src/lib.rs:1:35, build-finished success:false. Replay with POSIX paths hits TypeError → exit 3/tool-failed. Use a stable fallback rule for explicit null on a valid diagnostic, preserve its span and return exit 1. Keep malformed fields rejected; add one reduced capture."
+        }
+      ]
+    }
+  ]
 }
