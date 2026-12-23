@@ -10,7 +10,10 @@ import {
   leaseAccount,
   recordAccountReport,
   refreshAccounts,
+  spawnAccountsCli,
+  startAccountWatch,
 } from './accountStore.js';
+import { runAccountsCli } from '../accounts/cli.js';
 import {
   accountConfigDir,
   accountUsageFile,
@@ -26,6 +29,7 @@ import {
 import { parseUsageWindows } from '../accounts/usageWindows.js';
 import { deregisterWorker, RELOAD_HOLD_EXPIRED_REASON } from './workerLifecycle.js';
 import { removeVmToken, writeVmToken } from '../accounts/vmTokens.js';
+import { logger } from '../util/logger.js';
 import type { Project, Worker } from '../types/schema.js';
 
 // What the daemon does with the machine's account list: which account each
@@ -424,4 +428,113 @@ describe('independent Codex rotation', () => {
     removeAccount(accountsFile, account.id);
     expect(accountSwitchFor(state, 'w1', T0)).toBeNull();
   });
+});
+
+describe('a spent Codex pool is measured again', { timeout: 60_000 }, () => {
+  const RESET_MS = 72 * HOUR;
+  let calls: string[][];
+  let stop: () => void;
+
+  /** Watches once a minute from T0, noting each CLI call before `run` answers it. */
+  function watch(run: (argv: string[]) => void): void {
+    stop = startAccountWatch(state, MIN, async (argv) => {
+      calls.push(argv);
+      run(argv);
+    });
+  }
+  const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * MIN);
+  const measured = () => calls.map((argv) => argv[1]);
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: T0, toFake: ['Date', 'setInterval', 'clearInterval'] });
+    calls = [];
+    for (const label of ['First', 'Second']) {
+      const { id } = addAccount(accountsFile, label, 'codex');
+      recordSignIn(accountsFile, id, 'subscription', T0);
+      await report(id, usage(100, T0, RESET_MS), T0);
+    }
+  });
+
+  afterEach(() => {
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('by this daemon\'s accounts CLI, and seats get an account again after an early reset', async () => {
+    const fake = path.join(testDir, 'fake-codex.mjs');
+    fs.writeFileSync(fake, `
+      import { createInterface } from 'node:readline';
+      const primary = { usedPercent: process.env.CODEX_HOME.endsWith('codex.2') ? 0 : 100, windowDurationMins: 10080, resetsAt: ${(T0 + RESET_MS) / 1000} };
+      createInterface({ input: process.stdin }).on('line', (line) => {
+        const { id, method } = JSON.parse(line);
+        const result = { 'account/read': { account: { type: 'chatgpt' } }, 'account/rateLimits/read': { rateLimits: { primary } } }[method] ?? {};
+        if (id !== undefined) console.log(JSON.stringify({ id, result }));
+      });
+    `);
+    const io = { out: () => {}, err: () => {}, env: { ...process.env, MOE_CODEX_BIN: fake } };
+    watch((argv) => expect(runAccountsCli(argv, io)).toBe(0));
+    await minutes(9);
+    expect(calls).toEqual([]);
+    expect(await leaseAccount(state, 'w1', Date.now(), 'codex')).toMatchObject({ accountId: null });
+    await minutes(1);
+    const options = ['--accounts-file', path.resolve(accountsFile), '--protected-project', path.join(testDir, 'project')];
+    expect(calls).toEqual([['refresh', 'codex.1', ...options], ['refresh', 'codex.2', ...options]]);
+    expect(await leaseAccount(state, 'w1', Date.now(), 'codex')).toMatchObject({ accountId: 'codex.2', peakPercent: 0 });
+    await minutes(30);
+    expect(calls).toHaveLength(2); // codex.1 is still spent, but a seat can launch
+  });
+
+  it('again only 10 minutes after a failure, which leaves the pool spent; Claude and signed-out accounts never are', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    threeAccounts();
+    for (const id of ['acct-2', 'acct-3']) await report(id, usage(100, T0, RESET_MS), T0);
+    const out = addAccount(accountsFile, 'Signed out', 'codex');
+    await report(out.id, usage(100, T0, RESET_MS), T0);
+    watch(() => { throw Object.assign(new Error('Command failed'), { code: 1, stderr: 'MOE_ACCOUNT_USAGE_UNKNOWN: no answer\n' }); });
+    await minutes(10);
+    expect(measured()).toEqual(['codex.1', 'codex.2']);
+    expect(warn.mock.calls.map(([details]) => details)).toEqual(['codex.1', 'codex.2']
+      .map((accountId) => ({ accountId, reason: 'MOE_ACCOUNT_USAGE_UNKNOWN: no answer' })));
+    await minutes(9);
+    expect(calls).toHaveLength(2);
+    expect(await leaseAccount(state, 'w1', Date.now(), 'codex')).toMatchObject({ accountId: null });
+    await minutes(1);
+    expect(measured()).toEqual(['codex.1', 'codex.2', 'codex.1', 'codex.2']);
+  });
+
+  it('but not an account whose stored reading is less than 10 minutes old, whichever daemon took it', async () => {
+    watch(() => {});
+    await minutes(5);
+    await report('codex.1', {}, Date.now(), { refused: true });
+    await minutes(5);
+    expect(measured()).toEqual(['codex.2']);
+    await minutes(5);
+    expect(measured()).toEqual(['codex.2', 'codex.1']);
+  });
+});
+
+it.runIf(process.platform === 'win32')('ends a codex.cmd that hangs below the accounts CLI, so none is left over per interval', { timeout: 60_000 }, async () => {
+  const at = (name: string) => path.join(testDir, name);
+  fs.writeFileSync(at('codex.mjs'), `
+    import fs from 'node:fs';
+    fs.writeFileSync(${JSON.stringify(at('pid.tmp'))}, String(process.pid));
+    fs.renameSync(${JSON.stringify(at('pid.tmp'))}, ${JSON.stringify(at('pid'))});
+    setTimeout(() => {}, 50_000);
+  `);
+  fs.writeFileSync(at('codex.cmd'), `@"${process.execPath}" "${at('codex.mjs')}"\r\n`);
+  fs.writeFileSync(at('cli.mjs'), `
+    import { spawnSync } from 'node:child_process';
+    spawnSync(${JSON.stringify(`"${at('codex.cmd')}"`)}, { shell: true, stdio: 'ignore' });
+  `);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const run = spawnAccountsCli([], at('cli.mjs')).then(() => 'exited 0', () => 'ended');
+    await vi.waitFor(() => expect(fs.existsSync(at('pid'))).toBe(true), { timeout: 20_000 });
+    const pid = Number(fs.readFileSync(at('pid'), 'utf8'));
+    vi.advanceTimersByTime(45_000);
+    expect(await run).toBe('ended');
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow('ESRCH'), { timeout: 10_000 });
+  } finally {
+    vi.useRealTimers();
+  }
 });

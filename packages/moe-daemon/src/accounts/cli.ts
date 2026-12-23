@@ -10,8 +10,9 @@
 //   login <id>                provider sign-in for that account
 //   logout <id>               sign that account out
 //   check [<id>]              re-check sign-ins; exit 0 only when every checked account is on a subscription
-//   refresh [<id>]            re-measure usage with one minimal claude run each and replace the stored
-//                             numbers (a limit reset is otherwise invisible: see replaceSample)
+//   refresh [<id>]            re-measure usage and replace the stored numbers (a limit reset is otherwise
+//                             invisible: see replaceSample): one minimal run per Claude account, one
+//                             question to the local Codex app server (no model turn) per Codex account
 //   remove <id> [--sign-out]  unregister (signing out first with --sign-out); the directory stays
 //   vm-token <id> [--remove]  mint (or delete) the account's long-lived token for Moe VM jobs
 //
@@ -54,7 +55,7 @@ import { ProtectedCommandRefused, accountCommand, protectedAccountCommand, runAc
 import { accountEnv, probeSignIn } from './claudeAuth.js';
 import { codexCommand, codexEnv, codexLogin, codexStatus } from './codexAuth.js';
 import { VM_TOKEN_RE, readHiddenLine, removeVmToken, writeVmToken } from './vmTokens.js';
-import { replaceSample, sampleFromStreamJson, type AccountUsage } from './usageWindows.js';
+import { parseUsageWindows, replaceSample, sampleFromStreamJson, type AccountUsage } from './usageWindows.js';
 
 export interface CliIo {
   out(line: string): void;
@@ -78,7 +79,7 @@ const USAGE = [
   '  login <id>                sign in with Claude or ChatGPT',
   '  logout <id>               sign the account out',
   '  check [<id>]              check which accounts are signed in',
-  '  refresh [<id>]            re-measure Claude usage after a limit reset',
+  '  refresh [<id>]            re-measure usage after a limit reset',
   '  remove <id> [--sign-out]  remove the account (sign it out first with --sign-out)',
   "  vm-token <id> [--remove]  mint (or delete) the account's long-lived token for Moe VM jobs",
 ];
@@ -200,6 +201,71 @@ function refresh(io: CliIo, file: string, account: RegistryAccount, claude: Clau
   const usage = replaceSample(account.id, sample, nowMs);
   writeJsonAtomic(accountUsageFile(file, account.id), usage);
   return usage;
+}
+
+/**
+ * The wrapper helper that asks Codex for its usage: beside daemon/ in an IDE
+ * bundle, else in this repository's scripts/. Null in any other layout: an npm
+ * install ships no helper, and the folders above it belong to someone's project.
+ */
+export function codexHelper(dir: string = path.dirname(fileURLToPath(import.meta.url))): string | null {
+  const root = /[\\/]daemon[\\/]accounts$/.test(dir) ? '../..'
+    : /[\\/]packages[\\/]moe-daemon[\\/](dist|src)[\\/]accounts$/.test(dir) ? '../../../..'
+      : null;
+  if (root === null) return null;
+  const helper = path.resolve(dir, root, 'scripts', 'moe-account-lease.mjs');
+  return fs.existsSync(helper) ? helper : null;
+}
+
+const CODEX_NO_ANSWER = 'Codex gave no answer, or is not on PATH';
+/** Why a Codex measurement stored nothing, by the sign-in state the helper printed. */
+const CODEX_UNMEASURED = new Map([
+  ['signed_out', 'it is signed out'],
+  ['other', 'it is not signed in with a ChatGPT subscription'],
+  ['subscription', 'Codex reported no current usage'],
+]);
+
+/** The `windows` of the helper's sample file; undefined when it wrote none. */
+function sampleWindows(sampleFile: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(sampleFile, 'utf8')).windows;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Re-measure a Codex account with the launchers' own helper and store the
+ * result in place of the old numbers. When there is nothing current to store,
+ * returns the reason and keeps the stored file: an empty one would make a spent
+ * account eligible. The reason is fixed text, never the helper's output.
+ */
+function refreshCodex(io: CliIo, file: string, account: RegistryAccount, project: string | undefined): AccountUsage | string {
+  const command = codexCommand(io.env, project);
+  if (command.missing) return CODEX_NO_ANSWER;
+  const helper = codexHelper();
+  if (helper === null) return 'this Moe install does not include scripts/moe-account-lease.mjs';
+  const dir = accountConfigDir(file, account.id);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  let env = codexEnv(io.env, dir);
+  const cmd = command.pinned?.cmd;
+  if (cmd) { // the helper runs a .cmd codex through ComSpec, whatever its spelling
+    env = { ...Object.fromEntries(Object.entries(env).filter(([name]) => name.toUpperCase() !== 'COMSPEC')), ComSpec: cmd };
+  }
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-codex-usage-'));
+  try {
+    const sampleFile = path.join(temp, 'sample.json');
+    const node: AccountCommand = { file: process.execPath, prefix: [helper], shell: false, missing: false, pinned: command.pinned };
+    const run = runAccountCommand(node, ['codex-sample', account.id, dir, sampleFile, command.file, ...command.prefix], env, false);
+    const nowMs = Date.now();
+    const usage = replaceSample(account.id, { windows: parseUsageWindows(sampleWindows(sampleFile), nowMs), refused: false }, nowMs);
+    if (Object.keys(usage.windows).length === 0) return CODEX_UNMEASURED.get(run.stdout.trim()) ?? CODEX_NO_ANSWER;
+    if (!readRegistry(file, 'codex')?.accounts.some(({ id }) => id === account.id)) return 'it was removed meanwhile';
+    writeJsonAtomic(accountUsageFile(file, account.id), usage);
+    return usage;
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 function signOut(io: CliIo, file: string, account: RegistryAccount, claude: Claude): number {
@@ -370,8 +436,13 @@ function run(argv: string[], io: CliIo): number {
       let allMeasured = true;
       for (const account of accounts) {
         if (accountProvider(account.id) === 'codex') {
-          io.err('Codex usage is measured by the launcher. Use check to verify its login.');
-          if (args.positional[0]) allMeasured = false;
+          const measured = refreshCodex(io, file, account, project);
+          if (typeof measured === 'string') {
+            allMeasured = false;
+            io.err(`MOE_ACCOUNT_USAGE_UNKNOWN: Codex usage was not measured for ${describe(account)}: ${measured}; its stored usage is unchanged.`);
+          } else {
+            io.out([account.id, account.label, usageLine(measured)].join('\t'));
+          }
           continue;
         }
         const usage = refresh(io, file, account, claude);

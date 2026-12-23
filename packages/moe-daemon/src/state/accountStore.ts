@@ -24,11 +24,16 @@
 // wrapper's loop relaunches it. Everyone else moves at their next launch.
 //
 // The daemon never runs claude and never opens a file inside a Claude config
-// directory. The same applies to codex and CODEX_HOME. The daemon passes
-// directory paths to the wrapper and reads only registry and usage data.
+// directory, nor inside a CODEX_HOME. It passes directory paths to the wrapper
+// and reads only registry and usage data. It does not run codex itself either:
+// while every Codex account is spent, the account watch starts this build's
+// accounts CLI (`accounts refresh <id>`), which asks codex for the usage.
 
+import { execFile } from 'child_process';
 import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
+import { promisify } from 'util';
 import type { StateManager } from './StateManager.js';
 import type { AccountRotationView, AccountView, ModelProvider } from '../types/schema.js';
 import { logger } from '../util/logger.js';
@@ -71,6 +76,11 @@ export interface AccountViewWithVmToken extends AccountView {
 /** The `accounts` CLI next to this build (dist/accounts/cli.js); the IDE runs sign-in through it. */
 const CLI_SCRIPT = fileURLToPath(new URL('../accounts/cli.js', import.meta.url));
 const WATCH_INTERVAL_MS = 2_000;
+/** Each account of a spent Codex pool is measured again this often. */
+const CODEX_REMEASURE_MS = 600_000;
+const CODEX_MEASURE_TIMEOUT_MS = 90_000;
+/** Codex has 8 s to answer; the rest is for starting processes on a busy machine. */
+const CODEX_TREE_TIMEOUT_MS = 45_000;
 
 export type AccountLease =
   | { rotation: false; provider?: ModelProvider; reason: string | null }
@@ -322,12 +332,65 @@ export function refreshAccounts(state: StateManager, nowMs: number = Date.now())
   state.emit({ type: 'ACCOUNTS_UPDATED', payload: view });
 }
 
-/** Watch the registry, the usage files and the clock; returns the stop function. */
-export function startAccountWatch(state: StateManager, intervalMs: number = WATCH_INTERVAL_MS): () => void {
+/** Runs this build's accounts CLI with these arguments; rejects unless it exits 0. */
+type AccountsCli = (argv: string[]) => Promise<unknown>;
+
+const execFileAsync = promisify(execFile);
+/**
+ * The default AccountsCli; its test passes another `script`. On Windows a codex.cmd
+ * that hangs outlives the helper that asked it, so a run that takes too long is ended
+ * with everything below it, before the CLI's own 60 s limit cuts that tree apart.
+ */
+export function spawnAccountsCli(argv: string[], script: string = CLI_SCRIPT): Promise<unknown> {
+  const run = execFileAsync(process.execPath, [script, ...argv], { windowsHide: true, timeout: CODEX_MEASURE_TIMEOUT_MS });
+  if (process.platform !== 'win32') return run;
+  const taskkill = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+  const timer = setTimeout(() => {
+    execFile(taskkill, ['/PID', String(run.child.pid), '/T', '/F'], { windowsHide: true }, () => { /* the timeout above is the backstop */ });
+  }, CODEX_TREE_TIMEOUT_MS);
+  return run.finally(() => clearTimeout(timer));
+}
+
+/**
+ * The accounts of a spent Codex pool that are due for a new measurement. Launchers
+ * measure only after a launch, and a spent pool launches nothing, so an early reset
+ * would stay unseen. The stored reading's age keeps the machine's daemons from
+ * repeating each other's work; `tried` holds back this daemon's failed attempts.
+ */
+function dueCodexAccounts(state: StateManager, tried: Map<string, number>, nowMs: number): string[] {
+  const fleet = fleetOf(state);
+  const file = registryFilePath();
+  const { registry } = pool(fleet, file, 'codex');
+  if (!registry || choose(fleet, file, registry, nowMs, 'codex') !== null) return [];
+  const recent = (ms: number | undefined) => ms !== undefined && nowMs - ms < CODEX_REMEASURE_MS;
+  return registry.accounts
+    .filter(({ id, signIn }) => signIn === 'subscription' && !recent(tried.get(id))
+      && !recent(Date.parse(loadUsage(fleet, file, id)?.updatedAt ?? '')))
+    .map(({ id }) => id);
+}
+
+/** A success needs no follow-up: the next tick sees the new usage file, and a parked seat soon leases again. */
+async function remeasureCodex(state: StateManager, accountId: string, cli: AccountsCli): Promise<void> {
+  try {
+    await cli(['refresh', accountId, '--accounts-file', registryFilePath(), '--protected-project', state.projectPath]);
+  } catch (error) {
+    const { stderr, code, signal } = error as { stderr?: string; code?: string | number | null; signal?: string | null };
+    logger.warn({ accountId, reason: stderr?.trim() || `the accounts CLI did not finish (${code ?? signal})` }, 'Codex usage was not measured again');
+  }
+}
+
+/** Watch the registry, the usage files and the clock, and re-measure a spent Codex pool; returns the stop function. */
+export function startAccountWatch(state: StateManager, intervalMs: number = WATCH_INTERVAL_MS, cli: AccountsCli = spawnAccountsCli): () => void {
   fleetOf(state).lastViewKey = JSON.stringify(accountRotationView(state));
+  const tried = new Map<string, number>();
   const timer = setInterval(() => {
     try {
       refreshAccounts(state);
+      const nowMs = Date.now();
+      for (const id of dueCodexAccounts(state, tried, nowMs)) {
+        tried.set(id, nowMs);
+        void remeasureCodex(state, id, cli);
+      }
     } catch (error) {
       logger.warn({ error }, 'Account watch tick failed');
     }

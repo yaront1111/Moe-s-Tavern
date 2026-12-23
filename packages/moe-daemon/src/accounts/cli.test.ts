@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { USAGE_PROBE_ARGS, USAGE_PROBE_PROMPT, runAccountsCli } from './cli.js';
+import { USAGE_PROBE_ARGS, USAGE_PROBE_PROMPT, codexHelper, runAccountsCli } from './cli.js';
 import { accountCommand } from './accountCommand.js';
 import { accountEnv, signInStateOf } from './claudeAuth.js';
 import { accountConfigDir, accountProvider, readRegistry } from './registry.js';
@@ -360,4 +360,130 @@ it('selects a Codex account for the next launch, without changing Claude order',
   expect(readRegistry(file, 'codex')?.accounts.map(a => a.id)).toEqual(['codex.2', 'codex.1']);
   expect(cli(['use', 'acct-1']).code).not.toBe(0);
   expect(fs.readFileSync(file)).toEqual(before);
+});
+
+// A codex app server that answers from fake-reply.json in its CODEX_HOME, and
+// exits without an answer when that file names no account.
+const FAKE_CODEX = `
+import fs from 'node:fs';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+const home = process.env.CODEX_HOME;
+const { account, rateLimits, unregister } = JSON.parse(fs.readFileSync(path.join(home, 'fake-reply.json'), 'utf8'));
+fs.writeFileSync(path.join(home, 'fake-run.json'), JSON.stringify({
+  args: process.argv.slice(2), path: process.env.PATH, leaked: ['OPENAI_API_KEY', 'CODEX_API_KEY'].filter((name) => name in process.env),
+}));
+if (unregister) fs.writeFileSync(unregister, JSON.stringify({ version: 1, accounts: [] }));
+if (account === undefined) process.exit(3);
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method } = JSON.parse(line);
+  const result = { 'account/read': { account }, 'account/rateLimits/read': { rateLimits } }[method] ?? {};
+  if (id !== undefined) console.log(JSON.stringify({ id, result }));
+});
+`;
+
+describe('refresh of a Codex account', { timeout: 60_000 }, () => {
+  const CHATGPT = { type: 'chatgpt', email: 'someone@example.com' };
+  const reset = Math.floor(Date.now() / 1000) + 2 * 86_400;
+  const resetIso = new Date(reset * 1000).toISOString();
+  const weekly = (usedPercent: number, resetsAt = reset) => ({ primary: { usedPercent, windowDurationMins: 10_080, resetsAt } });
+  const usageFile = (id: string) => path.join(dir, 'codex-usage', `${id}.json`);
+  const home = (id: string) => accountConfigDir(file, id);
+  let env: NodeJS.ProcessEnv;
+
+  /** A registered account, stored as spent until `reset`, whose codex will give `reply`. */
+  function spentAccount(reply: object): string {
+    const [id] = cli(['add', '--provider', 'codex']).out;
+    fs.mkdirSync(home(id), { recursive: true });
+    fs.writeFileSync(path.join(home(id), 'fake-reply.json'), JSON.stringify(reply));
+    fs.mkdirSync(path.dirname(usageFile(id)), { recursive: true });
+    fs.writeFileSync(usageFile(id), JSON.stringify({
+      id,
+      windows: { seven_day: { percent: 100, resetsAt: resetIso, status: null, sampledAt: new Date().toISOString() } },
+      refusedUntil: resetIso,
+      updatedAt: new Date().toISOString(),
+    }));
+    return id;
+  }
+
+  beforeEach(() => {
+    const fake = path.join(dir, 'fake-codex.mjs');
+    fs.writeFileSync(fake, FAKE_CODEX);
+    env = { MOE_CODEX_BIN: fake, OPENAI_API_KEY: 'sk-test', CODEX_API_KEY: 'sk-test' };
+  });
+
+  it.each([
+    { argv: ['refresh'], code: 1 }, // codex.1 is signed out, which does not stop codex.2
+    { argv: ['refresh', 'codex.2'], code: 0 },
+  ])('$argv replaces a spent reading with a lower one of the same window', ({ argv, code }) => {
+    spentAccount({ account: null });
+    spentAccount({ account: CHATGPT, rateLimits: weekly(0) });
+    const result = cli(argv, env);
+    expect(result.out).toEqual([`codex.2\tcodex.2\tseven_day 0% until ${resetIso}`]);
+    expect(result.code).toBe(code);
+    expect(JSON.parse(fs.readFileSync(usageFile('codex.2'), 'utf8'))).toMatchObject({
+      windows: { seven_day: { percent: 0, resetsAt: resetIso } }, refusedUntil: null,
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(home('codex.2'), 'fake-run.json'), 'utf8'))).toMatchObject({
+      args: ['-c', 'cli_auth_credentials_store=file', 'app-server'], leaked: [],
+    });
+  });
+
+  it.each([
+    { name: 'a signed-out account', reply: { account: null }, reason: 'it is signed out' },
+    { name: 'an API key login', reply: { account: { type: 'apiKey' } }, reason: 'it is not signed in with a ChatGPT subscription' },
+    { name: 'an empty reply', reply: { account: CHATGPT, rateLimits: {} }, reason: 'Codex reported no current usage' },
+    { name: 'a window that already ended', reply: { account: CHATGPT, rateLimits: weekly(3, reset - 30 * 86_400) }, reason: 'Codex reported no current usage' },
+    { name: 'no answer', reply: {}, reason: 'Codex gave no answer, or is not on PATH' },
+  ])('keeps the stored usage and sign-in after $name, and says why', ({ reply, reason }) => {
+    const id = spentAccount(reply);
+    const registry = path.join(dir, 'codex-accounts.json');
+    const before = [usageFile(id), registry].map((name) => fs.readFileSync(name, 'utf8'));
+    const result = cli(['refresh', id], env);
+    expect(result).toMatchObject({
+      code: 1, out: [], err: [`MOE_ACCOUNT_USAGE_UNKNOWN: Codex usage was not measured for codex.1: ${reason}; its stored usage is unchanged.`],
+    });
+    expect([usageFile(id), registry].map((name) => fs.readFileSync(name, 'utf8'))).toEqual(before);
+  });
+
+  it('stores nothing for an account that was removed while codex answered', () => {
+    const id = spentAccount({ account: CHATGPT, rateLimits: weekly(0), unregister: path.join(dir, 'codex-accounts.json') });
+    fs.rmSync(usageFile(id));
+    expect(cli(['refresh', id], env)).toMatchObject({ code: 1, out: [] });
+    expect(fs.existsSync(usageFile(id))).toBe(false);
+  });
+
+  it('takes codex, and on Windows cmd.exe, only from outside a protected project', () => {
+    const win = process.platform === 'win32';
+    const id = spentAccount({ account: CHATGPT, rateLimits: weekly(0) });
+    const [project, trusted] = ['project', 'trusted'].map((name) => {
+      fs.mkdirSync(path.join(dir, name));
+      return fs.realpathSync.native(path.join(dir, name));
+    });
+    const shim = (script: string) => (win ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+    const name = win ? 'codex.cmd' : 'codex';
+    fs.writeFileSync(path.join(project, name), shim(path.join(project, 'plant.mjs')), { mode: 0o755 });
+    fs.writeFileSync(path.join(trusted, name), shim(env.MOE_CODEX_BIN!), { mode: 0o755 });
+    const inherited = Object.fromEntries(Object.entries(baseEnv).filter(([key]) => !['PATH', 'COMSPEC'].includes(key.toUpperCase())));
+    baseEnv = { ...inherited, PATH: [project, trusted].join(path.delimiter), COMSPEC: path.join(project, 'plant.exe') };
+    expect(cli(['refresh', id, '--protected-project', project])).toMatchObject({ code: 0, err: [] });
+    expect(JSON.parse(fs.readFileSync(path.join(home(id), 'fake-run.json'), 'utf8')).path).toBe(trusted);
+  });
+
+  it('finds the helper beside an IDE bundle or in the repository, and nowhere else', () => {
+    const helper = (...parts: string[]) => {
+      const found = path.join(dir, ...parts, 'scripts', 'moe-account-lease.mjs');
+      fs.mkdirSync(path.dirname(found), { recursive: true });
+      fs.writeFileSync(found, '');
+      return found;
+    };
+    expect(codexHelper(path.join(dir, 'bundle', 'daemon', 'accounts'))).toBeNull();
+    const [bundled, repo] = [helper('bundle'), helper('repo')];
+    expect(codexHelper(path.join(dir, 'bundle', 'daemon', 'accounts'))).toBe(bundled);
+    for (const build of ['dist', 'src']) {
+      expect(codexHelper(path.join(dir, 'repo', 'packages', 'moe-daemon', build, 'accounts'))).toBe(repo);
+    }
+    // An npm install sits in some project's node_modules: that project's scripts/ is not ours.
+    expect(codexHelper(path.join(dir, 'repo', 'node_modules', 'moe-daemon', 'dist', 'accounts'))).toBeNull();
+  });
 });

@@ -1243,17 +1243,29 @@ is refused, so the task goes to the fresh session.
 
 ### `MOE_ACCOUNT_WAIT retry_in=…`
 
-**Symptom:** a claude seat prints `[account] MOE_ACCOUNT_WAIT retry_in=<s>s next_reset=<iso> - every signed-in
+**Symptom:** a claude or codex seat prints `[account] MOE_ACCOUNT_WAIT retry_in=<s>s next_reset=<iso> - every signed-in
 account is spent; …` and launches nothing. Its task stays held. #governors gets one ⏸️ post per episode.
 
-**Cause:** every account signed in with a subscription is at the switch point, or Anthropic refused it at its limit.
-The wrapper asks again at the earliest reset, and at least every `MOE_ACCOUNT_RETRY_SEC` seconds (default 300).
+**Cause:** every account of that provider signed in with a subscription is at the switch point, or the provider refused
+it at its limit. The wrapper asks again at the earliest reset, and at least every `MOE_ACCOUNT_RETRY_SEC` seconds
+(default 300).
 
 **Fix:** wait for the reset, or add and sign in another account. Raising the switch point frees accounts that only
-Moe's threshold holds back, not ones Anthropic refused. If you reset an account's limit, run `moe-daemon accounts
-refresh`: Moe measures usage only on running seats and keeps the higher reading inside a window, so a spent
-account's reset is otherwise not seen until its old reset time. Ctrl+C stops the seat; the task stays assigned to it until
+Moe's threshold holds back, not ones the provider refused. Ctrl+C stops the seat; the task stays assigned to it until
 the seat deregisters or the task is released.
+
+If an account's limit was reset early:
+- **Claude:** run `moe-daemon accounts refresh`, or **Recheck usage** in the Accounts tab. Moe measures Claude usage only
+  on running seats and keeps the higher reading inside a window, so the reset is otherwise not seen until its old time.
+- **Codex:** nothing to do. While every Codex account is spent, the daemon measures each one again every 10 minutes, so
+  the seats resume within about 15 minutes. The same command or **Recheck usage** does it at once.
+
+If Codex seats stay parked after an early reset, look for `Codex usage was not measured again` in the daemon log; its
+`reason` says why, and `moe-daemon accounts refresh codex.1` prints the same reason in a terminal. The stored usage is kept
+until a measurement succeeds. The daemon needs codex on its own PATH, or `MOE_CODEX_BIN` in its environment, and takes it
+only from outside the project. With agents in WSL and the daemon on Windows, that means a Windows codex; without one, run
+`accounts refresh` inside WSL. A daemon installed from npm cannot measure Codex, because the package does not include the
+helper script.
 
 ### Seats launch without rotation: `MOE_ACCOUNT_LEASE_UNAVAILABLE` or `MOE_ACCOUNT_SKIPPED`
 
