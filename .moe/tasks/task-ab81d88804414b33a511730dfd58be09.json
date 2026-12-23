@@ -105,14 +105,20 @@
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this task's diff. Look for: a test that writes into the real control checkout because it inherited the seat's `MOE_PROJECT_PATH` (clear `MOE_*` and `GIT_*` as `env()` in `serena-ignore.test.mjs` does), an argument that the shell can still interpret, and a purge that can delete anything outside `logs/moe-tools` or follow a link.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:21:08.689Z"
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Reviewed all seven paths. Fixtures strip MOE_* and GIT_*; placeholders reject unsafe contexts; purge rejects linked log directories and considers direct regular files only. The control checkout and shell command itself remain trusted, not a sandbox against hostile directory swaps or a second shell. Two red cases found and fixed: preserve whole Unicode code points at the 500-character cap, remove own temp file after failed publication. Added a linked-directory regression. After edits: checkRefs[0] Windows EXIT=0 in 82s, 103 manifest passes + clean tsc, Node 39 passed/3 skipped; WSL CLI 16 passed/1 skipped. Project snapshot parity-check.sh and npm run lint passed.",
+      "startedAt": "2026-12-23T19:21:08.689Z",
+      "completedAt": "2026-12-23T19:24:09.265Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-c83cf41f",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -127,7 +133,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:21:08.689Z",
+  "updatedAt": "2026-12-23T19:25:20.531Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -137,7 +143,7 @@
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -155,7 +161,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:10:13.295Z",
@@ -186,11 +193,51 @@
   "planApprovedAt": "2026-12-23T19:10:13.330Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3c03da39@2026-12-23T19:03:48Z",
-    "at": "2026-12-23T19:10:52.326Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-c83cf41f@2026-12-23T19:10:22Z",
+    "at": "2026-12-23T19:25:20.531Z"
   },
-  "workStartedAt": "2026-12-23T19:11:22.173Z"
+  "workStartedAt": "2026-12-23T19:11:22.173Z",
+  "reviewStartedAt": "2026-12-23T19:24:36.427Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD $D | tar -x -C \"$S\"; cp --parents $D/src/toolbox/manifest{,.test}.ts \"$S\"; R=0; node --test scripts/tests/{moe-tool,ci-workflows,local-runner-bundle}.test.mjs & N=$!; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; npx tsc --noEmit -p . & T=$!; NO_COLOR=1 npx vitest run src/toolbox/manifest.test.ts || R=1; wait $T || R=1; wait $N || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 42\nℹ suites 0\nℹ pass 39\nℹ fail 0\nℹ cancelled 0\nℹ skipped 3\nℹ todo 0\nℹ duration_ms 80571.6828\nSECS=82 EXIT=0\n",
+    "reportedAt": "2026-12-23T19:24:36.427Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/manifest.ts",
+    "packages/moe-daemon/src/toolbox/manifest.test.ts",
+    "scripts/moe-tool.mjs",
+    "scripts/tests/moe-tool.test.mjs",
+    "scripts/bundle-manifest.json",
+    "scripts/tests/local-runner-bundle.test.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "completionSummary": "Implemented XA-13 in seven files. scripts/moe-tool.mjs reads the worktree manifest and control settings, fills placeholders and appends quoted arguments, runs in the project root, prints a bounded tail and preserves the job exit code. Full logs and atomic JSON live in the control checkout’s ignored logs/moe-tools directory with 30-day retention. Optional lines is validated in the daemon (1–1000, absent unchanged; CLI default 40). The runner ships in the bundle and its fixture tests run in the three-OS CI matrix.\n\nFor QA and XA-14: step-3 amendment 1 applied. source is SHA-256 hex over commit and sorted changed/untracked file state, including executable flags, excluding Moe-managed paths. A real worktree test checks staging equivalence and unchanged Git status. execute and print are separate. The run text is trusted shell code; unsafe argument contexts are refused. No result reuse, waiting, shell alias or MCP reply changes in this task.\n\nFinal checkRefs[0] on Git Bash/Windows Node 24 passed in 82s: tsc clean, 103 manifest tests passed, 39 Node tests passed (15 CLI) and 3 platform skips. WSL Node 20 node --test scripts/tests/moe-tool.test.mjs: 16 passed, 1 Windows-only skip. Also passed: daemon tools/toolbox.test.ts (68 tests), bash scripts/tests/parity-check.sh and npm run lint. Serena handoff recorded.",
+  "commits": [
+    {
+      "sha": "949f9e33a5c089fb6e12d89876d7ebec20185c9b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-c83cf41f@2026-12-23T19:10:22Z",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "packages/moe-daemon/src/toolbox/manifest.test.ts",
+        "packages/moe-daemon/src/toolbox/manifest.ts",
+        "scripts/bundle-manifest.json",
+        "scripts/moe-tool.mjs",
+        "scripts/tests/local-runner-bundle.test.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "recordedBy": "worker-c83cf41f",
+      "recordedAt": "2026-12-23T19:25:17.546Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
