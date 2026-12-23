@@ -13,18 +13,25 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend task-8a8f5caf’s VM fixture in completionAuthorization.test.ts. With worktree mode on and only readiness mocked, A finishes step-1 with a note and path; release it between steps. On B’s real claim_next_task (executionRoute: vm), get_context must point to start_step for step-1, now PENDING without timestamps, with its note, modifiedFiles and declaredPaths intact. Assert stepsCompleted cleared, revision and approval unchanged, A’s evidence retained and B’s empty. Complete step-2 alone and expect complete_task to refuse the incomplete plan. Have B start step-1, verify the existing work, re-complete it with its path and reach REVIEW with fresh verification, both stamps on B and the path in filesModified. Check all four guest calls against guest-mcp-tools.json’s worker list; claims and release are host setup.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completeStep.modifiedFiles.test.ts"
+      ],
+      "note": "Round 2 (QA rejection). The round 1 tests of this step are landed and unchanged. Both QA regressions were reproduced first with a scratch probe through real claims, against the landed bytes: 3 of 3 failed.\nNew here: the last test of completeStep.modifiedFiles.test.ts is now a table over what the step already carries (no list, [], ['src/earlier.ts']). RED on the landed code: 2 failed | 8 passed; the [] row kept [] and the earlier-list row kept the earlier seat's list, although the warning said it fell back to affectedFiles. So the defect is wider than the [] case QA reported.\nWhy that file, which is outside the plan's affectedFiles: the fix belongs in completeStep.ts, and checkRefs[0] overlays only docs, claimNextTask.ts and completionAuthorization.test.ts on HEAD. A test in completionAuthorization.test.ts that needs the completeStep.ts fix would fail the verbatim gate until landing. checkRefs[0] already runs completeStep.modifiedFiles.test.ts, so QA's run on the landed bytes covers it.",
+      "startedAt": "2026-12-23T14:32:46.084Z",
+      "completedAt": "2026-12-23T14:38:37.449Z"
     },
     {
       "stepId": "step-2",
       "description": "Keep the prerequisite’s no-retry mixed-evidence refusal test: use the existing raw reopen() helper instead of a claim to leave step-1 COMPLETED and assert EXECUTION_EVIDENCE_INELIGIBLE names it. Keep landing-retry tests intact. Cover same-attempt adoption versus a fresh attempt with the same worker ID, unchanged legacy/observe and REVIEW claims, and a failed reset write (claim fails, no stranded new attempt, progress intact).",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:38:37.474Z"
     },
     {
       "stepId": "step-3",
@@ -100,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:29:52.989Z",
+  "updatedAt": "2026-12-23T14:38:37.474Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -113,7 +120,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6,
+    "executedStepCount": 7,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -125,7 +132,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [
     {
       "item": "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves.",

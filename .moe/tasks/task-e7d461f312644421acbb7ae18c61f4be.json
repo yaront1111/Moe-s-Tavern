@@ -1,0 +1,30 @@
+{
+  "id": "task-e7d461f312644421acbb7ae18c61f4be",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: DEAD-worker cleanup and orphan startup purge still send an all-done worktree to REVIEW without a completion",
+  "description": "Scratch daemon repro at 62106de2 and with task-62d87896: claim a legacy WORKING worktree with its only step done. Fail just the tasks write during deregister, then deleteWorker on the DEAD record; or drop the worker record before reconcileRunningAttempts + purgeAllWorkers.\nBoth workerStore.ts paths close the attempt and leave REVIEW, no verification or landingRetry. They omit the matching attempt mode from nextStatusForRelease even when the attempt exists. Separate from normal deregistration/expiry in task-62d87896.",
+  "definitionOfDone": [
+    "When clearing an assignment in either cleanup path, use the matching open worktree attempt's mode so its uncompleted WORKING task is claimable by a worker, not handed to QA.",
+    "Exercise both failure paths with daemon tests. Preserve shared and absent mode routing, restart holds and finalizing safeguards."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-62d87896cb42463aae5e117bf570f906"
+  ],
+  "priority": "MEDIUM",
+  "order": 558.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:32:51.780Z",
+  "updatedAt": "2026-12-23T14:32:51.780Z"
+}

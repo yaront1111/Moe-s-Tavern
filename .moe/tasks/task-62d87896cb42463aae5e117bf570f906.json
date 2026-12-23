@@ -68,20 +68,29 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace repeated deregistration, a reattached runner and a loss after complete_task. Check that no live successor is released and that finalizing and strict claim-time replay still use their existing paths.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T14:29:24.878Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ],
+      "note": "Reviewed ownership, ordering, mutexes and retry boundaries. Scratch probes confirmed late deregistration/expiry preserves B, reattachment protects A, settings drift and reload expiry requeue correctly, successful complete_task followed by loss gets one retry, and a fresh strict claim replays completed steps (mock readiness). A mutant skipping the owner check survived, so added the missing mismatched-owner regression and pinned the workspace path in the planned test file: mutant RED, then 97/97 passed (attemptHandback, reattachAttempt, reloadHold) plus a test-inclusive tsc. Filed two separate pre-existing failure paths reproduced on 62106de2 and the candidate: task-e7d461f312644421acbb7ae18c61f4be (DEAD prune after failed release / missing worker record at startup) and task-e66a993f2e324e4b8c23ea6e58499add (failed task write mid-complete_task). Neither is an ordinary pre-completion deregistration or expiry.",
+      "startedAt": "2026-12-23T14:29:24.878Z",
+      "completedAt": "2026-12-23T14:35:55.640Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Use the isolated snapshot's fresh typecheck and focused Vitest results for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Git Bash from the candidate root (fresh inherited-temp archive of 62106de2 plus the three candidate files). Exit 0 in 45.5s: npx tsc --noEmit passed; 457/457 tests passed in 7/7 files. Quality gate bash scripts/tests/parity-check.sh && npm run lint also exited 0; git diff --check clean and only the three planned paths changed.",
+      "startedAt": "2026-12-23T14:35:55.675Z",
+      "completedAt": "2026-12-23T14:37:27.270Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -93,7 +102,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:18:16.217Z",
-  "updatedAt": "2026-12-23T14:29:24.878Z",
+  "updatedAt": "2026-12-23T14:38:49.171Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:19:03.267Z",
@@ -103,7 +112,7 @@
     "firstClaimAt": "2026-12-23T14:19:23.345Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -117,7 +126,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:23:20.713Z",
@@ -140,11 +151,43 @@
   "planApprovedAt": "2026-12-23T14:23:20.756Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T14:19:21Z",
-    "at": "2026-12-23T14:23:46.101Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T14:23:20Z",
+    "at": "2026-12-23T14:38:49.171Z"
   },
-  "workStartedAt": "2026-12-23T14:24:12.092Z"
+  "workStartedAt": "2026-12-23T14:24:12.092Z",
+  "reviewStartedAt": "2026-12-23T14:37:57.726Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); H=$(git rev-parse HEAD); D=packages/moe-daemon; git archive \"$H\" \"$D\" scripts/local-runner/guest-mcp-tools.json | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerLifecycle,sweeps,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,sweeps,taskExecutionPolicy,finalizingCloseRetry}.test.ts src/tools/{completionAuthorization,releaseTask}.test.ts src/__e2e__/defensiveBatch.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)",
+    "exitCode": 0,
+    "outputTail": " Test Files  7 passed (7)\n      Tests  457 passed (457)\n   Start at  16:36:55\n   Duration  19.00s (tests 92%, transform 6%, import 2%)",
+    "reportedAt": "2026-12-23T14:37:57.726Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/state/attemptHandback.test.ts",
+    "packages/moe-daemon/src/state/workerLifecycle.ts",
+    "packages/moe-daemon/src/state/sweeps.ts"
+  ],
+  "completionSummary": "Worktree tasks now remain claimable in WORKING when the worker disappears between the last complete_step and complete_task, both on deregistration and on reconciliation expiry. Routing uses the matching attempt's pinned mode. Shared/absent modes retain their all-done REVIEW behavior. No reset, verification or landing retry is manufactured. Daemon tests reproduce both old failures and follow the next worker through verification, recording and finalizing a fixture commit, and QA seeing its SHA. The owner mismatch regression also caught a guard-removal mutant. Fresh checkRefs[0] exit 0: tsc and 457/457 Vitest tests across 7 files. Quality gate (parity + lint) exit 0. Two separate pre-existing cleanup defects under partial writes or missing worker records were reproduced and filed as task-e7d461f312644421acbb7ae18c61f4be and task-e66a993f2e324e4b8c23ea6e58499add.",
+  "commits": [
+    {
+      "sha": "361d7004cb20529d7f04d2aa03c919385eb7f10f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T14:23:20Z",
+      "paths": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts",
+        "packages/moe-daemon/src/state/sweeps.ts",
+        "packages/moe-daemon/src/state/workerLifecycle.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T14:38:44.316Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

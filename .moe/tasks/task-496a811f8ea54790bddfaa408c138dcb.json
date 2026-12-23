@@ -16,23 +16,29 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development to extend EX-12d’s approvedPatch.test.ts. For one docs-literal-replace, assert instantiateRecipe records the recipe actor. Drive the approved WORKING claim, served session, linked worktree, start_step and applyApprovedPatch in process: a worker identity is required, neither architect nor worker model is launched. Check exact bytes and authenticated protected passes; a missing check with only a clean advisory must fail. Success alone leaves WORKING without a verdict. Follow deliveryBypass.acceptance.test.ts for completion, recording the fixture’s actual checked tree, finalization and separate REVIEW claim/context. Wrong candidate refuses; independent QA of that candidate reaches DONE. Exercise real unready refusal; use local-branch delivery on the ordinary profile for success, not a readiness override.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
       ],
-      "startedAt": "2026-12-23T14:21:28.034Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "approvedPatch.test.ts: fixture() split into approvedPlan() (recipe plan, owner approvals, linked worktree, no seat) and the old hand-set seat. Two new cases. (1) End to end through the real MCP registry: PLAN_SUBMITTED actor is moe-recipe; updateSettings(verified-local) is really refused EXECUTION_PROFILE_NOT_READY (no readiness spy); worktree claim, served session, start_step, applyApprovedPatch; both checks authenticated on the exact tree; task still WORKING with no review; completion records a commit of that checked tree, finalize, separate qa-1 claim; wrong candidate CANDIDATE_MISMATCH; the right one DONE under local-branch on the ordinary profile. Only worker-1 and qa-1 ever hold an attempt. (2) A clean advisory moe.toolbox receipt bound to the same candidate does not stand in for a missing check. Verified: 46/46 in the file (101 s on Windows), tsc clean on the file. Mutations in a scratch copy (evidence gate off, architect as submitter, candidate mismatch ignored, readiness always passes) each failed the matching case.",
+      "startedAt": "2026-12-23T14:21:28.034Z",
+      "completedAt": "2026-12-23T14:32:33.163Z"
     },
     {
       "stepId": "step-2",
       "description": "Extend EX-17’s proxy integration test. Extract its disposable install and VM stand-in to scripts/tests/toolbox-install.mjs for both suites. Keep the compiled daemon, host and runTool real; trusted fixture bytes only. From one install run tap-summary in A and orders-schema in B over continuously open MCP clients. Upgrade both: drift refuses before fresh owner grants, held V1 keeps its fingerprint, V2 differs, disabling A leaves B callable. Deny cross-project result reads. Assert unchanged PID and startedAt per daemon, same clients and tools/list. Check correlated /ws EXCELLENCE status with a standalone V1 receipt against today’s grants, then stop. Keep existing coverage; release holds, close sockets and reap owned children on failure too.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
       ],
       "newFiles": [
         "scripts/tests/toolbox-install.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:32:33.190Z"
     },
     {
       "stepId": "step-3",
@@ -201,7 +207,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T14:21:28.035Z",
+  "updatedAt": "2026-12-23T14:32:33.190Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -210,7 +216,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 10
+    "plannedDistinctFileCount": 10,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -224,7 +231,9 @@
   "planSizeWarnings": [
     "Plan touches 10 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",
   "executionContract": {

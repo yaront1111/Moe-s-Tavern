@@ -1,0 +1,30 @@
+{
+  "id": "task-e66a993f2e324e4b8c23ea6e58499add",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: deregistering after a failed complete_task task write promotes a worktree to unverified REVIEW",
+  "description": "Scratch daemon repro at 62106de2 and with task-62d87896: legacy WORKING worktree, all steps done. Make writeEntity fail only for tasks during complete_task. It throws with the attempt finalizing, row still WORKING/assigned. Restore writes, call deregister_worker.\ncloseOwnFinalizingAttempts closes before releaseWorkerTasks can read the mode; the result is REVIEW with no verification, completion or retry. This is a partial complete_task failure, not the loss before calling it covered by task-62d87896.",
+  "definitionOfDone": [
+    "After a failed WORKING→REVIEW task write, loss of the owning worktree worker still permits a successor to claim and finish the task without a fabricated landing retry.",
+    "Test with a failing task write. Preserve the existing finalizing hold and retry handling for successful complete_task calls."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-62d87896cb42463aae5e117bf570f906"
+  ],
+  "priority": "MEDIUM",
+  "order": 559.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:32:57.978Z",
+  "updatedAt": "2026-12-23T14:32:57.978Z"
+}
