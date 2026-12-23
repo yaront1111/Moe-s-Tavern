@@ -176,11 +176,17 @@
       "author": "qa-d3526356",
       "content": "From QA of EX-13 (task-ffad1901, landed in 637b9142), for this task's docs and integration pass:\n1. No notice is not a pass. A clean run, a repeat of the same bytes, a run dropped as stale and a check that could not start all stay silent. Measured on a real daemon: with approved automatic tools but no approved environment, nothing runs, nothing is posted and nothing is logged. The docs should say this. A debug log line for the `refused` result in `pass()` (packages/moe-daemon/src/toolbox/milestones.ts) would help an operator find such a setup; it is optional.\n2. A tool with more than 64 findings posts a notice for every changed source, even when its findings did not change: 100 findings before and after read as \"36 unclassified\".\n3. QA's end-to-end runs used the real daemon, proxy, task worktree and host process, but a stubbed VM. An automatic check in a live VM has not been run yet.",
       "timestamp": "2026-12-23T10:25:19.575Z"
+    },
+    {
+      "id": "comment-f858e4f40130407fa302a0547c0157be",
+      "author": "qa-d3526356",
+      "content": "From EX-21 QA (task-df40ae01, landed c2f6817b), for the docs and integration pass:\n- Not verified there: a proposed tool running in a live VM. Qualification was proven with real stores and a real Node fixture, but a faked VM executor.\n- On this board 0 of 1156 tasks have metrics.agentToolBreakdown, because no Claude hook events have been recorded. hotSpots.searchTasks and chatSearch will be empty in a pilot until they are. Treat that as missing data, not as zero searches.\n- To document: EXCELLENCE start/restart take an optional usage projection (project, coverageComplete, up to 32 rows of taskId, observedTokens, unknownRecords) copied from analyze-usage --json, and the report adds proposals, proposalsTruncated and hotSpots. Details: mem:decision-excellence-tool-proposals.",
+      "timestamp": "2026-12-23T11:03:34.167Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T10:34:22.344Z",
+  "updatedAt": "2026-12-23T11:03:34.167Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

@@ -127,8 +127,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -159,7 +159,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-23T10:41:16.738Z",
+  "updatedAt": "2026-12-23T11:03:53.000Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",
@@ -169,7 +169,9 @@
     "firstClaimAt": "2026-12-22T22:42:29.616Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T11:03:04.796Z",
+    "wallClockMs": 44435180
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -215,10 +217,11 @@
   "planApprovedAt": "2026-12-22T22:50:38.065Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T10:21:38Z",
-    "at": "2026-12-23T10:41:14.664Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T10:41:10Z",
+    "at": "2026-12-23T11:03:53.000Z"
   },
   "workStartedAt": "2026-12-23T10:22:27.789Z",
   "reviewStartedAt": "2026-12-23T10:40:42.190Z",
@@ -253,5 +256,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T11:03:04.796Z",
+  "reviewCompletedAt": "2026-12-23T11:03:04.796Z",
+  "reviewSummary": "Reviewed c2f6817b (tree equals the candidate's, parent bfe04092), on origin/moe/work-2026-10-24. 3 files, +353 net, as planned. No existing assertion weakened.\n\nGATE: checkRefs[0] verbatim, Windows Node 24.16. First run on c2f6817b was red: 3 failures, all 5 s timeouts of node-spawning fixtures in the unchanged trust.test.ts and tools/toolbox.test.ts on a busy host. Both files pass alone (147/147). Same checks repeated on the c2f6817b snapshot: exit 0, usage-report 52/52, tsc clean, 1944 passed, 21 skipped, 0 failed. Verbatim rerun at a later HEAD with the same three files: exit 0. Linux Node 24.21: 331/331 (server, trust, toolbox, report). Quality gate and full package build pass.\n\nDoD, checked with an unmocked probe (real receipts, /ws, /mcp and trust stores; only the VM executor faked):\n1. One receipt, or two different patterns: no draft. Two receipts of one signature: one draft with the expected id.\n2. Reorder, replay, a third receipt and a fresh StateManager and server keep one draft and id. Nothing written under .moe.\n3. Approval, activation, pass and draft injection refused under TURBO; UPDATE_SETTINGS cannot set toolbox approvals; an exact owner grant alone is TOOL_NOT_APPROVED.\n4. A generated id stays refused when its implementation hits unrelated input, even when reviewed and approved. It is enabled only after its own identity passes. The draft's rollback gives TOOL_DISABLED.\n\n53 mutants of excellence.ts: 51 killed, 1 equivalent, 1 guard unreachable today. The built daemon as a real process accepts and refuses usage correctly. 63 live analyze-usage rows fit the projection.\n\nNOT VERIFIED: live VM execution. Docs for this wire surface belong to EX-24. On this board 0 of 1156 tasks carry agentToolBreakdown, so searchTasks and chatSearch stay empty until the Claude hook reports events.\n\nponytail-review (optional): excellence.ts:L74: delete: task.id guard, the map is keyed by id. net: -1 line possible.",
+  "requiredCheckAtDone": null
 }

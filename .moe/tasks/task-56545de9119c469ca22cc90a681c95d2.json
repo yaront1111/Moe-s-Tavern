@@ -14,56 +14,91 @@
     {
       "stepId": "step-1",
       "description": "Start failing tests (test-driven-development) in the existing dispatch/observe harness, real report JSON, a matching producer snapshot on openAttempt and measured protectedEntries on comparable candidates. Assert an in-plan error returns repair 1 and reopens REVIEW under the same revision. With changed trees: shifted/reordered identical errors despite different tails escalate once; changed error counts despite equal tails repair with a delta. Check same-tree and a fresh dispatch failing again on the same candidate versus a duplicate observation (no second effect).",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
       ],
-      "startedAt": "2026-12-23T10:55:37.090Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ],
+      "note": "Reopen on 547d5b8c: the original EX-14 dispatch/observe, shifted/count, replay and same-tree tests are present and unchanged. Added the QA regression using the real EX-08 unavailable.json followed by two identical fresh no-report failures and then a valid in-plan report on one candidate, maxCodeRepairs=1. Git Bash archive: npx vitest run src/delivery/repairActivation.test.ts -t 'lost reports' --testTimeout=30000 RED: repair(1) and raw hostile banner/JSON instead of a missing-report escalation. First run hit the default timeout; the scoped rerun failed on the expected assertion.",
+      "startedAt": "2026-12-23T10:55:37.090Z",
+      "completedAt": "2026-12-23T10:57:47.464Z"
     },
     {
       "stepId": "step-2",
       "description": "Cover nonzero incomplete tool-unavailable/tool-failed, malformed, skipped/zero coverage, no error, missing prerequisite, pathless/outside/protected error and comparison identity drift: specific explanation, one escalation, no reopen. Prove a failed checker doesn't spend the next code repair. Infra/timeout with partial output must still retry to the existing limit without changing task or seat. Test a late report after supersession and a new dispatch on an old producer revision: stored, no action. Assert hostile report/tail text never reaches repair diagnostics, comments, reopen reason or posts.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ],
+      "note": "Expanded the regression across incomplete, malformed, partial timeout and clean pass markers. Added the no-report timeout retry/exhaustion path, including task and channel output. RED in the Git Bash archive: npx vitest run src/delivery/repairActivation.test.ts -t 'lost reports|timeouts stop reporting' --testTimeout=30000: 5/5 new cases failed as expected. Four authorized repair(1) and printed the banner. Both the second retry and the escalation quoted the hostile tail. Existing checker, scope, prerequisite, producer, replay and infra coverage retained.",
+      "startedAt": "2026-12-23T10:57:47.486Z",
+      "completedAt": "2026-12-23T10:58:32.839Z"
     },
     {
       "stepId": "step-3",
       "description": "In decideCheckRepair keep the verified-local, authenticated same-check, current candidate and latest-run fences. Preserve R1's unapproved-plan replan; on an approved plan require the matching run revision, tree and producer revision (assertReviewedCandidateCurrent); ignore stale bindings. Pass unmetDependsOn/unmetBlockedOnTaskIds and approved file positions minus protectedPaths to the pure policy. Reuse the policy's ordered history to select the current and preceding failed candidate's run, not the most recent log line. Use EX-07 checkRunSide on the original stored runs (it calls getCheckReport); use getCheckObservation marker status to exclude incomplete/malformed checker failures from code counts without reading every report file under the mutex.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.ts",
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "Verified QA's two symptoms share the old complete-code-only marker test. repairHistory now finds the first marker of any status in the existing authenticated, scoped order. Missing/incomplete reports after it do not charge, overwrite or refund failures. Prior legacy failures remain as comparison baselines. Activation requests only the original current/prior pair, and only on the latest observation of a reporting history. Existing revision, producer, prerequisite, protection and stale guards unchanged. Archive npx vitest run src/delivery/repairActivation.test.ts --testTimeout=30000: 44 passed, including mixed timeout redaction and all old cases. Four RED for step 4: no raw tail now but still repair(1) without a baseline.",
+      "startedAt": "2026-12-23T10:58:32.855Z",
+      "completedAt": "2026-12-23T10:59:32.276Z"
     },
     {
       "stepId": "step-4",
       "description": "In decideRepair preserve the existing actions, budgets and no-report classification. Escalate unmet prerequisites before repair or retry. Runner infra-failure/timeout alone use retry-infra, even with partial reports. For reported code-failure require complete, positive, unskipped coverage with errors. Escalate checker failures (EX-08/09), unusable reports and ambiguous scope via non-repairable-outcome with distinct fixed explanations. Every error must map exactly to an approved affectedFiles/newFiles entry, case-sensitive even on Windows, outside protectedPaths roots. Never infer from exit 2 alone, change the recorded outcome or use an advisory receipt.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "Missing current code evidence in a reporting history now escalates non-repairable-outcome before tail matching or spending, even with no previous failed candidate. Same-tree and comparison-gap explanations keep their precedence. The earlier prerequisite and infra gates remain unchanged. Git Bash archive npx vitest run src/delivery/repairActivation.test.ts: 48/48 GREEN with default timeouts, including both identical failures staying in REVIEW and valid evidence still getting repair 1.",
+      "startedAt": "2026-12-23T10:59:32.295Z",
+      "completedAt": "2026-12-23T11:00:27.276Z"
     },
     {
       "stepId": "step-5",
       "description": "For reported code errors, a fresh failure on an already failed candidate or the same tree as the previous failure escalates unchanged-candidate. Replace exit/tail equality for reported pairs with EX-07 compareReports: gap-free equal error multisets (no new/resolved errors) escalate unchanged-failure; a real change uses the existing code budget. No prior failure means unknown baseline, not new; an incomparable pair escalates as ambiguous, never unchanged. For every reported decision with diagnostics replace the raw excerpt with a bounded reason and error delta (new/unchanged/resolved/unknown counts, up to three current fingerprints with numeric step/file/line hints, new first). Keep logRefs; never echo tool strings or outputTail.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "The pure policy now uses the same history-wide reporting bit when comparison inputs are absent; only a wholly unreported history can fall back to its raw excerpt. Four scratch marker-only cases (code, infra, timeout, inconclusive) went from leaking the sentinel to clean. Git Bash archive: npx vitest run src/delivery/repairActivation.test.ts src/delivery/ex14-scratch.test.ts src/delivery/repairPolicy.test.ts passed 98/98 (94 repo + 4 scratch). Existing EX-07 comparison, unchanged-candidate, bounded hints, unknown baseline and log refs retained.",
+      "startedAt": "2026-12-23T11:00:27.292Z",
+      "completedAt": "2026-12-23T11:01:09.201Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree with executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Require exit 0, clean typecheck and all seven test files passing; use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh executionContract.checkRefs[0] verbatim in Git Bash, Node 24.16.0, HEAD archive + 3-file overlay under inherited TMPDIR: exit 0 (9.7s wall), tsc -p tt.json clean; Vitest 255/255 passed across 7 files, no skips. Worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint also exited 0.",
+      "startedAt": "2026-12-23T11:01:09.222Z",
+      "completedAt": "2026-12-23T11:01:54.557Z"
     },
     {
       "stepId": "step-7",
       "description": "Use adversarial-self-review on the diff: trace late and replayed observations, mixed tool/infra/code history and forged or truncated diagnostics. Check no double activation, raw text leak, budget reset or route around approval.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T11:01:54.581Z"
     }
   ],
   "planRevision": 1,
@@ -103,7 +138,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T10:55:37.090Z",
+  "updatedAt": "2026-12-23T11:01:54.581Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -113,7 +148,7 @@
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 13,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -125,7 +160,14 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [
     {
       "item": "unchanged failure escalates",

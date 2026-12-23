@@ -15,10 +15,11 @@
     {
       "stepId": "step-1",
       "description": "Start test-driven-development in EX-20’s connectAndCollect suite. Exercise tagged and untagged status/start/stop/restart, stale ifRevision, extra or wrong-action keys, and bad ids (type, case, length, nonhex). Assert exact requester-only success and fixed error envelopes, no echo of invalid ids, no mutation on refusal and no dashboard additions to board snapshots.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:03:50.822Z"
     },
     {
       "stepId": "step-2",
@@ -76,7 +77,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-1a17a7fd",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -99,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T10:57:11.970Z",
+  "updatedAt": "2026-12-23T11:03:50.823Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
@@ -107,7 +108,8 @@
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-1a17a7fd"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -143,5 +145,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T23:04:06Z",
     "at": "2026-12-22T23:07:17.394Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T11:03:50.822Z"
 }

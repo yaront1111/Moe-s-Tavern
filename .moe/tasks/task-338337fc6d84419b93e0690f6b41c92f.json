@@ -14,19 +14,23 @@
     {
       "stepId": "step-1",
       "description": "Trace the hold first. Under jetbrains-gradle (release in finally), reproduce EX-22b's Git Bash/JDK 21 launch with cached Gradle in private TEMP, an isolated registry and short daemon idle timeout. Compare direct Java. Record job membership at shell, launcher and daemon, and which exit releases an inherited test pipe vs a non-inherited control. Don't attribute breakaway to Gradle without proof. Let fixture processes expire; never stop shared daemons. Fix the observed blocking read, not a process name.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
       ],
-      "startedAt": "2026-12-23T10:53:05.950Z"
+      "modifiedFiles": [],
+      "note": "Trace only, no tracked file changed. A fake CLI in a job (limit flags 0x800, as the guard) leaked an inheritable stdout (pipe A) next to a pipe only it held (pipe B); times are relative to the CLI's exit. Gradle 9.9.4 `help`, JDK 21, private TEMP and registry, short idle timeout, under the jetbrains-gradle lease (released).\n- Git Bash -> gradlew: bash.exe in the guard's job; its sh.exe, launcher java and daemon java in NO job. Pipe A reached EOF at +16.98 s, exactly the daemon's exit. Pipe B closed at 0.\n- Same wrapper jar started by java.exe directly: launcher and daemon both IN the job. Pipe A EOF at +4.75 s, again the daemon's exit. Pipe B at 0.\n- Controls: a plain python.exe/sleep.exe started by Git Bash also leaves the job; with the job at flags 0x0 (no BREAKAWAY_OK) it stays in and starts; a cmd.exe child stays in. A child that itself asks for breakaway fails to start (WinError 5) in a 0x0 job.\nConclusion: the breakaway comes from Git Bash's MSYS2 runtime (msys-2.0.dll asks for CREATE_BREAKAWAY_FROM_JOB when the job allows it), not from Gradle, so the task text's inference about Gradle's launcher is wrong. The hold is plain inheritance of the CLI's stdout write handle, in or out of the job. The defect is the wrapper's read to EOF. BREAKAWAY_OK stays: dropping it would break programs that ask for breakaway, and would put shared Gradle daemons where the guard ends them. Both fixture daemons exited on their own idle timeout; nothing was killed.",
+      "startedAt": "2026-12-23T10:53:05.950Z",
+      "completedAt": "2026-12-23T11:03:06.713Z"
     },
     {
       "stepId": "step-2",
       "description": "Use test-driven-development: extend the real Codex pipeline harness on both Windows engines. Have a fake CLI start a finite Python subprocess with CREATE_BREAKAWAY_FROM_JOB and inherited stdout after job assignment (detached alone isn't breakaway). Prove a writer marker arrives, then leave it open. Time from CLI exit, not cold startup: reach the post-flight $cliExitForLaunch read with 23 by grace + 3s, holder alive, MOE_CLI_PIPE_DETACHED once, no false MOE_CLI_ORPHANS_ENDED. Require red on today's wait. Use isolated env, bounded cleanup of only recorded fixture children.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:03:06.732Z"
     },
     {
       "stepId": "step-3",
@@ -99,11 +103,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T10:53:05.950Z",
+  "updatedAt": "2026-12-23T11:03:06.732Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -113,7 +118,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",
   "executionContract": {
