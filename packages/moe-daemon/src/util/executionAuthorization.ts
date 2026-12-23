@@ -1,6 +1,6 @@
 import type { ExecutionAttempt, Task } from '../types/schema.js';
 import type { StateManager } from '../state/StateManager.js';
-import { currentAttempt, readContextReceipt, readContextSessionId, readStepCompletions } from '../state/attemptStore.js';
+import { currentAttempt, listAttempts, readContextReceipt, readContextSessionId, readStepCompletions } from '../state/attemptStore.js';
 import { decodeStoredPlanRevision } from '../state/taskStore.js';
 import { readExecutionPolicySnapshot, resolveTaskExecutionProfile } from '../delivery/executionProfile.js';
 import { assertAttemptCurrent, type AttemptIdentity } from './enforcement.js';
@@ -98,16 +98,31 @@ export function assertExecutionAuthorized(
 /**
  * Completion evidence eligibility (CQ-F08), a third gate separate from approval
  * (the Task) and source validity (the receipt). Read-only. Every plan step needs
- * evidence recorded on the strict binding's attempt under its approved revision;
- * evidence from a superseded attempt or another revision stays recorded but does
- * not count. Malformed evidence fails closed with INVALID_INPUT.
+ * evidence recorded on the strict binding's attempt under its approved revision.
+ * One exception, for a landing retry (task.landingRetry): a step last completed
+ * before the failed landing also counts on an earlier attempt's evidence at that
+ * revision, because the completion that failed to land was accepted with it. A
+ * reset clears completedAt, so a step redone since then does not qualify. All
+ * other evidence stays recorded but does not count. Malformed evidence fails
+ * closed with INVALID_INPUT.
  */
-export function assertCompletionEvidenceEligible(task: Task, strict: StrictExecution, toolName: string): void {
+export function assertCompletionEvidenceEligible(
+  state: StateManager, task: Task, strict: StrictExecution, toolName: string
+): void {
   const { attempt, planRevision } = strict;
-  const evidence = readStepCompletions(attempt.stepCompletions);
-  const steps = (task.implementationPlan ?? []).map((s) => s.stepId)
-    .filter((stepId) => !evidence.some((e) => e.stepId === stepId && e.planRevision === planRevision));
-  if (steps.length > 0) {
+  const evidenced = (attempts: ExecutionAttempt[]): Set<string> => new Set(attempts
+    .flatMap((a) => readStepCompletions(a.stepCompletions))
+    .filter((e) => e.planRevision === planRevision).map((e) => e.stepId));
+  const own = evidenced([attempt]);
+  let missing = (task.implementationPlan ?? []).filter((s) => !own.has(s.stepId));
+  // Earlier attempts are read only here: a malformed old record blocks no ordinary completion.
+  if (missing.length > 0 && task.landingRetry) {
+    const failedAt = Date.parse(task.landingRetry.at); // unreadable is NaN, and nothing is <= NaN
+    const earlier = evidenced(listAttempts(state, task.id));
+    missing = missing.filter((s) => !(earlier.has(s.stepId) && Date.parse(s.completedAt ?? '') <= failedAt));
+  }
+  if (missing.length > 0) {
+    const steps = missing.map((s) => s.stepId);
     throw conflict(
       `${toolName} on task ${task.id}: no step evidence for ${steps.join(', ')} on attempt ${attempt.id} at plan revision ` +
         `${planRevision}; any earlier evidence stays recorded but was produced under another attempt or revision. ` +

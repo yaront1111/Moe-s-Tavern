@@ -1430,9 +1430,10 @@ export interface ExecutionAttempt {
  * (CQ-F08). Execution evidence, appended only by attemptStore.recordStepCompletion
  * on the attempt that completed the step, never rewritten or deleted. Purely
  * additive: no migration, no schemaVersion bump. Decode it with
- * readStepCompletions. It counts toward moe.complete_task only while that
- * attempt is current and planRevision is the task's approved revision, and it
- * is NEVER approval.
+ * readStepCompletions. It counts toward moe.complete_task only while planRevision
+ * is the task's approved revision and that attempt is current, or, on a landing
+ * retry, while the step was last completed before the failed landing (see
+ * assertCompletionEvidenceEligible). It is NEVER approval.
  */
 export interface StepCompletionEvidence {
   stepId: string;
