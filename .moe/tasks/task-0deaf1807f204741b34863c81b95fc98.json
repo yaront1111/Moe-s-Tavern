@@ -147,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-23T10:44:54.300Z",
+  "updatedAt": "2026-12-23T10:44:56.349Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -224,7 +224,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-69e55210@2026-12-23T10:34:03Z",
-    "at": "2026-12-23T10:44:54.299Z"
+    "at": "2026-12-23T10:44:56.349Z"
   },
   "workStartedAt": "2026-12-23T10:22:52.245Z",
   "reviewStartedAt": "2026-12-23T10:43:36.601Z",

@@ -114,7 +114,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T10:34:22.123Z",
+  "updatedAt": "2026-12-23T10:50:30.409Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
@@ -161,11 +161,10 @@
   "planApprovedAt": "2026-12-22T23:07:56.902Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T23:04:56Z",
-    "at": "2026-12-22T23:08:22.853Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T10:21:43Z",
+    "at": "2026-12-23T10:50:30.409Z"
   },
   "workStartedAt": "2026-12-23T10:22:16.710Z",
   "reviewStartedAt": "2026-12-23T10:29:14.343Z",
@@ -181,5 +180,24 @@
     "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
     "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
   ],
-  "completionSummary": "JetBrains now sends explicit Excellence requests on the existing project WebSocket, with exact action validation and fresh per-call IDs. Replies are fenced by the actual source socket and request ID; failures resolve unavailable without retry or leaking Excellence errors to UI listeners. EX-22c receives the raw matched payload for allowlisted rendering. All 13 new loopback cases passed (34 connection tests total). Quality gate parity + role-doc lint passed; jetbrains-gradle released."
+  "completionSummary": "JetBrains now sends explicit Excellence requests on the existing project WebSocket, with exact action validation and fresh per-call IDs. Replies are fenced by the actual source socket and request ID; failures resolve unavailable without retry or leaking Excellence errors to UI listeners. EX-22c receives the raw matched payload for allowlisted rendering. All 13 new loopback cases passed (34 connection tests total). Quality gate parity + role-doc lint passed; jetbrains-gradle released.",
+  "commits": [
+    {
+      "sha": "df6f9e55c8c9bd06a8f33b592b137a68a8b9368e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T10:21:43Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T10:50:26.628Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
