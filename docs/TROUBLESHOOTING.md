@@ -548,27 +548,51 @@ They also set `default_tools_approval_mode = "approve"` on the `moe` and `serena
 To keep a real sandbox on Windows, install the MSI PowerShell 7 (`winget install --id Microsoft.PowerShell --source winget`)
 so codex finds `C:\Program Files\PowerShell\7\pwsh.exe`, then set `MOE_CODEX_SANDBOX=workspace-write`.
 
-### Codex exec session ends long after codex exits, or prints `MOE_CLI_ORPHANS_ENDED`
+### Codex exec session ends long after codex exits, or prints `MOE_CLI_ORPHANS_ENDED` or `MOE_CLI_PIPE_DETACHED`
 
 **Symptom:** a headless codex seat on Windows calls `complete_task` and codex exits, but the wrapper prints
-`worker session ended` only minutes later. Until then the task's attempt stays `finalizing`, so QA cannot claim
+`worker session ended` only much later. Until then the task's attempt stays `finalizing`, so QA cannot claim
 the REVIEW row, and the seat starts nothing new. Measured 2026-11-29: a `bash -lc "… while …; do gh run list …;
 sleep 120; done"` loop that codex had started and never stopped held worker-fb3b93b9 for 22 minutes, until the
-loop's own 25-minute deadline.
+loop's own 25-minute deadline. Measured 2026-12-23: a Gradle daemon and its Kotlin daemon held worker-a1cc53b6
+until a human let them be stopped. Gradle itself ends an idle daemon only after 3 hours.
 
-**Cause:** the PowerShell wrapper reads codex's stdout through a pipe until EOF, and on Windows every process
-codex starts inherits a write handle to that pipe, even one whose own stdio is a separate pipe. The pipeline
-cannot end while any of them runs, so the prompt-cache helper never sees its input close and post-flight waits.
+**Cause:** on Windows every process codex starts inherits a write handle to codex's stdout pipe, even one whose
+own stdio is a separate pipe. The pipe ends only when the last of them closes it. A wrapper that reads to that
+end waits for whatever codex left running, so the prompt-cache helper never sees its input close and post-flight
+waits.
 
-**Fix:** the wrapper now puts codex's process tree in a job object. When the pipe is still open 10 s after codex
-exits, it ends what is left of the tree, and the seat prints
-`[WARN] MOE_CLI_ORPHANS_ENDED: codex exited, but processes it started still held its output open 10s later: <name>(<pid>), …`.
-That line is informational unless it names a process that should have outlived the session.
-`[WARN] The CLI exit guard is off for this launch (…)` means the guard could not arm (for example, `Add-Type` is
-blocked by policy); that launch runs unguarded, as before. A running seat keeps its old wrapper until it restarts
-on a rebuilt plugin; to free a held one sooner, end the processes the exited codex left behind (their parent
-`codex.exe` is gone). `moe-agent.sh` has no such guard: on Linux, macOS and WSL a child holds the pipe only when
-it is handed codex's stdout itself.
+**Fix:** the PowerShell wrapper starts codex in a job object and reads its stdout from a pipe of its own. After
+codex exits, that pipe gets 10 s to end by itself. If it is still open, the seat prints one or both of these
+lines and goes on to post-flight:
+
+```
+[WARN] MOE_CLI_ORPHANS_ENDED: codex exited, but processes it started still held its output open 10s later: <name>(<pid>), …. Ended them so the session can finish.
+[WARN] MOE_CLI_PIPE_DETACHED: codex exited, but a process outside its job still holds its output open. Left it alone and stopped reading so the session can finish; all codex wrote was read.
+```
+
+- `MOE_CLI_ORPHANS_ENDED`: the named processes were still in codex's job. The wrapper ended them and waited until
+  they were gone, 30 s at most. That line is informational unless it names a process that should have outlived the
+  session.
+- `MOE_CLI_PIPE_DETACHED`: a process that left the job still runs, and the wrapper let it. Everything Git Bash
+  starts leaves the job, so this is usually a Gradle or Kotlin daemon. If you find none, the process was only slow
+  to exit, as on a busy host. The usage receipt and the record of the files codex edited are complete, and the
+  process no longer holds the seat. Only what it still writes to codex's output fails.
+
+**Leave a surviving Gradle or Kotlin daemon running.** It can serve any build with the same Gradle version, JDK
+and JVM arguments, so another seat's build may be using it. To get its memory back sooner, run
+`gradlew --status` and end only a PID listed as `IDLE`. `gradlew --stop` ends every daemon of that Gradle
+version, and ending `java.exe` by name ends other JVMs too.
+
+**A seat that is still held** runs without the guard. `[WARN] The CLI exit guard is off for this launch (…)` means
+it could not arm (for example, `Add-Type` is blocked by policy), and a running seat keeps its old wrapper until it
+restarts on a rebuilt plugin. The seat goes on by itself when the last leftover ends. To free it sooner, find the
+processes the exited codex left behind (their parent process is gone) and end one by PID only when nothing else
+uses it, such as a forgotten shell loop. For a Gradle or Kotlin daemon the advice above applies.
+
+`moe-agent.sh` has no such guard: on Linux, macOS and WSL a child holds the pipe only when it is handed codex's
+stdout itself. In a seat started by hand from a Microsoft Store (MSIX) PowerShell 7, npm's `codex.ps1` starts
+codex outside the job, so the wrapper ends no leftovers there and prints only `MOE_CLI_PIPE_DETACHED`.
 
 ### Copilot seat stops with a `MOE_COPILOT_*` or `MOE_CLI_ARGV_REJECTED` line
 

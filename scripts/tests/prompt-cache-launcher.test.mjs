@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync, realpathSync, statSync, utimesSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, writeFileSync, rmSync, readdirSync, realpathSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -357,6 +357,33 @@ for (const [ext, engine] of engines) {
   }
 }
 
+// The launcher's real Codex exec block, cut from its source behind the state it reads. A test adds lines before
+// it (setup, which can replace that state) and after it.
+function codexExecScript(after, setup = '') {
+  const source = read('ps1');
+  const at = source.indexOf('Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs @codexExecOverrides exec --json -C "$script:cliRoot" @codexSandboxArgs "$shortPrompt"');
+  const from = source.lastIndexOf('                & {', at);
+  assert.ok(at >= 0 && from >= 0, 'missing real Codex stream invocation');
+  return `\ufeff$ErrorActionPreference='Stop'
+${between(source, '    # Native stream filters', '\n}')}
+$Command=$env:MOE_TEST_NODE
+$CommandArgs=@($env:MOE_TEST_FAKE)
+$codexSeatArgs=@()
+$codexExecOverrides=@()
+$codexSandboxArgs=@()
+$projectPath=$env:MOE_TEST_DIR
+$cliRoot=$env:MOE_TEST_DIR
+$shortPrompt='pointer with spaces'
+$promptCacheHelper=$env:MOE_TEST_HELPER
+${guard('ps1')}
+${exitGuard()}
+${setup}
+${source.slice(from, source.indexOf('            } else {', at))}
+${after}`;
+}
+const printChildExit = "[Console]::Write('CHILD_EXIT=' + $script:CliExitCode)";
+const codexHelper = fileURLToPath(new URL('scripts/prompt-cache.mjs', root));
+
 for (const [ext, engine] of engines) {
   test(`${engine}: real Codex launch pipeline preserves Unicode, argv and child exit`, t => {
     const dir = mkdtempSync(path.join(tmpdir(), 'moe cache stream '));
@@ -368,42 +395,35 @@ console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',tex
 console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1000,cached_input_tokens:900}}));
 process.exitCode=23;
 `);
-    const helper = fileURLToPath(new URL('scripts/prompt-cache.mjs', root));
     let script;
     if (ext === 'ps1') {
-      const source = read('ps1');
-      const at = source.indexOf('Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs @codexExecOverrides exec --json -C "$script:cliRoot" @codexSandboxArgs "$shortPrompt"');
-      const from = source.lastIndexOf('                & {', at);
-      assert.ok(at >= 0 && from >= 0, 'missing real Codex stream invocation');
-      const block = source.slice(from, source.indexOf('            } else {', at));
-      const encoding = between(source, '    # Native stream filters', '\n}');
-      script = `\ufeff$ErrorActionPreference='Continue'\n${encoding}\n$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$projectPath=$env:MOE_TEST_DIR\n$cliRoot=$env:MOE_TEST_DIR\n$shortPrompt='pointer with spaces'\n$promptCacheHelper=$env:MOE_TEST_HELPER\n${guard('ps1')}\n${exitGuard()}\n${block}\n[Console]::Write('CHILD_EXIT=' + $script:CliExitCode)`;
+      script = codexExecScript(printChildExit);
     } else {
       const block = between(read('sh'), '            agent_git_exec "$COMMAND_BIN" "${COMMAND_ARGV[@]}" \\\n', '            set -e');
-      script = `set +e\nCOMMAND_BIN=${quote(process.execPath.replaceAll('\\', '/'))}\nCOMMAND_ARGV=(${quote(fake.replaceAll('\\', '/'))})\nNODE_CMD="$COMMAND_BIN"\nPROMPT_CACHE_HELPER=${quote(helper.replaceAll('\\', '/'))}\nPROJECT=${quote(dir.replaceAll('\\', '/'))}\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nWORKER_ID=worker\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT='pointer with spaces'\n${guard('sh')}${block}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
+      script = `set +e\nCOMMAND_BIN=${quote(process.execPath.replaceAll('\\', '/'))}\nCOMMAND_ARGV=(${quote(fake.replaceAll('\\', '/'))})\nNODE_CMD="$COMMAND_BIN"\nPROMPT_CACHE_HELPER=${quote(codexHelper.replaceAll('\\', '/'))}\nPROJECT=${quote(dir.replaceAll('\\', '/'))}\nCODEX_SEAT_INSTRUCTIONS_FILE=stable\nWORKER_ID=worker\nCODEX_EXEC_OVERRIDES=()\nCODEX_SANDBOX_ARGS=()\nSHORT_PROMPT='pointer with spaces'\n${guard('sh')}${block}\nprintf 'CHILD_EXIT=%s' "$CLI_EXIT_CODE"`;
     }
     const file = path.join(dir, `stream.${ext}`);
     writeFileSync(file, script);
     const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', file] : [file.replaceAll('\\', '/')], {
       // PowerShell compiles the exit guard on cold hosted runners. The assertions below check the child exit and stream.
       encoding: 'utf8', timeout: ext === 'ps1' ? 60_000 : 20_000,
-      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: helper },
+      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: codexHelper },
     });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /cache 漢字/);
     assert.match(result.stdout, /hit=90.0%/);
     assert.match(result.stdout, /CHILD_EXIT=23/);
-    // A CLI that leaves nothing running drains on its own: the exit guard ends nothing.
-    assert.doesNotMatch(result.stdout + result.stderr, /MOE_CLI_ORPHANS_ENDED|CLI exit guard is off/);
+    // A CLI that leaves nothing running ends its own output: the exit guard has nothing to say.
+    assert.doesNotMatch(result.stdout + result.stderr, /MOE_CLI_|CLI exit guard is off/);
   });
 }
 
 // The 2026-11-29 hold (worker-fb3b93b9): a shell codex left running kept the stdout pipe's write handle
 // (every process codex.exe starts inherits it), so the pipeline never saw EOF, -End never ran and
 // post-flight waited 22 minutes for that shell's own deadline. Here the fake's background children get
-// its stdout outright and would hold it for two minutes; one starts before the guard can have adopted
-// the CLI and one after. The real block must end the session one grace period after the CLI exits,
+// its stdout outright and would hold it for two minutes; one starts as soon as the CLI runs and one
+// later. The real block must end the session one grace period after the CLI exits,
 // keeping the child exit, the helper's output and a warning that names both children. A child that
 // survives a failed run exits on its own when its two minutes are up.
 const exitGuardEngines = engines.filter(([ext]) => ext === 'ps1');
@@ -427,19 +447,12 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1000,cache
 setTimeout(orphan, 300);
 setTimeout(() => { process.exitCode = 23; }, 600);
 `);
-    const helper = fileURLToPath(new URL('scripts/prompt-cache.mjs', root));
-    const source = read('ps1');
-    const at = source.indexOf('Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs @codexExecOverrides exec --json -C "$script:cliRoot" @codexSandboxArgs "$shortPrompt"');
-    const from = source.lastIndexOf('                & {', at);
-    assert.ok(at >= 0 && from >= 0, 'missing real Codex stream invocation');
-    const block = source.slice(from, source.indexOf('            } else {', at));
-    const encoding = between(source, '    # Native stream filters', '\n}');
     const script = path.join(dir, 'stream.ps1');
-    writeFileSync(script, `﻿$ErrorActionPreference='Continue'\n${encoding}\n$Command=$env:MOE_TEST_NODE\n$CommandArgs=@($env:MOE_TEST_FAKE)\n$codexSeatArgs=@()\n$codexExecOverrides=@()\n$codexSandboxArgs=@()\n$projectPath=$env:MOE_TEST_DIR\n$cliRoot=$env:MOE_TEST_DIR\n$shortPrompt='pointer'\n$promptCacheHelper=$env:MOE_TEST_HELPER\n${guard('ps1')}\n${exitGuard()}\n${block}\n[Console]::Write('CHILD_EXIT=' + $script:CliExitCode)`);
+    writeFileSync(script, codexExecScript(printChildExit));
     const started = Date.now();
     const result = spawnSync(engine, ['-NoProfile', '-File', script], {
       encoding: 'utf8', timeout: 90000,
-      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: helper, MOE_TEST_ORPHANS: orphans },
+      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: codexHelper, MOE_TEST_ORPHANS: orphans },
     });
     const seconds = (Date.now() - started) / 1000;
     assert.equal(result.status, 0, `exit ${result.status} after ${seconds}s: ${result.stdout}${result.stderr}`);
@@ -451,10 +464,210 @@ setTimeout(() => { process.exitCode = 23; }, 600);
     assert.equal(pids.length, 2);
     const warning = result.stdout.split(/\r?\n/).find(line => line.includes('MOE_CLI_ORPHANS_ENDED: codex exited'));
     assert.ok(warning, result.stdout);
+    // An ended node can take a busy host seconds to be gone, and holds the pipe till then: that is no process that left the job.
+    assert.doesNotMatch(result.stdout, /MOE_CLI_PIPE_DETACHED/, 'nothing left the job');
     for (const pid of pids) {
       assert.ok(warning.includes(`node.exe(${pid})`), warning);
       assert.throws(() => process.kill(Number(pid), 0), { code: 'ESRCH' }, `leftover child ${pid} still runs`);
     }
+  });
+}
+
+// The 2026-12-23 hold (EX-22b, worker-a1cc53b6): codex's Git Bash had run gradlew. Git Bash's runtime starts every
+// program outside its own job when that job allows it, so the Gradle daemon was in no job the guard could end, and it
+// held codex's stdout with a 3 h idle timeout. This fake codex starts its leftovers itself, `inside` in the job and the
+// others outside it, and `noisy` never stops writing. Each runs until the test removes its folder, or for 30 s. The
+// fake then writes more than a pipe holds and exits, its last line unterminated: all of it must still reach the helper.
+// The grace is cut to 1 s, and the wait counts from the CLI's exit, not its start.
+const leavingCodex = `import json, os, subprocess, sys, threading, time
+folder = os.environ['MOE_TEST_DIR']
+def emit(line): # each write starts its own line, so writers that share the pipe never run into one another
+    os.write(1, b'\\n' + line)
+def put(name, value):
+    with open(os.path.join(folder, name + '.part'), 'w') as file: file.write(str(value))
+    os.replace(os.path.join(folder, name + '.part'), os.path.join(folder, name))
+
+if sys.argv[1] == 'leftover':
+    name = sys.argv[2]
+    emit(json.dumps({'type': 'item.completed', 'item': {'type': 'agent_message', 'text': name + ' writes'}}).encode())
+    put(name, os.getpid())
+    threading.Timer(30, os._exit, [0]).start() # ends it even in a write that blocks
+    while os.path.isdir(folder):
+        try:
+            if name == 'noisy': emit(b'\\n'.join([b'{"type":"noise"}'] * 200))
+            else: time.sleep(0.1)
+        except OSError: # nobody reads the pipe any more
+            name = 'cut off'
+            put(name, 1)
+    os._exit(0)
+
+time.sleep(0.6) # like codex, which runs a while before it starts a shell: that day's guard put an earlier start back in its job
+for name in os.environ['MOE_TEST_LEAVES'].split(): # close_fds: like codex, it passes on every handle a child can inherit
+    subprocess.Popen([sys.executable, __file__, 'leftover', name], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        close_fds=False, creationflags=0 if name == 'inside' else subprocess.CREATE_BREAKAWAY_FROM_JOB)
+    while not os.path.exists(os.path.join(folder, name)): time.sleep(0.02)
+with open(os.path.join(folder, 'events.jsonl'), 'rb') as events:
+    for event in events.read().split(b'\\n'): emit(event)
+put('exited', int(time.time() * 1000))
+os._exit(23)
+`;
+const codexBurst = Array.from({ length: 40 }, (_, i) => `burst ${i} ${'漢字é😀'.repeat(350)}`); // 4 KB of UTF-8 each
+for (const [, engine] of exitGuardEngines) for (const [leaves, command, warnings] of [
+  // As npm installs codex: the PowerShell that hosts its shim must not wait for the leftover either.
+  ['outside', '"$projectPath\\codex.ps1"\n$CommandArgs=@()', ['MOE_CLI_PIPE_DETACHED']],
+  ['inside noisy', "'python'", ['MOE_CLI_ORPHANS_ENDED', 'MOE_CLI_PIPE_DETACHED']],
+]) {
+  test(`${engine}: a process that left the guard's job cannot hold the session open (${leaves})`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe left job '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const fake = path.join(dir, 'codex.py');
+    writeFileSync(fake, leavingCodex);
+    writeFileSync(path.join(dir, 'codex.ps1'), '& python $env:MOE_TEST_FAKE $args\nexit $LASTEXITCODE\n');
+    const written = file => ({ type: 'item.completed',
+      item: { type: 'file_change', changes: [{ path: path.join(dir, file), kind: 'add' }], status: 'completed' } });
+    writeFileSync(path.join(dir, 'events.jsonl'), [written('src/early.txt'),
+      ...codexBurst.map(text => ({ type: 'item.completed', item: { type: 'agent_message', text } })), written('src/late 漢字.txt'),
+      { type: 'turn.completed', usage: { input_tokens: 1000, cached_input_tokens: 900, output_tokens: 80 } },
+    ].map(event => JSON.stringify(event)).join('\n'));
+    const source = read('ps1');
+    const script = path.join(dir, 'stream.ps1');
+    writeFileSync(script, codexExecScript(`${between(source, '    $cliExitForLaunch = if', '\n')}
+$at=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+[Console]::Write("POSTFLIGHT exit=$cliExitForLaunch at=$at tools=$(ConvertTo-Json -Compress @($script:MoeToolWritten.Values))")`,
+    `${between(source, 'function Start-MoeUsageReceipt', '# End usage receipt helpers.')}
+${between(source, 'function Get-MoePathKey(', '\n}\n')}\n}
+${between(source, 'function ConvertTo-MoeNormalPath(', '\n}\n')}\n}
+$script:MoeCaseFoldPaths=$true
+$script:MoeToolWritten=@{}
+$moeGit=[pscustomobject]@{Top=$projectPath;Rel=''}
+$serenaProject=$projectPath
+$Command=${command}
+$script:MoeCliExitGraceSec=1
+Start-MoeUsageReceipt 'codex' 'headless'`));
+    // Into a file: the leftovers inherit the wrapper's own output as well, and would hold a pipe open for this call.
+    const file = openSync(path.join(dir, 'output'), 'w');
+    const { status } = spawnSync(engine, ['-NoProfile', '-File', script], {
+      stdio: ['ignore', file, file], timeout: 90000,
+      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: codexHelper, MOE_TEST_LEAVES: leaves, MOE_USAGE_REPORTING: 'on' },
+    });
+    closeSync(file);
+    const stdout = readFileSync(path.join(dir, 'output'), 'utf8');
+    const output = stdout.replace(/^burst .*$/gm, '');
+    assert.equal(status, 0, output);
+    const postflight = stdout.match(/POSTFLIGHT exit=(-?\d+) at=(\d+) tools=(.*)/);
+    assert.ok(postflight, output);
+    assert.equal(postflight[1], '23');
+    const saved = name => Number(readFileSync(path.join(dir, name), 'utf8'));
+    const waited = (Number(postflight[2]) - saved('exited')) / 1000;
+    // A held session waits out the leftover's 30 s. An idle host needs 1.5 to 4 s here; the rest is room for a busy one.
+    assert.ok(waited >= 1 && waited < 20, `post-flight started ${waited}s after the CLI exited`);
+    assert.deepEqual(output.match(/MOE_CLI_[A-Z_]+|CLI exit guard is off/g), warnings, output);
+    const ended = output.split('\n').filter(line => line.includes('MOE_CLI_ORPHANS_ENDED')).join().match(/\((\d+)\)/g) ?? [];
+    assert.deepEqual(ended, leaves.includes('inside') ? [`(${saved('inside')})`] : [], 'only the job member is named');
+    for (const name of leaves.split(' ')) {
+      assert.ok(stdout.includes(`${name} writes`), `${name} holds the stdout the wrapper reads`);
+      if (name === 'inside') assert.throws(() => process.kill(saved(name), 0), { code: 'ESRCH' }, 'a process in the job is ended');
+      else assert.equal(process.kill(saved(name), 0), true, 'a process outside the job is left running');
+      // Its writes fail from now on. Were the pipe's read end inherited too, they would block, and codex's own once a wrapper dies.
+      for (const end = Date.now() + 5000; name === 'noisy' && !existsSync(path.join(dir, 'cut off'));) assert.ok(Date.now() < end, 'the pipe still has a reader');
+    }
+    const lost = codexBurst.filter(text => !stdout.includes(`${text}\n`)).map(text => text.slice(0, 8));
+    assert.deepEqual(lost, [], 'every message codex wrote reaches the helper whole');
+    assert.deepEqual(JSON.parse(postflight[3]).sort(), ['src/early.txt', 'src/late 漢字.txt']);
+    const logs = path.join(dir, 'logs/moe-usage');
+    const receipts = readdirSync(logs).flatMap(file => readFileSync(path.join(logs, file), 'utf8').trim().split('\n').map(JSON.parse));
+    const [{ launchId }] = receipts;
+    assert.deepEqual(receipts.map(row => [row.launchId, row.coverage, row.usage.totalTokens]), [[launchId, 'pending', null], [launchId, 'reported', 1080]]);
+  });
+}
+
+// What codex is started with must not depend on how it is started: as a program, through npm's .cmd or .ps1 shim
+// (`codex` found on the PATH), or without the guard when it cannot arm. This fake closes its stdout a while before it
+// exits: the end of the output is not the end of the CLI.
+for (const [, engine] of exitGuardEngines) {
+  test(`${engine}: every kind of codex command gets its argv, folder and Git guard, and gives back its output and exit code`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe codex kinds '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const fake = path.join(dir, 'codex.py');
+    writeFileSync(fake, `import json, os, sys, time
+launch = {'argv': sys.argv[1:], 'folder': os.path.basename(os.getcwd()), 'guard': os.environ.get('MOE_TEST_GUARD')}
+with open(os.path.join(os.environ['MOE_TEST_DIR'], 'launches.jsonl'), 'a') as launches: launches.write(json.dumps(launch) + '\\n')
+os.write(1, '{"type":"item.completed","item":{"type":"agent_message","text":"says 漢字"}}\\n'.encode())
+os.close(1) # Node cannot: on Windows its closeSync(1) does nothing
+os.write(2, 'warns 漢字\\n'.encode())
+time.sleep(0.3)
+os._exit(23)
+`);
+    for (const [kind, shim] of [['cmd', '@python "%MOE_TEST_FAKE%" %*\r\n'], ['ps1', `if ($MyInvocation.ExpectingInput) { $input | & python $env:MOE_TEST_FAKE PIPED $args } else { & python $env:MOE_TEST_FAKE $args }
+exit $LASTEXITCODE
+`]]) {
+      mkdirSync(path.join(dir, kind));
+      writeFileSync(path.join(dir, kind, `codex.${kind}`), shim);
+    }
+    mkdirSync(path.join(dir, 'work 漢字'));
+    const prompt = "pointer & <b> 100% (x) ^ | 'q' $x ;漢字";
+    const server = "mcp_servers.moe={command='node',args=['D:/a b/proxy.js']}";
+    const script = path.join(dir, 'kinds.ps1');
+    writeFileSync(script, codexExecScript(`[Console]::WriteLine("$kind exit=$script:CliExitCode/$LASTEXITCODE guard=[$env:MOE_TEST_GUARD]")
+}`, `$script:AgentGitGuard=[pscustomobject]@{MOE_TEST_GUARD='on'}
+$codexSeatArgs=@('-c',"${server}")
+$codexSandboxArgs=@('--yolo','--skip-git-repo-check')
+$shortPrompt='${prompt.replaceAll("'", "''")}'
+$searchPath=$env:PATH
+Set-Location -LiteralPath "$projectPath\\work 漢字"
+foreach ($kind in 'program','cmd','ps1','unguarded') {
+$env:PATH="$projectPath\\$kind;$searchPath"
+if ($kind -in 'cmd','ps1') { $Command='codex'; $CommandArgs=@() } else { $Command='python'; $CommandArgs=@($env:MOE_TEST_FAKE) }
+if ($kind -eq 'unguarded') { $script:MoeCliExitGuardSource='not C#' }`));
+    const result = spawnSync(engine, ['-NoProfile', '-File', script], {
+      encoding: 'utf8', timeout: 90000,
+      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: codexHelper },
+    });
+    const output = result.stdout + result.stderr;
+    assert.equal(result.status, 0, output);
+    const kinds = ['program', 'cmd', 'ps1', 'unguarded'];
+    const launch = { argv: ['-c', server, 'exec', '--json', '-C', dir, '--yolo', '--skip-git-repo-check', prompt], folder: 'work 漢字', guard: 'on' };
+    assert.deepEqual(readFileSync(path.join(dir, 'launches.jsonl'), 'utf8').trim().split('\n').map(JSON.parse), kinds.map(() => launch));
+    assert.deepEqual(result.stdout.match(/^(says|warns) .*$|^\w+ exit=.*$|CLI exit guard is off/gm),
+      kinds.flatMap(kind => [...(kind === 'unguarded' ? ['CLI exit guard is off'] : []), 'says 漢字', `${kind} exit=23/23 guard=[]`]));
+    assert.equal(result.stderr.replaceAll('\r\n', '\n'), 'warns 漢字\n'.repeat(4));
+  });
+}
+
+// Ctrl+C stops the launch's pipeline: -End, which closes the helper's input, never runs. The launch's own finally has to
+// end codex, here a child of its shim's host, and let the helper go. The stop waits until codex's first line has
+// reached the helper, because a seat shows its output while codex runs. This codex outlives the test's time limit.
+for (const [, engine] of exitGuardEngines) {
+  test(`${engine}: a stopped launch leaves neither codex nor its helper running`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe stopped launch '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const fake = path.join(dir, 'codex.mjs');
+    const helper = path.join(dir, 'helper.mjs');
+    const announce = name => `import { writeFileSync } from 'node:fs';
+const announce = () => writeFileSync(new URL('${name}.pid', import.meta.url), String(process.pid));
+`;
+    writeFileSync(fake, `${announce('codex')}announce();\nconsole.log('working');\nsetTimeout(() => {}, 90000);\n`);
+    writeFileSync(helper, `${announce('helper')}process.stdin.once('data', announce);\n`);
+    writeFileSync(path.join(dir, 'codex.cmd'), '@"%MOE_TEST_NODE%" "%MOE_TEST_FAKE%" %*\r\n');
+    const source = read('ps1');
+    const cleanup = between(source.slice(source.indexOf('@codexSeatArgs -C "$script:cliRoot" "$shortPrompt"')), '        } finally {', '    } elseif (');
+    writeFileSync(path.join(dir, 'launch.ps1'), codexExecScript(cleanup,
+      'function Stop-HeartbeatSidecar {}\n$Command="$projectPath\\codex.cmd"\n$CommandArgs=@()\ntry {'));
+    const script = path.join(dir, 'stop.ps1');
+    writeFileSync(script, `$ErrorActionPreference='Stop'
+$launch=[powershell]::Create().AddScript([IO.File]::ReadAllText("$env:MOE_TEST_DIR\\launch.ps1"))
+$null=$launch.BeginInvoke()
+$started=foreach ($name in 'codex','helper') {
+  while (-not ($id=Get-Content "$env:MOE_TEST_DIR\\$name.pid" -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 50 }
+  Get-Process -Id $id
+}
+$launch.Stop()
+[Console]::Write("ended: $($started | ForEach-Object { $_.WaitForExit(20000) })")`);
+    const result = spawnSync(engine, ['-NoProfile', '-File', script], {
+      encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake, MOE_TEST_HELPER: helper },
+    });
+    assert.equal(result.stdout + result.stderr, 'ended: True True');
   });
 }
 
