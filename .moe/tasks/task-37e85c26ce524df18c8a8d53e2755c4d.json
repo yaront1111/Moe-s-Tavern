@@ -13,7 +13,7 @@
     {
       "stepId": "step-1",
       "description": "Remove the strong-profile line: `ManagedVmPresentation.strongProfile`, `ManagedVmKeys.STRONG_PROFILE_BLOCKED`, its `add(note()...)` in `ManagedVmPanel.kt` and the bundle key `moe.managedVm.strongProfile.blocked`.\n\nIn `MoeBundle.properties` set the two negative texts to exactly these (task-ba38ae04 copies them word for word into VS Code):\n- `moe.managedVm.execution.notReady`: `Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.`\n- `moe.managedVm.notVerified`: `Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.`\nKeep the two positive texts and the `readiness()` logic. In the `ManagedVmPresentation` KDoc, replace the strong-profile bullet: the tab never says whether verified-local is ready, the daemon's held readiness decides, and Start Agent asks for it. Add no readiness request to the tab.\n\nTests:\n- `ManagedVmPresentationTest`: replace the `strongProfile` part of P4 and keep its last two assertions (no activation action or command). For null, a normal status, a status with both flags true, malformed, refused and cleanup reports, render `readiness()` plus `notes()` through the bundle (lift P6's local `render`): the only text naming verified-local is the exact notVerified sentence, and the both-true report has none. Compare the whole sentence, because it contains the words 'verified-local is ready'.\n- Same class: no `moe.managedVm.*` bundle value matches `unavailable|certified` (ignore case), and only `moe.managedVm.notVerified` names verified-local.\n- `ClientVerdictCorpusTest.vmMismatch`: drop the `strongProfile` element and its `true` in `expected`. Leave `client-verdicts.json` as it is; VS Code reads the same file.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPresentation.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPanel.kt",
@@ -21,24 +21,41 @@
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ManagedVmPresentationTest.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ClientVerdictCorpusTest.kt"
       ],
-      "startedAt": "2026-12-23T21:17:17.020Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPresentation.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPanel.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ManagedVmPresentationTest.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ClientVerdictCorpusTest.kt"
+      ],
+      "note": "Strong-profile line, function, key and bundle entry removed; the two negative texts set to the planned sentences; P4 replaced, one bundle-text test added, corpus test trimmed. client-verdicts.json and plugin.xml left as planned.",
+      "startedAt": "2026-12-23T21:17:17.020Z",
+      "completedAt": "2026-12-23T21:17:52.985Z"
     },
     {
       "stepId": "step-2",
       "description": "Verification, in the task worktree under the `jetbrains-gradle` lease: `cd moe-jetbrains && ./gradlew test --rerun`. Lease calls, JDK 21 and the WSL form are in `mem:convention-jetbrains-gradle-lease`.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "cd moe-jetbrains && ./gradlew test --rerun: BUILD SUCCESSFUL, 788 tests, 0 failures, 0 errors, 6 skipped (JDK 21, under the jetbrains-gradle lease).",
+      "startedAt": "2026-12-23T21:17:53.002Z",
+      "completedAt": "2026-12-23T21:20:14.373Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this diff: `git grep -n -E 'strongProfile|STRONG_PROFILE' -- moe-jetbrains/src` finds nothing, the two sentences match step 1 exactly, and the new tests fail when the old bundle texts are put back. `plugin.xml` says the tab never enables the strong profile; that is still true, so leave it. VS Code and the docs belong to task-ba38ae04.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review clean: git grep for strongProfile|STRONG_PROFILE in moe-jetbrains/src finds nothing; both sentences match step 1. With the two old texts and the strongProfile.blocked line restored in a scratch copy, P4 and the new bundle-text test fail (9 tests, 2 failed). plugin.xml left as planned. No concurrency or IO change.",
+      "startedAt": "2026-12-23T21:20:14.394Z",
+      "completedAt": "2026-12-23T21:21:50.854Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -50,11 +67,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:14:35.724Z",
-  "updatedAt": "2026-12-23T21:17:17.020Z",
+  "updatedAt": "2026-12-23T21:22:16.869Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:15:46.214Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -64,7 +82,11 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:16:50.312Z",
   "executionContract": {
@@ -86,11 +108,47 @@
   "planApprovedAt": "2026-12-23T21:16:50.343Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T21:15:42Z",
-    "at": "2026-12-23T21:17:16.183Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T21:16:49Z",
+    "at": "2026-12-23T21:22:16.869Z"
   },
-  "workStartedAt": "2026-12-23T21:17:17.020Z"
+  "workStartedAt": "2026-12-23T21:17:17.020Z",
+  "reviewStartedAt": "2026-12-23T21:21:57.385Z",
+  "verification": {
+    "command": "cd moe-jetbrains && ./gradlew test --rerun",
+    "exitCode": 0,
+    "outputTail": "> Task :test\n...\nBUILD SUCCESSFUL in 2m 9s\n11 actionable tasks: 11 executed\nexit=0\nbuild/test-results/test: 54 suites, 788 tests, 0 failures, 0 errors, 6 skipped (ManagedVmPresentationTest 9/0, ClientVerdictCorpusTest 3/0)",
+    "reportedAt": "2026-12-23T21:21:57.385Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPresentation.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPanel.kt",
+    "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+    "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ManagedVmPresentationTest.kt",
+    "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ClientVerdictCorpusTest.kt"
+  ],
+  "completionSummary": "JetBrains Managed VMs tab: removed the strong-profile line (strongProfile, STRONG_PROFILE_BLOCKED, the panel note, the bundle key) and set execution.notReady and notVerified to the planned sentences, which speak only for the VM report. P4 replaced, one bundle-text test added, the strongProfile element dropped from ClientVerdictCorpusTest (client-verdicts.json unchanged; plugin.xml left as planned). Gate: cd moe-jetbrains && ./gradlew test --rerun, BUILD SUCCESSFUL, 788 tests, 0 failures, 6 skipped. With the old texts restored in a scratch copy, P4 and the new bundle-text test fail (9 run, 2 failed). task-ba38ae04 copies the two sentences from MoeBundle.properties.",
+  "commits": [
+    {
+      "sha": "a556894a862bbe0c169a36ef9d8ac11f9c4a9531",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T21:16:49Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPanel.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPresentation.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ClientVerdictCorpusTest.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ManagedVmPresentationTest.kt"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T21:22:16.869Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

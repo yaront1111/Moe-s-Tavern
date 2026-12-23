@@ -14,10 +14,11 @@
     {
       "stepId": "step-1",
       "description": "In scripts/tests/local-runner-guard.test.mjs, change only the HARNESS Python string. (1) Replace the single `r['fds'] = …` listing with a poll that reuses the `deadline` already set above it: `while (fds := sorted(map(int, os.listdir('/proc/%s/fd' % reports()['job'][0])))) != [0, 1, 2] and time.monotonic() < deadline: time.sleep(0.02)`, then `r['fds'] = fds`. Add a short comment with the reason: the job reopens its report file every 20 ms while it polls. (2) In `alive()`, catch `(FileNotFoundError, ProcessLookupError)`; a process that ends between open and read of its stat raises the second. The JS assertions stay as they are.\n\nProve once that the row still catches a leak: in a scratch copy that holds scripts/local-runner and this test file, add `keep = open(report)` after JOB's `print('ran', flush=True)` and run G1 alone in WSL. It must fail after about 20 s with actual [0,1,2,3] on 'the job inherits no life, start or status pipe'. Put that result in the step note.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/local-runner-guard.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:18:06.607Z"
     },
     {
       "stepId": "step-2",
@@ -42,7 +43,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:18:07.285Z",
-  "updatedAt": "2026-12-23T21:17:14.787Z",
+  "updatedAt": "2026-12-23T21:21:00.784Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:58.824Z",
@@ -85,7 +86,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-c83cf41f@2026-12-23T21:16:37Z",
-    "at": "2026-12-23T21:17:14.787Z"
-  }
+    "sessionId": "worker-c83cf41f@2026-12-23T21:20:19Z",
+    "at": "2026-12-23T21:21:00.784Z"
+  },
+  "workStartedAt": "2026-12-23T21:18:06.607Z"
 }
