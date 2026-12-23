@@ -11,18 +11,25 @@ import { parseToolboxManifest } from '../../packages/moe-daemon/src/toolbox/mani
 const stub = `
 import io, json, os, runpy, subprocess, sys, tempfile
 from pathlib import Path
-calls, files = json.load(sys.stdin)
+calls, files, pins = json.load(sys.stdin)
 class Child:
     def __init__(self, argv, *, env, stdout, stderr, stdin):
         assert calls and stdin == subprocess.DEVNULL and stdout == stderr == subprocess.PIPE
-        command, output, code, errors = calls.pop(0)
+        command, output, code, errors, expected_env = calls.pop(0)
         if '--junitxml' in argv:
             xml = Child.xml = Path(argv[argv.index('--junitxml')+1])
             assert xml.is_absolute() and not xml.exists()
             if output is not None: xml.write_bytes(output.encode())
             argv = ['XML' if str(a) == str(xml) else a for a in argv]
             output = 'PRIVATE'
-        assert argv == command.split(), argv
+        for flag, name, content in [('-config-file', 'empty.yaml', '{}'), ('--config', 'empty.toml', '')]:
+            if flag in argv and 'CONFIG' in command:
+                path = Path(env['HOME'], name)
+                assert path.read_text() == content
+                argv = ['CONFIG' if str(a) == str(path) else a for a in argv]
+        assert argv == (command.split() if isinstance(command, str) else command), argv
+        for key, value in expected_env.items():
+            assert env[key] == value.replace('PIN/', Path(sys.argv[0]).parent.as_posix()+'/'), key
         if argv[0].endswith(('/go', '/golangci-lint')): assert env['GOTOOLCHAIN'] == 'local' and env['GOPROXY'] == 'off'
         if 'pytest' in argv: assert env['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] == '1'
         if output is None: raise FileNotFoundError()
@@ -34,21 +41,33 @@ class Child:
     def kill(self): self.code = -9
 subprocess.Popen = Child
 sys.argv.pop(0)
-sys.path.insert(0, str(Path(sys.argv[0]).parent))
 with tempfile.TemporaryDirectory() as job:
-    os.chdir(job)
+    if pins:
+        entry = Path(sys.argv[0])
+        pinned = Path(job, 'tool', entry.name)
+        pinned.parent.mkdir()
+        pinned.write_bytes(entry.read_bytes())
+        pinned.with_name('native.py').write_bytes(entry.with_name('native.py').read_bytes())
+        sys.argv[0] = str(pinned)
+        for config in pins:
+            config = pinned.parent / config
+            config.parent.mkdir(exist_ok=True, parents=True)
+            config.touch()
+    sys.path.insert(0, str(Path(sys.argv[0]).parent))
+    Path(job, 'source').mkdir()
+    os.chdir(Path(job, 'source'))
     for file in files:
         Path(file).parent.mkdir(exist_ok=True, parents=True)
         Path(file).write_text('fixture')
     try: runpy.run_path(sys.argv[0], run_name='__main__')
     finally:
-        os.chdir('..')
+        os.chdir(Path(job).parent)
         if hasattr(Child, 'xml'): assert not Child.xml.parent.exists()
         assert not calls, calls[0][0]
 `;
-export function replay(entry, args, calls, files, exit) {
+export function replay(entry, args, calls, files, exit, clean = exit === 0, pins = []) {
   const script = fileURLToPath(new URL(entry, import.meta.url));
-  const input = JSON.stringify([calls.map(([cmd, out, code = 0, err = '']) => [cmd, out, code, err]), files]);
+  const input = JSON.stringify([calls.map(([cmd, out, code = 0, err = '', env = {}]) => [cmd, out, code, err, env]), files, pins]);
   const { status, stdout, stderr } = spawnSync(process.platform === 'win32' ? 'python' : 'python3',
     ['-IB', '-c', stub, script, ...args], { input, encoding: 'utf8', timeout: 15000 });
   assert.equal(stderr, '');
@@ -57,7 +76,7 @@ export function replay(entry, args, calls, files, exit) {
   assert.doesNotMatch(stdout, /PRIVATE|\/project/);
   const report = parseDiagnosticReport(stdout, true);
   assert.deepEqual([report.tool, report.status], [args[0], exit < 2 ? 'complete' : 'incomplete']);
-  assert.equal(isCleanReport(report), exit === 0);
+  assert.equal(isCleanReport(report), clean);
   return report;
 }
 
