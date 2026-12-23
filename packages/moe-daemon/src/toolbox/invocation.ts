@@ -9,15 +9,18 @@ import { listCandidatesForTask, REVISION_RE } from '../state/candidateStore.js';
 import { readJson } from '../state/persistence.js';
 import type { StateManager } from '../state/StateManager.js';
 import { decodeStoredPlanRevision } from '../state/taskStore.js';
+import { resolveAttemptWorkspace } from '../state/validators.js';
+import { readManifest } from '../tools/toolbox.js';
+import type { Candidate, ImplementationStep, Project, ServedContextReceipt } from '../types/schema.js';
 import { assertWorkerHoldsTask } from '../util/enforcement.js';
 import { invalidInput, invalidState, MoeError, MoeErrorCode, notAllowed, notFound } from '../util/errors.js';
 import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { logger } from '../util/logger.js';
 import { validateEntityId } from '../util/sanitize.js';
-import { emptyReport, parseDiagnosticReport } from './diagnostics.js';
-import { OUTCOMES, TREE_ID } from './host.js';
+import { emptyReport, parseDiagnosticReport, type DiagnosticReport } from './diagnostics.js';
+import { createMilestoneExecutor, OUTCOMES, TREE_ID } from './host.js';
 import { fields, integer, oneOf, projectPath, text } from './manifest.js';
-import { assertToolTrusted, type ToolPin } from './trust.js';
+import { assertToolTrusted, pinTool, type ToolPin } from './trust.js';
 
 export interface ToolExecutionResult {
   outcome: typeof OUTCOMES[number];
@@ -35,6 +38,7 @@ const SEAT = ['taskId', 'workerId', 'attemptId', 'generation', 'sessionId'] as c
 const TOOL = 'moe.toolbox';
 const DIR = 'receipts/toolbox';
 const active = new WeakMap<StateManager, Set<string>>();
+const cancelled = { outcome: 'cancelled', exitCode: null, source: null, environment: null, report: null } as const;
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 function taskBinding(state: StateManager, raw: Record<string, unknown>) {
@@ -52,9 +56,14 @@ function taskBinding(state: StateManager, raw: Record<string, unknown>) {
     || receipt.planRevision !== policy.planRevision || receipt.approvedPlanRevision !== task.approvedPlanRevision
     || SEAT.some(key => raw[key] !== receipt[key]))
     throw notAllowed(TOOL, 'requires the running attempt and current served session');
-  return { owner: { taskId, attemptId: attempt.id, generation: attempt.generation }, workerId, sessionId: receipt.sessionId,
+  const binding = { owner: { taskId, attemptId: attempt.id, generation: attempt.generation }, workerId, sessionId: receipt.sessionId,
     workspace: attempt.workspace, policy, approvedPlanRevision: receipt.approvedPlanRevision,
     taskPolicy: readExecutionPolicySnapshot(task.executionPolicySnapshot), attemptPolicy: readExecutionPolicySnapshot(attempt.executionPolicySnapshot) };
+  return { task, attempt, binding };
+}
+
+function candidateBinding({ id, treeSha }: Candidate) {
+  return { id, tree: text('candidate.treeSha', treeSha, REVISION_RE) };
 }
 
 function candidateFor(state: StateManager, owner: ToolExecution['owner'], id: unknown) {
@@ -62,7 +71,7 @@ function candidateFor(state: StateManager, owner: ToolExecution['owner'], id: un
   const latest = owner && listCandidatesForTask(state, owner.taskId).at(-1);
   if (!latest || latest.id !== id || latest.attemptId !== owner?.attemptId)
     throw notAllowed(TOOL, 'expected the latest candidate of this attempt');
-  return { id: latest.id, tree: text('candidate.treeSha', latest.treeSha, REVISION_RE) };
+  return candidateBinding(latest);
 }
 
 function admit(state: StateManager, request: unknown, pin?: ToolPin) {
@@ -81,16 +90,21 @@ function admit(state: StateManager, request: unknown, pin?: ToolPin) {
   }
   if (scope === 'project' && [...SEAT, 'candidateId'].some(key => Object.hasOwn(raw, key)))
     throw invalidInput('scope', 'standalone requests cannot include task or seat fields');
-  const caller = scope === 'task' ? taskBinding(state, raw)
+  const caller = scope === 'task' ? taskBinding(state, raw).binding
     : { owner: null, workspace: state.projectPath, policy: captureExecutionPolicySnapshot(project.settings, 0) };
   if (!caller.owner) assertExecutionProfileReady(caller.policy.profile);
   return { invocationId, raw, project, binding: { projectId: project.id, ...caller } };
 }
 
-function prepare(state: StateManager, request: unknown, pin: ToolPin) {
-  const { invocationId, raw, project, binding } = admit(state, request, pin);
+function approvedEnvironments(project: Project) {
   const environments = [...new Set(approvedCheckEnvironments(project.settings))].sort();
   if (!environments.length) throw notAllowed(TOOL, 'requires an approved environment');
+  return environments;
+}
+
+function prepare(state: StateManager, request: unknown, pin: ToolPin) {
+  const { invocationId, raw, project, binding } = admit(state, request, pin);
+  const environments = approvedEnvironments(project);
   const candidate = candidateFor(state, binding.owner, raw.candidateId);
   const { tool } = pin;
   const input = fields('args', raw.args, tool.arguments.map(a => a.name));
@@ -108,7 +122,8 @@ function prepare(state: StateManager, request: unknown, pin: ToolPin) {
   return { args, key: { invocationId, binding, candidate, tool: tool.id, identity: tool.identity, environments, argsDigest: digest(args) } };
 }
 
-type Key = ReturnType<typeof prepare>['key'];
+type Key = ReturnType<typeof prepare>['key'] & { milestone?: readonly ['candidate' | 'preview', string, string] };
+const privateBinding = (binding: Key['binding']) => ({ ...binding, workspace: digest(binding.workspace) });
 type Receipt = { key: Key; startedAt: number; finishedAt?: number; result?: Awaited<ReturnType<typeof perform>> };
 const save = (state: StateManager, receipt: Receipt) =>
   state.writeEntity(DIR, receipt.key.invocationId, { receipt, sha256: digest(receipt) });
@@ -129,7 +144,8 @@ export async function readToolInvocation(state: StateManager, request: unknown) 
     const receipt = load(state, invocationId);
     if (!receipt) throw notFound('Tool invocation', invocationId);
     const { key, startedAt, finishedAt, result } = receipt;
-    if (digest(key.binding) !== digest(binding) || digest(key.candidate) !== digest(candidateFor(state, binding.owner, key.candidate?.id)))
+    if (digest(key.binding) !== digest(key.milestone ? privateBinding(binding) : binding)
+      || digest(key.candidate) !== digest(candidateFor(state, binding.owner, key.candidate?.id)))
       throw notAllowed(TOOL, 'invocation belongs to a different context');
     const outcome = active.get(state)?.has(invocationId) ? 'pending' : 'interrupted';
     const report = result?.report;
@@ -138,56 +154,189 @@ export async function readToolInvocation(state: StateManager, request: unknown) 
   });
 }
 
-function diagnostics(pin: ToolPin, stdout: Buffer | null, finished: boolean) {
+type Findings = DiagnosticReport['findings'];
+function diagnostics(pin: ToolPin, stdout: Buffer | null, finished: boolean, retain?: (items: Findings) => void) {
   let report = parseDiagnosticReport(stdout && isUtf8(stdout) ? stdout.toString('utf8') : '', finished);
   if (report.tool && report.tool !== pin.tool.id) report = emptyReport('malformed', 'wrong tool');
+  retain?.(report.findings);
   return { status: report.status, coverage: report.coverage,
     findings: report.findings.map(({ fingerprint, severity }) => ({ fingerprint, severity })) };
 }
 
-async function perform(key: Key, projectPath: string, pin: ToolPin, args: Args, execute: ToolExecutor) {
+async function perform(key: Key, projectPath: string, pin: ToolPin, args: Args, execute: ToolExecutor,
+  measured?: { workspace: string; commit: string; tree: string; retain: (items: Findings) => void }) {
   try {
-    const { workspace, owner } = key.binding;
-    const basis = await capturePlanSourceBasis(workspace);
+    const { owner } = key.binding, workspace = measured?.workspace ?? key.binding.workspace;
+    const basis = measured ?? await capturePlanSourceBasis(workspace);
     if (!basis) return { outcome: 'unavailable' as const };
     const { commit } = basis, candidateTree = key.candidate?.tree ?? null;
     const result = await execute({ pin, args, projectPath, workspace, owner, commit, candidateTree, environments: key.environments });
     const outcome = oneOf('outcome', result.outcome, OUTCOMES), finished = outcome === 'completed';
     const { source, environment, stdout } = result;
     if (finished && (!source || source.commit !== commit || !environment || !key.environments.includes(environment)
-      || (candidateTree !== null && source.tree !== candidateTree) || !Buffer.isBuffer(stdout) || stdout.length > pin.tool.limits.maxOutputBytes))
+      || (candidateTree !== null && source.tree !== candidateTree) || (measured && source.tree !== measured.tree)
+      || !Buffer.isBuffer(stdout) || stdout.length > pin.tool.limits.maxOutputBytes))
       return { outcome: 'failed' as const };
     return { outcome, exitCode: finished ? integer('exitCode', result.exitCode, 0, 255) : null,
       source: finished && source ? { commit, tree: text('tree', source.tree, TREE_ID) } : null,
       environment: finished ? environment : null,
-      report: pin.tool.outcomes.includes('diagnostics') ? diagnostics(pin, finished ? stdout : null, finished) : null };
+      report: pin.tool.outcomes.includes('diagnostics') ? diagnostics(pin, finished ? stdout : null, finished, measured?.retain) : null };
   } catch { return { outcome: 'failed' as const }; }
+}
+
+// Call under the board lock; only the winner gets a launch, to be run after release.
+async function reserve(state: StateManager, key: Key, work: () => ReturnType<typeof perform>, check?: () => void) {
+  const { invocationId } = key, previous = load(state, invocationId);
+  const running = active.get(state) ?? new Set<string>();
+  if (previous || running.has(invocationId)) {
+    if (previous && digest(previous.key) === digest(key)) return { invocationId };
+    throw new MoeError(MoeErrorCode.STATE_CONFLICT, 'Invocation id already reserved', undefined, 'INVOCATION_CONFLICT');
+  }
+  const pending = { key, startedAt: Date.now() };
+  try { await save(state, pending); } catch { throw invalidState('Tool invocation', 'write failed', 'reserved'); }
+  active.set(state, running.add(invocationId));
+  return { invocationId, launch: async () => {
+    try {
+      let result = await work();
+      return await state.runExclusive(async () => {
+        if (digest(load(state, invocationId)) !== digest(pending)) return;
+        try { check?.(); } catch { result = cancelled; }
+        const receipt = { ...pending, result, finishedAt: Date.now() };
+        await save(state, receipt);
+        return receipt;
+      });
+    } catch { logger.warn({ invocationId }, 'Tool invocation finalization failed'); }
+    finally { running.delete(invocationId); }
+  } };
 }
 
 export async function runToolInvocation(state: StateManager, request: unknown, pin: ToolPin, execute: ToolExecutor) {
   const { invocationId, launch } = await state.runExclusive(async () => {
     const { key, args } = prepare(state, request, pin);
-    const { invocationId } = key;
-    const previous = load(state, invocationId);
-    const running = active.get(state) ?? new Set<string>();
-    if (previous || running.has(invocationId)) {
-      if (previous && digest(previous.key) === digest(key)) return { invocationId };
-      throw new MoeError(MoeErrorCode.STATE_CONFLICT, 'Invocation id already reserved', undefined, 'INVOCATION_CONFLICT');
-    }
-    const pending = { key, startedAt: Date.now() };
-    try { await save(state, pending); } catch { throw invalidState('Tool invocation', 'write failed', 'reserved'); }
-    active.set(state, running.add(invocationId));
-    return { invocationId, launch: async () => {
-      try {
-        const result = await perform(key, state.projectPath, pin, args, execute);
-        await state.runExclusive(async () => {
-          if (digest(load(state, invocationId)) === digest(pending))
-            await save(state, { ...pending, result, finishedAt: Date.now() });
-        });
-      } catch { logger.warn({ invocationId }, 'Tool invocation finalization failed'); }
-      finally { running.delete(invocationId); }
-    } };
+    return reserve(state, key, () => perform(key, state.projectPath, pin, args, execute));
   });
   if (launch) void state.detachFromMutexContext(launch);
   return { invocationId };
+}
+
+export type MilestoneBinding = Pick<ServedContextReceipt, typeof SEAT[number] | 'planRevision'> & {
+  candidate: ReturnType<typeof candidateBinding> | null;
+};
+const MILESTONES = ['after-step', 'before-review'] as const;
+type Trigger = typeof MILESTONES[number];
+
+function milestoneContext(state: StateManager, captured: MilestoneBinding, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const { project } = state, { task, attempt, binding } = taskBinding(state, captured);
+  if (!project || task.status !== 'WORKING' || captured.planRevision <= 0
+    || captured.planRevision !== binding.policy.planRevision || captured.planRevision !== binding.approvedPlanRevision)
+    throw notAllowed(TOOL, 'requires the approved working revision');
+  const candidates = listCandidatesForTask(state, task.id), latest = candidates.at(-1);
+  if (latest ? captured.candidate?.id !== latest.id || captured.candidate.tree !== latest.treeSha : captured.candidate !== null)
+    throw notAllowed(TOOL, 'candidate changed');
+  const workspace = resolveAttemptWorkspace(attempt, project.settings);
+  const candidate = latest?.attemptId === attempt.id ? candidateBinding(latest) : null;
+  if (!candidate && (workspace.mode !== 'worktree' || candidates.some(c => c.attemptId === attempt.id)))
+    throw notAllowed(TOOL, 'expected an isolated preview or current candidate');
+  return { binding: { projectId: project.id, ...binding }, environments: approvedEnvironments(project), workspace, candidate };
+}
+
+async function milestonePin(state: StateManager, trigger: Trigger, toolId: string) {
+  const manifest = await readManifest(state.projectPath);
+  if (!state.project) throw invalidState('Project', 'not loaded', 'loaded');
+  const pin = await pinTool({ projectRoot: state.projectPath, project: state.project, manifest, toolId });
+  const { tool } = pin;
+  if (!tool.triggers.includes(oneOf('trigger', trigger, MILESTONES))
+    || !tool.outcomes.includes('diagnostics') || tool.outcomes.includes('patch') || tool.arguments.some(arg => arg.required))
+    throw notAllowed(TOOL, 'expected an automatic diagnostic');
+  return pin;
+}
+
+function milestoneKey({ binding, candidate, environments }: ReturnType<typeof milestoneContext>, pin: ToolPin,
+  source: { commit: string; digest: string }): Key {
+  const { projectId, owner, approvedPlanRevision } = binding, { id: tool, identity } = pin.tool;
+  const milestone: Key['milestone'] = candidate ? ['candidate', candidate.id, candidate.tree] : ['preview', source.commit, source.digest];
+  const argsDigest = digest({});
+  const id = digest(['moe:milestone:v1', projectId, owner.taskId, owner.attemptId, owner.generation, approvedPlanRevision,
+    milestone, tool, identity, argsDigest, environments]);
+  return { invocationId: 'inv-' + id.slice(0, 32), binding: privateBinding(binding), candidate, tool, identity, argsDigest, environments, milestone };
+}
+
+async function admitMilestone(state: StateManager, captured: MilestoneBinding, trigger: Trigger, toolId: string, signal: AbortSignal) {
+  const context = await state.runExclusive(async () => milestoneContext(state, captured, signal));
+  const pin = await milestonePin(state, trigger, toolId);
+  const check = () => {
+    if (pin.projectId !== context.binding.projectId || digest(milestoneContext(state, captured, signal)) !== digest(context))
+      throw notAllowed(TOOL, 'milestone changed');
+    assertToolTrusted(state.project!, { protocol: 1, tools: [pin.tool] }, toolId);
+  };
+  const refresh = async () => {
+    check();
+    if ((await milestonePin(state, trigger, toolId)).tool.identity !== pin.tool.identity)
+      throw notAllowed(TOOL, 'tool changed');
+    check();
+  };
+  check();
+  return { context, pin, check, refresh };
+}
+
+function locationHints(plan: ImplementationStep[], findings: Findings) {
+  const hints: Record<string, { step: number; file: number; line?: number }> = {};
+  plan.forEach(({ affectedFiles, newFiles, modifiedFiles }, index) => {
+    const files = [...affectedFiles, ...(newFiles ?? []), ...(modifiedFiles ?? [])];
+    for (const { path, severity, fingerprint, range } of findings) {
+      const file = path ? files.indexOf(path) : -1;
+      if (file >= 0) hints[`${severity}:${fingerprint}`] ??= { step: index + 1, file: file + 1, ...(range && { line: range.startLine }) };
+    }
+  });
+  return hints;
+}
+
+/** Internal only. Like runToolInvocation, call outside the board mutex. */
+export async function runMilestoneInvocation(state: StateManager, captured: MilestoneBinding, trigger: Trigger, toolId: string, signal: AbortSignal) {
+  // Awaiting a detached finalizer while still holding its lock would deadlock.
+  if (state.mutex.isHeld() || !(signal instanceof AbortSignal)) return { state: 'refused' } as const;
+  try {
+    const { context, pin, check, refresh } = await admitMilestone(state, structuredClone(captured), trigger, toolId, signal);
+    const { workspace, binding: { owner }, candidate } = context;
+    const basis = await capturePlanSourceBasis(workspace.path);
+    check();
+    if (!basis) return { state: 'refused' } as const;
+    const host = createMilestoneExecutor(state.projectPath);
+    const job = { owner, workspace, commit: basis.commit, ...(candidate && { tree: candidate.tree }) };
+    const measurement = await host.measure(job, signal);
+    await refresh();
+    const key = milestoneKey(context, pin, measurement);
+    let findings: Findings = [];
+    const verify = async () => {
+      check();
+      if (digest(await host.measure(job, signal)) !== digest(measurement)) throw notAllowed(TOOL, 'source changed');
+      await refresh();
+    };
+    const work = async () => {
+      try {
+        await refresh(); // Trust may have changed during the pending write. The host remeasures before launch.
+        check();
+        const result = await perform(key, state.projectPath, pin, {}, input => host.run(input, measurement, signal),
+          { ...measurement, workspace: workspace.path, retain: items => { findings = items; } });
+        await verify();
+        return result;
+      } catch { return cancelled; }
+    };
+    const { launch, invocationId } = await state.runExclusive(async () => {
+      check();
+      return reserve(state, key, work, check);
+    });
+    if (!launch) return { state: 'replay', invocationId } as const;
+    const receipt = await state.detachFromMutexContext(launch);
+    if (signal.aborted || receipt?.result.outcome === 'cancelled') return { state: 'cancelled' } as const;
+    if (!receipt) return { state: 'failed' } as const;
+    await verify();
+    return await state.runExclusive(async () => {
+      check();
+      if (digest(load(state, invocationId)) !== digest(receipt)) return { state: 'failed' } as const;
+      const hints = locationHints(state.getTask(owner.taskId)!.implementationPlan, findings);
+      return { state: 'fresh', receipt, hints } as const;
+    });
+  } catch { return { state: signal.aborted ? 'cancelled' : 'refused' } as const; }
 }
