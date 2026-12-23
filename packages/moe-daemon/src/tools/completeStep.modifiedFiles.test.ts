@@ -148,7 +148,17 @@ describe('moe.complete_step explicit empty modifiedFiles', () => {
     expect((await scope()).asserted.filter((p) => planned.includes(p))).toEqual([]);
   });
 
-  it('an omitted list still stores nothing, warns MODIFIED-FILES-OMITTED and asserts the affectedFiles', async () => {
+  // A step that a new strict attempt reset keeps the earlier seat's list for the
+  // new seat to read (claimNextTask.resetCompletedSteps). It never stands in for
+  // the new seat's own report.
+  it.each([
+    ['no list', undefined],
+    ['an earlier []', []],
+    ['an earlier list', ['src/earlier.ts']],
+  ])('an omitted list on a step carrying %s stores nothing, warns MODIFIED-FILES-OMITTED and asserts the affectedFiles', async (_carrying, earlier) => {
+    const [first, second] = h.state.getTask('task-e')!.implementationPlan;
+    await h.state.updateTask('task-e', { implementationPlan: [{ ...first, modifiedFiles: earlier }, second] });
+    expect(firstStep().modifiedFiles).toEqual(earlier);
     const res = await complete({});
     expect(res.success).toBe(true);
     expect(res.warning).toEqual(expect.stringContaining('MODIFIED-FILES-OMITTED: step step-1'));

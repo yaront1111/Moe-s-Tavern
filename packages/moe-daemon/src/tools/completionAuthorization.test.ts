@@ -616,6 +616,7 @@ describe('completion authorization (CQ-F08)', () => {
         ['a new seat', 'worker-b', 1, null],
         ['a seat that already held the task', 'worker-s', 1, null],
         ['a new seat whose hand-back fails too', 'worker-b', Infinity, 'worker-b'],
+        ['a seat that already held the task and whose hand-back fails too', 'worker-s', Infinity, 'worker-s'],
       ])('fails the claim of %s when the reset is not written: no progress lost, no attempt left open', async (_n, next, failures, holder) => {
         await claim();
         await work('step-1');
@@ -635,6 +636,9 @@ describe('completion authorization (CQ-F08)', () => {
         expect(listAttempts(h.state, 'task-1').map((a) => a.phase)).toEqual(['closed', 'closed']);
         expect(task()).toMatchObject({ assignedWorkerId: holder, implementationPlan, stepsCompleted });
         expect(task().filesModified).toEqual(filesModified);
+        // worker-s points at the task only while the task is still assigned to it.
+        expect(h.state.getWorker('worker-s')).toMatchObject(
+          holder === 'worker-s' ? { currentTaskId: 'task-1', status: 'CODING' } : { currentTaskId: null, status: 'IDLE' });
 
         await claim(next);
         expect(attempt.generation).toBe(3);

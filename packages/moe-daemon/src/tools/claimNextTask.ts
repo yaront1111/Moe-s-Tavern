@@ -212,14 +212,19 @@ async function resetCompletedSteps(state: StateManager, task: Task, attempt: Exe
 /**
  * Best-effort compensation for a claim that failed after its assignment write:
  * its attempt did not open, or the step reset that follows was not written.
- * Handing back the assignment also closes the attempt. If that write fails too,
- * the attempt is closed on its own: left open, this seat's next claim would
- * adopt it and never reset the steps. Its own try/catch, because a failed
- * compensation must never mask the error that made it necessary.
+ * Handing back the assignment also closes the attempt. updateTask leaves the
+ * worker record to a caller that writes an explicit null, so a seat that
+ * already held the task is freed here. If the hand-back fails, the task is
+ * still that seat's and only the attempt is closed: left open, this seat's next
+ * claim would adopt it and never reset the steps. Its own try/catch, because a
+ * failed compensation must never mask the error that made it necessary.
  */
 async function handBackUnrecordedClaim(state: StateManager, taskId: string, workerId: string): Promise<void> {
   try {
     await state.updateTask(taskId, { assignedWorkerId: null }, undefined, workerId);
+    if (state.getWorker(workerId)?.currentTaskId === taskId) {
+      await state.touchWorker(workerId, { status: 'IDLE', currentTaskId: null });
+    }
   } catch (err: unknown) {
     logger.error({ taskId, workerId, error: err }, 'claim_next_task: could not hand back the assignment of a failed claim');
     await closeHandedBackAttempts(state, taskId).catch((error: unknown) => {

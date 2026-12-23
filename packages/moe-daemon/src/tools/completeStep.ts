@@ -112,7 +112,8 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
       // A reported list is stored even when empty: [] asserts the step changed
       // no project path, and every reader (`modifiedFiles || affectedFiles`)
       // then keeps the step's planned affectedFiles out of the ASSERTED tier.
-      // Only an omitted list falls back to them.
+      // Only an omitted list falls back to them, so it also clears the list an
+      // earlier seat left on a step this attempt redoes.
       const modifiedFilesReported = Array.isArray(params.modifiedFiles);
 
       // Append first so a failed task write leaves a retryable step, not a
@@ -137,7 +138,7 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
               status: 'COMPLETED' as const,
               completedAt: new Date().toISOString(),
               ...(params.note ? { note: params.note } : {}),
-              ...(modifiedFilesReported ? { modifiedFiles } : {}),
+              modifiedFiles: modifiedFilesReported ? modifiedFiles : undefined,
             }
           : step
       );
