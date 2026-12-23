@@ -69,8 +69,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-dda2780b",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -94,7 +94,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T03:59:30.268Z",
+  "updatedAt": "2026-12-23T04:01:22.954Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
@@ -145,26 +145,26 @@
   "planApprovedAt": "2026-12-23T03:11:23.418Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T03:04:59Z",
-    "at": "2026-12-23T03:11:51.210Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-dda2780b@2026-12-23T03:11:24Z",
+    "at": "2026-12-23T04:01:22.954Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
-  "reviewStartedAt": "2026-12-23T02:47:04.622Z",
+  "reviewStartedAt": "2026-12-23T04:00:56.989Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)",
     "exitCode": 0,
-    "outputTail": " Test Files  3 passed (3)\n      Tests  106 passed (106)\n   Start at  04:44:07\n   Duration  3.49s (tests 71%, transform 24%, import 5%)\n\n",
-    "reportedAt": "2026-12-23T02:47:04.622Z",
+    "outputTail": "added 75 packages in 4s\n RUN  v5.1.2 packages/moe-daemon (scratch archive of HEAD plus the three files)\n Test Files  3 passed (3)\n      Tests  115 passed (115)\n   Start at  05:58:29\n   Duration  4.07s (tests 68%, transform 26%, import 5%)\ncheckRefs[0] exit 0 after 29s\nparity-check exit 0; lint exit 0; git diff --check exit 0; files unchanged during the run",
+    "reportedAt": "2026-12-23T04:00:56.989Z",
     "source": "agent-reported"
   },
   "filesModified": [
+    "packages/moe-daemon/src/toolbox/invocation.ts",
     "packages/moe-daemon/src/toolbox/invocation.test.ts",
-    "packages/moe-daemon/src/toolbox/invocation.ts"
+    "packages/moe-daemon/src/tools/toolbox.ts"
   ],
-  "completionSummary": "EX-13b reopen: fixed the final board-lock race. The awaitable milestone waits for board authorization before remeasuring the source and repinning the manifest/tool outside the mutex. Final cancellation, current session/owner, policy, candidate, approval, original persisted receipt and hint checks run without another await. No change to public detached execution, advisory receipt format, replay, or gate stores.\n\nThe new deferred regression holds the real board lock after the terminal write, waits for the next acquire and edits the tool. It returned fresh/completed with one finding before the fix and now returns only refused. The final acquire now precedes the post-save measurement. EX-13 must still check eligibility at any later notification boundary.\n\nFresh Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: clean archive, 3 overlays byte-matched, npm ci --offline, npx tsc -p tt.json clean, 106/106 Vitest tests passed in 3 files. git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed. Scratch parent reproduced preview, tool and manifest drift failures. Corrected overlay passed 38 invocation tests plus 25 scratch probes, including 20-way races with public ids in both directions, late abort/owner changes and receipt replacement. Deferred host, no live VM. Reopen net +5, cumulative +400 across 3 planned files.",
+  "completionSummary": "Fixes QA round 2's DoD 3 finding. verify() in runMilestoneInvocation measured the preview and then awaited a slow re-pin, so an edit in that gap still returned `fresh`. It now runs: board read, lstat stamp of manifest, entry and configs, content re-pin, two measurements, stamp compare. After that only synchronous checks run: owner, approval, abort, receipt digest. `fresh` now means that after the terminal save there was one moment when preview, tool and authorization were all the ones in the receipt. The board-wait fix, the lock-free host and pin I/O and the last owner, abort and receipt checks are kept.\n\nVerified on the final bytes (Windows, Node 24.16.0):\n- checkRefs[0] exit 0: 115/115 tests, scoped tsc clean. parity-check, lint and git diff --check exit 0.\n- Nine of the 13 drift test rows fail on the code landed before.\n- Real-path probe (compiled daemon, linked worktree, forked tool-host, simulated VM, no live VM): 86/86 cases as the contract asks, 8/8 for a committed candidate. bf0b5b40 answered 6 of 12 wrongly `fresh`.\n- 50 of 57 mutants killed. The 7 survivors are guards from earlier rounds, outside this finding; the step 4 note lists them.\n\nAlso closed: no test failed when verify() held the board lock. The Git, pin and measurement mocks now answer null under it.\n\nFor QA and EX-13:\n- An edit to a preview file the last measurement has already read is a later edit (contract). EX-13 must recheck before it notifies.\n- A change undone before the next check is not seen for the preview or the authorization.\n- After drift behind the terminal save the stored receipt stays completed; the reply is refused.\n- One invocation now forks 6 tool-host children, up from 4. One measurement of this repo took 1.6 s.\n\nCumulative net 399 lines vs 537997c9 (limit 400): invocation.test.ts +256/-13, invocation.ts +192/-36, toolbox.ts +2/-2.",
   "commits": [
     {
       "sha": "8e8a08a307d6ffc6a34c3a25e781faae26b5bea3",
@@ -194,6 +194,22 @@
       ],
       "recordedBy": "worker-79284a81",
       "recordedAt": "2026-12-23T02:47:25.470Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "b18c776c718768a0f1ff626cdc761733f7d92d0c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-dda2780b@2026-12-23T03:11:24Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-dda2780b",
+      "recordedAt": "2026-12-23T04:01:22.954Z",
       "status": "REVIEW",
       "pushed": true
     }
