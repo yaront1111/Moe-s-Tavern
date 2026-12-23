@@ -84,8 +84,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -420,14 +420,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T19:03:33.175Z",
+  "updatedAt": "2026-12-23T19:20:17.589Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 10,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T19:20:17.577Z",
+    "wallClockMs": 4572158824
   },
   "contextFetchedBy": [
     "worker-0208be19",
@@ -696,7 +698,7 @@
     "source": "agent-reported"
   },
   "completionSummary": "QA round 2 fixed DoD 7. Only docs/CONFIGURATION.md:245 and CLAUDE.md:7,88 changed: legacy remains the default; verified-local is opt-in on certified hosts and refused until daemon readiness passes. QA's 3-phrase grep and the plan's 4-phrase grep found nothing. Updated evidence map comment-e8fe9c97; handoff comment-6c30ac14 (Serena disabled).\nFresh [0] git archive of target bec4e35d without .moe plus the two docs, replacing worktree runtime per comment-feae2beb. Approved order (44af8f4d): wait $v before node --test; same suites, timeout 1200. SECS=275 EXIT=0. Daemon 330 files, 9198 passed/20 skipped (270.65s); Node 1605 passed/258 skipped (125.74s); VS Code 859 passed/17 skipped (4.36s), compile OK. Zero failures. Parity and lint passed, also in Git Bash on ab51273d plus both docs. [2] 6 files 141/141 (5.68s); both scratch mutations failed as expected.\n[1] not repeated per docs-only QA instruction. QA at 963605c8: Gradle 787 tests, 0 failures, 6 skipped, buildPlugin + PS parity OK, proxy 375 and Claude plugin 63 passed. Prior [1] SECS=108 EXIT=0 on f3bb6601, zip SHA256 c2c8797742e9ad7cc3e50477e4cd1eb3cfac56e81d7c20d6749d0ad9810a3f2a.\nCI-only postflights: first non-cancelled run testing bytes containing merge-base 963605c8 with bash, Windows PS and pwsh is pending. 50681670516 passed historically; 51303478473 lacked this base and failed pwsh (task-ee8398c3).\nOperator evidence unchanged: Windows scripted end-to-end, no IDE click. Linux WSL2 certification only, no native run. Human accepted these limits in 84f0c810. No new VM claims.",
-  "reviewCompletedAt": "2026-12-23T18:51:59.087Z",
+  "reviewCompletedAt": "2026-12-23T19:20:17.577Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Docs are updated: the executionProfile row in CONFIGURATION.md, 'Nothing here is active yet' in ARCHITECTURE.md Local Runner Isolation, and 'Certification is not activation' in CERTIFICATION.md."
@@ -739,5 +741,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T19:20:17.577Z",
+  "reviewSummary": "Round 2. Reviewed 34398c33 (+3/-3 in two docs). Its tree equals the candidate's and it is pushed to moe/work-2026-10-24.\n\nDoD 7, the only round 1 failure, is fixed. docs/CONFIGURATION.md:245 and CLAUDE.md:7,88 now say: legacy default, opt-in on certified hosts, refused until readiness passes. That matches the decision in cq-m06/README.md and the code. Both stale-phrase greps print nothing.\n\nGate checkRefs[0], approved order, on a git archive of 34398c33:\n- Run 1 was RED: 1 of 9245 daemon tests, recordCommit.test.ts \"caps the ledger\", timed out at 5 s. This commit does not touch it. Alone it passes 6 of 6 in under 0.4 s. Filed as task-9756b98d.\n- Run 2: SECS=279 EXIT=0. Daemon 9225 passed, 20 skipped. node --test 1605 pass, 0 fail, 258 skipped. VS Code 859 pass, 0 fail, 17 skipped. Compile, parity and lint OK.\n\nNot re-run, carried over from round 1 at 963605c8: Gradle 787 tests with 0 failures, buildPlugin, parity-check.ps1, proxy 375, claude-plugin 63. No file in those packages or in scripts/ has changed since.\n\nDoD 1-6 and 9: the references in evidence map comment-e8fe9c97 resolve to the named tests and code.\nDoD 8: met as the human accepted it (comments a9bd0dd1, 84f0c810). Windows x64 passed end to end (comment-e39e82df). Linux is WSL2 certification only; native Linux was never run.\n\nNot proven yet: no nightly has run the three launcher postflights on bytes containing 963605c8, which is not on main. The last nightly, 51303478473, failed the PowerShell 7 postflight (task-ee8398c3).\n\nFollow-up: other docs and code comments still call verified-local unavailable. They are listed on task-ba38ae04 (comment-2793214d).",
+  "requiredCheckAtDone": "bash scripts/tests/parity-check.sh && npm run lint"
 }

@@ -1,0 +1,27 @@
+{
+  "id": "task-9756b98d161f4f06bf9b263e7677d56e",
+  "epicId": "epic-be924fb8",
+  "title": "bug: recordCommit.test.ts \"caps the ledger at MAX_COMMITS_PER_TASK\" can hit the 5 s test limit in a full daemon run, and turns the gate red for an unrelated change",
+  "description": "Found by QA on task-1a8f1d0e at 34398c33, a docs-only change. The first full gate run failed on this one test (packages/moe-daemon/src/tools/recordCommit.test.ts:174, \"Test timed out in 5000ms\"). The second run of the same command on the same bytes passed.\n\nThe test makes 52 record_commit calls one after another, and each call writes and syncs several files.\n\nMeasured in WSL, Node 24.21.0, test files in /tmp:\n- Alone: 357 to 380 ms in three runs. With the temp folder in memory: 98 to 123 ms.\n- Inside the full gate (daemon suite beside node --test scripts/tests/*.test.mjs): 1670 ms, 2478 ms, and over 5000 ms (timed out).\n\nSo most of its time is disk work, and it slows down 5 to 14 times or more when the disk is busy. task-b21ff53c fixed the same problem in toolbox.test.ts.",
+  "definitionOfDone": [
+    "The test no longer fails on time alone in a full daemon run: it has its own time limit, or it reaches the cap with fewer disk writes. Shown by a probe that adds 100 ms to each record call: the old test fails with it and the new one passes.",
+    "No assertion of the test is removed or weakened: it still goes past the cap and checks the count, the oldest entry kept and the newest."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 547.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T19:19:51.325Z",
+  "updatedAt": "2026-12-23T19:19:51.325Z"
+}

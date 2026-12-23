@@ -49,13 +49,19 @@
     {
       "stepId": "step-3",
       "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run: sha256 over the commit and, for each path of `git --no-optional-locks status --porcelain=v1 -z -uall --no-renames`, the path and its content (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Implemented amendment 1: fingerprint before execution via diff HEAD and untracked paths (sorted, staging-independent, streamed bytes and executable bit); split execute and print for XA-14. Persisted bounded JSON via temp + rename and prune direct old files only. WSL node --test scripts/tests/moe-tool.test.mjs: 8 initial failures without persistence; now 14 passed, 1 Windows-only skip. Coverage includes real nested project/worktree status, staged equivalence, links, UTF-8 tail, save failure and retention. Compared observed mtime rather than assuming millisecond precision on DrvFS.",
       "startedAt": "2026-12-23T19:16:02.263Z",
+      "completedAt": "2026-12-23T19:19:09.279Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -70,18 +76,28 @@
     {
       "stepId": "step-4",
       "description": "Ship it. Add `moe-tool.mjs` to the `scripts` files in `bundle-manifest.json` and to the hard-coded file list in the fixture of `local-runner-bundle.test.mjs`; without the second edit every \"actual bundler\" row fails (mem:gotcha-bundle-manifest-test-fixture-list). In ci.yml add `scripts/tests/moe-tool.test.mjs` to the `node --test` line of the step \"Test Moe CLI response transport\", which has no `if:` and so runs on all three systems. Keep it on one line: `ci-workflows.test.mjs` R7 refuses a wrapped one. In the moe-tool test, assert that the bundle manifest names the program.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/bundle-manifest.json",
         "scripts/tests/local-runner-bundle.test.mjs",
         ".github/workflows/ci.yml"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/bundle-manifest.json",
+        "scripts/tests/local-runner-bundle.test.mjs",
+        ".github/workflows/ci.yml",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Added moe-tool.mjs to the scripts bundle and corresponding bundler fixture, and the CLI test to the matrix CI step. Added the planned bundle assertion in scripts/tests/moe-tool.test.mjs. Windows node --test --test-name-pattern=\"R7|bundle ships\" scripts/tests/moe-tool.test.mjs scripts/tests/ci-workflows.test.mjs: 2 failed before wiring, 2 passed after.",
+      "startedAt": "2026-12-23T19:19:09.297Z",
+      "completedAt": "2026-12-23T19:19:35.652Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run checkRefs[0] from the task worktree, in Git Bash or WSL. It ends with `EXIT=0`; without the new test it took 40 s on this host. Quoting differs by system, so also run `node --test scripts/tests/moe-tool.test.mjs` once on the other system of this host (WSL or Windows) and put both results in the completion summary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T19:19:35.669Z"
     },
     {
       "stepId": "step-6",
@@ -107,7 +123,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:16:02.263Z",
+  "updatedAt": "2026-12-23T19:19:35.669Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -117,7 +133,7 @@
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -132,7 +148,9 @@
   ],
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:10:13.295Z",

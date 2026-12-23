@@ -20,8 +20,15 @@
   "parentTaskId": null,
   "priority": "MEDIUM",
   "order": 566.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-2793214ddeb748cd8dda7d2573c7e7e8",
+      "author": "qa-306f7beb",
+      "content": "From QA round 2 on task-1a8f1d0e, at 34398c33. More text still says verified-local is unavailable. That task's DoD names only three docs, so these were left for this row. Please include them in the plan. None of them can switch the profile on or off; they only mislead the reader.\n\nDocs:\n- docs/SCHEMA.md:1797, `requiredCheckSatisfied`: absent \"when the policy cannot be read, which today includes every `verified-local` task\". That is true only while readiness is not ready (evaluateDeliveryEvidence in packages/moe-daemon/src/delivery/policy.ts).\n- docs/PLAN_APPROVAL_FRESHNESS.md:105: \"`verified-local` itself stays unavailable\".\n- docs/MCP_SERVER.md:1538: a DONE prerequisite whose profile is verified-local \"withholds its dependents\", refused with EXECUTION_PROFILE_NOT_READY. That too is true only while readiness is not ready.\n\nHeader comments that say \"verified-local stays unavailable\" (or \"stays off\"): 16 files in scripts/local-runner, whose headers docs/ARCHITECTURE.md calls the reference, and 3 in packages/moe-daemon/src (delivery/repairActivation.ts:11, server/runnerChannel.ts:19, util/executionAuthorization.ts:25). To list them: `git grep -n -i -e 'verified-local stays' -e '^// stays unavailable' -- scripts/local-runner packages/moe-daemon/src ':!*.test.*'`. Some test files and benchmarks/defectWorkloads.ts use the same words on purpose; leave those.",
+      "timestamp": "2026-12-23T19:19:55.731Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T18:51:40.363Z"
+  "updatedAt": "2026-12-23T19:19:55.731Z"
 }

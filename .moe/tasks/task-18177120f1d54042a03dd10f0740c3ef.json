@@ -70,8 +70,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -86,7 +86,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:12.901Z",
-  "updatedAt": "2026-12-23T19:14:51.927Z",
+  "updatedAt": "2026-12-23T19:20:31.250Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.540Z",
@@ -96,7 +96,9 @@
     "firstClaimAt": "2026-12-23T18:48:42.418Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T19:20:10.497Z",
+    "wallClockMs": 1888079
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -144,10 +146,11 @@
   "planApprovedAt": "2026-12-23T18:54:11.933Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T19:01:32Z",
-    "at": "2026-12-23T19:13:34.484Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T19:14:39Z",
+    "at": "2026-12-23T19:20:31.250Z"
   },
   "workStartedAt": "2026-12-23T19:01:55.267Z",
   "reviewStartedAt": "2026-12-23T19:12:57.770Z",
@@ -188,5 +191,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:20:10.497Z",
+  "reviewCompletedAt": "2026-12-23T19:20:10.497Z",
+  "reviewSummary": "Reviewed completion commit cca63310 (6 files, +135/-10, on origin/moe/work-2026-10-24). Diff matches the plan; test changes are additions only.\n\nVerification: checkRefs[0] run verbatim in a snapshot of the exact commit: SECS=19 EXIT=0, 5 files / 106 tests, tsc clean.\n\nDoD:\n1. BACKLOG + EXCELLENCE with status WORKING and createdBy HUMAN sent, also after state.load(): createTask.ts forces both, CREATED_BY_VALUES holds the value; test present.\n2. Fourth open task refused with NOT_ALLOWED before state.createTask; message gives the limit and open ids; file count and in-memory count pinned at 3; accepted after one is DONE or ARCHIVED.\n3. Other authors' tasks do not count and an architect is not limited: both tested.\n4. Architect and governor refused for PLANNING, WORKING, REVIEW and ARCHIVED with the row unchanged; a person (no workerId) can move it; HUMAN tasks still move for both seats.\n5. Verification command exits 0.\n\nFault checks: 6 deliberate faults (limit removed, guard removed, store value dropped, status not forced, guard for all authors, limit for all roles) each failed the expected new tests.\n\nWider regression (shared type): the 199 daemon test files that mention create_task, set_task_status or createdBy, in 3 shards: 5679 passed, 35 failed in 6 files. My snapshot held only packages/moe-daemon, without scripts/ and docs/. Those 6 files in a full clone of the commit: 343 passed, 1 skipped, same as at the parent commit. I did not re-run the full daemon suite; the worker reports it green.\n\nKnown and accepted by the plan: archive_task is unchanged, so an architect or governor can archive the row and then move ARCHIVED to WORKING. The createdBy enum is not validated for a caller whose id gives no role. \"Creation never hard-fails\" still stands in docs/MCP_SERVER.md (XA-11).",
+  "requiredCheckAtDone": null
 }
