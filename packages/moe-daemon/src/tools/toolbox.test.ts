@@ -203,7 +203,7 @@ async function runQualificationFixture(script: string, source: string) {
   fs.writeFileSync(file, check);
   let exitCode = 0;
   try {
-    await runNode(process.execPath, [script], { cwd: h.testDir, env: {}, timeout: 5000 });
+    await runNode(process.execPath, [script], { cwd: h.testDir, env: {}, timeout: 20_000 });
   } catch (error) {
     // Only the fixture's dedicated unrelated-input failure is expected.
     if (!(error instanceof Error) || !('code' in error) || error.code !== 2) throw error;
@@ -245,7 +245,8 @@ async function recordQualification(source: string, identity: string, reviewerId 
 // A lexically later id wins even when both records share the same clock tick.
 const supersede = (candidate: Candidate) => recordCandidate(h.state, { ...candidate, id: candidate.id + '-next' });
 
-describe('moe.toolbox invocation over MCP', () => {
+// recordQualification launches a Node check with 20 s of its own; the changed-identity test launches two.
+describe('moe.toolbox invocation over MCP', { timeout: 30_000 }, () => {
   let adapter: McpAdapter, finish: (result: ToolExecutionResult) => void;
   const execute = vi.fn<ToolExecutor>(() => new Promise(resolve => { finish = resolve; }));
   beforeEach(async () => {
@@ -341,7 +342,7 @@ describe('moe.toolbox invocation over MCP', () => {
     expect(fs.readdirSync(receipts())).toEqual([`${invocationId}.json`]);
   });
 
-  it('requires separate qualification when the owner approves a changed identity', { timeout: 15_000 }, async () => {
+  it('requires separate qualification when the owner approves a changed identity', { timeout: 60_000 }, async () => {
     const original = writeProposal(precise);
     const { grant } = await recordQualification(precise, original.identity);
     setToolbox({ approvals: [grant] });

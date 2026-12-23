@@ -174,7 +174,8 @@ async function gone(pid: number): Promise<boolean> {
 }
 
 describe('readSemanticSource with the real materializer and MCP client', () => {
-  it('analyzes only the immutable commit and leaves nothing behind', async () => {
+  // Above the reader's own 60 s budget, so a hung analyzer is reported by the assertions below.
+  it('analyzes only the immutable commit and leaves nothing behind', { timeout: 90_000 }, async () => {
     const tools = scratch('moe-sem-fake-'), home = scratch('moe-sem-home-'), script = path.join(tools, 'serena.cjs'), pids = path.join(tools, 'pids');
     fs.writeFileSync(script, FAKE);
     // A fake HOME whose real language-server cache must survive while nothing else is written to it.

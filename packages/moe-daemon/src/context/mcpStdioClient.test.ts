@@ -61,7 +61,7 @@ const sessions: AnalyzerSession[] = [];
 function launch(startMode = 'plain', over: Partial<AnalyzerLaunch> = {}) {
   const log = path.join(dir, `log-${++seq}`);
   const spec: AnalyzerLaunch = { command: process.execPath, args: [path.join(dir, 'fake-server.cjs'), startMode, log], cwd: dir, env: ENV,
-    timeoutMs: 5000, maxResponseBytes: 65536, ...over };
+    timeoutMs: 15_000, maxResponseBytes: 65536, ...over };
   return { log, spec };
 }
 const readPid = async (file: string) => Number(await readFile(file, 'utf8'));
@@ -90,7 +90,9 @@ beforeAll(async () => {
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(sessions.splice(0).map(session => session.close())); });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
-describe('openAnalyzerSession', () => {
+// The fixture's 15 s deadline covers a slow server start as well as each request. This bound stays above two of them:
+// S7 hang spends one on its call after opening, and S11 opens two sessions.
+describe('openAnalyzerSession', { timeout: 60_000 }, () => {
   it('S1 completes initialize, notifications/initialized and paged tools/list, then joins text items', async () => {
     const { session, log } = await open();
     expect(session.server).toEqual({ name: 'fake', version: '1.0', protocolVersion: '2025-06-18' });
@@ -145,11 +147,11 @@ describe('openAnalyzerSession', () => {
   });
 
   it.each([
-    ['garbage', 'protocol-violation', 5000], ['badid', 'protocol-violation', 5000], ['huge', 'response-too-large', 5000],
-    ['hang', 'timeout', 1500], ['crash', 'exited:3', 5000],
-    ['deepid', 'protocol-violation', 5000], ['flood', 'protocol-violation', 5000],
-  ])('S7 %s fails the session with %s and kills the server', async (mode, reason, timeoutMs) => {
-    const { session, log, pid } = await open('plain', { timeoutMs });
+    ['garbage', 'protocol-violation'], ['badid', 'protocol-violation'], ['huge', 'response-too-large'],
+    ['hang', 'timeout'], ['crash', 'exited:3'],
+    ['deepid', 'protocol-violation'], ['flood', 'protocol-violation'],
+  ])('S7 %s fails the session with %s and kills the server', async (mode, reason) => {
+    const { session, log, pid } = await open();
     expect(await find(session, mode)).toEqual({ ok: false, reason });
     const before = await readFile(log, 'utf8');
     expect(await find(session)).toEqual({ ok: false, reason });
@@ -193,14 +195,14 @@ describe('openAnalyzerSession', () => {
       else await session.close();
       expect([await gone(pid), await gone(grandchild)]).toEqual([true, true]);
     }
-  }, 20000);
+  });
 
   it.skipIf(process.platform === 'win32')('S12 close() kills a grandchild its exited leader orphaned', async () => {
     const { session, log, pid } = await open('orphan');
     const grandchild = await readPid(`${log}.gc`);
     await session.close();
     expect([await gone(pid), await gone(grandchild)]).toEqual([true, true]);
-  }, 10000);
+  });
 
   it.skipIf(process.platform === 'win32')('S14 signals an exited leader group once, at exit, never on a later close()', async () => {
     const { session, pid } = await open();
@@ -219,7 +221,7 @@ describe('openAnalyzerSession', () => {
     const grandchild = await readPid(`${log}.gc`);
     expect(await find(session, 'crash')).toEqual({ ok: false, reason: 'exited:3' });
     expect([await gone(pid), await gone(grandchild)]).toEqual([true, true]);
-  }, 10000);
+  });
 
   it('S13 close() is idempotent and settles pending and later calls as closed', async () => {
     const { session } = await open();

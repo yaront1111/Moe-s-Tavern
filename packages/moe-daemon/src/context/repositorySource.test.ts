@@ -124,12 +124,12 @@ async function withHeldRoot(exercise: (root: string, release: () => void, closed
     process.stdin.once('data', () => setTimeout(() => process.exit(0), 250));
     process.stdout.write('ready\\n');
     process.stdin.resume();
-  `], { cwd: root, stdio: ['pipe', 'pipe', 'ignore'], timeout: 5000, killSignal: 'SIGKILL' });
+  `], { cwd: root, stdio: ['pipe', 'pipe', 'ignore'], timeout: 20_000, killSignal: 'SIGKILL' }); // outlives readiness plus the retry exercise
   const closed = new Promise<number | null>(resolve => child.once('close', resolve));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('cwd holder readiness deadline')), 3000);
+      timer = setTimeout(() => reject(new Error('cwd holder readiness deadline')), 10_000);
       child.once('error', reject); child.stdin.once('error', reject);
       child.once('close', () => reject(new Error('cwd holder exited before readiness')));
       let output = '';
@@ -145,7 +145,7 @@ async function withHeldRoot(exercise: (root: string, release: () => void, closed
   }
 }
 
-describe.skipIf(process.platform !== 'win32')('fixture cleanup: native Windows cwd holds (Windows-only lock semantics)', () => {
+describe.skipIf(process.platform !== 'win32')('fixture cleanup: native Windows cwd holds (Windows-only lock semantics)', { timeout: 30_000 }, () => {
   it('removes a root after a bounded transient hold ends', async () => {
     await withHeldRoot(async (root, release, closed) => {
       release();

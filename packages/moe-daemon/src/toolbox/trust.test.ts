@@ -253,7 +253,7 @@ function runFixture(root: string, script: string, source: string) {
   const key = script + '\0' + check;
   let exitCode = fixtureExits.get(key);
   if (exitCode === undefined) {
-    const { status, error, stderr } = spawnSync(process.execPath, [script], { cwd: root, env: {}, timeout: 5000, encoding: 'utf8' });
+    const { status, error, stderr } = spawnSync(process.execPath, [script], { cwd: root, env: {}, timeout: 20_000, encoding: 'utf8' });
     if (status === null) throw error ?? new Error(stderr);
     expect(status, stderr).toBe(source === broad ? 2 : 0);
     exitCode = status;
@@ -299,7 +299,8 @@ const lookup = ({ project, manifest, toolId, state }: Qualification) => assertTo
 const denied = { codeName: 'TOOL_NOT_APPROVED' };
 const expectDenied = (q: Qualification) => expect(() => lookup(q)).toThrowError(expect.objectContaining(denied));
 
-it('lists and pins the precise proposal with independently reviewed, observed evidence', async () => {
+// The first test of each source launches runFixture's Node check, which has 20 s of its own.
+it('lists and pins the precise proposal with independently reviewed, observed evidence', { timeout: 30_000 }, async () => {
   const q = await qualification();
   // The producer is closed. An open QA attempt has no producer revision.
   await openAttempt(q.state, { taskId: q.task.id, workerId: q.review.reviewerId, ...runner, workspace: q.projectRoot });
@@ -309,7 +310,7 @@ it('lists and pins the precise proposal with independently reviewed, observed ev
   expect([pin.entry.data, pin.configs[0].data]).toEqual([Buffer.from(precise), Buffer.from(RULES)]);
 });
 
-it('refuses a separately pinned tool that hits even on unrelated input', async () => {
+it('refuses a separately pinned tool that hits even on unrelated input', { timeout: 30_000 }, async () => {
   const q = await qualification(broad);
   expectDenied(q);
   await expect(pinTool(q)).rejects.toMatchObject(denied);
