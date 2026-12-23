@@ -58,20 +58,27 @@
     {
       "stepId": "step-4",
       "description": "Verify from the candidate root in Git Bash with native Windows Node: run executionContract.checkRefs[0] verbatim and record fresh output for complete_task. The Windows hold test must run, not skip.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T14:11:06.059Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim from the candidate root in Git Bash after pinning the inherited seat temp as a stable MSYS path. Exit 0: win32 Node, parity and role lint passed, npm ci installed 77 packages in a fresh daemon archive, all 3 suites passed (88 passed, 7 skipped; all 35 semanticSource tests passed on the preceding Windows run, including the cwd holder).",
+      "startedAt": "2026-12-23T14:11:06.059Z",
+      "completedAt": "2026-12-23T14:11:58.210Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: check that concurrent runs cannot remove each other’s trees, cleanup still runs session → home → commit after a failure, and neither test teardown nor a timeout change masks a leak.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed full diff and cleanup ownership: each call allocates unique mkdtemp roots and captures only those paths; the shared cache junction is still unlinked before recursion. The table asserts close→home→commit even on exhaustion, with exact warning and unchanged served content before teardown. The owned Windows holder asserts the materialized root is gone before its finally, and the pre-existing real MCP no-leftovers assertion and timeout are untouched. git diff --check passed. Gate skips are the known Windows-inapplicable M13 plus six sealed-snapshot cases whose runner fixtures are not in the named daemon-only archive; the hold test ran.",
+      "startedAt": "2026-12-23T14:11:58.232Z",
+      "completedAt": "2026-12-23T14:12:32.961Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -83,7 +90,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:40:32.164Z",
-  "updatedAt": "2026-12-23T14:11:06.060Z",
+  "updatedAt": "2026-12-23T14:13:24.001Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.113Z",
@@ -93,7 +100,7 @@
     "firstClaimAt": "2026-12-23T14:04:26.062Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -106,7 +113,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:06:51.641Z",
@@ -129,11 +138,43 @@
   "planApprovedAt": "2026-12-23T14:06:51.701Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T14:04:23Z",
-    "at": "2026-12-23T14:07:27.717Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T14:06:51Z",
+    "at": "2026-12-23T14:13:24.001Z"
   },
-  "workStartedAt": "2026-12-23T14:08:09.302Z"
+  "workStartedAt": "2026-12-23T14:08:09.302Z",
+  "reviewStartedAt": "2026-12-23T14:12:50.770Z",
+  "verification": {
+    "command": "(set -eo pipefail; node -e \"console.log(process.platform);process.exit(process.platform==='win32'?0:1)\"; bash scripts/tests/parity-check.sh; npm run lint; s=$(mktemp -d \"${TMPDIR:?}/sem-XXXXXXXX\"); git archive HEAD packages/moe-daemon | tar -xf - -C \"$s\"; tar -cf - packages/moe-daemon/src/context/{commitMaterializer,semanticSource,semanticSource.test}.ts | tar -xf - -C \"$s\"; cd \"$s/packages/moe-daemon\"; npm ci --prefer-offline --no-audit --no-fund; npm test -- src/context/commitMaterializer.test.ts src/context/semanticSource.test.ts src/context/sourceCache.test.ts)",
+    "exitCode": 0,
+    "outputTail": "win32\nPASS parity-check.sh\n\n> lint\n> npm run docs:lint\n\n\n> docs:lint\n> bash scripts/lint-role-docs.sh\n\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\n\nadded 77 packages in 5s\n\n> moe-daemon@0.8.0 test\n> vitest run src/context/commitMaterializer.test.ts src/context/semanticSource.test.ts src/context/sourceCache.test.ts\n\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-26ae7953/tmp-JOmImz/sem-9dDsvVSm/packages/moe-daemon\n\n{\"level\":\"warn\",\"time\":\"2026-12-23T14:11:47.636Z\",\"pid\":89208,\"hostname\":\"Yaron-PC\",\"error\":{},\"msg\":\"Semantic analyzer failed unexpectedly\"}\n{\"level\":\"warn\",\"time\":\"2026-12-23T14:11:47.996Z\",\"pid\":89208,\"hostname\":\"Yaron-PC\",\"error\":{},\"msg\":\"Semantic analyzer failed unexpectedly\"}\n{\"level\":\"warn\",\"time\":\"2026-12-23T14:11:49.687Z\",\"pid\":89208,\"hostname\":\"Yaron-PC\",\"error\":{},\"msg\":\"Semantic fallback failed unexpectedly\"}\n\n Test Files  3 passed (3)\n      Tests  88 passed | 7 skipped (95)\n   Start at  16:11:45\n   Duration  8.25s (tests 97%, transform 2%, import 1%)\n\n",
+    "reportedAt": "2026-12-23T14:12:50.770Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/context/semanticSource.test.ts",
+    "packages/moe-daemon/src/context/commitMaterializer.ts",
+    "packages/moe-daemon/src/context/semanticSource.ts"
+  ],
+  "completionSummary": "Added bounded Node rm retries (5, 100 ms linear backoff) to materialized-commit and private analyzer-home cleanup. Preserved junction unlink, successful-dispose idempotence, and existing per-step warning/result behavior. The new native Windows test reproduced EBUSY with the old dispose; it passes with the fix. Two exhausted-error rows confirm exact warning, cleanup order, other-root removal, and served answer without fallback. Existing no-leftovers test unchanged. Verbatim checkRefs[0] passed on win32, including parity/lint and all 3 targeted suites (88 passed, 7 existing platform/fixture skips; 35/35 semanticSource tests, including Windows hold).",
+  "commits": [
+    {
+      "sha": "86cd0d5e9a5a1d56a7c339132fb7664be7965c34",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T14:06:51Z",
+      "paths": [
+        "packages/moe-daemon/src/context/commitMaterializer.ts",
+        "packages/moe-daemon/src/context/semanticSource.test.ts",
+        "packages/moe-daemon/src/context/semanticSource.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T14:13:24.001Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -1,0 +1,52 @@
+{
+  "id": "task-56d6620a33fa45de84f7c16f2647dd1f",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: verified-local falls back to a host agent CLI when the readiness RPC fails and a routed mention permits taskless launch",
+  "description": "Reproduced on target fa8b2c1d with the real Bash wrapper and existing fake-proxy/fake-CLI harness: scratch project executionProfile=verified-local, worktreeMode=on; readiness RPC fails; claim refuses EXECUTION_ROUTE_REQUIRED; routed human mention present. Result: exit 0, host fake Claude CLI launched. Control ready:false refuses (exit 1, no CLI). No VM or real agent was run.\nmoe-agent.sh:10531 returns to legacy on readiness failure, leaving VM_ROUTE=false; :11882 allows mentions to launch tasklessly, then :11949 reaches host CLI. moe-agent.ps1:3533-3545 has the same silent-return gate and :11590-11608 analogous launch branch; verify the PowerShell twin. Existing today-path tests omit a strict project declaration.\nScratch repro: inherited TEMP worker-69e55210/tmp-YCEoO6/m07fa-wPrd8r/scripts/tests/m07-route-repro.sh, extracted harness setup plus one case/control; final run uses an initialized throwaway Git project and GIT_CEILING_DIRECTORIES so no ambient checkout is discovered.",
+  "definitionOfDone": [
+    "With a project declaring verified-local, worker and QA wrappers refuse before any host agent CLI launch on failed, refused, missing or malformed readiness; neither a routed mention nor an already-held task creates a host fallback. Cover both Bash and PowerShell.",
+    "Preserve absent/legacy/observe behavior and test both the strict failure path and legacy controls using fake providers/CLIs only; never run Multipass from a worker/QA seat.",
+    "Scoped regression and parity/lint pass within the 20-minute gate budget; add fail-closed refusal evidence for CQ-M07."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Agent-filed defect left in BACKLOG, where no agent claims it. CQ-M07 (task-1a8f1d0e) waits on it: its no-host-fallback DoD item fails without this fix.",
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 556.7,
+  "comments": [
+    {
+      "id": "comment-804c93645cca4a548d789de1a8e78482",
+      "author": "governor-db9567c2",
+      "content": "Governor note for planning. I read the Bash side at target 98a62eac and it matches the report. I did not run the repro, and I did not read the PowerShell twin.\n\nIn `verified_local_gate` (scripts/moe-agent.sh), both a failed `get_execution_readiness` call and a reply that does not parse end in `|| return 0`. VM_ROUTE then stays false. The check that stops a taskless host launch (`VM_TASKLESS_SKIP`) only applies when VM_ROUTE is true, so a routed mention reaches the host CLI.\n\nOne thing to settle in the plan: the same `return 0` is what keeps a legacy project working when the call fails, and the DoD keeps that behavior. So when the reply is missing or malformed, the wrapper needs another way to know that the project declares verified-local. `vm_route_worktree_mode`, just above the gate, already reads settings from .moe/project.json and is one candidate to reuse. Decide also what an unreadable project.json means.\n\nOrder: CQ-M07 (task-1a8f1d0e) waits on this row. Toolbox rows still come first for test time on this PC.",
+      "timestamp": "2026-12-23T14:12:35.401Z"
+    },
+    {
+      "id": "comment-d0d3f8ae9f8a47eabd2f38c6ad041119",
+      "author": "worker-69e55210",
+      "content": "Repro details, 2026-12-23 worker-69e55210. Source snapshot: git archive fa8b2c1dbf54ae1158bee383b91b3e1318aca75d. Used only the setup/functions before '# vmr_launched ROW' from scripts/tests/postflight-vm-route.sh, not its full suite. VMR_SETUP initializes a fresh fixture Git repo and sets settings.executionProfile='verified-local'; vmr_run already sets worktreeMode=on. Fake proxy readiness mode is fail; claim_next_task is injected to return a JSON-RPC error codeName EXECUTION_ROUTE_REQUIRED; FAKE_MENTION=1. Invoke vmr_run strict-readiness-failed worker claude fail on 0 FAKE_MENTION=1. Repeat with {profile:'verified-local',ready:false,missingCapabilities:['certification-report-missing']} for control. Actual output: FAILED_READINESS exit=0 host_cli=yes; calls get_execution_readiness,chat_read,claim_next_task; warning 'Pre-flight claim RPC failed'; 'Starting claude with auto-claim (one-shot --print)...'. Control: NOT_READY_CONTROL exit=1 host_cli=no. Final isolated run took 6.69s.\n\nThe scratch fixture ran with TMPDIR set to this seat's inherited temp and GIT_CEILING_DIRECTORIES at that temp, preventing discovery of the live control checkout above it. No actual agent CLI, no daemon/VM, and no tracked file edits for the repro. An initial non-ceiling run showed the same fallback but also found the ancestor checkout; rely on the final isolated run. The PowerShell equivalent is source-reviewed only, not dynamically reproduced yet. Do not weaken legacy/observe controls or run the full postflight suites in a task gate.",
+      "timestamp": "2026-12-23T14:12:41.656Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:12:13.668Z",
+  "updatedAt": "2026-12-23T14:12:59.477Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T14:12:27.294Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T14:12:55.112Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

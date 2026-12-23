@@ -8,10 +8,59 @@
     "The worker id is still checked at its argument position, so a missing or misplaced -WorkerId or --worker-id fails"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Make the regression deterministic even on a clean TEMP. In the three extension() fixtures put the bundle under a worker-deadbeef directory inside the existing tempDir() (use qa-deadbeef for verified-local). Keep the exact path expectations: L1, V7 and POSIX X2 should expose the old first-match bug.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "startedAt": "2026-12-23T14:13:24.485Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In protected-runtime’s launchedCommand and verified-local-launch’s decode, after decoding PowerShell, normalize only the eight lowercase hex digits in the quoted ID immediately after -WorkerId or --worker-id. Preserve the flag, quotes and role (worker in L; all four in V). Keep full expectedCommand comparisons, including V7’s simulated platforms.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In X2 use the stub’s actual output format: match the whole `arg worker-<8 hex>` line immediately following `arg --worker-id`. Normalize only that ID and keep the ordered comparison of every env and arg line.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verify from the worktree root in a fresh PowerShell 7 session with checkRefs[0]. Record the Windows and WSL test totals for both TEMP paths; X2 must exercise real shells in WSL.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial review: check that removing or moving either worker-ID flag, or supplying a malformed ID, still breaks the exact launch assertions even with a valid-looking ID in an earlier path.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -30,16 +79,53 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T14:08:12.610Z",
+  "updatedAt": "2026-12-23T14:13:24.485Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.171Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T14:08:07.454Z"
+    "firstClaimAt": "2026-12-23T14:08:07.454Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-79284a81"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T14:12:35.213Z",
+  "executionContract": {
+    "checkRefs": [
+      "$ErrorActionPreference=\"Stop\"; $env:NODE_PATH=(Resolve-Path \"$(git rev-parse --git-common-dir)/../moe-vscode/node_modules\").Path; $env:WSLENV=\"NODE_PATH/p:TEMP/p:TMP/p:TMPDIR/p\"; $s=\"moe-vscode/tests\"; $files=@(\"$s/protected-runtime.test.cjs\",\"$s/verified-local-launch.test.cjs\",\"$s/posix-launch-line.test.cjs\"); $root=\".scratch/launch-$([guid]::NewGuid())\"; foreach($n in \"plain\",\"worker-deadbeef\"){ $env:TEMP=$env:TMP=$env:TMPDIR=(New-Item -Type Directory -Path \"$root/$n\" -Force).FullName; Write-Host $env:TEMP; $linux=Start-Job { $f=$using:files; wsl.exe -- node --test @f; if($LASTEXITCODE){throw \"Linux failed\"} }; node --test @files; $rc=$LASTEXITCODE; Receive-Job $linux -Wait -AutoRemoveJob; if($rc){throw \"Windows: $n\"} }"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "98a62eac989cfa9cd64764f7ab915bf90dc7375d",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T14:12:35.298Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T14:07:59Z",
+    "at": "2026-12-23T14:13:01.908Z"
+  },
+  "workStartedAt": "2026-12-23T14:13:24.485Z"
 }

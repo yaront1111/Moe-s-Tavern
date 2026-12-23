@@ -55,17 +55,24 @@
     {
       "stepId": "step-4",
       "description": "In docs/MCP_SERVER.md, moe.complete_task → Strict completion, distinguish a new strict worker claim from resuming the same attempt and from landingRetry. Explain reading retained notes and paths, checking existing work and reporting its paths on re-completion with fresh evidence. Replace the ordinary lost-seat replan advice without implying the VM has request_replan.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
       ],
-      "startedAt": "2026-12-23T14:07:28.279Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/completeTask.ts"
+      ],
+      "note": "docs/MCP_SERVER.md, moe.complete_task > Strict completion: separate bullets for Same attempt (nothing reset, evidence counts), New attempt after a lost seat (what the claim resets, keeps and does when the write fails), Redoing the reset steps (read note/modifiedFiles, check the worktree, start/complete again, report the paths again), Landing retry (no claim resets a step) and Still refused (request_replan for a host seat, report_blocked for a VM seat, which lacks request_replan). The old lost-seat replan advice is gone. One pointer line added to the moe.claim_next_task notes.\n\nScope growth, one clause: packages/moe-daemon/src/tools/completeTask.ts tool description. QA's comment-0cb8fbf2 item 3 asked for it in this change: it still described the pre-link landing-retry rule. It now reads \"on a landing retry, a step completed before the failed landing keeps its linked evidence\". checkRefs[0] does not overlay this file, so it was checked separately.\n\nChecks (git-archive snapshot of HEAD plus my files): tsc --noEmit exit 0; executionContractDocs, daemonGitDocs, leanPlanGuidance, taskTimeBudgetDocs, registry, completeTask, getCommitScope, malformedArgs, completionAuthorization = 274 tests, all pass (daemonGitDocs first failed only because the snapshot lacked the root CLAUDE.md; 4/4 once added). E2E workstreamComposition, executionContract, rolloutControls, lifecycle = 61 passed.\n\nKnown limit, documented and required by the governor's decision: with landingRetry set no claim resets, so a step redone after a failed landing by a seat that is then lost is still refused.",
+      "startedAt": "2026-12-23T14:07:28.279Z",
+      "completedAt": "2026-12-23T14:12:52.152Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace a lost claim race, an adopted attempt and a second loss during replay. Check that no rejected claim erases progress, no retry loses completedAt and no old stamp substitutes for replay.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:12:52.185Z"
     },
     {
       "stepId": "step-6",
@@ -119,7 +126,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:07:28.279Z",
+  "updatedAt": "2026-12-23T14:12:52.185Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -132,7 +139,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -145,7 +152,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:56:22.469Z",
