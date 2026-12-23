@@ -10056,21 +10056,47 @@ function Invoke-MoeGuardedCommand {
     $saved = @{}
     try {
         foreach ($p in $script:AgentGitGuard.PSObject.Properties) {
-            $saved[$p.Name] = [Environment]::GetEnvironmentVariable($p.Name)
-            [Environment]::SetEnvironmentVariable($p.Name, $p.Value)
+            Set-MoeGitEnv $saved $p.Name $p.Value
         }
         if ($script:CliExitGuard) { $global:LASTEXITCODE = Invoke-MoeCliExitGuard $args }
         elseif ($MyInvocation.ExpectingInput) { $input | & $Command @args } else { & $Command @args }
         $code = $LASTEXITCODE
     } finally {
-        foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+        Restore-MoeGitEnv $saved
     }
     $global:LASTEXITCODE = $code
+}
+function Set-MoeGitEnv($Saved, $Name, $Value) {
+    $Saved[$Name] = [Environment]::GetEnvironmentVariable($Name)
+    [Environment]::SetEnvironmentVariable($Name, $Value)
+}
+function Restore-MoeGitEnv($Saved) {
+    foreach ($name in $Saved.Keys) {
+        # In pwsh 7.5+ an ordinary $null would leave an empty variable.
+        if ($null -eq $Saved[$name]) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
+        else { [Environment]::SetEnvironmentVariable($name, $Saved[$name]) }
+    }
 }
 function Remove-MoeAgentGitGuard {
     if ($script:AgentGitGuardRoot) { Remove-Item -LiteralPath $script:AgentGitGuardRoot -Recurse -Force }
     $script:AgentGitGuardRoot = $null
     $script:AgentGitGuard = $null
+}
+
+# Unlike the CLI-only hooks, this applies to the wrapper and all its children.
+function Disable-MoeSeatFsmonitor($Saved) {
+    $count = 0
+    $raw = $env:GIT_CONFIG_COUNT
+    # Leave room for both Git entries.
+    if ($raw -and ($raw -cnotmatch '^[0-9]+\z' -or -not [int]::TryParse($raw, [ref]$count) -or $count -gt 2147483645)) {
+        throw 'MOE_AGENT_GIT_GUARD_FAILED: invalid GIT_CONFIG_COUNT'
+    }
+    if ($count -gt 0 -and
+        [string]::Equals([Environment]::GetEnvironmentVariable("GIT_CONFIG_KEY_$($count - 1)"), 'core.fsmonitor') -and
+        [string]::Equals([Environment]::GetEnvironmentVariable("GIT_CONFIG_VALUE_$($count - 1)"), 'false')) { return }
+    Set-MoeGitEnv $Saved "GIT_CONFIG_KEY_$count" 'core.fsmonitor'
+    Set-MoeGitEnv $Saved "GIT_CONFIG_VALUE_$count" 'false'
+    Set-MoeGitEnv $Saved GIT_CONFIG_COUNT ($count + 1)
 }
 
 # The values never leave this process: they are held in memory only to put
@@ -10621,7 +10647,9 @@ if ($cliType -eq 'claude' -and (Invoke-MoeAccountHelper -HelperArgs @('gate')) -
 # PowerShell parses this whole file before running it: an in-place save cannot
 # shift a running seat onto a stale offset, so no grouping is needed here.
 # The sh twin groups its main loop and tail as { ... exit } (task-f31d415d).
+$moeSeatGitEnv = @{}
 try {
+    Disable-MoeSeatFsmonitor $moeSeatGitEnv
 do {
     # Receipt metadata belongs to one actual CLI launch, never a prior task.
     $env:MOE_USAGE_RECEIPT_FILE = $null
@@ -12935,6 +12963,7 @@ $mentionsJson
     # The land lease's one retry (WT-10 L14), ahead of the deregister: a release that
     # failed, or a Ctrl+C that ended the landing while it was held or queued.
     try { Release-MoeLandLease | Out-Null } catch {}
+    Restore-MoeGitEnv $moeSeatGitEnv
     # Drop this session's live-session marker. Measured on Windows PowerShell
     # 5.1 (see the CancelKeyPress note at the top), THIS finally is what
     # actually runs on Ctrl+C, on a terminating error and on an `exit 1` after

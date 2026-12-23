@@ -1037,7 +1037,7 @@ If `MOE_AGENT_GIT_GUARD_FAILED` includes `ENOSPC` or `EDQUOT`, check free space 
 
 `MOE_AGENT_GIT_REFUSED: the wrapper lands the work` means an ordinary commit/push came from an agent CLI (or descendant shell) in the shared control checkout. Report the task's paths with `moe.complete_step`; let the wrapper land them. Do not repair this by bypassing the guard or committing peers' staged files. Scratch commands must use `cd /absolute/scratch && git ...` or `git -C /absolute/scratch ...`.
 
-The temporary, inherited Git configuration matches only that checkout's exact gitdir, not separate scratch repositories or linked worktrees. The wrapper and sidecars do not inherit it; `settings.commitHooks` is unchanged, and existing human hooks/configuration remain untouched. `MOE_AGENT_GIT_GUARD_FAILED` stops CLI launch rather than falling back unprotected: **Git 2.31 or newer is required** for `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` and `git rev-parse --path-format=absolute`. On older Git, every launch in a Git project stops with that code (Ubuntu 20.04, for example, ships Git 2.25). Check `git --version` for the Git on the seat's PATH, then check Git/repository access, inherited `GIT_CONFIG_*` overrides and temporary-directory permissions before relaunching. Non-Git projects remain supported without Git protection.
+The CLI-only hook guard matches only that checkout's exact gitdir, not separate scratch repositories or linked worktrees. The wrapper and sidecars do not inherit the guard; `settings.commitHooks` is unchanged, and existing human hooks/configuration remain untouched. `MOE_AGENT_GIT_GUARD_FAILED` stops CLI launch rather than falling back unprotected: **Git 2.31 or newer is required** for `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` and `git rev-parse --path-format=absolute`. On older Git, every launch in a Git project stops with that code (Ubuntu 20.04, for example, ships Git 2.25). Check `git --version` for the Git on the seat's PATH, then check Git/repository access, inherited `GIT_CONFIG_*` overrides and temporary-directory permissions before relaunching. Non-Git projects remain supported without Git protection.
 
 If every Git command inside a seat fails with `error: missing config key GIT_CONFIG_KEY_0` followed by `fatal: unable to parse command-line config` (exit 128), the CLI's environment policy may have stripped names containing `KEY` while retaining `GIT_CONFIG_COUNT` and `GIT_CONFIG_VALUE_<n>`. Measured with codex-cli 0.166: all three pass through by default, but `shell_environment_policy.ignore_default_excludes = false` strips the keys. Remove that setting or set it to `true` (the default), wherever configured: `~/.codex/config.toml`, the project's `.codex/config.toml`, or a `-c` override. Measured with gemini-cli 0.64: it keeps `GIT_CONFIG_*` even under redaction; Grok is unverified. Keep or drop the whole `GIT_CONFIG_*` family together: dropping all of it leaves Git working but runs the seat **without this guard**. The wrapper never rewrites a CLI's environment policy.
 
@@ -1056,6 +1056,29 @@ try {
 ```
 
 A human outside the agent session needs no override. Do not persist it in a profile or weaken Git configuration to make agent writes routine.
+
+---
+
+### Leftover Git file watchers
+
+If memory runs low on Windows, show the **Command line** column in Task Manager's **Details** tab. With `core.fsmonitor=true`, even `git status` can leave a separate `git fsmonitor--daemon run --detach` process for each worktree or scratch repository.
+
+Relaunch existing seats to pick up the fix. Unlike the CLI-only hook guard, `core.fsmonitor=false` applies to the whole seat: the wrapper, the CLI and children that inherit their Git environment. Both launchers keep the operator's config entries. They don't change global Git settings or stop existing watchers.
+
+From a terminal outside the seat, check one specific worktree or scratch repository:
+
+```sh
+git -C "<path>" fsmonitor--daemon status
+```
+
+Only if Git reports it is watching that path **and you've confirmed the worktree is idle**, stop that watcher and recheck:
+
+```sh
+git -C "<path>" fsmonitor--daemon stop
+git -C "<path>" fsmonitor--daemon status
+```
+
+Expect `is not watching` (exit 1). Don't kill Git processes in bulk or change your global config. An ordinary `git status` outside the seat can start the watcher again.
 
 ---
 
