@@ -82,8 +82,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "BLOCKED",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -124,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-23T01:17:36.585Z",
+  "updatedAt": "2026-12-23T01:19:22.826Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -182,10 +182,11 @@
   "planApprovedAt": "2026-12-22T21:24:38.873Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ec076262@2026-12-23T00:48:38Z",
-    "at": "2026-12-23T01:05:18.257Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T01:05:14Z",
+    "at": "2026-12-23T01:19:22.826Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -356,5 +357,10 @@
         }
       ]
     }
-  ]
+  ],
+  "blockedReason": "QA round 3 on commit e1b2bf3b passed everything except size. All four DoD items hold and no code change is needed. The row is 557 net changed lines against QA's limit of 400, and no epic rail waives that. The waiver prop-763da36986d64f67b3c24747980edb7b has no decision yet, and only a human can decide it.\n\nIf it is approved: set this row back to REVIEW. QA then checks the rail, re-runs the gate and approves.\nIf it is rejected: set this row to PLANNING so an architect can split the work.\n\nThe waiver text says 550 lines. The 7 extra lines are fixes QA required in round 2, which the text allows, so no new proposal is needed. Full evidence is in comment-8e5c6739 on this row.",
+  "blockedOnTaskIds": null,
+  "blockedResourceId": null,
+  "blockedFromStatus": "REVIEW",
+  "blockedAt": "2026-12-23T01:19:12.900Z"
 }
