@@ -99,14 +99,15 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T10:34:22.181Z",
+  "updatedAt": "2026-12-23T10:57:11.970Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",

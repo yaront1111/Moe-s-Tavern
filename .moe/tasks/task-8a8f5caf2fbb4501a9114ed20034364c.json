@@ -65,14 +65,17 @@
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: evidence counted for a step that was reset and redone after the failed landing; a row without landingRetry, or with a malformed `landingRetry.at`, getting past the gate; prior attempts read when there is no landing retry, so that one malformed old record would block an ordinary completion.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:53:12.381Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the whole diff against c598dd27 as an attacker. No change needed.\n\nThe plan's three risks, each pinned by a test that fails when the condition is removed:\n- A step reset and redone after the failed landing is refused (`completedAt` bound).\n- A row without landingRetry, or with an unreadable `landingRetry.at`, is refused.\n- Earlier attempts are read only on a landing retry, so one malformed old record blocks no ordinary completion.\n\nThe new risk was refusing genuine retries, because every step now needs a `startedAt`. Checked in code: complete_step refuses a step that is not IN_PROGRESS, start_step is the only writer of IN_PROGRESS and always stamps `startedAt`, and complete_step's `startNext` calls that same handler. A missing or unreadable `startedAt` fails closed.\n\nKnown corner, left as is: a strict complete_step records its evidence, its task write then fails and that seat goes away; the profile is rolled back and another seat completes the still IN_PROGRESS step; that landing fails and verified-local comes back. The entry still counts, because it belongs to the same execution of the step. Closing it would need a change in completeStep.ts, outside this plan.\n\nAlso ran the 12 other daemon test files that read these docs or the tool descriptions: 399 tests passed.",
+      "startedAt": "2026-12-23T10:53:12.381Z",
+      "completedAt": "2026-12-23T10:55:17.310Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-dda2780b",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -84,12 +87,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:53:12.382Z",
+  "updatedAt": "2026-12-23T10:57:32.387Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 7,
+    "executedStepCount": 8,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -107,7 +110,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {
@@ -145,11 +149,10 @@
   "planApprovedAt": "2026-12-23T09:38:43.435Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T10:19:11Z",
-    "at": "2026-12-23T10:26:36.570Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-dda2780b@2026-12-23T10:26:13Z",
+    "at": "2026-12-23T10:57:32.387Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [
@@ -191,6 +194,27 @@
       "recordedAt": "2026-12-23T10:18:33.992Z",
       "status": "REVIEW",
       "pushed": true
+    },
+    {
+      "sha": "1de77c8704fc83297751ea70fe7b115b0d92dbad",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-dda2780b@2026-12-23T10:26:13Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts",
+        "packages/moe-daemon/src/tools/completeTask.ts",
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts"
+      ],
+      "recordedBy": "worker-dda2780b",
+      "recordedAt": "2026-12-23T10:57:32.387Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
@@ -204,15 +228,15 @@
     "packages/moe-daemon/src/generated/initFiles.ts"
   ],
   "unattributedPaths": [],
-  "reviewStartedAt": "2026-12-23T10:16:46.481Z",
+  "reviewStartedAt": "2026-12-23T10:57:05.883Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\";G=src/generated/initFiles.ts;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&{ git diff --quiet $B -- scripts||{ echo \"FAIL scripts/ changed\";exit 1;};}&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&git diff --binary $B -- docs packages >$S/p&&{ [ ! -s $S/p ]||git -C $S/r apply --index $S/p;}&&cd $S/r&&npm run lint&&cd packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL initFiles.ts stale\";exit 1;};}&&npx tsc --noEmit&&npx vitest run src/tools/{completionAuthorization,completeTask,finalizeAttempt,releaseTask}.test.ts src/__e2e__/{executionContract,rolloutControls}.e2e.test.ts src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs,executionContractDocs}.test.ts)",
     "exitCode": 0,
-    "outputTail": " Test Files  12 passed (12)\n      Tests  325 passed (325)\n   Start at  12:13:58\n   Duration  7.33s (tests 70%, transform 22%, import 8%, worker 1%)",
-    "reportedAt": "2026-12-23T10:16:46.481Z",
+    "outputTail": "OK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\nGenerated ...\\packages\\moe-daemon\\src\\generated\\initFiles.ts (8 role docs + 3 subagents, sha-stamped)\n\n Test Files  12 passed (12)\n      Tests  327 passed (327)\n   Start at  12:52:17\n   Duration  11.34s (tests 83%, transform 13%, import 3%)\n\nEXIT 0 after 77s",
+    "reportedAt": "2026-12-23T10:57:05.883Z",
     "source": "agent-reported"
   },
-  "completionSummary": "A verified-local task whose landing failed can now complete from its retry session.\n\nDoD 1: while task.landingRetry is set, moe.complete_task also counts a step completed at or before landingRetry.at when any attempt of the task holds evidence for it at the approved plan revision (assertCompletionEvidenceEligible, util/executionAuthorization.ts). The retry calls only get_context and complete_task, both in the VM seat's guest-mcp-tools.json. The new test runs this through two failed landings in a row.\nDoD 2: tests show EXECUTION_EVIDENCE_INELIGIBLE is still returned for a new attempt with no landingRetry, a changed plan revision, an unreadable landingRetry.at, and a step reset and redone after the failed landing. Earlier attempts are read only on a landing retry, so a malformed old record does not block an ordinary completion.\nDoD 3: worker.reference.md (LANDING rule), MCP_SERVER.md (Strict completion, new Landing retry bullet) and SCHEMA.md describe the rule; initFiles.ts matches the generator.\nDoD 4: nothing under scripts/ changed, so nothing needs re-certifying.\n\nChecks: checkRefs[0] verbatim after the last edit (Windows, Git Bash): exit 0, 12 files / 325 tests. With the old gate restored, only the acceptance test fails, with EXECUTION_EVIDENCE_INELIGIBLE. Seven one-condition mutations of the new rule each fail at least one test. Merged in a scratch clone with the target at dbcc909c: no conflicts, quality gate and tsc exit 0, 12 related files / 484 tests pass, initFiles.ts fresh.\n\nNot run: a retry in a real VM. The tests call the daemon tools in-process with the verified-local readiness check mocked as ready, because the project still refuses that profile. The live daemon picks this up only after its dist is rebuilt and it restarts. Two theoretical limits are in the step-4 note.",
+  "completionSummary": "Round 2: fixes both QA findings on c598dd27.\n\n1. Regression, executionAuthorization.ts. On a landing retry, an earlier attempt's evidence now counts for a step only if it was recorded at or after that step's latest `startedAt`. A rejection or reopen resets the steps, so a step redone under observe no longer passes on what the rejected round recorded. The other conditions and the refusal's code, text and context are unchanged. Genuine retries, including a second in a row, are still accepted.\nYour repro is now a test through the real handlers: EXECUTION_EVIDENCE_INELIGIBLE for step-1 and step-2, before any write. It failed on the old gate. A second new test covers the step-id match, which no test caught.\n\n2. DoD 3. worker.reference.md, MCP_SERVER.md and SCHEMA.md now say that only steps with verified-local evidence from their latest execution carry over. The first two add that a refused VM seat calls moe.report_blocked, because it has no request_replan. initFiles.ts is regenerated; only its worker.reference.md entry changed.\n\nChecks after the last edit:\n- checkRefs[0] as stored: exit 0, 12 files, 327 tests.\n- Quality gate (parity-check, lint): exit 0.\n- This diff on target tip df6f9e55, scratch clone: tsc clean, 475 tests passed. Its first run had one 5 s timeout in attemptStore.test.ts beside other heavy jobs; rerun alone, all passed.\n- 12 more test files that read these docs or tool texts: 399 passed.\n\nNot checked: a retry in a real VM. The tests mock verified-local readiness as ready.\n\nKnown corner, left open: a strict complete_step records evidence, its task write fails, and another seat finishes that same started step under observe. The entry still counts on a later landing retry. Closing it means changing completeStep.ts, outside this plan.",
   "reviewCompletedAt": "2026-12-23T10:26:08.871Z",
   "rejectionDetails": {
     "failedDodItems": [

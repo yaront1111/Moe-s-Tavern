@@ -14,10 +14,11 @@
     {
       "stepId": "step-1",
       "description": "Start failing tests (test-driven-development) in the existing dispatch/observe harness, real report JSON, a matching producer snapshot on openAttempt and measured protectedEntries on comparable candidates. Assert an in-plan error returns repair 1 and reopens REVIEW under the same revision. With changed trees: shifted/reordered identical errors despite different tails escalate once; changed error counts despite equal tails repair with a delta. Check same-tree and a fresh dispatch failing again on the same candidate versus a duplicate observation (no second effect).",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:55:37.090Z"
     },
     {
       "stepId": "step-2",
@@ -102,7 +103,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T10:54:17.864Z",
+  "updatedAt": "2026-12-23T10:55:37.090Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -117,7 +118,8 @@
     "reopenCount": 1
   },
   "contextFetchedBy": [
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-79284a81"
   ],
   "tier": "heavy",
   "effort": "max",
