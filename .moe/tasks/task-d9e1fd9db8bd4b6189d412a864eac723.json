@@ -7,10 +7,58 @@
     "Keep both wake paths and the CONTROL/SPEED before/after assertions and verify under load, without weakening production or global timeouts."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In the two wake tests, replace the 50 ms sleeps with a local park helper using the handler’s third argument, onWaiterRegistered. Race registration against the handler result so an early answer fails; assert the expected worker ID and activeWaiters entry before updating state. Return { pending } so awaiting registration doesn’t await the wake. Keep the initial dependency timeout/refusal and both real wake assertions: worker-w gets task-held, not task-free; worker-dep gets task-gated only after task-prereq is DONE.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/waitForTask.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/waitForTask.test.ts"
+      ],
+      "note": "Both wake tests now await the handler's registration callback, race it against an early answer, and check caller ID and activeWaiters before changing state. Existing dependency timeout and exact task IDs remain. git diff --check passed; the planned four-way Windows gate is step 4.",
+      "startedAt": "2026-12-23T13:14:58.475Z",
+      "completedAt": "2026-12-23T13:15:37.071Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In B1 only, fake setTimeout/clearTimeout before instantiation. Follow automaticApprovalRevision.test.ts: after each vi.advanceTimersByTimeAsync, await a no-op h.state.runExclusive outside the lock to let real writes finish. Advance CONTROL 60 ms, keeping the awaiting/unapproved, no worker claim and zero planner calls checks. After resubmitting in SPEED, advance 299 of 300 ms and assert still awaiting, no approval stamp and no worker claim. Advance the final 1 ms and assert WORKING with the submitted plan revision approved, replacing the wall-clock poll. Restore real timers even on failure, after clearing SPEED timers.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
+      ],
+      "note": "B1 alone uses a virtual timer and mutex drain at CONTROL +60 ms and SPEED +299/+1 ms. The pre-approval worker and planner assertions remain; the final revision is compared with the recipe submission's result, not re-read from the post-approval row. Finally clears SPEED timeouts, restores real timers, and flushes the activity log. git diff --check passed.",
+      "startedAt": "2026-12-23T13:15:37.100Z",
+      "completedAt": "2026-12-23T13:16:35.781Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review: would an immediate offer, missing wake, or early, missing or wrong-revision SPEED approval fail? Check for leaked timers and unchanged production delays and global timeouts.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/waitForTask.test.ts",
+        "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
+      ],
+      "startedAt": "2026-12-23T13:16:35.832Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Run checkRefs[0] verbatim in Git Bash with native Windows Node 24. Record the fresh exit code and results of all four concurrent runs of both test files in the isolated snapshot.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/waitForTask.test.ts",
+        "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -22,16 +70,57 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:42:07.453Z",
-  "updatedAt": "2026-12-23T13:10:54.675Z",
+  "updatedAt": "2026-12-23T13:16:35.832Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T13:10:38.597Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T13:10:45.319Z"
+    "firstClaimAt": "2026-12-23T13:10:45.319Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-79284a81"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T13:14:07.557Z",
+  "executionContract": {
+    "checkRefs": [
+      "( set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; unset VITEST_MAX_WORKERS; S=$(mktemp -d \"${TMPDIR:?}/w.XXXXXX\"); D=packages/moe-daemon; F=(src/tools/waitForTask.test.ts src/__e2e__/plannerBoundaries.e2e.test.ts); git archive HEAD \"$D\" | tar -x -C \"$S\"; (cd \"$D\"; cp --parents \"${F[@]}\" \"$S/$D\"); cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; node --input-type=module -e 'import {resolveConfig} from \"vitest/node\";const {test:t}=await resolveConfig({watch:false});console.log(process.platform,process.version,t.testTimeout);if(process.platform!==\"win32\"||t.testTimeout!==5000)process.exit(1)'; P=(); for i in 1 2 3 4; do NO_COLOR=1 node node_modules/vitest/vitest.mjs run --no-cache --fsModuleCachePath=.cache$i --reporter=default \"${F[@]}\" >run$i.log 2>&1 & P+=($!); done; R=0; for p in \"${P[@]}\"; do wait \"$p\" || R=1; done; tail -n 12 run?.log; exit \"$R\" )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "57f76cd5b32c61bde27188501aa6251a9c3ecd9c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T13:14:07.611Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T13:10:40Z",
+    "at": "2026-12-23T13:14:36.687Z"
+  },
+  "workStartedAt": "2026-12-23T13:14:58.475Z"
 }
