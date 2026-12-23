@@ -39,8 +39,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -65,7 +65,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T22:22:45.762Z",
+  "updatedAt": "2026-12-23T22:29:56.404Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:17.826Z",
@@ -75,7 +75,9 @@
     "firstClaimAt": "2026-12-23T22:00:59.796Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T22:29:34.221Z",
+    "wallClockMs": 1714425
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -107,10 +109,11 @@
   "planApprovedAt": "2026-12-23T22:16:02.749Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-23T22:16:03Z",
-    "at": "2026-12-23T22:22:38.360Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T22:22:32Z",
+    "at": "2026-12-23T22:29:56.404Z"
   },
   "workStartedAt": "2026-12-23T22:16:42.434Z",
   "reviewStartedAt": "2026-12-23T22:22:10.200Z",
@@ -141,5 +144,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:29:34.221Z",
+  "reviewCompletedAt": "2026-12-23T22:29:34.221Z",
+  "reviewSummary": "Reviewed bfb7fc1f (tree 109b4673 = candidate), on moe/work-2026-10-24: 1 file, +3/-2, as planned, no assertion changed.\n- Gate re-run verbatim, Git Bash on Windows: exit 0; 16, 16, 15 and 6x8 passed, 0 failed; 157 s.\n- Second round with durations: exit 0; slowest pwsh row 18.1 s; one bash row took 24.1 s, so the old 20 s limit would have killed it.\n- DoD1: cause and measurements are in comment-6201eb5f. Spot-check at 1% CPU: node --version alone 0.2-0.7 s vs git 19 ms; 16 at once 3.4-3.5 s vs 58 ms. The PowerRegisterSuspendResumeNotification explanation was not checked independently.\n- DoD2: met; the pwsh Codex rows passed in both rounds, 7 concurrent copies each.\n- Scratch mutant with timeout:1 reports \"Error: spawnSync pwsh.exe ETIMEDOUT\".\nNot covered (out of scope): other scripts/tests files, e.g. prompt-cache-launcher.test.mjs, still have 20 s limits; their exposure was not measured.",
+  "requiredCheckAtDone": null
 }

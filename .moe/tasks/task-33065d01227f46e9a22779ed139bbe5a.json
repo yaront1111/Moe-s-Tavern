@@ -48,29 +48,43 @@
     {
       "stepId": "step-3",
       "description": "The same in `scripts/moe-agent.ps1`: `Initialize-MoeToolShell` after `Initialize-MoeAgentGitGuard`, and `Invoke-MoeGuardedCommand` sets PATH and the two variables through `Set-MoeGitEnv`, so its `finally` restores them.\n\nTwo files: the same `moe-tool` for Git Bash (LF, no BOM, executable outside Windows) and `moe-tool.ps1`:\n```\n& $env:MOE_TOOL_NODE $env:MOE_TOOL_SCRIPT @args\nexit $LASTEXITCODE\n```\nDo not write a `.cmd`: cmd.exe turns the argument `foo|bar` into a pipe (measured, mem:decision-moe-tool-start-files).\n\nFolder: under the temp folder, with the same protected rule and the same fallback, `.moe` in $moeScratchProfile. For the check, give `Find-MoeProtectedFile` an optional search path that defaults to $env:PATH, and ask it about that one folder; with an empty name it returns the trusted entries.\n\nRemove the folder after both `Remove-MoeAgentGitGuard` calls. A removal that fails must not stop the seat. Same warning line as in Bash.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
       ],
-      "startedAt": "2026-12-23T22:20:31.317Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "note": "PowerShell creates LF/BOM-free Bash and PowerShell start files, uses the existing physical/final-path lookup, and scopes PATH and runner variables around native/Codex launches. Restricted ACL on Windows, 0700 on POSIX. Protected 5.1 fallback and project-junction refusal pass, as does 5.1 Codex exec. Added the dynamic refusal case to both OS legs; WSL new suite passed 7/7.",
+      "startedAt": "2026-12-23T22:20:31.317Z",
+      "completedAt": "2026-12-23T22:26:16.749Z"
     },
     {
       "stepId": "step-4",
       "description": "In ci.yml, add a step `Test moe-tool in the agent shells` with `if: runner.os != 'macOS'` and the one-line command `node --test scripts/tests/moe-tool-shell.test.mjs`. Do not add the file to the Git-guard step: ci-workflows.test.mjs pins that command, and it runs per push on Linux only.\n\nIn `scripts/CLAUDE.md`, under Wrapper behaviour, describe the command: which files, where the folder is, that it is last on the CLI's PATH and never in the project in protected mode, the warning, when it is removed, and that VM seats do not get it.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         ".github/workflows/ci.yml",
         "scripts/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        ".github/workflows/ci.yml",
+        "scripts/CLAUDE.md"
+      ],
+      "note": "Added a dedicated Linux/Windows PR CI step, leaving Git-guard/nightly registrations intact. Documented per-launch files, PATH scope, protected placement and warning/cleanup. WSL ci-workflows.test.mjs: 10/10; docs lint and diff check passed.",
+      "startedAt": "2026-12-23T22:26:16.767Z",
+      "completedAt": "2026-12-23T22:26:50.981Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract.checkRefs[0] from the root of the task worktree in WSL. Start WSL from PowerShell, not from Git Bash, whose PATH gives false failures in agent-git-guard.test.mjs. It covers bash on Linux and both PowerShell engines on Windows, and ends with `EXIT=0`. Without the new test it took 716 s on this host. Keep --test-concurrency=2: with all files at once, the protected rows on Windows passed their 20-second cap and failed. In the new test, no bash row may be skipped on Linux and no PowerShell row on Windows.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T22:26:51.009Z"
     },
     {
       "stepId": "step-6",
@@ -110,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T22:20:31.317Z",
+  "updatedAt": "2026-12-23T22:26:51.009Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -120,7 +134,7 @@
     "firstClaimAt": "2026-12-23T19:06:14.477Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -132,7 +146,9 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:43:07.414Z",
