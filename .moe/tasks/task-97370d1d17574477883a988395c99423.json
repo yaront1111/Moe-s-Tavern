@@ -48,7 +48,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -64,7 +64,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:56:35.155Z",
-  "updatedAt": "2026-12-23T21:31:33.351Z",
+  "updatedAt": "2026-12-23T21:34:47.363Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:04.137Z",
@@ -74,11 +74,14 @@
     "firstClaimAt": "2026-12-23T21:24:51.783Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:34:29.029Z",
+    "wallClockMs": 577246
   },
   "contextFetchedBy": [
     "architect-eef8457c",
-    "worker-82ddd80a"
+    "worker-82ddd80a",
+    "qa-ea1df29e"
   ],
   "tier": "standard",
   "effort": "high",
@@ -114,10 +117,11 @@
   "planApprovedAt": "2026-12-23T21:28:13.744Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T21:28:41Z",
-    "at": "2026-12-23T21:31:33.351Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T21:31:43Z",
+    "at": "2026-12-23T21:34:47.363Z"
   },
   "workStartedAt": "2026-12-23T21:29:06.229Z",
   "reviewStartedAt": "2026-12-23T21:30:57.471Z",
@@ -152,5 +156,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:34:29.029Z",
+  "reviewCompletedAt": "2026-12-23T21:34:29.029Z",
+  "reviewSummary": "Approved 9a90d226 (on moe/work-2026-10-24; its tree ebdf5f15 matches the candidate). Diff +22/-5 in 3 files, matching the plan.\n\nRan: checkRefs[0] verbatim, exit 0, 74/74 in 3 files, tsc clean. parity-check.sh and npm run lint, exit 0. Mutation check: snapshot of 9a90d226 with the parent's unblockWorker.ts fails only the new unblock_worker worktree row (1 failed, 58 passed).\n\nDoD met: an all-done worktree row stays WORKING, unassigned; shared and absent mode still go to REVIEW (all three in attemptHandback.test.ts); BLOCKED stays BLOCKED (unblockWorker.test.ts). The mode is read before updateTask clears the assignee. moe-daemon/CLAUDE.md lists unblock_worker; the docs/MCP_SERVER.md text stays true.\n\nNot run: the full daemon suite (outside this task's gate).",
+  "requiredCheckAtDone": null
 }

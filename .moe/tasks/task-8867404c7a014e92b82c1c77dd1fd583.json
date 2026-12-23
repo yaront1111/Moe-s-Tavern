@@ -9,10 +9,44 @@
     "The daemon tests that read these docs and comments pass"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-eef8457c",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Correct the seven passages. The rule each must state: the daemon refuses verified-local (`EXECUTION_PROFILE_NOT_READY`) only while its held readiness is not ready. `docs/MCP_SERVER.md` already says this correctly under moe.start_step (\"Passing grants entry only, never readiness\"), so reuse that wording.\n\nDocs, one sentence each:\n- `docs/SCHEMA.md`, `requiredCheckSatisfied`: the policy cannot be read for a verified-local task only while that readiness is not ready.\n- `docs/PLAN_APPROVAL_FRESHNESS.md`, end of \"Consumption under `verified-local`\".\n- `docs/MCP_SERVER.md`, claim_next_task **Dependency gating**, the sentence starting \"Likewise a `DONE` prerequisite\". Separate its two cases. A malformed snapshot or live profile always withholds the dependents (`INVALID_INPUT`). A verified-local prerequisite does so with `EXECUTION_PROFILE_NOT_READY` only while readiness is not ready; once ready, it counts with the evidence `moe.qa_approve` requires of it, else `DEPENDENCY_EVIDENCE_MISSING` (`dependencyShortfall` in state/dependencyUnblock.ts). The later sentence \"while `verified-local` is unavailable\" is already conditional; leave it.\n\nComments only, no code line changes:\n- `delivery/repairActivation.ts` header: also drop \"so only a hand-edited strict snapshot reaches this today\". A task can hold a strict snapshot from when the daemon was ready.\n- `server/runnerChannel.ts` header, \"Documented limit\": readiness includes the certified isolation.\n- `util/executionAuthorization.ts`, doc comment of assertExecutionAuthorized.\n- `tools/getContext.ts`, doc comment of executionPolicyContext.\n\nThe same words in scripts/local-runner belong to task-60d3cb62, and those in docs/DEVELOPMENT.md to task-ba38ae04.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "docs/SCHEMA.md",
+        "docs/PLAN_APPROVAL_FRESHNESS.md",
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/server/runnerChannel.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts",
+        "packages/moe-daemon/src/tools/getContext.ts"
+      ],
+      "modifiedFiles": [
+        "docs/SCHEMA.md",
+        "docs/PLAN_APPROVAL_FRESHNESS.md",
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/server/runnerChannel.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts",
+        "packages/moe-daemon/src/tools/getContext.ts"
+      ],
+      "note": "All seven passages now say verified-local is refused only while the daemon's held readiness is not ready. In MCP_SERVER.md the malformed case (always INVALID_INPUT) is separate from the verified-local case.",
+      "startedAt": "2026-12-23T21:32:36.097Z",
+      "completedAt": "2026-12-23T21:33:38.550Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify and review, in the task worktree or a snapshot, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. These four test files read the docs and the source comments; at 8f871b2f they pass (41 tests).\n\nThen read the diff: every changed line in the four .ts files is a comment line, and `git grep -n -i -E 'verified-local.{0,4} (itself )?stays|stays unavailable|unconditionally unavailable|which today includes' -- docs/SCHEMA.md docs/PLAN_APPROVAL_FRESHNESS.md docs/MCP_SERVER.md packages/moe-daemon/src ':!*.test.ts' ':!*/defectWorkloads.ts'` finds nothing.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:33:38.578Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -24,11 +58,48 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:14:35.779Z",
-  "updatedAt": "2026-12-23T21:29:14.828Z",
+  "updatedAt": "2026-12-23T21:33:38.578Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:29:13.524Z"
+    "firstClaimAt": "2026-12-23T21:29:13.524Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-eef8457c"
-  ]
+    "architect-eef8457c",
+    "worker-82ddd80a"
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:32:01.547Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "9a90d2263e9594ba80ebda907d14361529c297f3",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:32:01.586Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T21:29:11Z",
+    "at": "2026-12-23T21:32:34.244Z"
+  },
+  "workStartedAt": "2026-12-23T21:32:36.098Z"
 }
