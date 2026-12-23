@@ -74,38 +74,61 @@
     {
       "stepId": "step-5",
       "description": "Default the panel’s injectable request lambda to service.requestExcellence so ExcellencePanel(service) works standalone. Send only the action on status, add ifRevision on changes, budget and ids only for Start/Restart. Allow one pending call; apply only its current reply via SwingUtilities on the EDT. After a valid change reply read status once for inventory, never poll. On null, invalid core or disconnect invalidate pending results and clear authority until fresh status; never replay. Use MoeStateListener.onStatus to invalidate on connection changes, ignoring board updates and message text. Test off-EDT completion, offline/old-daemon null, timed-out change, disconnect mid-call then retry, late reply and disposal. Assert EDT rendering and listener count restored.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
       ],
-      "startedAt": "2026-12-23T11:37:02.926Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ],
+      "note": "Standalone ExcellencePanel(service) defaults to service::requestExcellence. One pending request, EDT-only reply handling, one status read after valid mutations. Connection generation fences late/queued replies; disconnect/null/invalid core drop authority. Disposal unregisters without Stop. Regression went from RED (3/8 assertions: follow-up, disconnect retry, listener) to 8/8 green twice (27s, 30s) including real offline service, errors, stale text and listener count. Released lease after each run.",
+      "startedAt": "2026-12-23T11:37:02.926Z",
+      "completedAt": "2026-12-23T11:41:35.265Z"
     },
     {
       "stepId": "step-6",
       "description": "In MoeSettingsDialog.createCenterPanel return a JTabbedPane with the unchanged form first and Excellence second. Factor just the tab assembly for a headless selection test: entering Excellence requests status, returning to the form does not. Initialize the panel before calling init(), leave createActions and policy rows alone. Dispose the panel and detach listeners before super.dispose(); queued callbacks become inert, never send Stop.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt"
+      ],
+      "note": "MoeSettingsDialog now mounts the existing form first, lazily refreshes only on entering Excellence, and disposes the listener before super.dispose(). No policy row, Save or Cancel edits. Headless tab test red on bare tabs (1/9 failed, no status on entry), green with production wiring (9/9, 24s), lease released. Existing dialog was 300 lines before this change; +8 net there avoids moving unrelated logic. Total +398 net.",
+      "startedAt": "2026-12-23T11:41:35.294Z",
+      "completedAt": "2026-12-23T11:43:09.158Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify from task root in Bash (Git Bash on Windows, JDK 21) under the jetbrains-gradle lease: `cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest`. Capture fresh exit-0 results for complete_task; release even on failure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim from the task worktree via Git Bash, Temurin 21.0.11, GRADLE_OPTS disabling daemon and selecting in-process Kotlin. Exit 0, BUILD SUCCESSFUL in 28s. JUnit XML 57/57 passed (9 ExcellencePanel, 11 MoeSettingsDialog, 2 SettingsPolicyCorpus, 35 MoeProjectConnection), zero skips/failures/errors. Released jetbrains-gradle; no Java process remained. bash scripts/tests/parity-check.sh && npm run lint exit 0.",
+      "startedAt": "2026-12-23T11:43:09.177Z",
+      "completedAt": "2026-12-23T11:44:04.900Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race a queued reply against disconnect, replacement and close; check malformed advisory data cannot hide Stop, restore stale authority or leak text. Stay within 400 net lines across all three files.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ],
+      "note": "Read the full three-file diff and checked late status vs fresh request, queued change vs disconnect, and queued status vs close. Extended the existing lifecycle test with the planned queued replacement race: onStatus(true, hostile text) must fence a completed reply, too. No added production scope. Unavailable/bad optional data still permits Stop; bad core clears authority and fixed text never copies errors or raw payloads. Final +400 net (195 panel, 197 tests, +14/-6 dialog), diff --check clean. Fresh checkRefs[0] exit 0 in 36s: 57 passed, 0 skipped/failed/errors. Released jetbrains-gradle, zero Java processes. Parity + lint exit 0.",
+      "startedAt": "2026-12-23T11:44:04.918Z",
+      "completedAt": "2026-12-23T11:46:24.672Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -140,12 +163,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T11:37:02.926Z",
+  "updatedAt": "2026-12-23T11:47:23.201Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -159,7 +182,11 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:13:10.341Z",
@@ -188,11 +215,43 @@
   "planApprovedAt": "2026-12-22T23:13:10.379Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T23:07:49Z",
-    "at": "2026-12-22T23:13:54.908Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T11:28:07Z",
+    "at": "2026-12-23T11:47:23.201Z"
   },
-  "workStartedAt": "2026-12-23T11:28:55.502Z"
+  "workStartedAt": "2026-12-23T11:28:55.502Z",
+  "reviewStartedAt": "2026-12-23T11:46:49.031Z",
+  "verification": {
+    "command": "cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest",
+    "exitCode": 0,
+    "outputTail": "BUILD SUCCESSFUL in 36s\r\n11 actionable tasks: 3 executed, 8 up-to-date\r\nConsider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html\r\n",
+    "reportedAt": "2026-12-23T11:46:49.031Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt"
+  ],
+  "completionSummary": "Added the JetBrains Settings → Excellence dashboard. The existing Settings form stays first and its Save/Cancel and policy rows are unchanged. Status is requested on tab entry, Refresh and once after a valid change. Start, Stop (pause) and Restart (renew) use the last daemon revision; invalid input and pending work cannot double-send. Timeouts and connection changes clear authority without retry. Closing detaches the listener without stopping Excellence.\n\nBounded, typed plain text separates current manifest grants from historical advisory pins, coverage, grouped counts, elapsed times and review-only drafts. Bad optional sections still allow Stop. Decisions are unavailable and savings unknown. No daemon, settings schema, agent menu or VS Code changes.\n\nThree files, +400 net. Fresh checkRefs[0] in Git Bash, Temurin 21.0.11, daemon off and Kotlin in-process via GRADLE_OPTS: exit 0 in 36s. 57/57 passed with no skips, failures or errors: 9 panel, 11 Settings, 2 policy corpus, 35 service. Released jetbrains-gradle; no Java process remained. Parity-check, lint and diff --check passed. Tests use real Swing controls on the EDT, deferred replies and the real offline service. EX-22 owns panel-to-daemon loopback.",
+  "commits": [
+    {
+      "sha": "46d6cad11bde98bd31bcc5119cd0e13a6d6d8817",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T11:28:07Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T11:47:20.011Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

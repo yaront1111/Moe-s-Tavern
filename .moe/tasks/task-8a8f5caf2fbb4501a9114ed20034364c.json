@@ -110,15 +110,23 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a same-attempt profile flip after a failed write, a stale board echo after reopen, and two failed landings. Check only the successful strict completion survives and no refused call publishes progress.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T11:40:02.064Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts",
+        "docs/SCHEMA.md"
+      ],
+      "note": "Self-review traced both profile-flip handoffs, revoke/replay, equal clocks and two failed landings through reload. MCP holds the mutex; the failed task write publishes no link; refusal spies and unchanged persisted bytes cover pre-write failures. Within existing plan paths, tightened malformed-source handling after an extra-key probe went RED, documented the exact shape, added a cached-generation control and replaced a now-bypassed test spy with a write-count assertion. Scratch authorization suite 56/56. Applied the diff to target d5a8d0f7 in a second scratch clone: parity-check.sh, lint, generator parity, normal + scoped test tsc and 278/278 tests across completionAuthorization/WebSocketServer/repairActivation passed. No scripts changed. Tests simulate held readiness, not a live VM.",
+      "startedAt": "2026-12-23T11:40:02.064Z",
+      "completedAt": "2026-12-23T11:44:47.029Z"
     },
     {
       "stepId": "step-8",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows) from the candidate worktree. Require exit 0 for script guard, role lint, generator parity, TypeScript and the full daemon test suite in the scratch clone. Use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T11:44:47.052Z"
     }
   ],
   "planRevision": 2,
@@ -142,12 +150,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:40:02.064Z",
+  "updatedAt": "2026-12-23T11:44:47.052Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 14,
+    "executedStepCount": 15,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -170,7 +178,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T11:17:57.644Z",
