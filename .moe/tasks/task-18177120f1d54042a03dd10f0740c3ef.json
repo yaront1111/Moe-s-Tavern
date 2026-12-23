@@ -15,22 +15,32 @@
     {
       "stepId": "step-1",
       "description": "Add `EXCELLENCE` to `Task.createdBy` (`types/schema.ts`) and to `CREATED_BY_VALUES` (`state/taskStore.ts`; without it the store saves HUMAN).\n\nIn `tools/createTask.ts`:\n- Map the role `excellence` to `EXCELLENCE` in `ROLE_TO_CREATED_BY`.\n- When `resolvedRole` is `excellence`, `creationStatus` is BACKLOG, whatever `params.status` says. Pass `creationStatus` to `state.createTask`, which today gets `params.status`.\n- For that role, before the write, count the tasks with createdBy EXCELLENCE and any status except DONE and ARCHIVED. At three, throw `notAllowed('create_task', ...)`. The message gives the limit and the ids of the open tasks, and says that the owner must finish or archive one first.\n- In the tool description, replace \"creation never hard-fails\": the guardrails stay advisory, and the exception is an Excellence seat, whose task always starts in BACKLOG and is refused at three open ones. Leave the enum of the `createdBy` argument alone: the value comes from the role.\n\nTests in `createTask.test.ts`, with an `excellence-` id on a team without a role:\n- a call with status WORKING and createdBy HUMAN stores BACKLOG and EXCELLENCE, also after a second `h.state.load()`;\n- the fourth open task is refused with NOT_ALLOWED and the number of files in `tasks/` stays the same; the next call works after one of the three is DONE, and in a second case ARCHIVED;\n- three open tasks of other authors do not block this role, and an architect can still create a task while three EXCELLENCE tasks are open.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/state/taskStore.ts",
         "packages/moe-daemon/src/tools/createTask.ts",
         "packages/moe-daemon/src/tools/createTask.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/createTask.ts",
+        "packages/moe-daemon/src/tools/createTask.test.ts"
+      ],
+      "note": "EXCELLENCE is a createdBy value in the schema and the store. create_task from an Excellence seat stores BACKLOG + EXCELLENCE and is refused (NOT_ALLOWED, ids named) at three open tasks, before any write. 5 new cases; 4 failed before the change for the expected reason, the fifth (other roles are not limited) guards existing behavior. In a snapshot: createTask suites 63 passed, tsc clean.",
+      "startedAt": "2026-12-23T19:01:55.267Z",
+      "completedAt": "2026-12-23T19:03:17.441Z"
     },
     {
       "stepId": "step-2",
       "description": "In `tools/setTaskStatus.ts`, next to the `needsHumanReview` refusal and before any write: when `params.workerId !== undefined`, the task has createdBy EXCELLENCE, its status is BACKLOG and the target is another status, throw `notAllowed('set_task_status', ...)`. The message says that only a person moves this task out of BACKLOG. ARCHIVED counts as a move out of BACKLOG here; `archive_task` stays as it is. Add the rule to the tool description in one sentence, and keep its first words, because case d1 of the role gate test pins them.\n\nDo not widen the rule to tasks that already left BACKLOG or are ARCHIVED: contract 2 limits only the move out of BACKLOG.\n\nTests in `setTaskStatus.roleGate.test.ts`: an architect seat and a governor seat are refused for PLANNING, WORKING, REVIEW and ARCHIVED, and the task does not change; without workerId the move to PLANNING works; both seats still move a BACKLOG task with createdBy HUMAN to PLANNING.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/setTaskStatus.ts",
         "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:03:17.469Z"
     },
     {
       "stepId": "step-3",
@@ -62,7 +72,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:12.901Z",
-  "updatedAt": "2026-12-23T19:01:38.725Z",
+  "updatedAt": "2026-12-23T19:03:17.469Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.540Z",
@@ -71,7 +81,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T18:48:42.418Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 6
+    "plannedDistinctFileCount": 6,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -84,7 +95,9 @@
   "planSizeWarnings": [
     "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:54:11.901Z",
   "executionContract": {
@@ -118,5 +131,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-1e17afb8@2026-12-23T18:48:41Z",
     "at": "2026-12-23T18:54:44.680Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:01:55.267Z"
 }

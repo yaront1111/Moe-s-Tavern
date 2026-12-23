@@ -16,11 +16,12 @@
     {
       "stepId": "step-1",
       "description": "In `tools/index.ts` add `excellence` to the `TOOL_AUDIENCE` rows of the 14 calls that contract 2 lists for the agent. Do not add it to `ALL`: that constant also covers calls this role must not have (claim_next_task, report_blocked, wait_for_task and others). In `toolsForRole`, a tool without a row stays visible to the other roles and is hidden from `excellence`.\n\nExport `excellenceMayCall(toolName)`. It is true when the row names `excellence`, when the row is `'wrapper'`, and for create_team, join_team (the launcher makes them), unblock_worker and leave_team (there `workerId` names the seat the call is about). Anything else is false, also a name without a row. These four calls stay out of the role's tools/list, so do not put `excellence` in their rows.\n\nCorrect the comment above `TOOL_AUDIENCE`: it says that tools/call is never filtered and that a tool without a row is visible to all.\n\nIn `toolAudience.test.ts` add: the sorted tools/list of `excellence` equals the 14 names written out in the test, and `excellenceMayCall` is false for a name without a row. Leave the existing cases as they are.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/index.ts",
         "packages/moe-daemon/src/tools/toolAudience.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:02:38.624Z"
     },
     {
       "stepId": "step-2",
@@ -69,7 +70,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:11.802Z",
-  "updatedAt": "2026-12-23T19:01:38.110Z",
+  "updatedAt": "2026-12-23T19:02:38.624Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.271Z",
@@ -122,5 +123,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3d3fe1bb@2026-12-23T18:48:31Z",
     "at": "2026-12-23T18:55:43.459Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:02:38.624Z"
 }

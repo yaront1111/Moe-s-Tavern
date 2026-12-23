@@ -75,14 +75,17 @@
     {
       "stepId": "step-5",
       "description": "Whole-epic adversarial review and the DoD evidence map. This is the final step. Read the landed M07 diff (CQ-M07a..w) as an attacker looking for what the slices got wrong about each other:\n\n(1) Producer/consumer drift:\n- the readiness payload (tools/getExecutionReadiness.ts) against the JetBrains decide/parse (VerifiedLocalLaunch.kt, MoeJson), VS Code's parseExecutionReadiness and both wrappers' readiness parse;\n- agent-seat.mjs's JSON lines and exit codes (75 capacity wait) against both wrappers;\n- check-dispatch.mjs's report and exit code, including CQ-M07w's environment field, against both wrappers' gate lines;\n- the worktree receipt journal fields against tools/recordDeliveryReceipt.ts.\n\n(2) No host fallback: under verified-local, no worker or QA agent CLI is launched on the host. Grep every launch site in TerminalAgentLauncher.kt, AgentLauncher.ts, moe-agent.sh and moe-agent.ps1.\n\n(3) Legacy byte-identity: the JetBrains 16-row pinned table and VS Code V1/L4 passed in step 4. The wrappers' today-path rows ([vm route] today path, SG-legacy, SG-observe) live in the postflight-vm-route harnesses, outside the 20-minute gate. Cite the wrapper slices' QA'd runs of them, and the CI run named by rule in step 4.\n\n(4) Every seat-VM exit path calls seat-stop (normal, SIGINT, failed job, reload), with the row that proves each.\n\n(5) DoD 7: `git grep -n -e 'unconditionally unavailable' -e 'Nothing here is active yet' -e 'Certification is not activation' -e 'nothing invokes it per candidate yet' -- docs/` prints nothing. MCP_SERVER.md has the get_execution_readiness and get_seat_liveness sections.\n\n(6) Concurrency and edges: two seats at the cap; a daemon restart mid-job; a re-certify that changes the report while a seat runs; an empty or huge check report.\n\nPost one task comment with the DoD evidence map: one line per DoD item 1-9 and per extra 1-3 of comment-8bf3a7e4, each naming the test, file:line or comment id that proves it.\n\nFile any defect found as a bug row in this epic. A blocking defect means moe.report_blocked on it, not complete_task. Use the adversarial-self-review skill.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:01:12.719Z"
+      "modifiedFiles": [],
+      "note": "Posted comment-e8fe9c97, the amended DoD 1–9 + extras 1–3 map naming both repaired docs. Adversarial review: compared each replacement with 963605c8 (only the three requested passages changed), human decision, activation checks and both platform limitations. Plan and QA git greps empty; MCP sections present; git diff --check clean. Rechecked readiness/launch consumers, dispatch/receipt contracts, capacity, refresh, restart and exit coverage. No new defect identified. task-ba38ae04 and task-ee8398c3 remain separate. Fresh gate [0] 275s exit 0: daemon 9198/20 skipped, scripts 1605/258 skipped, VS Code 859/17 skipped; [2] 141/141. Rechecked Git Bash parity + npm run lint on latest target ab51273d plus the two docs, both passed.",
+      "startedAt": "2026-12-23T19:01:12.719Z",
+      "completedAt": "2026-12-23T19:02:33.338Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -401,16 +404,28 @@
       "author": "worker-9ed3085a",
       "content": "task-1a8f1d0e-handoff, 2026-12-23, worker-9ed3085a. Serena failed to connect in this session, so this comment replaces the memory note.\n\nState: all 5 steps are done, and the evidence map is comment-1cb3beb9. The branch holds only the three owned files, already committed (HEAD 8b0d0c77). They merge cleanly into 702c46ef, and the project quality gate passes on that merged tree in Git Bash.\n\nFor QA:\n- Run the verification command with bash inside WSL, not Git Bash. It pins target 702c46ef. If the target has moved, change `T=`.\n- It needs Node 24.21.0 under ~/.nvm in WSL. It mounts a tmpfs on a new folder under TMPDIR (or .scratch), so it leaves only an empty m07f-* folder behind.\n- It takes about 4 to 5 minutes. checkRefs[0] as written in the plan, without `wait $v` before `node --test`, can fail 16 compiler-lint cases because moe-vscode is not installed yet.\n- checkRefs[1] needs the jetbrains-gradle lease. Start it without the seat's MOE_* and CLAUDE* variables.\n\nOpen, not part of this row:\n- task-ee8398c3: PowerShell 7 postflight failure in nightly 51303478473, cause unknown.\n- The first nightly on a tip that contains e20e6556, dbcc909c and 2457897e will be the first CI postflight run of those fixes. No real-VM run has exercised them.",
       "timestamp": "2026-12-23T18:34:41.156Z"
+    },
+    {
+      "id": "comment-e8fe9c97133b4670b851dd3fc07d3d45",
+      "author": "worker-0208be19",
+      "content": "DoD evidence map — QA round 2, amends comment-1cb3beb9. Only CLAUDE.md and docs/CONFIGURATION.md changed in this round. Lines below are for the bec4e35d snapshot plus these two files. QA independently passed the Windows gate at 963605c8 and expressly did not require a repeat for these docs.\n\n1. Default/legacy/observe unchanged: TerminalAgentLauncherTest.kt:1000 (pinned commands), verified-local-launch.test.cjs:259 V1 and agent-seats.test.cjs:238 L4; both postflight-vm-route harnesses T-legacy, SG-legacy and SG-observe (task-ba7a8c84, task-74fe4c99).\n2. Ready worker/QA routes: VerifiedLocalLaunchTest.kt:27,73; TerminalAgentLauncher.kt:389; moe-agent.sh:11999 and moe-agent.ps1:11685 select the VM job before host CLI branches; agent-seat.mjs:49 uses agent-lifecycle.mjs. Real scripted run: comment-e39e82df, not an IDE click.\n3. Refusal with no terminal: VerifiedLocalLaunchTest.kt:73,91 and TerminalAgentLauncherTest.kt:1040. Failure/taskless fallback fix: comment-534726d7.\n4. Evidence only: executionReadiness.test.ts:289–332 and readinessHolder.test.ts:280–309 (env, settings, labels, caller and project report negatives); verifiedLocalActivation.acceptance.test.ts:189–257 L1–L3. Scratch mutations without readiness and without receipt each failed as expected.\n5. Admission/landing/cleanup: local-runner-seat.test.mjs AS3/AS4, SJ1/SJ3/SJ4; both wrapper harnesses normal and failed job, stop-failed, VR-sigint and VR-reload; real E3/E5–E10 in comment-e39e82df.\n6. VS Code route/refusal: verified-local-launch.test.cjs:295–318 V3–V5, A1/A2 and agent-seats.test.cjs L3.\n7. Corrected docs/CONFIGURATION.md:245 and CLAUDE.md:7,88 to match docs/baselines/cq-m06/README.md:7–17. Legacy is the default. Projects may opt in on certified hosts; the daemon still requires readiness. See docs/ARCHITECTURE.md:519–526, docs/CERTIFICATION.md:138–140, docs/MCP_SERVER.md:3525,3555. Both the 4-phrase plan grep and 3-phrase QA grep return no matches; the decision link resolves.\n8. Operator results: comment-e39e82df (Windows x64 scripted end to end, WSL2 certification only); comments 7d18635e and 43df7f35 (WSL refusal); human accepted the limit in comments a9bd0dd1 and 84f0c810. No native Linux run, no IDE-click trial and no real-VM evidence for the three subsequent fixes listed in comment-1cb3beb9.\n9. Snapshot gates: fresh daemon 330 files, 9198 passed/20 skipped; Node including local-runner 1605 passed/258 skipped, zero failures. QA's Windows Gradle run: 787 tests, 0 failures, 6 skipped.\nExtra 1. Fresh [0] SECS=275 EXIT=0, VS Code 859 passed/17 skipped and compile OK, parity and lint OK. [2] 141/141. QA verified proxy 375 and plugin 63 at 963605c8. Full launcher suites CI-only: first non-cancelled nightly running all three shells on bytes containing current merge-base 963605c8 is pending. 50681670516 passed all three historically; 51303478473 (d55c7faa) passed bash/PS 5.1 but failed pwsh (task-ee8398c3). Neither covers this base.\nExtra 2. Scratch project only: legacy DONE in comments a38e473a and 7d18635e, verified-local DONE in e39e82df.\nExtra 3. Operator plugin 41cf9496, zip 133f2ca8… (comment-e39e82df); opt-in decision comment-84f0c810, README Platform support + Real-VM outcomes. macOS is not certified.\n\nReview: readiness shape, seat protocol including exit 75, check verdict and receipt fields still align. Edge coverage: local-runner-seat-capacity.test.mjs SC3–5, attemptStore.test.ts restart, readinessHolder.test.ts:115,157 refresh, both harnesses V-empty/V-oversize. No new runtime defect seen. The Managed VMs views are tracked separately in task-ba38ae04.",
+      "timestamp": "2026-12-23T19:02:25.466Z"
+    },
+    {
+      "id": "comment-6c30ac14d47346b3a1e9b0fd56905949",
+      "author": "worker-0208be19",
+      "content": "task-task-1a8f1d0e199046a289e94a5453d758b8-handoff — QA round 2, worker-0208be19. Serena is explicitly off (MOE_WORKTREE_LINK_FAILED, no memory tools), so this is the durable handoff. Reopened solely for DoD 7. Declared and edited CLAUDE.md:7,88 and docs/CONFIGURATION.md:245 per QA; no runtime/test or baseline changes to the 963605c8 delivery. See revised evidence map comment-e8fe9c97. No outstanding external hold. No seat ran Multipass.\n\nVerification gotcha (CQ-M07): use WSL bash, not Git Bash, for the stored checkRefs[0] command. It pins the gate-start target bec4e35d and overlays exactly the two repaired docs (cmp checked), inside a private tmpfs snapshot under the inherited TMPDIR. Keep the governor-approved wait for VS Code before node --test (comment-44af8f4d), or compiler-lint cases can start without their tools. [0] 275s, [2] 141/141. No [1] rerun per QA. The target subsequently moved to ab51273d without overlap; its merged-snapshot Git Bash parity and lint passed. Pending CI is the first full three-shell run containing 963605c8; the older green run is not evidence for this reopened base.",
+      "timestamp": "2026-12-23T19:02:45.285Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T19:01:12.719Z",
+  "updatedAt": "2026-12-23T19:03:28.796Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 9,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -517,20 +532,33 @@
       "recordedAt": "2026-12-23T18:35:11.676Z",
       "status": "REVIEW",
       "pushed": true
+    },
+    {
+      "sha": "34398c33d007e237e392b3e7f5a8465a87e32b0c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:52:02Z",
+      "paths": [
+        "CLAUDE.md",
+        "docs/CONFIGURATION.md"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T19:03:28.796Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts",
-    "docs/baselines/cq-m06/README.md",
-    "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
+    "CLAUDE.md",
+    "docs/CONFIGURATION.md"
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-ea1df29e@2026-12-23T18:38:10Z",
-    "at": "2026-12-23T18:52:30.902Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T18:52:02Z",
+    "at": "2026-12-23T19:03:28.796Z"
   },
   "blockedReason": null,
   "blockedOnTaskIds": null,
@@ -546,7 +574,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [
     {
@@ -657,15 +686,15 @@
     "CLAUDE.md",
     "docs/CONFIGURATION.md"
   ],
-  "reviewStartedAt": "2026-12-23T18:34:55.327Z",
+  "reviewStartedAt": "2026-12-23T19:02:59.944Z",
   "verification": {
-    "command": "cd /mnt/d/projexts/moes/.worktrees/task-1a8f1d0e199046a289e94a5453d758b8 && C=/mnt/d/projexts/moes T=702c46ef648cfc7314fa58fcff8749a82290650c F=\"packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts docs/baselines/cq-m06/README.md packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts\" && S=$(mktemp -d ${TMPDIR:-$C/.scratch}/m07f-XXXXXX) && export C T F S && unshare --user --map-root-user --mount bash -c 'mount -t tmpfs tmpfs $S && exec unshare --user --map-user=$0 --map-group=$1 bash -s' $(id -u) $(id -g) <<'EOF'\nset -o pipefail; git --git-dir=$C/.git archive $T -- . ':(exclude).moe' | tar -x -C $S && cp --parents $F $S && for f in $F; do cmp $f $S/$f || exit 2; done && cd $S && timeout 1200 env -i HOME=$HOME PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/local/bin:/usr/bin:/bin bash -c 'umask 022; L=$PWD/logs; mkdir $L; c=\"npm ci --no-audit --no-fund -q\"; r=0; (cd moe-vscode && $c && npm test && npm run compile) > $L/vscode.log 2>&1 & v=$!; (bash scripts/tests/parity-check.sh && npm run lint) > $L/lint.log 2>&1 & l=$!; (cd packages/moe-proxy && $c && npm run build && cd ../moe-daemon && $c && npm run build) > $L/build.log 2>&1 || r=1; if [ $r = 0 ]; then (cd packages/moe-daemon && npm test) > $L/daemon.log 2>&1 & d=$!; wait $v || r=1; node --test scripts/tests/*.test.mjs > $L/scripts.log 2>&1 || r=1; wait $d || r=1; fi; wait $v || r=1; wait $l || r=1; tail -n 12 $L/*; echo SECS=$SECONDS EXIT=$r; [ $r = 0 ]' </dev/null\nEOF",
+    "command": "cd /mnt/d/projexts/moes/.worktrees/task-1a8f1d0e199046a289e94a5453d758b8 && C=/mnt/d/projexts/moes T=bec4e35df94a5a7e3c75fc69683732634aebd65a F=\"CLAUDE.md docs/CONFIGURATION.md\" && S=$(mktemp -d ${TMPDIR:-$C/.scratch}/m07f-XXXXXX) && export C T F S && unshare --user --map-root-user --mount bash -c 'mount -t tmpfs tmpfs $S && exec unshare --user --map-user=$0 --map-group=$1 bash -s' $(id -u) $(id -g) <<'EOF'\nset -o pipefail; git --git-dir=$C/.git archive $T -- . ':(exclude).moe' | tar -x -C $S && cp --parents $F $S && for f in $F; do cmp $f $S/$f || exit 2; done && cd $S && timeout 1200 env -i HOME=$HOME PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/local/bin:/usr/bin:/bin bash -c 'umask 022; L=$PWD/logs; mkdir $L; c=\"npm ci --no-audit --no-fund -q\"; r=0; (cd moe-vscode && $c && npm test && npm run compile) > $L/vscode.log 2>&1 & v=$!; (bash scripts/tests/parity-check.sh && npm run lint) > $L/lint.log 2>&1 & l=$!; (cd packages/moe-proxy && $c && npm run build && cd ../moe-daemon && $c && npm run build) > $L/build.log 2>&1 || r=1; if [ $r = 0 ]; then (cd packages/moe-daemon && npm test) > $L/daemon.log 2>&1 & d=$!; wait $v || r=1; node --test scripts/tests/*.test.mjs > $L/scripts.log 2>&1 || r=1; wait $d || r=1; fi; wait $v || r=1; wait $l || r=1; tail -n 12 $L/*; echo SECS=$SECONDS EXIT=$r; [ $r = 0 ]' </dev/null\nrc=$?; if [ \"$rc\" != 0 ] && [ -d \"$S/logs\" ]; then D=$(mktemp -d \"${TMPDIR:-$C/.scratch}/m07-logs-XXXXXX\") && cp \"$S\"/logs/* \"$D\"/ && echo \"logs: $D\"; fi; exit \"$rc\"\nEOF",
     "exitCode": 0,
-    "outputTail": "daemon.log: Test Files 330 passed (330); Tests 9192 passed | 20 skipped (9212); Duration 263.79s\nlint.log: PASS parity-check.sh; OK: docs/roles/architect.md has 40 lines (max 40); OK: docs/roles/worker.md has 35 lines (max 40); OK: docs/roles/qa.md has 39 lines (max 40)\nscripts.log: tests 1863, pass 1605, fail 0, cancelled 0, skipped 258, todo 0, duration_ms 110144.391973\nvscode.log: tests 876, pass 859, fail 0, cancelled 0, skipped 17, todo 0, duration_ms 4432.296645; moe-vscode@0.8.0 compile, tsc -p ./\nSECS=268 EXIT=0",
-    "reportedAt": "2026-12-23T18:34:55.327Z",
+    "outputTail": "     ✓ E9 a wrong request first observed after DONE still fails the run 19677ms\n     ✓ E10 the command line refuses a bad comparison by name before it starts anything 666ms\n     ✓ E11 a daemon that does not serve the seeded settings fails the run before a seat starts 852ms\n     ✓ E12 a fresh matched pair: only the after worker acts on a real advisory finding, and both arms are accepted 35133ms\n\n Test Files  330 passed (330)\n      Tests  9198 passed | 20 skipped (9218)\n   Start at  20:56:25\n   Duration  270.65s (tests 91%, transform 6%, import 2%)\n\n\n==> /mnt/d/projexts/moes/.scratch/worker-0208be19/tmp-X4aajU/m07f-MNlL6S/logs/lint.log <==\nPASS parity-check.sh\nnpm notice run lint\nnpm notice run npm run docs:lint\nnpm notice run docs:lint\nnpm notice run bash scripts/lint-role-docs.sh\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\n\n==> /mnt/d/projexts/moes/.scratch/worker-0208be19/tmp-X4aajU/m07f-MNlL6S/logs/scripts.log <==\n✔ CQ-M04c archived baseline: usage receipts hold only allowlisted fields (2.916789ms)\n✔ CQ-M04c archived baseline: the CLI reproduces report.json and report.md byte-for-byte (178.577536ms)\n✔ each launch gets a private new receipt with its own metadata (152.381184ms)\n✔ preparation fails without exposing malformed metadata or file paths (261.568964ms)\nℹ tests 1863\nℹ suites 8\nℹ pass 1605\nℹ fail 0\nℹ cancelled 0\nℹ skipped 258\nℹ todo 0\nℹ duration_ms 125740.095787\n\n==> /mnt/d/projexts/moes/.scratch/worker-0208be19/tmp-X4aajU/m07f-MNlL6S/logs/vscode.log <==\n✔ search.exclude keeps per-task worktrees out of search and quick open (0.292903ms)\n✔ files.exclude is not contributed, so the Explorer still lists .worktrees (0.243942ms)\nℹ tests 876\nℹ suites 0\nℹ pass 859\nℹ fail 0\nℹ cancelled 0\nℹ skipped 17\nℹ todo 0\nℹ duration_ms 4357.888342\nnpm notice run moe-vscode@0.8.0 compile\nnpm notice run tsc -p ./\nSECS=275 EXIT=0\n",
+    "reportedAt": "2026-12-23T19:02:59.944Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Verified-local is recorded as opt-in on certified hosts; legacy stays the default (human's decision, comment-84f0c810). Three files: verifiedLocalActivation.acceptance.test.ts (new, 9 rows), docs/baselines/cq-m06/README.md, rolloutDecision.test.ts (Decision pin). DoD map: comment-1cb3beb9.\n\nGates ran on `git archive` of the target without .moe plus those three files, which replaced the worktree's bytes. Changed order (comment-44af8f4d): `wait $v` before `node --test`; same suites, same 1200 s.\n- checkRefs[0] on 702c46ef: SECS=268 EXIT=0. Daemon 330 files, 9192 passed, 20 skipped. node --test 1863: 1605 pass, 0 fail, 258 skipped. VS Code 876: 859 pass, 0 fail, 17 skipped; compile clean. Parity and lint OK.\n- checkRefs[1] on f3bb6601 (Windows): SECS=108 EXIT=0. Gradle 787 tests, 0 failures, 6 skipped. Zip sha256 c2c8797742e9ad7cc3e50477e4cd1eb3cfac56e81d7c20d6749d0ad9810a3f2a. Not re-run on 702c46ef: no Kotlin or non-test package source changed; parity-check.ps1 passed there.\n- checkRefs[2] on f3bb6601: 141/141.\n- Extra, on 702c46ef: proxy 375 and claude-plugin 63 passed.\n\nCI by rule: 50681670516 (acf49b2b) passed the bash, PS 5.1 and PS 7 postflights. The newest nightly, 51303478473, failed PS 7 at postflight.ps1:2415; cause unknown, filed as task-ee8398c3.\n\nLimits:\n- Windows passed end to end on a scratch project, with seats started from a script, not by clicking Start Agent. Linux is WSL2 certification only, no seat run; the human accepted this. macOS is not certified.\n- No real-VM run has exercised task-8a8f5caf, task-d4671b00 or fail-closed fix 2457897e, and no CI postflight run contains them yet.\n- The epic review was a reading of code and tests; it found no new defect.",
+  "completionSummary": "QA round 2 fixed DoD 7. Only docs/CONFIGURATION.md:245 and CLAUDE.md:7,88 changed: legacy remains the default; verified-local is opt-in on certified hosts and refused until daemon readiness passes. QA's 3-phrase grep and the plan's 4-phrase grep found nothing. Updated evidence map comment-e8fe9c97; handoff comment-6c30ac14 (Serena disabled).\nFresh [0] git archive of target bec4e35d without .moe plus the two docs, replacing worktree runtime per comment-feae2beb. Approved order (44af8f4d): wait $v before node --test; same suites, timeout 1200. SECS=275 EXIT=0. Daemon 330 files, 9198 passed/20 skipped (270.65s); Node 1605 passed/258 skipped (125.74s); VS Code 859 passed/17 skipped (4.36s), compile OK. Zero failures. Parity and lint passed, also in Git Bash on ab51273d plus both docs. [2] 6 files 141/141 (5.68s); both scratch mutations failed as expected.\n[1] not repeated per docs-only QA instruction. QA at 963605c8: Gradle 787 tests, 0 failures, 6 skipped, buildPlugin + PS parity OK, proxy 375 and Claude plugin 63 passed. Prior [1] SECS=108 EXIT=0 on f3bb6601, zip SHA256 c2c8797742e9ad7cc3e50477e4cd1eb3cfac56e81d7c20d6749d0ad9810a3f2a.\nCI-only postflights: first non-cancelled run testing bytes containing merge-base 963605c8 with bash, Windows PS and pwsh is pending. 50681670516 passed historically; 51303478473 lacked this base and failed pwsh (task-ee8398c3).\nOperator evidence unchanged: Windows scripted end-to-end, no IDE click. Linux WSL2 certification only, no native run. Human accepted these limits in 84f0c810. No new VM claims.",
   "reviewCompletedAt": "2026-12-23T18:51:59.087Z",
   "rejectionDetails": {
     "failedDodItems": [
