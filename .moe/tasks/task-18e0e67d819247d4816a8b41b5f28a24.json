@@ -26,8 +26,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -39,12 +39,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:04:16.652Z",
-  "updatedAt": "2026-12-23T14:11:50.791Z",
+  "updatedAt": "2026-12-23T14:17:59.889Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T14:04:24.186Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T14:17:28.671Z",
+    "wallClockMs": 784485
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -84,10 +86,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-23T14:09:26.681Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ec076262@2026-12-23T14:09:06Z",
-    "at": "2026-12-23T14:11:18.820Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T14:11:35Z",
+    "at": "2026-12-23T14:17:59.889Z"
   },
   "reviewStartedAt": "2026-12-23T14:10:40.256Z",
   "verification": {
@@ -117,5 +120,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T14:17:28.671Z",
+  "reviewCompletedAt": "2026-12-23T14:17:28.671Z",
+  "reviewSummary": "Reviewed recorded completion 98a62eac on moe/work-2026-10-24 (candidate tree matches; +7/-2, one test file). The ESM bundle still imports the real daemon parser and repair policy; no assertion, skip rule, or production/EX-14 code changed. The header documents both installs and CI already provides them. Re-ran task.verification/checkRefs[0] verbatim from a pinned scratch checkout in native Windows Git Bash: exit 0, lint=0 daemon=0, compiler-lint 34 passed plus 2 existing POSIX-only skips, and daemon repairPolicy/repairActivation/comparison 117 passed in 3 files. Also ran node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs on a pinned WSL Node 24 archive: 36/36 passed, including both POSIX cases. macOS and a real TTY were not exercised.",
+  "requiredCheckAtDone": null
 }
