@@ -31,22 +31,29 @@
     {
       "stepId": "step-2",
       "description": "Extend EX-17’s proxy integration test. Extract its disposable install and VM stand-in to scripts/tests/toolbox-install.mjs for both suites. Keep the compiled daemon, host and runTool real; trusted fixture bytes only. From one install run tap-summary in A and orders-schema in B over continuously open MCP clients. Upgrade both: drift refuses before fresh owner grants, held V1 keeps its fingerprint, V2 differs, disabling A leaves B callable. Deny cross-project result reads. Assert unchanged PID and startedAt per daemon, same clients and tools/list. Check correlated /ws EXCELLENCE status with a standalone V1 receipt against today’s grants, then stop. Keep existing coverage; release holds, close sockets and reap owned children on failure too.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
       ],
       "newFiles": [
         "scripts/tests/toolbox-install.mjs"
       ],
-      "startedAt": "2026-12-23T14:32:33.190Z"
+      "modifiedFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts",
+        "scripts/tests/toolbox-install.mjs"
+      ],
+      "note": "Extracted the disposable install and VM stand-in to scripts/tests/toolbox-install.mjs (buildDaemon, installRunner) and added one proxy test: tap-summary in A and orders-schema in B from one install over open MCP clients, B's reload running start to finish while A's V1 and V2 runs are both held. Checks source drift refused before fresh owner grants, held V1 fingerprint kept, V2 differs, cross-project result reads NOT_FOUND, A disabled while B still runs, unchanged daemon.json (pid, startedAt), live proxies and same tools/list, /ws EXCELLENCE status (V1 receipt pin beside today's grants), then stop. Evidence (Windows, Node v24.16.0, git-archive snapshot): npm run build in moe-proxy rc 0 (type-checks tests); npx vitest run src/toolbox.integration.test.ts 4/4 passed, 91 s; 6 of 6 hand mutations killed; after the failing mutant runs no scratch folder and no child process was left. Not yet run on Linux: that is the step-6 gate. Not covered here on purpose: a late report after stop (EX-20's own tests).",
+      "startedAt": "2026-12-23T14:32:33.190Z",
+      "completedAt": "2026-12-23T14:49:49.310Z"
     },
     {
       "stepId": "step-3",
       "description": "In baselineRun.test.ts extend EX-23b’s fake CLI fixture with one fresh before/after pair. Use runBaselineWorkload and the shared scratch install via daemonCommand (init in the project cwd). One validated synthetic workload: correct a wrong total type in data/orders.json; freeze its digest and independent held-out assertion before either arm. Same source, EX-23 config, Moe revision, CLI, per-role model/effort, cap and fixture check environment. Before sees no tools. After alone discovers and runs the pinned orders-schema through the served worker’s task-scoped proxy before editing. Await its real advisory result with a deadline; require the expected finding. No hand-written receipt, live provider or VM.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:49:49.339Z"
     },
     {
       "stepId": "step-4",
@@ -207,7 +214,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T14:32:33.190Z",
+  "updatedAt": "2026-12-23T14:49:49.339Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -217,7 +224,7 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -232,7 +239,8 @@
     "Plan touches 10 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",

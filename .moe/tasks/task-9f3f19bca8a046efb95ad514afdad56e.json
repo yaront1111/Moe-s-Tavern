@@ -27,39 +27,65 @@
     {
       "stepId": "step-2",
       "description": "Keep the prerequisite’s no-retry mixed-evidence refusal test: use the existing raw reopen() helper instead of a claim to leave step-1 COMPLETED and assert EXECUTION_EVIDENCE_INELIGIBLE names it. Keep landing-retry tests intact. Cover same-attempt adoption versus a fresh attempt with the same worker ID, unchanged legacy/observe and REVIEW claims, and a failed reset write (claim fails, no stranded new attempt, progress intact).",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
       ],
-      "startedAt": "2026-12-23T14:38:37.474Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "note": "Round 2 (QA rejection). The round 1 tests of this step (raw reopen() mixed-evidence refusal, same-attempt adoption, same worker with a closed attempt, legacy/observe, REVIEW claim) are landed and unchanged.\nNew in the failed-reset table of completionAuthorization.test.ts, checked after a reload from disk: the held seat's worker record is asserted next to task.assignedWorkerId, as QA asked. Handed back means currentTaskId null and IDLE; still assigned means task-1 and CODING. New fourth row: a held seat whose hand-back write fails too, where the pointer must stay because the task is still assigned to that seat.\nRED on the landed code: 1 failed | 66 passed. The failure is the held-seat row: worker-s is CODING on task-1 while the task is unassigned.",
+      "startedAt": "2026-12-23T14:38:37.474Z",
+      "completedAt": "2026-12-23T14:39:34.203Z"
     },
     {
       "stepId": "step-3",
       "description": "Implement governor decision comment-79222386 in claimNextTask.ts. Have openClaimAttempt distinguish actual opens (including leftover replacement) from adoption. Under the claim lock, after a fresh WORKING attempt opens with executionPolicySnapshot.profile verified-local and only without landingRetry, reset COMPLETED steps to PENDING in one state.updateTask. Clear their timestamps and stepsCompleted; retain note, modifiedFiles, amendments and all other step states. Keep their paths asserted while pending by unioning util/attributionTiers.ts’s completedStepFiles(task) into existing filesModified, respecting explicit []. Skip the write if nothing resets. Use the returned task; on reset failure use handBackUnrecordedClaim and rethrow, even for a previously held seat that opened a new attempt. Leave evidence eligibility and guest tools unchanged.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/claimNextTask.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/claimNextTask.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts"
+      ],
+      "note": "Round 2 (QA rejection), both regressions fixed.\n1. claimNextTask.ts handBackUnrecordedClaim: after a successful hand-back, a worker record that still points at this task goes to IDLE with currentTaskId null, as every other writer of an explicit null does. Only a matching pointer is cleared, and only when the task write succeeded. touchWorker logs its own failure, so the reset error is never masked.\n2. completeStep.ts: an omitted modifiedFiles now clears the list the step carries, so the step really falls back to affectedFiles as the warning says. The reset itself still keeps the earlier list readable for the new seat. Legacy rows do not change: the strict reset is the only path that leaves a list on an unfinished step (reopen clears it, submit_plan never sets it).\nScope: completeStep.ts is not in the plan's affectedFiles. QA's second item names completeStep.ts:136-140 as the cause, and dropping the list in the reset instead would break the governor's rule to keep modifiedFiles readable.\nGREEN in a snapshot: completionAuthorization, completeStep.modifiedFiles and the scratch end-to-end probe (heartbeat, implicit get_context and complete_task's filesModified through real claims): 80 passed; tsc clean.",
+      "startedAt": "2026-12-23T14:39:34.230Z",
+      "completedAt": "2026-12-23T14:40:42.528Z"
     },
     {
       "stepId": "step-4",
       "description": "In docs/MCP_SERVER.md, moe.complete_task → Strict completion, distinguish a new strict worker claim from resuming the same attempt and from landingRetry. Explain reading retained notes and paths, checking existing work and reporting its paths on re-completion with fresh evidence. Replace the ordinary lost-seat replan advice without implying the VM has request_replan.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "Round 2 (QA rejection, DoD 3). Two sentences changed in Strict completion under moe.complete_task.\nNew attempt: the hand-back after a failed reset write is now described as best effort. The daemon tries to unassign the task, close the new attempt and return the worker to IDLE. If the task cannot be unassigned either, it can stay assigned to that worker while the daemon tries to close the attempt on its own. Both outcomes are pinned by the failed-reset table in completionAuthorization.test.ts.\nRedoing the reset steps: an omitted modifiedFiles falls back to the planned affectedFiles, never to the earlier seat's list. Pinned by completeStep.modifiedFiles.test.ts.\nI re-read every other sentence of the section against the code, and the related lines (complete_step notes, the claim_next_task note, docs/SCHEMA.md 553 and 660). No other change was needed. The VM worker tool list still has report_blocked and no request_replan, as the text says.",
+      "startedAt": "2026-12-23T14:40:42.552Z",
+      "completedAt": "2026-12-23T14:41:40.350Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace a lost claim race, an adopted attempt and a second loss during replay. Check that no rejected claim erases progress, no retry loses completedAt and no old stamp substitutes for replay.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/claimNextTask.ts",
+        "packages/moe-daemon/src/tools/completeStep.modifiedFiles.test.ts"
+      ],
+      "note": "Round 2 self-review. Only two comments changed in this step.\nTraces run on the new bytes with scratch probes through real strict claims, all passing:\n- Lost claim race: the loser opens no attempt, changes no step, link or path, and its own record stays IDLE.\n- Second loss during replay, where the middle seat omitted its list: both seats' paths stay asserted until completion, complete_task refuses until step-1 is redone, and the final links name only the last attempt.\n- A failing worker write during the hand-back: the reset error still surfaces, the task is still handed back, and the next claim works.\n- Adopted attempt and landing retry (completedAt kept): landed tests.\nMutants: 20 one-line breaks of claimNextTask.ts and completeStep.ts (9 for this round, 11 from round 1), 19 killed. The survivor drops the currentTaskId === taskId match before the worker is freed. I added no test for it: blockingHold refuses a claimant that holds another active task before this point, so a pointer naming another task would already be stale, and without the match the only difference is a needless write to a new seat's record. The match stays because releaseTask.ts and taskStore.ts use the same rule.\nAll final files together, as QA asked (checkRefs[0] does not overlay completeStep.ts): the same suites as checkRefs[0] gave 838 passed in 22 files, tsc clean.",
+      "startedAt": "2026-12-23T14:41:40.379Z",
+      "completedAt": "2026-12-23T14:47:35.154Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Require clean TypeScript and all focused Vitest suites green; use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:47:35.184Z"
     }
   ],
   "planRevision": 1,
@@ -107,7 +133,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:38:37.474Z",
+  "updatedAt": "2026-12-23T14:47:35.184Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -120,7 +146,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 11,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -133,7 +159,11 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [
     {
