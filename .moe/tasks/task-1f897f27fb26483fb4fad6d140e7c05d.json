@@ -1,0 +1,33 @@
+{
+  "id": "task-1f897f27fb26483fb4fad6d140e7c05d",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: certification store test assumes TEMP and the account home share a Windows drive",
+  "description": "In Git Bash on Windows (Node 24.16), with the seat's TEMP on D: and the OS account home on C:, run `npx vitest run src/delivery/certificationEvidence.test.ts -t 'HOME and USERPROFILE never move the store'` in a daemon snapshot. It fails at :224 on clean base 16c2a14b; path.relative returns an absolute target across drives, not '..'. Also observed independently in comment-3f086d0a.",
+  "definitionOfDone": [
+    "The certificationEvidence store test passes on Windows with TEMP and account home on different drives.",
+    "The test still proves the store uses the OS account home instead of the planted HOME/USERPROFILE.",
+    "Run certificationEvidence.test.ts in a snapshot and record the result."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 545.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:40:52.413Z",
+  "updatedAt": "2026-12-23T09:42:06.919Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T09:42:06.919Z",
+    "seq": 1
+  }
+}

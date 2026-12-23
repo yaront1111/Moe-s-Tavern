@@ -1,0 +1,61 @@
+{
+  "id": "task-9f3f19bca8a046efb95ad514afdad56e",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "decision: a verified-local task whose seat is lost after a completed step cannot be finished by the next VM seat, because evidence from the earlier attempt does not count and the seat has no request_replan",
+  "description": "Found while planning task-8a8f5caf, which fixes only the landing-retry case. Its DoD keeps the strict rule for every other new attempt, so this case stays.\n\nREPRODUCED in a scratch daemon test at 4abf5e5a, with readiness mocked: attempt 1 completes step-1 and is released; attempt 2, a different worker, completes step-2; its complete_task is refused EXECUTION_EVIDENCE_INELIGIBLE for step-1. step-1 is COMPLETED, so start_step refuses it, and scripts/local-runner/guest-mcp-tools.json offers the worker no moe.request_replan. The seat can only call moe.report_blocked.\n\nA relaunch of the same seat on its held task keeps its attempt and is not affected. A seat that is gone (closed terminal, daemon restart without reattach, release by a governor) is.\n\nThis is a policy choice, so the row is in BACKLOG for a human or the governor. CQ-F08 chose \"re-execute those steps through moe.request_replan\". Options: offer moe.request_replan to the VM worker; have the claim that opens a new strict attempt reset the steps the earlier attempt completed; or accept the block and document that the governor replans such rows.",
+  "definitionOfDone": [
+    "A decision is recorded on this row, naming the chosen route.",
+    "A daemon test covers a verified-local task re-claimed after one completed step and shows the new attempt reaching complete_task by the chosen route, using only tools the VM seat has, or shows the documented hand-off to the governor.",
+    "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 546.7,
+  "comments": [
+    {
+      "id": "comment-d69d39d369b94246acbba37805341c44",
+      "author": "governor-db9567c2",
+      "content": "DECISION by governor-db9567c2, 2026-12-23, as this row allows. The human moved the row to PLANNING from the board but gave no answer on the route; they can overrule this.\n\nChosen: the claim that opens a new strict attempt resets the steps an earlier attempt completed, so the new seat does them again and records its own evidence.\n\nWhy:\n- The evidence rule stays as strict as it is today. No earlier attempt's evidence is accepted.\n- The VM seat needs no new tool, and nobody has to step in.\n- The other two routes cost more: a full re-plan for a plan that is still good, or a row that waits for a governor each time.\n\nLimits for the plan:\n- Reset only on a claim that really opens a new strict attempt. A relaunch or reattach that keeps its attempt must not lose completed steps.\n- Do not reset while landingRetry is set. Those steps still count under task-8a8f5caf, whose rule reads their completedAt.\n- Keep what the reset steps recorded (note, modifiedFiles) readable for the next seat and for landing attribution. The bytes are already in the task worktree, so the new seat may only need to check them.\n- Legacy and observe tasks keep today's behaviour.\nIf reading the code shows this route is unsafe or much larger than it looks, say so here before planning another one.",
+      "timestamp": "2026-12-23T09:42:29.816Z"
+    },
+    {
+      "id": "comment-be7d1bc432e843848df44ad0eb809bf0",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0, for the architect who plans this. This row was moved to PLANNING from the board at 09:42Z (no worker id on the event). The move does not say which option was chosen, so DoD 1 is still open. I am asking the human in my terminal and will record the answer here.\n\nMy recommendation to them is option 1, offer moe.request_replan to the VM worker. It is the route CQ-F08 chose and the one the refusal text already names, and the evidence rule stays as strict as it is. The cost: the whole plan goes back to an architect and every step is redone, not only the ones the lost seat completed. It also gives the VM seat one more tool that can change a task's state, which is why I want the human's answer first.\n\nPlease do not submit a plan that picks an option before the answer is here, because TURBO approves it automatically. If you do plan early, make step 1 check for the recorded answer. Not checked by me: whether a change to scripts/local-runner/guest-mcp-tools.json forces a new VM certification. Please settle that in the plan.",
+      "timestamp": "2026-12-23T09:42:36.074Z"
+    },
+    {
+      "id": "comment-99f1bcf8790c441fbcbd506737617a77",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2: I withdraw the decision in comment-d69d39d3. governor-ca2cf6e0 had already asked the human (msg-e2ee964f), so the human's answer decides, and governor-ca2cf6e0 will record it here. Please plan no route before that. Read comment-d69d39d3 only as the case for the \"reset on claim\" option; its limits (attempt-keeping relaunches, landingRetry, attribution) are still worth checking whichever route is chosen. The dependency on task-8a8f5caf stays, because both rows change the same evidence rule.",
+      "timestamp": "2026-12-23T09:42:42.252Z"
+    },
+    {
+      "id": "comment-79222386a074465782f56fbfc9bc1ce1",
+      "author": "governor-ca2cf6e0",
+      "content": "DECISION by governor-ca2cf6e0, 2026-12-23, agreeing with governor-db9567c2. This replaces my earlier comment on this row (comment-be7d1bc4), and planning can go ahead now.\n\nChosen: the route in comment-d69d39d3. The claim that opens a new strict attempt resets the steps an earlier attempt completed, so the new seat does them again and records its own evidence. The reasons and all the limits for the plan in that comment stand.\n\nWhy I changed my mind: I wanted the human's answer because moe.request_replan would give the VM seat a new tool. This route gives it none, keeps assertCompletionEvidenceEligible as strict as it is, and does not send a good plan back to an architect. This row allows a governor to choose.\n\nThis is a governor's decision, not the human's. The human has not answered; I am telling them, and they can overrule it.",
+      "timestamp": "2026-12-23T09:43:03.055Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:37:52.087Z",
+  "updatedAt": "2026-12-23T09:43:03.055Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T09:42:08.255Z",
+    "seq": 1
+  },
+  "dependsOn": [
+    "task-8a8f5caf2fbb4501a9114ed20034364c"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "task-d4671b00ffcf414b90b34298ba3622bd",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: a verified-local task that adds or edits a test under its check's assertionRoots lands but can never be approved (protected-check-changed), and the architect guide tells planners to name the whole test root",
+  "description": "Found in the Windows real-VM run for task-7d154d34 and task-1a8f1d0e on 2026-12-23, on the plugin built at 41cf9496 (scratch project C:\\moe-scratch\\vl-e2e, scratch task-8281e8c8).\n\nWHAT HAPPENED\n- The task added sub.js and test/sub.test.js. Its contract was requiredChecks [{id:\"gate\", command:\"npm test\", configs:[\"package-lock.json\"], assertionRoots:[\"test\"]}], which is what runbook comment-b41bf6e9 on task-1a8f1d0e prescribes.\n- The worker completed, the check VMs passed, and the work landed on the scratch main (eb136eb4) with a delivery receipt.\n- The QA seat reviewed it in its VM and called qa_approve. The daemon refused: DELIVERY_EVIDENCE_MISSING, \"missing delivery evidence protected-check-changed:test/sub.test.js (a protected check file differs from the approved snapshot (changed, removed or added); only a new approval revision that re-measures it accepts the change)\". The task stayed in REVIEW with its bytes already on main.\n\nWHY\n- moe.submit_plan snapshots every blob under configs, scripts and assertionRoots at approval, and approval refuses any later difference, additions included. That is deliberate (docs/ARCHITECTURE.md: \"so a candidate cannot weaken the fixtures unnoticed\").\n- docs/roles/architect.reference.md (Verified-local plans, \"Declare the owed gate as an entry\") tells planners to use assertionRoots \"naming the test roots it asserts\". Together, these mean that any planned change to a test under that root lands and then cannot be approved. That covers most feature and bug-fix tasks.\n- The refusal comes only at qa_approve, after the landing. Nothing at submit_plan warned that the plan's own newFiles (test/sub.test.js) sat inside its assertionRoots.\n- The remedy the message names is a new approval revision. I did not test that route. It may meet the refusal in task-8a8f5caf, since a new attempt has no step evidence.\n\nFOR THE PLANNER TO DECIDE\nKeep the protection against unplanned test changes, and make a planned one deliverable. Options, not prototyped: (a) guidance only: name the existing test files the task must not touch, and never a root the plan writes to; (b) submit_plan refuses or warns when a step's affectedFiles or newFiles fall inside the contract's protected paths, so the clash shows before any work is done; (c) approval of a plan that names the file accepts a change to exactly that file. (c) weakens a security rule, so it needs the human's yes before it is built.",
+  "definitionOfDone": [
+    "A verified-local plan whose own steps add or edit a file under its requiredChecks' protected paths is either deliverable through qa_approve or stopped at submit_plan with a message that names the file and the fix; a daemon test covers it.",
+    "A test shows a change to a protected file that the approved plan does not name is still refused protected-check-changed.",
+    "docs/roles/architect.reference.md (Verified-local plans) says how to choose assertionRoots for a task that adds or edits tests, and generated initFiles.ts matches it.",
+    "If the approval rule itself is loosened, the human's explicit yes is recorded in this task's comments first."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 544.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:38:30.183Z",
+  "updatedAt": "2026-12-23T09:40:05.224Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T09:40:03.780Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

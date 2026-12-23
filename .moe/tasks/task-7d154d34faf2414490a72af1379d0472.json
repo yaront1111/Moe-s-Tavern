@@ -24,39 +24,57 @@
     {
       "stepId": "step-2",
       "description": "Record the two reports in docs/CERTIFICATION.md (DoD 3). Copy every value from the governor's comments; never type or repair one. Before writing a report line, check that sha256(line + newline) equals the posted file sha256.\n\n- `## Certified platforms`: replace the win32 x64 and linux x64 rows. The columns come from provider.version, image.sourceSha256, supervisorSha256, finishedAt and the file sha256.\n- The sentence `Both reports come from native ... runs of commit 106284b0...`: name the commit the governor certified.\n- The `win32` `x64` and `linux` `x64` sections: the new file name, host notes, and the report line verbatim on one line in the json block. Drop the qgc adapter sentence unless the governor reports a workaround.\n- `**Resources and duration.**`: the minutes of each recorded run, from its startedAt and finishedAt.\n\nLeave the darwin rows alone. The test for this step is checkRefs[0]: it is red now (`FAIL [ 'win32', 'linux' ]`) and must print `R0 OK`.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/CERTIFICATION.md"
       ],
-      "startedAt": "2026-12-23T09:36:06.470Z"
+      "modifiedFiles": [
+        "docs/CERTIFICATION.md"
+      ],
+      "startedAt": "2026-12-23T09:36:06.470Z",
+      "completedAt": "2026-12-23T09:36:44.839Z"
     },
     {
       "stepId": "step-3",
       "description": "Ship the role-doc guidance (DoD 2 and 4). The three docs were written under plan revision 1 (checkpoint 039a5f36) and are already on this branch: the `Local verification runs in the seat VM` bullet in architect.reference.md, `## Verified-local seat VMs` in worker.reference.md, and the `Supervisor modes` bullet in ARCHITECTURE.md. Keep them. Re-read them once against start_job and Export in the merged guest-supervisor.py, and edit only a sentence the code contradicts.\n\nThen bring packages/moe-daemon/src/generated/initFiles.ts up to date, because daemon-initialized projects get the role docs only from there (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Run the generator in a scratch shared clone at the base checkRefs[1] computes, with the two edited reference docs copied in. Apply its output here with your own editor, not a copy, so the change keeps its tool witness. Only the two docs' entries and their SHIPPED_ROLE_BODY_SHAS lists may change; any other hunk means the wrong base.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/roles/architect.reference.md",
         "docs/roles/worker.reference.md",
         "docs/ARCHITECTURE.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/ARCHITECTURE.md",
+        "docs/roles/architect.reference.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "startedAt": "2026-12-23T09:36:44.871Z",
+      "completedAt": "2026-12-23T09:38:48.497Z"
     },
     {
       "stepId": "step-4",
       "description": "Verify once: run checkRefs[0] && checkRefs[1] exactly as stored, from this worktree, in bash (Git Bash on Windows). A pass prints `R0 OK <pin>`, then 6 test files with 143 passed and 1 skipped; it took about 26 s at planning. `FAIL stale base` means the base's own initFiles.ts is out of date: report it to the governor, do not regenerate around it.\n\nDoD 1 needs no new run here. Cite task-ccbff5c6 (landed as cfb2b395, QA-approved) and the green CI on PR #318, which ran its J3-J5, X8 and X9 rows against the current supervisor.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "startedAt": "2026-12-23T09:38:48.524Z",
+      "completedAt": "2026-12-23T09:43:00.102Z"
     },
     {
       "stepId": "step-5",
       "description": "Self-review this row's diff against the five DoD items, and put the evidence for each (comment ids included) in the completion summary. What could really be wrong here: a report value that was typed or altered instead of copied; a report made at a pin other than the one that lands, because the supervisor moved again while the row was parked; and a doc sentence that promises more than the code does (only an untracked node_modules is skipped, and a QA job that leaves any other file is refused). Rerun step 4 if anything changes.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "startedAt": "2026-12-23T09:43:00.119Z",
+      "completedAt": "2026-12-23T09:43:33.807Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -159,12 +177,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-11-06T06:41:38.227Z",
-  "updatedAt": "2026-12-23T09:36:06.470Z",
+  "updatedAt": "2026-12-23T09:44:44.315Z",
   "metrics": {
     "firstClaimAt": "2026-11-06T06:41:53.129Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-a8e13516",
@@ -187,7 +205,11 @@
   "model": "claude-sonnet-5-5",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T18:09:50.193Z",
@@ -216,9 +238,9 @@
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "architect-81560771@2026-12-22T18:03:43Z",
-    "at": "2026-12-22T18:10:28.867Z"
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T09:34:49Z",
+    "at": "2026-12-23T09:44:44.315Z"
   },
   "workStartedAt": "2026-11-06T08:37:04.570Z",
   "blockedReason": null,
@@ -276,16 +298,32 @@
       "treeId": "9fa515ed129e790b5634d4171502f172102ce50e",
       "status": "BLOCKED",
       "pushed": true
+    },
+    {
+      "sha": "8d621b724cf14c7336186a541ab62547617305dc",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T09:34:49Z",
+      "paths": [
+        "docs/ARCHITECTURE.md",
+        "docs/CERTIFICATION.md",
+        "docs/roles/architect.reference.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T09:44:44.315Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
+    "docs/CERTIFICATION.md",
     "docs/ARCHITECTURE.md",
     "docs/roles/architect.reference.md",
     "docs/roles/worker.reference.md",
-    ".moe/tasks/task-1d4aa5de3c834c12860a5b7f5bc322c2.json",
-    ".moe/tasks/task-3d915db4bbaf4eda878ea0f153997955.json",
-    ".moe/tasks/task-59e1d1502a7b488387d6a6d2a10ff43a.json",
-    ".moe/tasks/task-7d154d34faf2414490a72af1379d0472.json"
+    "packages/moe-daemon/src/generated/initFiles.ts"
   ],
   "unattributedPaths": [],
   "priorBlockedReason": "MOE_CONTROL_NOT_FOLLOWING: the control checkout is on refs/heads/moe/work-2026-10-24, not refs/heads/moe/control; switch it to moe/control first",
@@ -293,5 +331,14 @@
     "from": "BLOCKED",
     "at": "2026-12-22T18:00:12.809Z",
     "seq": 1
-  }
+  },
+  "reviewStartedAt": "2026-12-23T09:44:11.330Z",
+  "verification": {
+    "command": "{\ncd \"$(git rev-parse --show-toplevel)\"&&node --input-type=module -e 'import{readFileSync as r}from\"node:fs\";import{createHash as c}from\"node:crypto\";import{validateCertificationReport as v}from\"./scripts/local-runner/certify.mjs\";const h=b=>c(\"sha256\").update(b).digest(\"hex\"),P=h(r(\"scripts/local-runner/guest-supervisor.py\")),d=r(\"docs/CERTIFICATION.md\",\"utf8\"),e=[];r(\"packages/moe-daemon/src/delivery/certificationEvidence.ts\",\"utf8\").includes(`supervisorSha256: \\x27${P}\\x27`)||e.push(\"pin\");for(const p of[\"win32\",\"linux\"]){const w=d.split(\"\\n\").find(l=>l.startsWith(`| \\`${p}\\` | \\`x64\\` |`))||\"\",m=d.match(RegExp(\"### `\"+p+\"` `x64`[^]*?```json\\\\n(.*)\\\\n```\")),L=m?m[1]:\"\";let x={};try{x=v(JSON.parse(L))}catch{}x.certified&&x.transport===\"native\"&&x.platform===p&&x.arch===\"x64\"&&x.supervisorSha256===P&&w.includes(P)&&w.includes(h(L+\"\\n\"))||e.push(p)}if(e.length){console.error(\"FAIL\",e);process.exit(1)}console.log(\"R0 OK\",P)'\n} && {\ncd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\" D=\"docs/roles/architect.reference.md docs/roles/worker.reference.md\" G=src/generated/initFiles.ts;for f in $D docs/ARCHITECTURE.md;do grep -qF /opt/moe/toolchain/bin $f||{ echo \"FAIL $f\";exit 1;};done;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&cp $D packages/moe-daemon/$G $S&&npm run lint&&cd $S/r/packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL stale base\";exit 1;};}&&cp $S/*.reference.md ../../docs/roles/&&npm run generate-init-files&&cmp $G $S/initFiles.ts&&npx vitest run src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs}.test.ts src/delivery/certificationEvidence.test.ts)\n}",
+    "exitCode": 0,
+    "outputTail": "R0 OK adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb\nGenerated D:\\projexts\\moes\\.scratch\\worker-69e55210\\tmp-MCWDpQ\\tmp.oeJLWP4O0S\\r\\packages\\moe-daemon\\src\\generated\\initFiles.ts (8 role docs + 3 subagents, sha-stamped)\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-69e55210/tmp-MCWDpQ/tmp.oeJLWP4O0S/r/packages/moe-daemon\n\n\n Test Files  6 passed (6)\n      Tests  143 passed | 1 skipped (144)\n   Start at  11:42:39\n   Duration  3.11s (transform 54%, tests 35%, import 10%, worker 1%)\n\n",
+    "reportedAt": "2026-12-23T09:44:11.330Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "1. Worker/QA toolchain PATH and export behavior: QA-approved task-ccbff5c6 landed as cfb2b395 (J3–J5, X8/X9); PR #318 Linux CI green on the same supervisor blob (https://github.com/yaront1111/Moe-s-Tavern/pull/318/checks).\n2, 5. R-dod8 comment-cd8645cc8be14f83b5ea0ef6924eb752: Windows worker ran npm ci from registry.npmjs.org (is-number@7.0.0) and npm test (2 passed), both exit 0. Both steps completed, complete_task accepted, and the two candidate paths excluded node_modules.\n3. R-win comment-749ceb14038e45249c4cf12816495e0e and R-wsl comment-f838238c920b4c1e961edc27a4472a9e: native x64, 13/13 each, built from 41cf9496. Embedded report lines and table match the governor's records and digests; both match the existing adee5b3d pin. No change to readiness or activation.\n4. Architecture and role docs describe seat egress, pinned tools, the real untracked node_modules directory skip, worker admission and QA refusal of nonempty exports. initFiles.ts generator byte-compare passed; only the two role entries and SHA lists changed.\nBoth checkRefs passed verbatim in Git Bash: R0 OK, 6 files, 143 pass/1 skip. For QA replay use fresh Windows TEMP/TMP for small fixtures on the OS home drive; keep project TMPDIR for clones. Initial cross-drive TEMP run hit the pre-existing :224 assertion (also reproduced on base); filed task-1f897f27fb26483fb4fad6d140e7c05d. WSL/DrvFS attempt stopped before tests on tsx socket ENOTSUP. Parity and role lint passed."
 }

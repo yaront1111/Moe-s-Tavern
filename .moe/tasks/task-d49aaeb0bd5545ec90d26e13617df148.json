@@ -1,0 +1,35 @@
+{
+  "id": "task-d49aaeb0bd5545ec90d26e13617df148",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: a VM seat's agent never learns why the daemon refused a tool call: every refusal reaches it as \"Moe refused the tool call.\" with BRIDGE_UPSTREAM_FAILED",
+  "description": "Found while planning task-8a8f5caf (code read at 4abf5e5a). In the Windows real-VM run of 2026-12-23, worker-vl2's complete_task was refused EXECUTION_EVIDENCE_INELIGIBLE and it wrote that it did not know why.\n\nWHERE THE REASON IS LOST\n- scripts/local-runner/agent-seat.mjs seatForward: a JSON-RPC error reply from the daemon becomes one fixed SEAT_FORWARD_FAILED. Its comment says this is deliberate: \"never the daemon's text or codeName, a path, the args or a key\".\n- scripts/local-runner/guest-session.mjs then answers the guest BRIDGE_UPSTREAM_FAILED for any forward failure.\n- scripts/local-runner/guest-mcp-shim.py puts that code in error.data only. Its message is always \"Moe refused the tool call.\"\nSo a stale receipt, a wrong step state, a missing verification field and a dead daemon all look the same to the agent, and it cannot correct its call.\n\nFOR THE PLANNER TO DECIDE\nHow much of a refusal may cross into the guest. Smallest option: pass the daemon's codeName only, as the frame's error code, and have the shim name it in the message. guest-supervisor.py host_response already accepts any code matching [A-Z][A-Z0-9_]{0,63} with exactly the key \"code\", so that option should need no supervisor change. Passing the refusal text would change that frame shape, so it would change guest-supervisor.py, move CERTIFICATION_PINS.supervisorSha256 and force a re-certification of each platform. The text can also hold paths and ids.",
+  "definitionOfDone": [
+    "A test shows a daemon refusal with a codeName reaching the guest agent as that codeName, in the MCP error message and not only in error.data.",
+    "Tests show a transport failure (no daemon, timeout, closed socket) keeps its own fixed code, and a malformed or oversized codeName never crosses the bridge.",
+    "No daemon refusal text, path, argument or credential crosses unless the plan decides so and names the re-certification it forces.",
+    "scripts/local-runner/guest-supervisor.py does not change, or the plan says why it must."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 542.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:37:52.033Z",
+  "updatedAt": "2026-12-23T09:42:10.642Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T09:42:07.543Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

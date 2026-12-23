@@ -8,10 +8,71 @@
     "The no-ID unavailable path and completed responses stay compatible; end-to-end coverage and MCP result-field documentation are updated."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Use test-driven-development in host.test.ts. In the existing unapproved VM case expect the computed environment and no session; failed cleanup still returns no ID. Extend the forked reply cases: keep measured source on unavailable with null ID, reject wrong prefix, short/uppercase hex, non-string, already approved ID, ID on another failure, and a refusal carrying stdout or exitCode. Assert the exact redacted fallback for invalid IPC.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Host tests now separate approved and refused cleanup failures from clean refusal, preserve measured source on null-ID IPC, and require the exact redacted fallback for malformed/approved IDs, another outcome, stdout or exitCode. RED in Git Bash / Node 24.16.0 archive after npm ci --prefer-offline: npx vitest run src/toolbox/host.test.ts --reporter=verbose -t 'clean VM refusal|unavailable reply|fails closed:' → 25 passed, 1 expected failure, 63 filtered. Clean unapproved VM received null environment instead of computed moe-local-vm-v1:d5f6…1507.",
+      "startedAt": "2026-12-23T09:42:01.114Z",
+      "completedAt": "2026-12-23T09:43:56.768Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add one end-to-end project-scope moe.toolbox run → result test in host.test.ts. Reuse fixture(), gitAt, ToolTestHarness and McpAdapter (import the state graph dynamically after locate() because node:url is mocked). Commit src/data, src/package.json and a scoped, config-pinned src/package-lock.json. Approve the tool and only the fixture’s no-dependency environment. Stub dependencies (matching digest and tree.digest) and installDependencies in simulatedVM, not runTool or IPC. Poll with a deadline: advisory unavailable, exact checkEnvironment ID for that digest, null exit/source, no tool output or session. Approve that ID in the fixture and prove a fresh invocation completes once with that environment.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "startedAt": "2026-12-23T09:43:56.787Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "In tool-host.mjs invoke, forward environment only for unavailable with failure TOOL_ENVIRONMENT_NOT_APPROVED in addition to the existing completed path. Keep the non-completed envelope: measured source for host checks, null stdout/exitCode, no failure text or tail.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/tool-host.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "In host.ts parseReply and invocation.ts perform, share one check from host.ts for a non-null unavailable ID: use text from manifest.ts with the exact check-dispatch.mjs pattern ^moe-local-vm-v1:[0-9a-f]{64}$ and require it outside the pinned approvals. Reject malformed replies through existing error paths. Persist only the validated environment alongside the usual redacted unavailable fields; readToolInvocation already projects them. Preserve null/no-ID, other outcomes and completed checks, including opaque approved IDs.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Correct the completed-only wording under moe.toolbox Returns in MCP_SERVER.md. Distinguish approved completion from an unavailable moe-local-vm-v1: ID (64 lowercase hex) for owner review, not approval or output. Explain absent/null, the initial approved-environment requirement, settings.checkEnvironments and retry with a new invocationId.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Verify with executionContract.checkRefs[0] verbatim in Bash (Git Bash with native Node 24 on Windows). Record fresh typecheck and toolbox/MCP test results including the non-skipped refusal round trip.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Adversarial self-review: check a malformed executor result bypassing IPC, cleanup failure after refusal, and replay across changed approvals. The refused ID alone never grants approval, leaks output or counts as evidence.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -26,16 +87,58 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:30:49.363Z",
-  "updatedAt": "2026-12-23T09:36:08.933Z",
+  "updatedAt": "2026-12-23T09:43:56.787Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:35:52.841Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T09:36:03.513Z"
+    "firstClaimAt": "2026-12-23T09:36:03.513Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-26ae7953"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T09:41:04.737Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/local-runner/tool-run.mjs already returns TOOL_ENVIRONMENT_NOT_APPROVED and the computed environment before guest execution; scripts/tests/local-runner-check.test.mjs TR10 covers the real offline dependency path."
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; if command -v cygpath >/dev/null; then TMPDIR=$(cygpath -u \"$TEMP\"); export TMPDIR; fi; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; tar -cf - $D/src/toolbox/{host,host.test,invocation}.ts scripts/local-runner/tool-host.mjs docs/MCP_SERVER.md | tar -xf - -C \"$S\"; cd \"$S/$D\"; grep -Fq 'moe-local-vm-v1:' ../../docs/MCP_SERVER.md; npm ci --no-audit --no-fund --loglevel=error; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host.test.ts\",\"src/toolbox/invocation.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json & p=$!; r=0; NO_COLOR=1 npx vitest run src/toolbox src/tools/toolbox src/server/McpAdapter || r=$?; wait \"$p\"; exit \"$r\" )"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "78647f63fab2c1659ff110fcabeab524a2e623b1",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T09:41:04.773Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T09:35:45Z",
+    "at": "2026-12-23T09:41:31.842Z"
+  },
+  "workStartedAt": "2026-12-23T09:42:01.114Z"
 }
