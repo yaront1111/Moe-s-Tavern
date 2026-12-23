@@ -320,11 +320,17 @@
       "author": "worker-69e55210",
       "content": "Step-4 progress / attribution: checkRefs[0] body ran unchanged on archived fa8b2c1d + our three files (per comment-feae2beb), exit 1 in SECS=499. Daemon 330 files: 326 pass/4 fail; 9148 tests pass/9 fail/19 skipped and one unhandled E2 timeout; scripts 1825:1565 pass/2 fail/258 skipped (157.492s); VS Code 874:857 pass/0 fail/17 skipped (37.506s), compile clean; parity/lint/builds pass. Failures are certificationEvidence drift import timeout, daemonGitDocs two scan timeouts, bindHosts four startup timeouts, baselineRun E1/E2, scripts usage-receipt G1 onboarding stop timeout, and compiler-lint import. Governor reproduced/filed compiler-lint as task-18e0e67d (msg-70819b90); no duplicate. Fresh clean fa8b2c1d baseline of the other red suites is running sequentially. Windows [1] is queued behind QA EX-22's jetbrains-gradle lease (acquired 14:03Z, ETA 25m). No success claim or gate narrowing. Two onboarding PIDs left by the failed shutdown (476796/481500, exact children of this run) were verified and terminated explicitly; no pattern kill.\n\nWhile reviewing the three scoped files, removed stale commentary only: acceptance case (e) no longer says wrappers 'today' omit protectedEntries (fixed by ee10405f), and the rollout guard header now distinguishes the human decision from default readiness. No assertion/runtime behavior changed in these edits; final verification must include them. modifiedFiles for this in-progress step: packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts and packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts.",
       "timestamp": "2026-12-23T14:07:50.914Z"
+    },
+    {
+      "id": "comment-6812d0582dbf482aa54f59fbff5aa109",
+      "author": "worker-69e55210",
+      "content": "Blocking audit finding: task-56d6620a33fa45de84f7c16f2647dd1f (repro details comment-d0d3f8ae). This is a real violation of M07's no-host-fallback invariant, not an unrelated red gate. Failed readiness + strict declaration + claim refusal + human mention reaches host CLI. Ready:false control refuses. The initialized Git fixture and GIT_CEILING_DIRECTORIES version reproduces with only fake CLI/proxy; no real VM/agent was used. The README now explicitly says the happy-path operator run did not exercise this failure and final activation acceptance needs its fix; the human's original decision text is unchanged. Gradle queue removed without disturbing QA's lease; checkRefs[1] remains unrun, not passed.\n\nAfter the last tracked edit, fresh checkRefs[2] body on fa8b2c1d archive plus all three task files passed: 6 files, 141 tests, 17.06s, exit 0. The current clean-baseline red-suite diagnosis is still running and will be polled to completion before parking this row. Final checkRefs[0]/[1] and the completed DoD evidence map remain for the next session after the safety fix.",
+      "timestamp": "2026-12-23T14:15:14.163Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T14:07:50.915Z",
+  "updatedAt": "2026-12-23T14:15:14.163Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,

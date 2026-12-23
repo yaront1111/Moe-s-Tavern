@@ -76,8 +76,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -119,7 +119,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-23T14:00:59.116Z",
+  "updatedAt": "2026-12-23T14:16:01.535Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",
@@ -129,7 +129,9 @@
     "firstClaimAt": "2026-12-22T22:56:33.223Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T14:15:15.883Z",
+    "wallClockMs": 55122660
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -172,10 +174,11 @@
   "planApprovedAt": "2026-12-22T23:03:06.616Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ec076262@2026-12-23T13:20:38Z",
-    "at": "2026-12-23T14:00:57.736Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T14:00:52Z",
+    "at": "2026-12-23T14:16:01.535Z"
   },
   "workStartedAt": "2026-12-23T13:21:34.536Z",
   "reviewStartedAt": "2026-12-23T14:00:26.679Z",
@@ -210,5 +213,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T14:15:15.883Z",
+  "reviewCompletedAt": "2026-12-23T14:15:15.883Z",
+  "reviewSummary": "Approved 22931e0b: tree equals the candidate's (3ba51353), on origin/moe/work-2026-10-24 by a fresh fetch. 165 lines added, 0 removed, 3 declared files.\n\nGATE: contract command verbatim (Git Bash, JDK 21, Node 24, jetbrains-gradle lease, HEAD 22931e0b): exit 0 in 65 s. JetBrains 64 tests (42+9+11+2), VS Code settings 31/31. Also the full JetBrains suite (787 tests, 0 failures, 6 skipped), parity-check and lint: exit 0.\n\nDoD 1, start/stop/inspect in JetBrains, legacy boards unaffected: met. I also drove the landed panel and service headlessly against real daemons. This commit's daemon: Refresh, Start, Stop, Restart and an exhausted budget worked; a manifest version change and an owner disable showed on Refresh without a restart, apart from older runs; a Stop with an outdated revision did not apply; board unchanged. Released 0.9.0: Excellence unavailable after 10 s, no generic error, board still updating.\nDoD 2, secondary IDE: met. VS Code Settings shows the plan's exact sentence, no control, no request; Save sends the same four keys.\nDoD 3, no raw logs or secrets: met. Markers in real receipts (rule, message, path) and tool arguments never reached panel text or tooltips.\n\nTESTS: the two new Kotlin tests caught 40/40 faults in the panel, service and dispatcher and passed 36/36 repeats each on a busy host; S12 caught 13/13.\n\nFull moe-vscode npm test: 7 failures in my seat, 0 with a temp path naming no seat (847 passed, 15 skipped). Open bug task-02d0d7862f694646a14ad2aea85932c6, not this change.\n\nNOT COVERED: a live IDE window, and a tool run in the VM (receipts came from runToolInvocation with a simulated executor). User docs belong to EX-24.\n\nNOTES, not blocking: the added VS Code heading is fine. The notice says \"Moe Settings\" but the JetBrains dialog is titled \"Moe Project Settings\"; EX-24's docs should use the real title.",
+  "requiredCheckAtDone": null
 }

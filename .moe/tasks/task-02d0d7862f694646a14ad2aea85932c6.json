@@ -12,40 +12,61 @@
     {
       "stepId": "step-1",
       "description": "Make the regression deterministic even on a clean TEMP. In the three extension() fixtures put the bundle under a worker-deadbeef directory inside the existing tempDir() (use qa-deadbeef for verified-local). Keep the exact path expectations: L1, V7 and POSIX X2 should expose the old first-match bug.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "modifiedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "note": "Placed protected-runtime and POSIX bundles under worker-deadbeef and verified-local bundles under qa-deadbeef; exact expected paths unchanged. Targeted Node test run (L1/V7/X2; plain TEMP) exited 1 on Windows (L1 and all four V7 cases mismatched) and WSL (same, plus X2's sh/bash/dash and parent). RED diffs show the environment path changed but the argument retained its random ID.",
+      "startedAt": "2026-12-23T14:13:24.485Z",
+      "completedAt": "2026-12-23T14:14:42.140Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In protected-runtime’s launchedCommand and verified-local-launch’s decode, after decoding PowerShell, normalize only the eight lowercase hex digits in the quoted ID immediately after -WorkerId or --worker-id. Preserve the flag, quotes and role (worker in L; all four in V). Keep full expectedCommand comparisons, including V7’s simulated platforms.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs"
+      ],
+      "modifiedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs"
+      ],
+      "note": "After PowerShell decoding, match the exact flag followed by the single-quoted ID, and replace only the eight lowercase hex digits. Roles, quotes and full expected commands are unchanged. Two-file launcher check with worker-deadbeef TEMP: Windows 70 passed / 7 skipped; WSL 72 passed / 5 skipped; 0 failed.",
+      "startedAt": "2026-12-23T14:14:42.160Z",
+      "completedAt": "2026-12-23T14:15:11.238Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "In X2 use the stub’s actual output format: match the whole `arg worker-<8 hex>` line immediately following `arg --worker-id`. Normalize only that ID and keep the ordered comparison of every env and arg line.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "modifiedFiles": [
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "note": "Anchored normalization to the full adjacent stub lines `arg --worker-id` then `arg worker-<8 lowercase hex>`; still deep-compares every nonblank output line in order. WSL POSIX suite with worker-deadbeef TEMP: 5 passed, 0 failed, 7 unavailable shells skipped. X2 sh, bash and dash passed.",
+      "startedAt": "2026-12-23T14:15:11.268Z",
+      "completedAt": "2026-12-23T14:15:28.603Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verify from the worktree root in a fresh PowerShell 7 session with checkRefs[0]. Record the Windows and WSL test totals for both TEMP paths; X2 must exercise real shells in WSL.",
       "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-vscode/tests/protected-runtime.test.cjs",
         "moe-vscode/tests/verified-local-launch.test.cjs",
         "moe-vscode/tests/posix-launch-line.test.cjs"
       ],
-      "startedAt": "2026-12-23T14:13:24.485Z"
-    },
-    {
-      "stepId": "step-2",
-      "description": "In protected-runtime’s launchedCommand and verified-local-launch’s decode, after decoding PowerShell, normalize only the eight lowercase hex digits in the quoted ID immediately after -WorkerId or --worker-id. Preserve the flag, quotes and role (worker in L; all four in V). Keep full expectedCommand comparisons, including V7’s simulated platforms.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "moe-vscode/tests/protected-runtime.test.cjs",
-        "moe-vscode/tests/verified-local-launch.test.cjs"
-      ]
-    },
-    {
-      "stepId": "step-3",
-      "description": "In X2 use the stub’s actual output format: match the whole `arg worker-<8 hex>` line immediately following `arg --worker-id`. Normalize only that ID and keep the ordered comparison of every env and arg line.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "moe-vscode/tests/posix-launch-line.test.cjs"
-      ]
-    },
-    {
-      "stepId": "step-4",
-      "description": "Verify from the worktree root in a fresh PowerShell 7 session with checkRefs[0]. Record the Windows and WSL test totals for both TEMP paths; X2 must exercise real shells in WSL.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "moe-vscode/tests/protected-runtime.test.cjs",
-        "moe-vscode/tests/verified-local-launch.test.cjs",
-        "moe-vscode/tests/posix-launch-line.test.cjs"
-      ]
+      "startedAt": "2026-12-23T14:15:28.634Z"
     },
     {
       "stepId": "step-5",
@@ -79,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T14:13:24.485Z",
+  "updatedAt": "2026-12-23T14:15:28.634Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.171Z",
@@ -88,7 +109,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T14:08:07.454Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -99,7 +121,11 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:12:35.213Z",
   "executionContract": {
