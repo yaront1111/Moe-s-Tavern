@@ -9,9 +9,7 @@ import { currentAttempt } from '../state/attemptStore.js';
 import { listCandidatesForTask } from '../state/candidateStore.js';
 import { AsyncMutex, type StateManager } from '../state/StateManager.js';
 import { readManifest } from '../tools/toolbox.js';
-import type { Task } from '../types/schema.js';
 import { logger } from '../util/logger.js';
-import { isGroupToken, parseRawMentions } from '../util/mentionRouter.js';
 import { compareReports, invocationSide } from './comparison.js';
 import { readToolInvocation, runMilestoneInvocation, type MilestoneBinding } from './invocation.js';
 import type { ToolboxTool } from './manifest.js';
@@ -19,12 +17,12 @@ import { assertToolTrusted, readToolboxTrust } from './trust.js';
 
 type Trigger = Parameters<typeof runMilestoneInvocation>[2];
 type Fresh = Extract<Awaited<ReturnType<typeof runMilestoneInvocation>>, { state: 'fresh' }>;
-type Seat = Record<'workerId' | 'attemptId' | 'generation' | 'sessionId', unknown>;
+type Seat = { taskId: string } & Record<'workerId' | 'attemptId' | 'generation' | 'sessionId', unknown>;
 /** The automatic work of one binding: one seat, approved revision and latest candidate. prior holds each tool's last invocation id. */
 interface Wave { binding: MilestoneBinding; triggers: Set<Trigger>; controller: AbortController; prior: Map<string, string>;
   timer?: NodeJS.Timeout; queued?: boolean }
 /** One pass at a time across all tasks. The slot is never the board lock, so a running check holds up no tool call. */
-interface Checks { slot: AsyncMutex; waves: Map<string, Wave>; unsubscribe?: () => void }
+interface Checks { slot: AsyncMutex; waves: Map<string, Wave> }
 const checksByState = new WeakMap<StateManager, Checks>();
 const dropped = (taskId: string) => (error: unknown) =>
   logger.warn({ taskId, error: String(error).slice(0, 200) }, 'Milestone checks: work dropped');
@@ -38,48 +36,44 @@ function liveBinding(state: StateManager, taskId: string): MilestoneBinding | nu
   return { taskId, workerId, attemptId, generation, sessionId, planRevision, candidate: latest ? { id: latest.id, tree: latest.treeSha } : null };
 }
 
-/** Ends the task's wave once its binding has moved on, and the listener with the last wave. A pass still cleaning up ends none. */
-function retire(state: StateManager, checks: Checks, id: string): void {
-  const wave = checks.waves.get(id);
-  if (!wave || isDeepStrictEqual(liveBinding(state, id), wave.binding)) return;
-  clearTimeout(wave.timer);
-  wave.controller.abort();
-  checks.waves.delete(id);
-  if (checks.waves.size) return;
-  checks.unsubscribe?.();
-  checks.unsubscribe = undefined;
+/** Opens the task's wave. The first task event after its binding has moved on ends it; a pass still cleaning up ends none. */
+function openWave(state: StateManager, { waves }: Checks, binding: MilestoneBinding): Wave {
+  const wave: Wave = { binding, triggers: new Set(), controller: new AbortController(), prior: new Map() }, { taskId } = binding;
+  const unsubscribe = state.subscribe(({ type }) => {
+    if ((type !== 'TASK_UPDATED' && type !== 'TASK_DELETED') || isDeepStrictEqual(liveBinding(state, taskId), binding)) return;
+    unsubscribe();
+    clearTimeout(wave.timer);
+    wave.controller.abort();
+    waves.delete(taskId);
+  });
+  waves.set(taskId, wave);
+  return wave;
 }
 
 /** Asks for one pass after the task's burst of steps. Call under the board lock; it never throws, waits or answers. */
-export function requestMilestones(state: StateManager, { id }: Task, seat: Seat, final: boolean): void {
+export function requestMilestones(state: StateManager, seat: Seat, final: boolean): void {
   try {
-    const binding = readToolboxTrust(state.project?.settings).approvals.length ? liveBinding(state, id) : null;
-    if (!binding || Object.entries(seat).some(([key, value]) => value !== binding[key as keyof Seat])) return;
+    const binding = readToolboxTrust(state.project?.settings).approvals.length ? liveBinding(state, seat.taskId) : null;
+    if (!binding || !isDeepStrictEqual({ ...binding, ...seat }, binding)) return;
     const checks: Checks = checksByState.get(state) ?? { slot: new AsyncMutex(), waves: new Map() };
     checksByState.set(state, checks);
-    retire(state, checks, id); // A new session or candidate sends no event.
-    const wave: Wave = checks.waves.get(id) ?? { binding, triggers: new Set(), controller: new AbortController(), prior: new Map() };
-    checks.waves.set(id, wave);
-    checks.unsubscribe ??= state.subscribe(event => {
-      if (event.type === 'TASK_UPDATED' || event.type === 'TASK_DELETED') retire(state, checks, event.payload.id);
-    });
+    const wave = checks.waves.get(seat.taskId) ?? openWave(state, checks, binding);
     wave.triggers.add('after-step');
     if (final) wave.triggers.add('before-review');
     if (wave.queued) return; // The pass that waits for the slot takes these triggers too.
     clearTimeout(wave.timer);
     // Detached, or the pass would inherit the caller's board lock and run as if it still held it.
     wave.timer = state.detachFromMutexContext(() => setTimeout(() => { void pass(state, checks, wave); }, 150).unref());
-  } catch (error) { dropped(id)(error); }
+  } catch (error) { dropped(seat.taskId)(error); }
 }
 
 /** Runs each wanted check once, one after another. The slot is free again only when the last host has cleaned up. */
 async function pass(state: StateManager, { slot }: Checks, wave: Wave): Promise<void> {
-  wave.queued = true;
   const { binding, controller, prior } = wave, drop = dropped(binding.taskId);
+  wave.queued = true;
   await slot.runExclusive(async () => {
     const { triggers } = wave;
-    wave.queued = false;
-    wave.triggers = new Set();
+    Object.assign(wave, { queued: false, triggers: new Set() });
     const { tools } = await readManifest(state.projectPath);
     for (const id of prior.keys()) if (!tools.some(tool => tool.id === id)) prior.delete(id); // So at most 64, like the manifest.
     for (const tool of tools) {
@@ -93,32 +87,28 @@ async function pass(state: StateManager, { slot }: Checks, wave: Wave): Promise<
 }
 
 /** Under the board lock: tells the seat what changed since the tool's previous run, unless this one is no longer its current work. */
-async function notify(state: StateManager, { binding, controller, prior }: Wave, tool: ToolboxTool, { receipt, hints }: Fresh): Promise<void> {
-  const { taskId, workerId, attemptId, generation, sessionId } = binding, { key } = receipt;
+async function notify(state: StateManager, { binding, controller, prior }: Wave, tool: ToolboxTool, run: Fresh): Promise<void> {
+  const { planRevision, candidate, ...seat } = binding, { taskId, workerId } = seat, { key } = run.receipt;
   if (controller.signal.aborted || !isDeepStrictEqual(liveBinding(state, taskId), binding)) return;
   assertToolTrusted(state.project!, { protocol: 1, tools: [{ ...tool, identity: key.identity }] }, tool.id); // The version that ran.
   // Rejects when there is no earlier run or this seat may not read it, which leaves nothing to compare with.
-  const before = await readToolInvocation(state, { scope: 'task', invocationId: prior.get(tool.id), taskId, workerId, attemptId, generation, sessionId })
-    .catch(() => undefined);
+  const before = await readToolInvocation(state, { scope: 'task', invocationId: prior.get(tool.id), ...seat }).catch(() => undefined);
   prior.set(tool.id, key.invocationId);
-  const text = advisory(receipt, hints, invocationSide({ key: { ...key, ...before }, result: before }));
-  // One direct mention or no post: the router wakes every busy seat for an id it cannot resolve, and many for a group token.
-  if (text && state.workers.has(workerId) && workerId === workerId.toLowerCase() && !isGroupToken(workerId)
-    && parseRawMentions(`@${workerId}`)[0] === workerId) await state.postSystemMessage(taskId, `@${workerId} ${text}`);
+  const text = advisory(run, invocationSide({ key: { ...key, ...before }, result: before })), line = `${taskId}: @${workerId} ${text}`;
+  // The router wakes every busy seat for a line whose mention it cannot resolve, so this one must resolve to the seat alone.
+  if (text && isDeepStrictEqual(state.mentionRouter.parseMentions(line, [...state.workers.keys()]), [workerId])) await state.postSystemMessage(taskId, line);
 }
 
 /** Fixed words, numbers and short finding keys only: a tool's own text may hold orders, mentions or secrets. Null when nothing changed. */
-function advisory(receipt: Fresh['receipt'], hints: Fresh['hints'], base: ReturnType<typeof invocationSide>): string | null {
+function advisory({ receipt, hints }: Fresh, base: ReturnType<typeof invocationSide>): string | null {
   const { key: { tool, invocationId }, result: { outcome } } = receipt;
   const { gaps, new: fresh, resolved, unknown } = compareReports(base, invocationSide(receipt));
   const doubts = gaps.flatMap(gap => gap.startsWith('candidate: ') ? [gap.slice(11).replace('than base', 'than that run')] : []);
   if (outcome !== 'completed') doubts.unshift(`run ${outcome}`);
   if (![doubts, fresh, resolved, unknown.candidate, unknown.base].some(list => list.length)) return null;
-  const groups = new Map<string, number>();
-  for (const { severity, fingerprint } of [...fresh, ...unknown.candidate])
-    groups.set(`${severity}:${fingerprint}`, (groups.get(`${severity}:${fingerprint}`) ?? 0) + 1);
-  const keys = [...groups].sort().slice(0, 3).map(([key, count]) => { // By name, so errors come first.
-    const at = hints[key];
+  const found = [...fresh, ...unknown.candidate].map(({ severity, fingerprint }) => `${severity}:${fingerprint}`);
+  const keys = [...new Set(['error', 'warning', 'info'].flatMap(level => found.filter(key => key.startsWith(level))))].slice(0, 3).map(key => {
+    const at = hints[key], count = found.filter(other => other === key).length;
     return key.replace(/sha256:(.{12}).*/, '$1') + (count > 1 ? ` x${count}` : '')
       + (at ? ` (plan step ${at.step}, file ${at.file}${at.line ? `, line ${at.line}` : ''})` : '');
   });

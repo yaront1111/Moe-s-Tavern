@@ -273,8 +273,7 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         }
       }
 
-      requestMilestones(state, updatedTask, { workerId: params.workerId, attemptId, generation, sessionId }, !nextStep);
-
+      requestMilestones(state, { taskId: task.id, workerId: params.workerId, attemptId, generation, sessionId }, !nextStep);
       return {
         success: true,
         taskId: task.id,
