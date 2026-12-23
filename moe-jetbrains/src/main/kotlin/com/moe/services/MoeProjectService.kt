@@ -1,5 +1,6 @@
 package com.moe.services
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.intellij.ide.lightEdit.LightEdit
 import com.intellij.ide.util.PropertiesComponent
@@ -19,6 +20,7 @@ import org.java_websocket.client.WebSocketClient
 import org.java_websocket.framing.CloseFrame
 import org.java_websocket.handshake.ServerHandshake
 import java.net.URI
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -88,6 +90,9 @@ class MoeProjectService @JvmOverloads constructor(
     // Readiness requests awaiting the daemon's answer. The reply carries no
     // correlation id, so one fresh answer completes every waiter.
     private val pendingReadiness = ConcurrentLinkedQueue<CompletableFuture<ReadinessReply>>()
+    private class PendingExcellence(val client: WebSocketClient, val future: CompletableFuture<JsonObject?>)
+    // Requests are registered and detached under wsLock; consumers run after it is released.
+    private val pendingExcellence = mutableMapOf<String, PendingExcellence>()
     private val commandSender = MoeCommandSender(
         connectedCheck = { connected && wsClient != null },
         onDisconnected = { publishStatus(false, "Not connected to daemon") },
@@ -348,10 +353,12 @@ class MoeProjectService @JvmOverloads constructor(
 
     private fun openClient(daemonInfo: DaemonInfo) {
         // Synchronize the client swap to prevent races with callbacks
+        val oldClient: WebSocketClient?
         val newClient: WebSocketClient
         wsLock.withLock {
-            val oldClient = wsClient
+            oldClient = wsClient
             wsClient = null
+            connected = false
             boardVersion = null
             closeQuietly(oldClient)
 
@@ -401,7 +408,9 @@ class MoeProjectService @JvmOverloads constructor(
                         return
                     }
                     try {
-                        handleMessage(message)
+                        // Bind the callback to the frame's source, not whichever socket is
+                        // current after parsing. Queued frames have no such provenance.
+                        messageDispatcher.handle(message) { id, payload -> completeExcellence(this, id, payload) }
                     } catch (ex: Exception) {
                         // One unreadable frame leaves the socket open: reporting it as a disconnect would show a live board as offline.
                         log.warn("Failed to handle a daemon message", ex)
@@ -423,6 +432,7 @@ class MoeProjectService @JvmOverloads constructor(
                             return
                         }
                     }
+                    failPendingExcellence(this)
                     failPendingReadiness(ReadinessFailure.DISCONNECTED)
                     publishStatus(false, reason ?: "Disconnected")
                     scheduleReconnect()
@@ -441,6 +451,7 @@ class MoeProjectService @JvmOverloads constructor(
                             return
                         }
                     }
+                    failPendingExcellence(this)
                     failPendingReadiness(ReadinessFailure.DISCONNECTED)
                     closeQuietly(this)
                     publishStatus(false, ex?.message ?: "WebSocket error")
@@ -456,14 +467,18 @@ class MoeProjectService @JvmOverloads constructor(
         } catch (ex: Exception) {
             log.warn("WebSocket connect() failed", ex)
             wsLock.withLock {
+                if (wsClient !== newClient) return
                 connecting = false
                 connected = false
-                closeQuietly(wsClient)
                 wsClient = null
                 boardVersion = null
             }
+            closeQuietly(newClient)
+            failPendingExcellence(newClient)
             publishStatus(false, ex.message ?: "Failed to connect")
             scheduleReconnect()
+        } finally {
+            failPendingExcellence(oldClient)
         }
     }
 
@@ -485,6 +500,7 @@ class MoeProjectService @JvmOverloads constructor(
             client
         }
         closeQuietly(currentClient)
+        failPendingExcellence(currentClient)
         failPendingReadiness(ReadinessFailure.DISCONNECTED)
         if (notifyStatus) {
             publishStatus(false, "Disconnected")
@@ -522,6 +538,73 @@ class MoeProjectService @JvmOverloads constructor(
 
     private fun failPendingReadiness(reason: ReadinessFailure) =
         completeReadiness(ReadinessReply.Failed(reason))
+
+    /** One explicit dashboard request; null means unavailable. No reconnect or retry. */
+    internal fun requestExcellence(
+        action: String,
+        ifRevision: String? = null,
+        maxBatches: Int? = null,
+        invocationIds: List<String>? = null,
+        timeoutMs: Long = EXCELLENCE_TIMEOUT_MS
+    ): CompletableFuture<JsonObject?> {
+        val ids = invocationIds?.toList()
+        if (!validExcellenceRequest(action, ifRevision, maxBatches, ids)) {
+            return CompletableFuture.completedFuture(null)
+        }
+        val requestId = UUID.randomUUID().toString().replace("-", "")
+        val payload = JsonObject().apply {
+            addProperty("requestId", requestId)
+            addProperty("action", action)
+            ifRevision?.let { addProperty("ifRevision", it) }
+            maxBatches?.let { addProperty("maxBatches", it) }
+            ids?.let { add("invocationIds", JsonArray(it.size).apply { it.forEach { id -> add(id) } }) }
+        }
+        val pending: PendingExcellence
+        val sent = wsLock.withLock {
+            val client = wsClient
+            if (disposed.get() || !connected || client == null) return CompletableFuture.completedFuture(null)
+            pending = PendingExcellence(client, CompletableFuture())
+            pendingExcellence[requestId] = pending
+            commandSender.sendMessage("EXCELLENCE", payload)
+        }
+        if (!sent) pending.future.complete(null)
+        // Clean up before exposing completion, including when the JDK timeout wins.
+        return pending.future.completeOnTimeout(null, timeoutMs, TimeUnit.MILLISECONDS).whenComplete { _, _ ->
+            wsLock.withLock { pendingExcellence.remove(requestId, pending) }
+        }
+    }
+
+    private fun validExcellenceRequest(
+        action: String,
+        ifRevision: String?,
+        maxBatches: Int?,
+        invocationIds: List<String>?
+    ): Boolean = when (action) {
+        "status" -> ifRevision == null && maxBatches == null && invocationIds == null
+        "stop" -> !ifRevision.isNullOrBlank() && maxBatches == null && invocationIds == null
+        "start", "restart" -> !ifRevision.isNullOrBlank() && (maxBatches == null || maxBatches in 1..32) &&
+            (invocationIds == null || (invocationIds.size <= 8 &&
+                invocationIds.toSet().size == invocationIds.size && invocationIds.all(INVOCATION_ID::matches)))
+        else -> false
+    }
+
+    private fun failPendingExcellence(client: WebSocketClient?) {
+        if (client == null) return
+        val retired = wsLock.withLock {
+            val requests = pendingExcellence.filterValues { it.client === client }
+            pendingExcellence.keys.removeAll(requests.keys)
+            requests.values
+        }
+        retired.forEach { it.future.complete(null) }
+    }
+
+    private fun completeExcellence(client: WebSocketClient, requestId: String, payload: JsonObject?) {
+        val pending = wsLock.withLock {
+            if (disposed.get() || wsClient !== client || pendingExcellence[requestId]?.client !== client) return
+            pendingExcellence.remove(requestId)
+        }
+        pending?.future?.complete(payload)
+    }
 
     private fun cancelConnectionTimers() {
         try {
@@ -834,6 +917,8 @@ class MoeProjectService @JvmOverloads constructor(
         private const val AGENT_SEATS_KEY = "moe.launchedAgentSeats"
         /** Covers the daemon evaluator's 11 s provider-probe guard. */
         const val READINESS_TIMEOUT_MS = 20_000L
+        private const val EXCELLENCE_TIMEOUT_MS = 10_000L
+        private val INVOCATION_ID = Regex("inv-[0-9a-f]{32}")
 
         /**
          * The wait before reconnect [attempt] to a daemon that announced its shutdown: 1, 2 and 4 s, then 8 s. Its

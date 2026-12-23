@@ -20,6 +20,7 @@ import org.java_websocket.handshake.ServerHandshake
 import org.java_websocket.server.WebSocketServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,6 +30,7 @@ import java.lang.reflect.Proxy
 import java.net.InetSocketAddress
 import java.net.URI
 import java.nio.file.Files
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ScheduledExecutorService
@@ -36,6 +38,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 class MoeProjectConnectionTest {
     // Backstop: any future unbounded wait here fails with a stack trace instead of holding the shared jetbrains-gradle lease.
@@ -180,6 +183,275 @@ class MoeProjectConnectionTest {
         val payload = fixture.awaitFrame("APPROVE_TASK").getAsJsonObject("payload")
         assertEquals(JsonParser.parseString("""{"taskId":"task-1","expectedPlanRevision":3}"""), payload)
         assertEquals("CLIENT_HELLO", fixture.frameObjects().first().get("type").asString)
+    }
+
+    @Test
+    fun `Excellence sends the exact payload for each action with a fresh id`() = withConnection { fixture ->
+        fixture.connect(41020)
+        val ids = (1..8).map { "inv-${it.toString(16).padStart(32, '0')}" }
+        val requests = listOf(
+            """{"action":"status"}""" to { fixture.service.requestExcellence("status") },
+            """{"action":"start","ifRevision":"rev","maxBatches":1,"invocationIds":[]}""" to {
+                fixture.service.requestExcellence("start", "rev", 1, emptyList())
+            },
+            """{"action":"stop","ifRevision":"rev"}""" to { fixture.service.requestExcellence("stop", "rev") },
+            """{"action":"restart","ifRevision":"rev","maxBatches":32,"invocationIds":${Gson().toJson(ids)}}""" to {
+                fixture.service.requestExcellence("restart", "rev", 32, ids)
+            }
+        )
+        val requestIds = mutableSetOf<String>()
+        requests.forEachIndexed { index, (expected, send) ->
+            send()
+            val frame = fixture.awaitFrame("EXCELLENCE", index)
+            assertEquals(setOf("type", "payload"), frame.keySet())
+            val payload = frame.getAsJsonObject("payload")
+            val id = payload.remove("requestId").asJsonPrimitive
+            assertTrue(id.isString && id.asString.matches(Regex("[0-9a-f]{32}")))
+            assertTrue("Reused request id", requestIds.add(id.asString))
+            assertEquals(JsonParser.parseString(expected), payload)
+        }
+        assertEquals(4, fixture.frameObjects().count { it.get("type").asString == "EXCELLENCE" })
+    }
+
+    @Test
+    fun `invalid Excellence actions and arguments are refused without sending`() = withConnection { fixture ->
+        val service = fixture.service
+        fixture.connect(41021)
+        val id = "inv-" + "a".repeat(32)
+        val requests = listOf(
+            "unknown action" to { service.requestExcellence("resume", "rev") },
+            "missing revision" to { service.requestExcellence("stop") },
+            "blank revision" to { service.requestExcellence("start", " ") },
+            "status revision" to { service.requestExcellence("status", "rev") },
+            "status batches" to { service.requestExcellence("status", maxBatches = 1) },
+            "status ids" to { service.requestExcellence("status", invocationIds = emptyList()) },
+            "stop batches" to { service.requestExcellence("stop", "rev", 1) },
+            "stop ids" to { service.requestExcellence("stop", "rev", invocationIds = emptyList()) },
+            "zero batches" to { service.requestExcellence("start", "rev", 0) },
+            "too many batches" to { service.requestExcellence("restart", "rev", 33) },
+            "too many ids" to {
+                service.requestExcellence("start", "rev", invocationIds = (1..9).map { "inv-${it.toString(16).padStart(32, '0')}" })
+            },
+            "duplicate ids" to { service.requestExcellence("start", "rev", invocationIds = listOf(id, id)) },
+            "uppercase id" to { service.requestExcellence("start", "rev", invocationIds = listOf("inv-" + "A".repeat(32))) },
+            "malformed id" to { service.requestExcellence("start", "rev", invocationIds = listOf(id.dropLast(1))) }
+        )
+        requests.forEach { (label, send) ->
+            val result = send()
+            assertTrue(label, result.isDone)
+            assertNull(label, result.getNow(null))
+        }
+        // The marker follows any refused frames if a request incorrectly went out.
+        assertTrue(service.approveTask("task-1", 3L))
+        fixture.awaitFrame("APPROVE_TASK")
+        assertFalse(fixture.frameObjects().any { it.get("type").asString == "EXCELLENCE" })
+    }
+
+    @Test
+    fun `opening and polling the board never requests Excellence`() = withConnection { fixture ->
+        fixture.connect(41022)
+        fixture.awaitFrame("GET_STATE", 1)
+        assertEquals(listOf("CLIENT_HELLO", "GET_STATE", "GET_STATE"), fixture.frameObjects().map { it.get("type").asString })
+    }
+
+    @Test
+    fun `Excellence is unavailable when never connected`() = withConnection { fixture ->
+        val result = fixture.service.requestExcellence("status")
+        assertTrue(result.isDone)
+        assertNull(result.getNow(null))
+        assertEquals(emptyList<String>(), fixture.frames.toList())
+        fixture.assertNoPendingExcellence()
+    }
+
+    @Test
+    fun `a refused Excellence send does not retain a request`() = withConnection { fixture ->
+        val service = fixture.service
+        val client = fixture.connect(41023)
+        val lock = service.field("wsLock") as ReentrantLock
+        lock.withLock {
+            // Transport no longer accepts writes, but the service's onClose has not acquired the lock.
+            client.close()
+            assertFalse(client.isOpen)
+            assertTrue(service.isConnected())
+            val result = service.requestExcellence("start", "rev")
+            assertTrue(result.isDone)
+            assertNull(result.getNow(null))
+            fixture.assertNoPendingExcellence()
+        }
+        assertTrue(fixture.closed.await(5, TimeUnit.SECONDS))
+        assertFalse(fixture.frameObjects().any { it.get("type").asString == "EXCELLENCE" })
+    }
+
+    @Test
+    fun `closing a connection fails its pending Excellence requests`() {
+        val closeWays: List<Pair<String, (ConnectionFixture, WebSocketClient) -> Unit>> = listOf(
+            "error" to { _, client -> client.onError(IllegalStateException("simulated transport failure")) },
+            "server close" to { fixture, _ -> fixture.closeConnectionsFromServer() },
+            "disconnect" to { fixture, _ -> fixture.service.disconnect() },
+            "dispose" to { fixture, _ -> fixture.service.dispose() }
+        )
+        closeWays.forEach { (label, close) ->
+            withConnection { fixture ->
+                val client = fixture.connect(41024)
+                val result = fixture.service.requestExcellence("status")
+                fixture.awaitFrame("EXCELLENCE")
+                assertFalse(label, result.isDone)
+                close(fixture, client)
+                assertNull(label, result.get(5, TimeUnit.SECONDS))
+                fixture.assertNoPendingExcellence()
+            }
+        }
+    }
+
+    @Test
+    fun `retiring a socket fails only its own Excellence requests`() = withConnection { fixture ->
+        val service = fixture.service
+        val oldClient = fixture.connect(41025)
+        val retired = service.requestExcellence("status")
+        fixture.awaitFrame("EXCELLENCE")
+        // Enter doConnect's swap path while the old transport is still registered.
+        service.setField("connected", false)
+        fixture.startConnection(41026)
+        assertNull(retired.get(5, TimeUnit.SECONDS))
+        fixture.assertNoPendingExcellence()
+        assertTrue(closeWithin(oldClient))
+        awaitUntil("Successor socket did not open") { service.isConnected() }
+
+        val current = service.requestExcellence("status")
+        val id = fixture.awaitExcellenceId(1)
+        val reply = excellenceStatus(id, "successor")
+        oldClient.onClose(CloseFrame.NORMAL, "late close", true)
+        oldClient.onMessage(reply)
+        assertFalse(current.isDone)
+        fixture.sendFrames(reply)
+        assertEquals(JsonParser.parseString(reply).asJsonObject.get("payload"), current.get(5, TimeUnit.SECONDS))
+        fixture.assertNoPendingExcellence()
+    }
+
+    @Test
+    fun `concurrent Excellence changes correlate replies in reverse wire order`() = withConnection { fixture ->
+        val service = fixture.service
+        fixture.connect(41027)
+        val calls = listOf("start", "stop").associateWith { action ->
+            CompletableFuture.supplyAsync { service.requestExcellence(action, "rev") }
+        }
+        val replies = (0..1).map { index ->
+            val payload = fixture.awaitFrame("EXCELLENCE", index).getAsJsonObject("payload")
+            val action = payload.get("action").asString
+            action to excellenceStatus(payload.get("requestId").asString, "after-$action")
+        }
+        fixture.sendFrames(*replies.reversed().map { it.second }.toTypedArray())
+        replies.forEach { (action, reply) ->
+            assertEquals(excellencePayload(reply), calls.getValue(action).get(5, TimeUnit.SECONDS).get(5, TimeUnit.SECONDS))
+        }
+        fixture.assertNoPendingExcellence()
+    }
+
+    @Test
+    fun `a late response after timeout does not complete the retry`() = withConnection { fixture ->
+        val service = fixture.service
+        fixture.connect(41028)
+        val timedOut = service.requestExcellence("status", timeoutMs = 200)
+        val oldId = fixture.awaitExcellenceId()
+        assertNull(timedOut.get(5, TimeUnit.SECONDS))
+        fixture.assertNoPendingExcellence()
+
+        val retry = service.requestExcellence("status")
+        val reply = excellenceStatus(fixture.awaitExcellenceId(1), "fresh")
+        fixture.sendFrames(excellenceStatus(oldId, "late"), reply)
+        assertEquals(excellencePayload(reply), retry.get(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `malformed and wrong-id Excellence replies cannot complete a call`() = withConnection { fixture ->
+        fixture.connect(41029)
+        val call = fixture.service.requestExcellence("status")
+        val id = fixture.awaitExcellenceId()
+        val reply = excellenceStatus(id, "matched")
+        fixture.sendFrames(
+            """{"type":"EXCELLENCE_STATUS","payload":{"revision":"untagged"}}""",
+            """{"type":"ERROR","message":"Unknown message type: EXCELLENCE"}""",
+            excellenceStatus("wrong", "wrong id"),
+            """{"type":"EXCELLENCE_STATUS","payload":{"requestId":42}}""",
+            """{"type":"EXCELLENCE_STATUS","requestId":"$id","payload":[{"requestId":"$id"}]}""",
+            reply
+        )
+        assertEquals(excellencePayload(reply), call.get(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `Excellence errors are private and do not disrupt readiness or board replies`() = withConnection { fixture ->
+        val service = fixture.service
+        val legacy = """{"type":"ERROR","message":"Unknown message type: EXCELLENCE"}"""
+        val errors = CopyOnWriteArrayList<Pair<String, String>>()
+        val daemonErrors = CopyOnWriteArrayList<DaemonError>()
+        service.addListener(object : MoeStateListener {
+            override fun onState(state: MoeState) {}
+            override fun onStatus(connected: Boolean, message: String) {}
+            override fun onError(operation: String, message: String) { errors.add(operation to message) }
+            override fun onDaemonError(error: DaemonError) { daemonErrors.add(error) }
+        })
+        fixture.connect(41030)
+        val readinessCall = service.requestExecutionReadiness()
+        fixture.awaitFrame("GET_EXECUTION_READINESS")
+
+        val tagged = service.requestExcellence("start", "rev")
+        val id = fixture.awaitExcellenceId()
+        fixture.sendFrames(legacy, """{"type":"ERROR","operation":"EXCELLENCE","requestId":"$id","message":"GET_EXECUTION_READINESS private details"}""")
+        assertNull(tagged.get(5, TimeUnit.SECONDS))
+        assertFalse(readinessCall.isDone)
+        fixture.assertNoPendingExcellence()
+
+        val unanswered = service.requestExcellence("status", timeoutMs = 300)
+        fixture.awaitExcellenceId(1)
+        fixture.sendFrames(
+            legacy,
+            readiness("""{"profile":"verified-local","ready":true,"missingCapabilities":[],"evaluatedAt":null}"""),
+            """{"type":"STATE_SNAPSHOT","payload":{"project":{"id":"proj-1","name":"Moe"},"epics":[],"tasks":[]}}""",
+            """{"type":"ERROR","operation":"GET_STATE","message":"boom"}"""
+        )
+        assertNull(unanswered.get(5, TimeUnit.SECONDS))
+        assertEquals(
+            ReadinessReply.Answered(ExecutionReadiness("verified-local", true, emptyList(), null)),
+            readinessCall.get(5, TimeUnit.SECONDS)
+        )
+        awaitUntil("Generic error did not reach listeners") { daemonErrors.isNotEmpty() }
+        assertEquals(listOf("GET_STATE" to "boom"), errors.toList())
+        assertEquals(listOf(DaemonError("GET_STATE", null, null, "boom")), daemonErrors.toList())
+        assertEquals("proj-1", service.getState()?.project?.id)
+        fixture.assertNoPendingExcellence()
+    }
+
+    @Test
+    fun `an Excellence reply sent on another project socket does not cross projects`() = withConnection { left ->
+        withConnection { right ->
+            left.connect(41031)
+            right.connect(41032)
+            val leftCall = left.service.requestExcellence("status")
+            val rightCall = right.service.requestExcellence("status")
+            val leftReply = excellenceStatus(left.awaitExcellenceId(), "left")
+            val rightReply = excellenceStatus(right.awaitExcellenceId(), "right")
+            left.sendFrames(rightReply, leftReply)
+            assertEquals(excellencePayload(leftReply), leftCall.get(5, TimeUnit.SECONDS))
+            assertFalse(rightCall.isDone)
+            right.sendFrames(rightReply)
+            assertEquals(excellencePayload(rightReply), rightCall.get(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun `an Excellence completion can make another request outside the socket lock`() = withConnection { fixture ->
+        val service = fixture.service
+        fixture.connect(41033)
+        val result = service.requestExcellence("status").thenCompose {
+            assertFalse((service.field("wsLock") as ReentrantLock).isHeldByCurrentThread)
+            service.requestExcellence("stop", "rev")
+        }
+        fixture.sendFrames(excellenceStatus(fixture.awaitExcellenceId(), "rev"))
+        val reply = excellenceStatus(fixture.awaitExcellenceId(1), "stopped")
+        fixture.sendFrames(reply)
+        assertEquals(excellencePayload(reply), result.get(5, TimeUnit.SECONDS))
+        fixture.assertNoPendingExcellence()
     }
 
     @Test
@@ -491,14 +763,28 @@ class MoeProjectConnectionTest {
 
         fun frameObjects(): List<JsonObject> = frames.map { JsonParser.parseString(it).asJsonObject }
 
-        /** Bounded wait for the first received frame of [type]. */
-        fun awaitFrame(type: String): JsonObject {
+        /** Bounded wait for the received frame of [type] at [index], counting from zero. */
+        fun awaitFrame(type: String, index: Int = 0): JsonObject {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
             while (System.nanoTime() < deadline) {
-                frameObjects().firstOrNull { it.get("type").asString == type }?.let { return it }
+                frameObjects().filter { it.get("type").asString == type }.getOrNull(index)?.let { return it }
                 Thread.sleep(10)
             }
             throw AssertionError("No $type frame within 5 s; got ${frames.toList()}")
+        }
+
+        fun awaitExcellenceId(index: Int = 0): String =
+            awaitFrame("EXCELLENCE", index).getAsJsonObject("payload").get("requestId").asString
+
+        fun assertNoPendingExcellence() {
+            val lock = service.field("wsLock") as ReentrantLock
+            lock.withLock { assertTrue((service.field("pendingExcellence") as Map<*, *>).isEmpty()) }
+        }
+
+        fun sendFrames(vararg messages: String) {
+            val conn = serverConnection()
+            messages.forEach { conn.send(it) }
+            assertTrue("The server did not flush its replies", flush(conn))
         }
 
         /** The daemon side hangs up: the client sees onClose. */
@@ -556,6 +842,11 @@ class MoeProjectConnectionTest {
         private val FAILED_DISCONNECTED = ReadinessReply.Failed(ReadinessFailure.DISCONNECTED)
 
         private fun readiness(payload: String) = """{"type":"EXECUTION_READINESS","payload":$payload}"""
+
+        private fun excellenceStatus(id: String, revision: String) =
+            """{"type":"EXCELLENCE_STATUS","payload":{"requestId":"$id","revision":"$revision"}}"""
+
+        private fun excellencePayload(reply: String) = JsonParser.parseString(reply).asJsonObject.get("payload")
 
         private const val CLOSE_TIMEOUT_MS = 3_000L
         private const val FORCE_TIMEOUT_MS = 1_000L

@@ -94,7 +94,7 @@ class MoeMessageDispatcher(
         }
     }
 
-    fun handle(message: String) {
+    fun handle(message: String, onExcellence: (requestId: String, payload: JsonObject?) -> Unit = { _, _ -> }) {
         val json = gson.fromJson(message, JsonObject::class.java)
         val type = json.get("type").safeAsString() ?: return
 
@@ -234,7 +234,20 @@ class MoeMessageDispatcher(
                     else ReadinessReply.Failed(ReadinessFailure.MALFORMED)
                 )
             }
+            "EXCELLENCE_STATUS" -> {
+                val payload = json.get("payload")?.takeIf { it.isJsonObject }?.asJsonObject ?: return
+                val requestId = payload.get("requestId").stringOrNull() ?: return
+                onExcellence(requestId, payload)
+            }
             "ERROR" -> {
+                // Dashboard errors are private, including a legacy daemon's untagged refusal.
+                if (json.get("operation").stringOrNull() == "EXCELLENCE") {
+                    json.get("requestId").stringOrNull()?.let { onExcellence(it, null) }
+                    return
+                }
+                if (!json.has("operation") && json.get("message").stringOrNull() == "Unknown message type: EXCELLENCE") {
+                    return
+                }
                 if (isReadinessError(json)) {
                     // The launcher shows its own dialog: no generic error notification.
                     onExecutionReadiness(ReadinessReply.Failed(ReadinessFailure.DAEMON_ERROR))
