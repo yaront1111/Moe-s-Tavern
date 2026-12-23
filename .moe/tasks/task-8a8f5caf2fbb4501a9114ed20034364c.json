@@ -13,18 +13,50 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "Make a landing retry completable in the evidence gate.\n\n`assertCompletionEvidenceEligible` (util/executionAuthorization.ts; its one caller is completeTask.ts) also takes the daemon state. Evidence on the caller's own attempt counts as today. New: while `task.landingRetry` is set, a plan step also counts when its `completedAt` is at or before `landingRetry.at` and any attempt of this task (`listAttempts`) recorded evidence for it at the approved revision. The refusal's code, text and context stay as they are.\n\nWhy this rule: qa_reject, a reopen and a replan all clear `completedAt`, so an older stamp means the step was not redone since the completion that failed to land. Look across all attempts, not only the last: a retry attempt records no step evidence, so a second failed landing would otherwise be refused again. No new stored field is needed.\n\nCorrect the three texts this makes untrue: the function's doc comment, the `StepCompletionEvidence` comment in types/schema.ts (comment only) and the complete_task tool description.\n\nTests go in completionAuthorization.test.ts and drive the real claim_next_task (`executionRoute: 'vm'`, `worktreeMode: 'on'`), get_context, complete_task and finalize_attempt `unlanded`. That file pins real readiness, so mock it behind a toggle that is off by default, as tools/executionRoute.test.ts does. Cases:\n- accepted: after an unlanded landing, a new attempt that calls only get_context and complete_task reaches REVIEW, and so does a third attempt after a second unlanded landing. Assert both tools are in the worker list of scripts/local-runner/guest-mcp-tools.json.\n- refused, naming step-1: no landingRetry, step-1 done by a released attempt, step-2 by the next.\n- refused, naming both steps: landingRetry set, plan revision moved.\n- refused, naming step-1: landingRetry set, steps reset at the same revision, step-1 redone by one attempt and step-2 by the next.",
+      "description": "Address both QA rejections test-first (test-driven-development). Keep the rejection → observe redo regression. In the landing-retry fixture reproduce the partial write via real handlers: observe plan, activate verified-local, VM A starts step-1; fail only the tasks write of complete_step after its attempt append. Assert the entry persisted but the step stayed IN_PROGRESS. Deregister A (terminal_closed); B under observe completes that same step WITHOUT restarting it, then completes the task and finalizes unlanded/gate. Reactivate verified-local. C's fresh verification must still hit refused(...): EXECUTION_EVIDENCE_INELIGIBLE naming step-1, no writes, WORKING/running. See mem:gotcha-landing-retry-partial-step-write.",
       "status": "PENDING",
       "affectedFiles": [
-        "packages/moe-daemon/src/util/executionAuthorization.ts",
-        "packages/moe-daemon/src/tools/completeTask.ts",
-        "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
       ]
     },
     {
       "stepId": "step-2",
-      "description": "Document the retry route as the code behaves.\n\n- docs/MCP_SERVER.md, **Strict completion** under moe.complete_task: state the landing-retry rule, and that every other new attempt and any changed plan revision is still refused. Say what proves changed bytes on a retry: the fresh `verification` this call requires, and the owed checks run on the new candidate.\n- docs/SCHEMA.md, the **`stepCompletions`** paragraph: same correction.\n- docs/roles/worker.reference.md, LANDING rule: one clause where it says to call `moe.complete_task`, saying that under verified-local the steps completed before the failed landing still count while the plan revision is unchanged. Leave everything from `Both prompts end with this rule, verbatim:` onward as it is; the launcher harnesses pin that text.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Only the worker.reference.md entry may change: marker, body line and one new shipped sha. task-7d154d34 changes the same generated lines, which is why this row depends on it.",
+      "description": "Test the link lifecycle. After task-write failure a strict retry links the second append, not the orphan; a non-strict finish on that same attempt gives no strict proof. Reload between genuine consecutive landing retries; both still reach REVIEW with VM tools only. Refuse unlinked old progress, wrong generation, dangling index and a redo in the same clock tick as the failed landing. An ordinary updateTask echo preserves links, but replaying the saved COMPLETED plan and links after a same-revision reset must not restore them. In the cross-step test substitute step-2 at index 0 rather than shifting step-2's own entry. Keep the no-retry, revision, malformed-evidence and legacy controls.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Bind progress to the exact append. Add optional Task.stepCompletionSources, one link per strictly completed step: stepId, attemptId, generation, zero-based entryIndex and landingCount (landingRetry.count at completion, otherwise 0). Leave ImplementationStep and StepCompletionEvidence shapes unchanged. In completeStep keep recordStepCompletion first; use the returned array length to pass the new link only on a strict STEP_COMPLETED through taskStore.updateTask's internal daemonOwned argument, as submitPlan does. Publish it in the SAME fresh task image as COMPLETED, never by mutating stored state or writing a second time. No migration or inference from old timestamps.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts",
+        "packages/moe-daemon/src/state/taskStore.ts"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Own the links in taskStore. Strip caller values (also add the field to WebSocketServer's UPDATE_TASK_DENYLIST). Preserve existing links only for unchanged COMPLETED steps at the same revision; reuse sameSanitizedSurface on sanitized steps. Drop them on reset, removal, replacement or revision change. Only the trusted strict transition adds a link; observe/legacy never do. Omit the empty field. A stale client plan patch cannot restore a dropped link, and progressing another step cannot erase a valid one.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Replace the step-id union and startedAt test in assertCompletionEvidenceEligible. For each step require its successful-write link to the matching task/attempt/generation and an indexed readStepCompletions entry for that step at the approved revision. Decode current evidence even if links are missing. Only consult a named earlier attempt (getAttempt) for landingRetry, when its count advanced beyond the link's landingCount and the step's readable completedAt is no later than the readable failure time. This excludes a redo under a stale retry marker even on equal clocks. No copying evidence into retry attempts. Preserve pre-write refusals, error codes and missing-step context; fail closed on missing or invalid links.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/util/executionAuthorization.ts"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Correct Strict completion for complete_step and complete_task in MCP_SERVER.md, the Task and stepCompletions contract in SCHEMA.md, and the worker LANDING rule before “Both prompts end with this rule, verbatim:”. Explain successful strict write vs orphan, invalidation, unlinked rows, consecutive retries and fresh verification/owed checks on changed bytes. A refused VM worker calls moe.report_blocked, not request_replan. Regenerate initFiles.ts from the role doc with target history per mem:convention-role-doc-edits-regenerate-initfiles; only worker.reference.md's entry and shipped hash should change. No scripts, including guest-supervisor.py.",
       "status": "PENDING",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
@@ -34,21 +66,21 @@
       ]
     },
     {
-      "stepId": "step-3",
-      "description": "Verify once: run checkRefs[0] exactly as stored, from this worktree, in bash (Git Bash on Windows). It tests a scratch clone holding this worktree's tracked docs/ and packages/ changes and took about 35 s at planning. A pass is exit 0 with 12 test files passed (319 tests at planning, plus the new ones). `FAIL scripts/ changed` means guest-supervisor.py or another script moved, which this row must not do. `FAIL initFiles.ts stale` means step 2's regeneration is missing or used the wrong base.",
+      "stepId": "step-7",
+      "description": "Adversarial self-review: trace a same-attempt profile flip after a failed write, a stale board echo after reopen, and two failed landings. Check only the successful strict completion survives and no refused call publishes progress.",
       "status": "PENDING",
       "affectedFiles": []
     },
     {
-      "stepId": "step-4",
-      "description": "Self-review this row's diff. What could really be wrong here: evidence counted for a step that was reset and redone after the failed landing; a row without landingRetry, or with a malformed `landingRetry.at`, getting past the gate; prior attempts read when there is no landing retry, so that one malformed old record would block an ordinary completion.",
+      "stepId": "step-8",
+      "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows) from the candidate worktree. Require exit 0 for script guard, role lint, generator parity, TypeScript and the full daemon test suite in the scratch clone. Use fresh output for complete_task.",
       "status": "PENDING",
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "planRevision": 2,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -67,11 +99,11 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:16:19.461Z",
+  "updatedAt": "2026-12-23T11:18:24.042Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
-    "plannedStepCount": 4,
-    "plannedDistinctFileCount": 8,
+    "plannedStepCount": 8,
+    "plannedDistinctFileCount": 10,
     "executedStepCount": 8,
     "rejectCount": 2,
     "reopenCount": 2
@@ -86,22 +118,11 @@
   ],
   "tier": "heavy",
   "planSizeWarnings": [
-    "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+    "Plan touches 10 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [],
-  "failedDodItems": [
-    {
-      "item": "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc.",
-      "rejectedAt": "2026-12-23T10:26:08.871Z",
-      "rejectedBy": "qa-a19b17a1"
-    },
-    {
-      "item": "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc.",
-      "rejectedAt": "2026-12-23T11:10:41.476Z",
-      "rejectedBy": "qa-a19b17a1"
-    }
-  ],
-  "planSubmittedAt": "2026-12-23T09:38:43.402Z",
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T11:17:57.644Z",
   "executionContract": {
     "sourceAssumptions": [
       "packages/moe-daemon/src/state/workerLifecycle.ts routeUnlandedLanding is the only writer that sets landingRetry; it runs after a finalizing attempt closes, and only an accepted complete_task makes an attempt finalizing (tools/completeTask.ts).",
@@ -109,32 +130,32 @@
       "packages/moe-daemon/src/server/WebSocketServer.ts strips landingRetry from UPDATE_TASK, so a client cannot forge it."
     ],
     "checkRefs": [
-      "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\";G=src/generated/initFiles.ts;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&{ git diff --quiet $B -- scripts||{ echo \"FAIL scripts/ changed\";exit 1;};}&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&git diff --binary $B -- docs packages >$S/p&&{ [ ! -s $S/p ]||git -C $S/r apply --index $S/p;}&&cd $S/r&&npm run lint&&cd packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL initFiles.ts stale\";exit 1;};}&&npx tsc --noEmit&&npx vitest run src/tools/{completionAuthorization,completeTask,finalizeAttempt,releaseTask}.test.ts src/__e2e__/{executionContract,rolloutControls}.e2e.test.ts src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs,executionContractDocs}.test.ts)"
+      "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\";G=src/generated/initFiles.ts;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&{ git diff --quiet $B -- scripts||{ echo \"FAIL scripts/ changed\";exit 1;};}&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . \"$S/r\"&&git -C \"$S/r\" checkout -q --detach $B&&git diff --binary $B -- docs packages >\"$S/p\"&&{ [ ! -s \"$S/p\" ]||git -C \"$S/r\" apply --index \"$S/p\";}&&cd \"$S/r\"&&npm run lint&&cd packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL initFiles.ts stale\";exit 1;};}&&npx tsc --noEmit&&npm test)"
     ]
   },
   "planningNotes": {
-    "approachesConsidered": "Resetting the steps so the retry re-executes them was rejected: it would drop the steps' modifiedFiles, contradict the LANDING rule and record evidence for work the retry did not do. Storing the evidence attempt's id in landingRetry was rejected: it adds a schema field, has to be carried through repeated retries, and leaves rows already stuck without it.",
-    "codebaseInsights": "The gate change and the four test cases were prototyped at 4abf5e5a and passed, with the existing completionAuthorization tests unchanged. Two related gaps are separate rows: task-d49aaeb0 (the VM agent never sees the daemon's refusal code) and task-9f3f19bc (a seat lost after a completed step)."
+    "approachesConsidered": "The failed append and the observe completion can share a start time, step, revision and even attempt. Distinguish them by the task write, not a narrower time window. The source index refers to an immutable append; a changed plan or reset revokes that link without deleting history.",
+    "codebaseInsights": "qa-a19b17a1 confirmed the guarantee and reset/replay cases in msg-fccce746. The attempt log is append-only, not proof that the task write succeeded. The task-side link names the successful append without changing the step wire shape. routeUnlandedLanding increments count; the retry attempt need not have its own step entries. EX-22a shares WebSocketServer.ts and is now a dependency. Guest refusal codes are already handled by task-d49aaeb0; daemon text is intentionally not forwarded."
   },
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "78647f63fab2c1659ff110fcabeab524a2e623b1",
-    "planRevision": 1
+    "commit": "e29ea5abe5d993fd4db689226581d6a300298225",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-12-23T09:38:43.435Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-23T11:17:57.684Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T11:05:06Z",
-    "at": "2026-12-23T11:11:28.240Z"
+    "sessionId": "architect-5144b70d@2026-12-23T11:10:50Z",
+    "at": "2026-12-23T11:18:24.042Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [

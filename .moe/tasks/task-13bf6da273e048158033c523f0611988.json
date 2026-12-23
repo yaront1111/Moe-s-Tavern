@@ -102,15 +102,22 @@
     {
       "stepId": "step-7",
       "description": "Verify once from the task worktree with Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and passing protocol and toolbox suites; capture fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T11:15:07.998Z"
+      "modifiedFiles": [],
+      "note": "Per governor comment-6de04716, pinned all 4 worktree changes in seat-temp verification-only clone commit 90a1778beb3ea366c1fddc4cc56c1546fee51637 (parent 1de77c87). checkRefs[0] verbatim from that clone, Git Bash Windows Node 24.16.0: exit 0. npm ci, scoped tsc clean; 43/43 Vitest files, 1572 passed, 19 skipped, 0 failed, 131.91 s. cmp verified all 4 files identical across worktree, scratch commit, gate and focused archives. Worktree bash scripts/tests/parity-check.sh && npm run lint passed. Focused TS declaration/ESM emit passed. No commit to project: wrapper owns landing.",
+      "startedAt": "2026-12-23T11:15:07.998Z",
+      "completedAt": "2026-12-23T11:18:19.617Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race a late success and failure against stop, project replacement and disconnect. Check that no stale report, foreign grant, raw detail or new authority escapes and the diff stays within 400 net lines.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read full diff: 4 paths, +327/-17 = +310 net; git diff --check clean. Re-ran both changed suites in scratch: 203/203 passed including 45 EXCELLENCE cases. Late success/failure across stop, in-place id/root replacement, disconnect: no stale report or mixed grants; safeSend only to originating socket. Tagged status rechecks controller after I/O, no additional invocation reads, actions or authority. Additional emitted-ESM loopback probe passed: real pin, receipt and /ws, simulated executor (not live VM), exact elapsed across version reload, reapproval/disable and 40 overlapping tagged status/error frames, no added execution. Inventory is a per-read manifest grant, not an atomic disk snapshot or readiness. Named gate 1572 passed / 19 skipped, exit 0; quality gate passed.",
+      "startedAt": "2026-12-23T11:18:19.680Z",
+      "completedAt": "2026-12-23T11:19:30.929Z"
     }
   ],
   "planRevision": 1,
@@ -144,12 +151,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T11:15:07.998Z",
+  "updatedAt": "2026-12-23T11:19:30.929Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -166,7 +173,9 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:06:51.835Z",

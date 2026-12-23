@@ -105,8 +105,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -147,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T11:15:26.551Z",
+  "updatedAt": "2026-12-23T11:19:40.263Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -159,7 +159,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 14,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T11:19:10.816Z",
+    "wallClockMs": 47964602
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -208,10 +210,11 @@
   "planApprovedAt": "2026-12-22T22:05:06.304Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T10:54:11Z",
-    "at": "2026-12-23T11:05:32.343Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T11:12:06Z",
+    "at": "2026-12-23T11:19:40.263Z"
   },
   "workStartedAt": "2026-12-23T10:22:32.932Z",
   "reviewStartedAt": "2026-12-23T11:05:05.467Z",
@@ -263,7 +266,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T10:54:03.266Z",
+  "reviewCompletedAt": "2026-12-23T11:19:10.816Z",
   "rejectionDetails": {
     "failedDodItems": [
       "unchanged failure escalates"
@@ -306,5 +309,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T11:19:10.816Z",
+  "reviewSummary": "Verified 547d5b8c and 95fc22b9 with git show, git branch --contains and git diff --check on moe/work-2026-10-24: three planned files, +386/-53 net +333 (fix +47/-12). Candidate base 1de77c87 and tree 02860172 match 95fc22b9. Ran task.verification.command = checkRefs[0] verbatim in a pinned Git Bash clone/archive, Windows Node 24.16.0: exit 0, npx tsc -p tt.json clean, 255/255 Vitest tests in 7 files. bash scripts/tests/parity-check.sh && npm run lint passed. All five new regressions failed as expected on the parent and passed on 95fc22b9. Scratch npx vitest run src/delivery/qa14{prop,second,more}.test.ts passed 25/25 with real dispatch and observation handlers, simulated VM. Confirmed scoped code errors reopen under the approved plan; infra retries stop at the configured limit with no model/seat action; same bytes or unchanged error multisets escalate; superseded or stale producers cannot reopen work. Losing reports after any marker now escalates code failures without exposing tails or spending a repair; retry/exhaustion redaction, replay, prerequisites, protected paths and legacy parity checked. No live VM required or run. Both previous findings resolved.",
+  "requiredCheckAtDone": null
 }
