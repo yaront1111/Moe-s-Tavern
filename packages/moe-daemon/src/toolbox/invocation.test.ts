@@ -10,9 +10,11 @@ import { recordCandidate } from '../state/candidateStore.js';
 import { StateManager } from '../state/StateManager.js';
 import { ToolTestHarness } from '../tools/toolTestHarness.js';
 import { CURRENT_SCHEMA_VERSION } from '../types/schema.js';
-import { readToolInvocation, runToolInvocation, type ToolExecutionResult, type ToolExecutor } from './invocation.js';
+import { invocationSide } from './comparison.js';
+import * as host from './host.js';
+import { readToolInvocation, runMilestoneInvocation, runToolInvocation, type MilestoneBinding, type ToolExecutionResult, type ToolExecutor } from './invocation.js';
 import { parseToolboxManifest } from './manifest.js';
-import { pinTool, type ToolPin } from './trust.js';
+import { pinTool, readToolboxTrust, type ToolPin } from './trust.js';
 
 const h = new ToolTestHarness();
 const invocationId = 'inv-' + 'a'.repeat(32);
@@ -23,10 +25,10 @@ const caller = { ...owner, workerId: 'worker-1', sessionId: 'seat' }, seat = { s
 const revision = { planRevision: 1, approvedPlanRevision: 1 };
 const tree = 'c'.repeat(40), commit = 'b'.repeat(40);
 const timeout: ToolExecutionResult = { outcome: 'timeout', environment: 'vm', source: { commit, tree }, exitCode: null, stdout: null };
-const file = () => path.join(h.moePath, 'receipts/toolbox', invocationId + '.json');
+const file = (id = invocationId) => path.join(h.moePath, 'receipts/toolbox', id + '.json');
 const candidate = (id: string) => recordCandidate(h.state, { ...owner, id, treeSha: tree, baseRevision: commit, deliveryTarget: 'main', protectedEntries: [] });
-const serve = (sessionId = seat.sessionId) => recordContextReceipt(h.state,
-  { ...seat, ...revision, sessionId, packetId: 'sha256:' + '1'.repeat(64), view: 'default' });
+const serve = (sessionId = seat.sessionId, planRevision = 1) => recordContextReceipt(h.state,
+  { ...seat, planRevision, approvedPlanRevision: planRevision, sessionId, packetId: 'sha256:' + '1'.repeat(64), view: 'default' });
 let pin: ToolPin, finish: (result: ToolExecutionResult) => void;
 const execute = vi.fn<ToolExecutor>(() => new Promise(resolve => { finish = resolve; }));
 const run = (over = {}) => runToolInvocation(h.state, { ...project, tool, identity: pin.tool.identity, args, ...over }, pin, execute);
@@ -34,12 +36,14 @@ const read = (over = {}) => readToolInvocation(h.state, { ...project, ...over })
 const refused = (over = {}, codeName = 'INVALID_INPUT') => expect(run(over)).rejects.toMatchObject({ codeName });
 
 async function approve(over = {}) {
-  const manifest = parseToolboxManifest(JSON.stringify({ protocol: 1, tools: [{
+  const json = JSON.stringify({ protocol: 1, tools: [{
     id: tool, version: '1', entry: { path: 'file.ts', sha256: createHash('sha256').digest('hex') },
     environments: ['linux-x64'], outcomes: ['diagnostics'], triggers: ['on-demand'], scope: { read: ['src'], write: [] },
     arguments: [{ name: 'name', type: 'string' }, { name: 'count', type: 'integer' }],
     limits: { timeoutMs: 1000, maxOutputBytes: 262144, maxCpuSeconds: 1 }, ...over,
-  }] }));
+  }] });
+  fs.writeFileSync(path.join(h.testDir, 'moe-toolbox.json'), json);
+  const manifest = parseToolboxManifest(json);
   const project = h.state.project!, approvals = [{ project: project.id, tool, identity: manifest.tools[0].identity }];
   Object.assign(project.settings, { checkEnvironments: ['vm'], toolbox: { approvals } });
   pin = await pinTool({ project, projectRoot: h.testDir, manifest, toolId: tool });
@@ -49,15 +53,16 @@ beforeEach(async () => {
   h.init(); h.setupMoeFolder({ schemaVersion: CURRENT_SCHEMA_VERSION });
   h.createTask({ ...revision, assignedWorkerId: seat.workerId, status: 'WORKING' });
   await h.state.load();
-  await openAttempt(h.state, { ...seat, id: seat.attemptId, runnerId: 'runner', workspace: h.testDir + '-work' });
+  await openAttempt(h.state, { ...seat, id: seat.attemptId, runnerId: 'runner', workspace: h.testDir + '-work', workspaceMode: 'worktree' });
   await serve(); await approve();
 });
-afterEach(() => { vi.restoreAllMocks(); execute.mockClear(); h.cleanup(); });
+afterEach(() => { vi.restoreAllMocks(); execute.mockReset(); h.cleanup(); });
 
 it('refuses identity drift, non-callable pins and caller-supplied evidence before any write', async () => {
   const write = vi.spyOn(h.state, 'writeEntity'), identity = pin.tool.identity;
   await approve({ version: '2' });
   for (const bad of [{ identity }, { tool: 'test' }, { result: {} }, { approved: true }, { exitCode: 0 },
+    { trigger: 'after-step' }, { planRevision: 1 }, { milestone: {} }, { source: {} }, { candidate: null }, { signal: {} },
     { invocationId: invocationId.toUpperCase() }, { invocationId: '../file' }, { scope: undefined }]) await refused(bad);
   await expect(read({ result: {} })).rejects.toMatchObject({ codeName: 'INVALID_INPUT' });
   pin = { ...pin, projectId: 'other' }; await refused();
@@ -181,8 +186,11 @@ it('pins across reload; even clean diagnostics cannot satisfy a missing protecte
   finish(completed); await settled('completed', seat);
   expect(await read(seat)).toMatchObject({ advisory: true, identity, exitCode: 0, source: { commit, tree },
     report: { status: 'complete', coverage, findings: [] } });
+  const { invoke } = await automatic();
+  execute.mockResolvedValueOnce(completed);
+  expect(await invoke(bound)).toMatchObject({ state: 'fresh', receipt: { result: { exitCode: 0 } } });
   expect(evaluateDeliveryEvidence(h.state, task)).toEqual(before);
-  expect(write.mock.calls.map(([kind]) => kind)).toEqual(['receipts/toolbox', 'receipts/toolbox']);
+  expect(write.mock.calls.map(([kind]) => kind)).toEqual(Array(4).fill('receipts/toolbox'));
   expect(h.state.checkRuns.size + h.state.receipts.size).toBe(0);
 });
 
@@ -203,4 +211,242 @@ it.each([
     expect.arrayContaining([{ fingerprint: expect.stringMatching(/^sha256:/), severity: 'error' }]) } });
   expect(JSON.stringify(result).length).toBeLessThan(10_000);
   expect(JSON.stringify(result) + fs.readFileSync(file(), 'utf8')).not.toContain('SECRET');
+});
+
+const auto = { triggers: ['after-step', 'before-review'], args: ['--literal', '$name'] };
+const measurement = { commit, tree, digest: 'd'.repeat(64) };
+const bound = { candidate: { id: 'cand-1', tree } };
+async function automatic(over = {}) {
+  await approve({ ...auto, ...over });
+  const controller = new AbortController();
+  const measure = vi.fn<ReturnType<typeof host.createMilestoneExecutor>['measure']>().mockResolvedValue(measurement);
+  vi.spyOn(host, 'createMilestoneExecutor').mockReturnValue({ measure, run: execute });
+  const invoke = (change: Partial<MilestoneBinding> = {}, trigger: 'after-step' | 'before-review' = 'after-step') =>
+    runMilestoneInvocation(h.state, { ...caller, planRevision: 1, candidate: null, ...change }, trigger, tool, controller.signal);
+  return { controller, measure, invoke };
+}
+
+it('refuses a held board lock or missing cancellation signal before any Git or host work', async () => {
+  const { invoke } = await automatic();
+  expect(await h.state.runExclusive(() => invoke())).toEqual({ state: 'refused' });
+  const binding = { ...caller, planRevision: 1, candidate: null };
+  expect(await runMilestoneInvocation(h.state, binding, 'after-step', tool, null as never)).toEqual({ state: 'refused' });
+  expect(basis.capturePlanSourceBasis).not.toHaveBeenCalled();
+});
+
+it('requires the held working task, current served attempt and approved revision even on legacy', async () => {
+  const { invoke, measure } = await automatic();
+  const task = h.state.getTask(owner.taskId)!, attempt = h.state.attempts.get(owner.attemptId)!;
+  const write = vi.spyOn(h.state, 'writeEntity');
+  for (const bad of [{ workerId: 'other' }, { taskId: 'other' }, { attemptId: 'other' }, { generation: 2 },
+    { sessionId: 'other' }, { planRevision: 2 }, bound]) expect(await invoke(bad)).toEqual({ state: 'refused' });
+  for (const change of [{ status: 'REVIEW' }, { assignedWorkerId: null }, { approvedPlanRevision: 2 }]) {
+    Object.assign(task, change);
+    expect(await invoke()).toEqual({ state: 'refused' });
+    Object.assign(task, revision, { status: 'WORKING', assignedWorkerId: caller.workerId });
+  }
+  for (const change of [{ phase: 'finalizing' }, { executionPolicySnapshot: { version: 1, planRevision: 1, profile: 'verified-local' } },
+    { contextReceipt: undefined }]) {
+    h.state.attempts.set(attempt.id, Object.assign({ ...attempt }, change));
+    expect(await invoke()).toEqual({ state: 'refused' });
+  }
+  h.state.attempts.set(attempt.id, attempt);
+  for (const values of [{ planRevision: 1, approvedPlanRevision: 2 }, { planRevision: 0, approvedPlanRevision: 0 }]) {
+    Object.assign(task, values);
+    Object.assign(attempt.contextReceipt!, values);
+    expect(await invoke(values)).toEqual({ state: 'refused' });
+  }
+  expect(write).not.toHaveBeenCalled();
+  expect(measure).not.toHaveBeenCalled();
+});
+
+it('only measures trusted diagnostic triggers with no patch or mandatory input and a ready environment', async () => {
+  const { invoke, measure } = await automatic();
+  const settings = h.state.project!.settings, write = vi.spyOn(h.state, 'writeEntity');
+  const trusted = readToolboxTrust(settings);
+  await refused({}, 'TOOL_NOT_CALLABLE');
+  for (const spec of [{ triggers: ['on-demand'] }, { triggers: ['before-review'] }, { outcomes: ['summary'] },
+    { outcomes: ['diagnostics', 'patch'], scope: { read: [], write: ['src'] } },
+    { arguments: [{ name: 'name', type: 'string', required: true }] }]) {
+    await approve({ ...auto, ...spec });
+    expect(await invoke()).toEqual({ state: 'refused' });
+  }
+  for (const change of [{ checkEnvironments: [] }, { executionProfile: 'verified-local' }, { toolbox: {} },
+    { toolbox: { ...trusted, disabled: [tool] } }]) {
+    await approve(auto);
+    Object.assign(settings, { executionProfile: 'legacy' }, change);
+    expect(await invoke()).toEqual({ state: 'refused' });
+  }
+  await approve(auto);
+  fs.writeFileSync(path.join(h.testDir, 'file.ts'), 'drift');
+  expect(await invoke()).toEqual({ state: 'refused' });
+  expect(measure).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+});
+
+it.each(['after-step', 'before-review'] as const)('runs %s with literal argv, no supplied arguments', async trigger => {
+  const { invoke, controller, measure } = await automatic({ triggers: [trigger] });
+  execute.mockResolvedValueOnce(completed);
+  const result = await invoke({}, trigger), workspace = h.testDir + '-work';
+  expect(basis.capturePlanSourceBasis).toHaveBeenCalledWith(workspace);
+  expect(measure.mock.calls[0]).toEqual([{ owner, commit, workspace: {
+    mode: 'worktree', path: workspace, branch: 'moe/task/task-1', target: 'main' } }, controller.signal]);
+  expect(execute).toHaveBeenCalledWith(expect.objectContaining({ pin, args: {}, workspace, candidateTree: null }), measurement, controller.signal);
+  expect(result).toMatchObject({ state: 'fresh' });
+});
+
+it('never previews shared edits or substitutes another tree for a committed candidate', async () => {
+  const { invoke, controller, measure } = await automatic();
+  h.state.attempts.get(owner.attemptId)!.workspaceMode = 'shared';
+  expect(await invoke()).toEqual({ state: 'refused' });
+  await candidate(bound.candidate.id);
+  expect(await invoke()).toEqual({ state: 'refused' });
+  expect(await invoke({ candidate: { ...bound.candidate, tree: commit } })).toEqual({ state: 'refused' });
+  expect(measure).not.toHaveBeenCalled();
+  execute.mockResolvedValueOnce(completed);
+  expect(await invoke(bound)).toMatchObject({ state: 'fresh', receipt: { key: { milestone: ['candidate', bound.candidate.id, tree] } } });
+  expect(measure.mock.calls[0]).toEqual([{ owner, commit, tree, workspace: {
+    mode: 'shared', path: h.testDir + '-work', branch: null, target: null } }, controller.signal]);
+  expect(execute).toHaveBeenCalledWith(expect.objectContaining({ candidateTree: tree }), measurement, controller.signal);
+});
+
+it('does not reserve on measurement failure or a superseding candidate during measurement', async () => {
+  const { invoke, measure } = await automatic(), write = vi.spyOn(h.state, 'writeEntity');
+  measure.mockRejectedValueOnce(Error('SECRET')).mockImplementationOnce(async () => {
+    await h.state.runExclusive(() => candidate('cand-2'));
+    return measurement;
+  });
+  expect(await invoke()).toEqual({ state: 'refused' });
+  expect(await invoke()).toEqual({ state: 'refused' });
+  expect(write.mock.calls.map(([kind]) => kind)).toEqual(['candidates']);
+  const { candidate: newer } = await candidate('cand-3');
+  h.state.candidates.set(newer.id, { ...newer, attemptId: 'other' });
+  expect(await invoke({ candidate: { id: newer.id, tree } })).toEqual({ state: 'refused' });
+  expect(measure).toHaveBeenCalledTimes(2);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('shares one reservation across steps, triggers, concurrent callers and restarts, never public run', async () => {
+  const { invoke } = await automatic({ triggers: [...auto.triggers, 'on-demand'] });
+  h.state.project!.settings.checkEnvironments = ['vm', 'alt', 'alt'];
+  const pending = invoke();
+  await launched();
+  h.state.getTask(owner.taskId)!.implementationPlan.push({ stepId: 's', description: '', status: 'COMPLETED', affectedFiles: [] });
+  h.state.project!.settings.checkEnvironments = ['alt', 'vm'];
+  const replay = await invoke({}, 'before-review');
+  expect(replay).toEqual({ state: 'replay', invocationId: expect.stringMatching(/^inv-[0-9a-f]{32}$/) });
+  if (replay.state !== 'replay') throw Error(replay.state);
+  await refused({ ...seat, invocationId: replay.invocationId, args: {} }, 'INVOCATION_CONFLICT');
+  finish(completed);
+  expect(await pending).toMatchObject({ state: 'fresh', receipt: { key: { invocationId: replay.invocationId } } });
+  expect(await invoke()).toEqual(replay);
+  await restart();
+  expect(await invoke()).toEqual(replay);
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it('separates preview bytes, approved identity, environment set, revision and candidate ids', async () => {
+  const { invoke, measure } = await automatic(), ids = new Set<string>();
+  execute.mockResolvedValue(completed);
+  const fresh = async (change = {}) => {
+    const value = await invoke(change);
+    if (value.state !== 'fresh') throw Error(value.state);
+    ids.add(value.receipt.key.invocationId);
+  };
+  await fresh();
+  measure.mockResolvedValue({ ...measurement, digest: 'f'.repeat(64) }); await fresh();
+  await approve({ ...auto, version: '2' }); await fresh();
+  h.state.project!.settings.checkEnvironments = ['vm', 'alt']; await fresh();
+  await candidate('cand-1'); await fresh(bound);
+  await candidate('cand-2');
+  const next = { candidate: { id: 'cand-2', tree } };
+  await fresh(next);
+  Object.assign(h.state.getTask(owner.taskId)!, { planRevision: 2, approvedPlanRevision: 2 });
+  await serve('seat', 2); await fresh({ ...next, planRevision: 2 });
+  expect(ids.size).toBe(7);
+});
+
+it('leaves a failed terminal write interrupted and never retries the orphan on restart', async () => {
+  const { invoke } = await automatic(), pending = invoke();
+  await launched();
+  vi.spyOn(h.state, 'writeEntity').mockRejectedValueOnce(Error('SECRET'));
+  finish(completed);
+  expect(await pending).toEqual({ state: 'failed' });
+  await restart();
+  const replay = await invoke();
+  if (replay.state !== 'replay') throw Error(replay.state);
+  expect(await read({ ...seat, invocationId: replay.invocationId })).toMatchObject({ outcome: 'interrupted' });
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it.each(['abort', 'session', 'candidate', 'preview', 'disabled', 'version', 'environment'])(
+  'holds through cleanup but discards late success on %s change', async change => {
+    const { invoke, measure, controller } = await automatic();
+    const write = vi.spyOn(h.state, 'writeEntity');
+    let done = false;
+    const pending = invoke().finally(() => { done = true; });
+    await launched();
+    const settings = h.state.project!.settings;
+    if (change === 'abort') controller.abort();
+    if (change === 'session') await serve('next');
+    if (change === 'candidate') await candidate('cand-2');
+    if (change === 'preview') measure.mockResolvedValue({ ...measurement, digest: '0'.repeat(64) });
+    if (change === 'disabled') Object.assign(settings, { toolbox: {} });
+    if (change === 'version') await approve({ ...auto, version: '2' });
+    if (change === 'environment') settings.checkEnvironments = ['vm', 'extra'];
+    await h.state.runExclusive(async () => expect(done).toBe(false));
+    finish({ ...completed, stdout: stdout(1) });
+    expect(await pending).toEqual({ state: 'cancelled' });
+    expect(write.mock.calls.at(-1)?.[2]).toMatchObject({ receipt: { result: { outcome: 'cancelled' } } });
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+it.each(['reservation', 'terminal'])('waits for %s persistence and checks again after the write', async phase => {
+  const { invoke, measure } = await automatic(), save = h.state.writeEntity.bind(h.state);
+  let release: (() => void) | undefined, done = false;
+  const write = vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args) => {
+    if (write.mock.calls.length === (phase === 'reservation' ? 1 : 2))
+      await new Promise<void>(resolve => { release = resolve; });
+    await save(...args);
+  });
+  execute.mockResolvedValueOnce(completed);
+  const pending = invoke().finally(() => { done = true; });
+  await vi.waitFor(() => expect(release).toBeDefined());
+  expect(done).toBe(false);
+  if (phase === 'reservation') fs.writeFileSync(path.join(h.testDir, 'file.ts'), 'drift');
+  else measure.mockResolvedValue({ ...measurement, digest: '1'.repeat(64) });
+  release!();
+  expect(await pending).toEqual({ state: phase === 'reservation' ? 'cancelled' : 'refused' });
+  expect(execute).toHaveBeenCalledTimes(phase === 'reservation' ? 0 : 1);
+});
+
+it.each([tool, 'other'])('projects only exact transient positions from authorized %s findings', async reported => {
+  const { invoke } = await automatic(), task = h.state.getTask(owner.taskId)!;
+  const step = { description: '', status: 'COMPLETED' as const, affectedFiles: ['first.ts'] };
+  task.implementationPlan = [{ ...step, stepId: '1' },
+    { ...step, stepId: '2', newFiles: ['added.ts'], modifiedFiles: ['last.ts', 'added.ts'] }];
+  const item = { rule: 'SECRET', severity: 'error', message: '@workers SECRET', path: 'added.ts' };
+  const findings = [{ ...item, range: { startLine: 12 } }, item, { ...item, severity: 'info' },
+    { ...item, path: 'last.ts' }, { ...item, path: 'FIRST.ts' }, { ...item, path: 'first.ts' }];
+  execute.mockResolvedValueOnce({ ...completed, stdout: Buffer.from(JSON.stringify({
+    moeReport: 1, tool: reported, complete: true, coverage, findings })) });
+  const result = await invoke();
+  if (result.state !== 'fresh') throw Error(result.state);
+  const { receipt, hints } = result, { invocationId } = receipt.key;
+  const stored = fs.readFileSync(file(invocationId), 'utf8');
+  expect(JSON.parse(stored).receipt).toEqual(receipt);
+  expect(stored).not.toContain(path.basename(h.testDir));
+  expect(receipt.key.milestone).toEqual(['preview', commit, measurement.digest]);
+  expect(stored).not.toContain('hints');
+  expect(stored + JSON.stringify(result)).not.toMatch(/SECRET|@workers|\.ts|worktrees/);
+  await expect(read({ invocationId })).rejects.toThrow();
+  expect(await read({ ...seat, invocationId })).toMatchObject({ advisory: true, outcome: 'completed' });
+  const report = invocationSide(receipt).report!;
+  expect(report.status).toBe(reported === tool ? 'complete' : 'malformed');
+  const keys = report.findings.map(f => `${f.severity}:${f.fingerprint}`);
+  expect(hints).toEqual(reported === tool ? {
+    [keys[0]]: { step: 2, file: 2, line: 12 }, [keys[2]]: { step: 2, file: 2 },
+    [keys[3]]: { step: 2, file: 3 }, [keys[5]]: { step: 1, file: 1 },
+  } : {});
 });

@@ -26,7 +26,7 @@ const MAX_RESULTS = 20;
 const OMITTED = ['TOOL_DISABLED', 'TOOL_NOT_APPROVED', 'TOOL_NOT_CALLABLE'];
 
 /** The project's manifest; a project without one has no tools. Any other doubt about the file is INVALID_INPUT. */
-async function readManifest(projectRoot: string): Promise<ToolboxManifest> {
+export async function readManifest(projectRoot: string): Promise<ToolboxManifest> {
   const file = path.join(projectRoot, MANIFEST_FILE);
   try {
     if (!(await lstat(file)).isFile()) throw invalidInput(MANIFEST_FILE, 'must be a regular file, not a link');
