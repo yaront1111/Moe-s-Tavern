@@ -1,0 +1,120 @@
+{
+  "id": "task-18e0e67d819247d4816a8b41b5f28a24",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: compiler-lint.test.mjs cannot load since EX-14, because repairPolicy.ts now pulls the daemon's logger (pino) into its ESM bundle",
+  "description": "scripts/tests/compiler-lint.test.mjs:16-24 bundles the daemon's toolbox/diagnostics.ts and delivery/repairPolicy.ts with esbuild (format esm) and imports the result as a data: URL. That import now throws `Dynamic require of \"node:os\" is not supported`, so the whole file fails before any test runs. It is not load or timing: it fails every time.\n\nCAUSE, reproduced by governor-db9567c2 on 2026-12-23 with the same bundle call and moe-vscode's esbuild, on scratch copies of packages/moe-daemon/src:\n- 547d5b8c~1: the import works.\n- 547d5b8c (EX-14, task-56545de9): the import fails.\n- fa8b2c1d on origin/moe/work-2026-10-24: still fails.\nImport chain: delivery/repairPolicy.ts:11 -> toolbox/comparison.ts:2 (getCandidate) -> state/candidateStore.ts -> util/sanitize.ts -> util/logger.ts -> pino, which is CommonJS and calls require at load.\n\nFirst seen by worker-69e55210 in the full scripts run for task-1a8f1d0e step 4.\n\nWHY IT IS URGENT: .github/workflows/ci.yml:447 runs this file, so CI should fail on the pull request to main, and EX-24's final gate (task-496a811f step 6) includes it. EX-24 waits on this row.\n\nChoosing the fix is up to the plan: the test's bundle can be made to load CommonJS packages, or repairPolicy can stop depending on the store. If production code changes, keep EX-14's behaviour. Do not stub out isCleanReport, parseDiagnosticReport or decideRepair: the test exists to read the adapter's reports with the daemon's own code.",
+  "definitionOfDone": [
+    "node --test scripts/tests/compiler-lint.test.mjs loads and passes on the target tip plus this change, with every existing test still run and no assertion weakened",
+    "The test still uses the daemon's real report parser and repair policy, not stubs or copies",
+    "EX-14's failure-routing behaviour is unchanged, and its existing daemon tests pass"
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In scripts/tests/compiler-lint.test.mjs, change only the esbuild `buildSync` options and the comment above REPO. No production file changes, so EX-14's routing stays as it is.\n\n1. Add `banner: { js: ... }` that puts `import { createRequire } from 'node:module'; const require = createRequire(<this test's import.meta.url, inlined with JSON.stringify>);` at the top of the bundle. pino's `require('node:os')` then resolves. It must be the test file's URL: inside the bundle, import.meta.url is a data: URL, which createRequire refuses.\n2. Add `define: { 'process.env.NODE_ENV': '\"production\"' }`. Without it, running the file directly in a terminal still fails to load, because util/logger.ts picks its pino-pretty transport on a TTY. Say why in a short comment.\n3. The header comment says `npm ci` in moe-vscode is enough. The bundle now also needs packages/moe-daemon's dependencies, so say so. CI's build-all-platforms job already installs them before this test.\n\nThen run checkRefs[0] verbatim once in native Windows Git Bash from the worktree root (about 35 to 50 s, installs and suites run in parallel). A pass is exit 0 and `lint=0 daemon=0`, with 36 lint tests: 34 pass and 2 skipped (POSIX PWD and SIGTERM, which Windows always skips), and 117 daemon tests passed in 3 files. Check that the diff touches only those options and comments, and no assertion.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "note": "Test-only: esbuild banner (createRequire from the test file URL) + NODE_ENV define, and header comment. No assertion or production change. Gate on Windows: lint 36 tests, 34 pass, 2 skips; daemon 117 passed. Self-review: no risks (no runtime code). Linux/macOS and a real TTY run not exercised in this session.",
+      "startedAt": "2026-12-23T14:09:26.681Z",
+      "completedAt": "2026-12-23T14:10:31.803Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "CRITICAL",
+  "order": 547.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:04:16.652Z",
+  "updatedAt": "2026-12-23T14:11:18.820Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T14:04:24.186Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197",
+    "worker-ec076262"
+  ],
+  "tier": "light",
+  "effort": "medium",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T14:08:54.297Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/tests/compiler-lint.test.mjs \"$S\" && cd \"$S\" && { (cd moe-vscode && npm ci --no-audit --no-fund -q) & V=$!; (cd packages/moe-daemon && npm ci --no-audit --no-fund -q) & D=$!; wait $V && wait $D; } && { NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs & L=$!; (cd packages/moe-daemon && NO_COLOR=1 npx vitest run src/delivery/repairPolicy.test.ts src/delivery/repairActivation.test.ts src/toolbox/comparison.test.ts > \"$S/daemon.log\" 2>&1) & T=$!; wait $L; l=$?; wait $T; t=$?; tail -6 \"$S/daemon.log\"; echo \"lint=$l daemon=$t\"; [ $l -eq 0 ] && [ $t -eq 0 ]; } )"
+    ]
+  },
+  "planningNotes": {
+    "approachesConsidered": "Moving compareReports away from the store imports in toolbox/comparison.ts would also work, but it changes production code and tests in three files for a test-loading problem, and the next CommonJS dependency would break the bundle again."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "22931e0b7b13aba537fa398f9e388f8254ac763e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T14:08:54.349Z",
+  "approvedPlanRevision": 1,
+  "workStartedAt": "2026-12-23T14:09:26.681Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ec076262@2026-12-23T14:09:06Z",
+    "at": "2026-12-23T14:11:18.820Z"
+  },
+  "reviewStartedAt": "2026-12-23T14:10:40.256Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/tests/compiler-lint.test.mjs \"$S\" && cd \"$S\" && { (cd moe-vscode && npm ci --no-audit --no-fund -q) & V=$!; (cd packages/moe-daemon && npm ci --no-audit --no-fund -q) & D=$!; wait $V && wait $D; } && { NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs & L=$!; (cd packages/moe-daemon && NO_COLOR=1 npx vitest run src/delivery/repairPolicy.test.ts src/delivery/repairActivation.test.ts src/toolbox/comparison.test.ts > \"$S/daemon.log\" 2>&1) & T=$!; wait $L; l=$?; wait $T; t=$?; tail -6 \"$S/daemon.log\"; echo \"lint=$l daemon=$t\"; [ $l -eq 0 ] && [ $t -eq 0 ]; } )",
+    "exitCode": 0,
+    "outputTail": "# tests 36\n# suites 4\n# pass 34\n# fail 0\n# skipped 2\n Test Files  3 passed (3)\n      Tests  117 passed (117)\nlint=0 daemon=0",
+    "reportedAt": "2026-12-23T14:10:40.256Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/compiler-lint.test.mjs"
+  ],
+  "completionSummary": "compiler-lint.test.mjs loads again. Test-only change: the esbuild bundle now gets a banner defining require (createRequire from the test file's URL) so CommonJS pino loads, and a NODE_ENV=production define so a terminal run does not pick pino-pretty. No production code, assertion or test changed, so EX-14 routing is untouched. Verified on Windows from a snapshot of target tip 22931e0b plus this file: lint 36 tests = 34 pass, 2 skipped (POSIX PWD, SIGTERM), 0 fail; daemon 117/117 in 3 files. Quality gate (parity-check.sh, npm run lint) passed in the worktree. Not run here: Linux, macOS, real-TTY run (architect simulated it).",
+  "commits": [
+    {
+      "sha": "98a62eac989cfa9cd64764f7ab915bf90dc7375d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ec076262@2026-12-23T14:09:06Z",
+      "paths": [
+        "scripts/tests/compiler-lint.test.mjs"
+      ],
+      "recordedBy": "worker-ec076262",
+      "recordedAt": "2026-12-23T14:11:18.820Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
+}

@@ -10,12 +10,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Worker-filed test bug left in BACKLOG, where no agent claims it. It stays at LOW, so it does not delay toolbox rows.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -30,5 +30,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T13:49:35.843Z"
+  "updatedAt": "2026-12-23T14:08:12.610Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T14:04:25.171Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T14:08:07.454Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }

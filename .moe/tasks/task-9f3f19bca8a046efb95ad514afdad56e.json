@@ -27,27 +27,39 @@
     {
       "stepId": "step-2",
       "description": "Keep the prerequisite’s no-retry mixed-evidence refusal test: use the existing raw reopen() helper instead of a claim to leave step-1 COMPLETED and assert EXECUTION_EVIDENCE_INELIGIBLE names it. Keep landing-retry tests intact. Cover same-attempt adoption versus a fresh attempt with the same worker ID, unchanged legacy/observe and REVIEW claims, and a failed reset write (claim fails, no stranded new attempt, progress intact).",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
       ],
-      "startedAt": "2026-12-23T13:57:29.950Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "note": "Tests written before the code. The no-retry mixed-evidence refusal now uses the raw reopen() helper and still names step-1. Added: same-attempt resume keeps steps and evidence; fresh attempt for the same worker and for a worker replacing a leftover running attempt (note, modifiedFiles, amendments, IN_PROGRESS/PENDING states kept, explicit [] respected); legacy, observe and strict REVIEW claims unchanged; failed reset write for a new seat, a held seat, and a hand-back that fails too. Snapshot run of completionAuthorization.test.ts before implementation: 6 failed (all because step-1 stays COMPLETED or no reset write exists), 60 passed. The test file type-checks separately (the project tsconfig excludes tests).",
+      "startedAt": "2026-12-23T13:57:29.950Z",
+      "completedAt": "2026-12-23T14:03:33.521Z"
     },
     {
       "stepId": "step-3",
       "description": "Implement governor decision comment-79222386 in claimNextTask.ts. Have openClaimAttempt distinguish actual opens (including leftover replacement) from adoption. Under the claim lock, after a fresh WORKING attempt opens with executionPolicySnapshot.profile verified-local and only without landingRetry, reset COMPLETED steps to PENDING in one state.updateTask. Clear their timestamps and stepsCompleted; retain note, modifiedFiles, amendments and all other step states. Keep their paths asserted while pending by unioning util/attributionTiers.ts’s completedStepFiles(task) into existing filesModified, respecting explicit []. Skip the write if nothing resets. Use the returned task; on reset failure use handBackUnrecordedClaim and rethrow, even for a previously held seat that opened a new attempt. Leave evidence eligibility and guest tools unchanged.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/claimNextTask.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/claimNextTask.ts"
+      ],
+      "note": "openClaimAttempt now returns { attempt, opened }; the new resetCompletedSteps runs only when this claim opened the attempt, under the claim lock, in one updateTask, for a WORKING row with a verified-local attempt snapshot and no landingRetry. It keeps note, modifiedFiles, amendments and other step states, clears timestamps and stepsCompleted, and unions the steps' paths into filesModified. A failed reset hands the seat back, also for a held seat that opened a new attempt. Two choices beyond the plan's text: (1) if the hand-back write fails too, the new attempt is closed on its own, because an open one would be adopted by the seat's next claim and never reset; (2) removed the second adoption check in openClaimAttempt, unreachable since 71c7dbe8 added the same check above it. Evidence eligibility and guest tools unchanged. Snapshot: tsc clean, completionAuthorization 66/66, 15 claim/release/attempt suites 576/576, 11 of 11 one-line mutants caught.",
+      "startedAt": "2026-12-23T14:03:33.550Z",
+      "completedAt": "2026-12-23T14:07:28.230Z"
     },
     {
       "stepId": "step-4",
       "description": "In docs/MCP_SERVER.md, moe.complete_task → Strict completion, distinguish a new strict worker claim from resuming the same attempt and from landingRetry. Explain reading retained notes and paths, checking existing work and reporting its paths on re-completion with fresh evidence. Replace the ordinary lost-seat replan advice without implying the VM has request_replan.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:07:28.279Z"
     },
     {
       "stepId": "step-5",
@@ -107,7 +119,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T13:57:29.950Z",
+  "updatedAt": "2026-12-23T14:07:28.279Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -120,7 +132,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -131,7 +143,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:56:22.469Z",
