@@ -125,6 +125,20 @@ test('keeps unattributed usage separate and presents task state as record-only',
   assert.match(text, /Unattributed/);
 });
 
+test('usage without a task shows the figures of each role beside the provider total', t => {
+  const seat = (role, total) => receipt({ taskId: null, role, launchId: `launch-${total}`, sessionId: `session-${total}`,
+    eventId: `event-${total}`, usage: { ...unknown, inputTokens: total - 100, outputTokens: 100, totalTokens: total } });
+  const { project } = fixture(t, { 'a.jsonl': [receipt(), seat('governor', 500), seat('excellence', 1500), seat('invented', 300)] });
+  const report = run(project);
+  const [unattributed] = report.unattributed;
+  assert.deepEqual(unattributed.byRole.map(row => [row.role, row.usage.totalTokens.observedTokens]),
+    [['excellence', 1500], ['governor', 500], [null, 300]]);
+  assert.equal(unattributed.usage.totalTokens.observedTokens, 2300);
+  assert.equal(report.providers[0].usage.totalTokens.observedTokens, 3500);
+  assert.equal('byRole' in report.tasks[0], false);
+  assert.match(run(project, false), /\n {2}by role: excellence=1500; governor=500; unknown=300\n/);
+});
+
 test('malformed and invalid log records expose coverage gaps while preserving valid observations', t => {
   const { project } = fixture(t, { 'a.jsonl': [receipt(), '{broken', { version: 2 }, 'null'] });
   const report = run(project);

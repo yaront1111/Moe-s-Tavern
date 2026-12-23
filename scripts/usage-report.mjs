@@ -60,12 +60,13 @@ function readReceipts(directory, stats) {
         || !['success', 'error', 'unknown'].includes(row.outcome) || !object(row.usage)) {
         stats.invalidRecords++; continue;
       }
+      const tuple = tupleOf(row);
       records.push({ provider: row.provider, scope: row.scope, outcome: row.outcome, coverage: row.coverage,
         taskId: text(row.taskId), launchId: text(row.launchId), sessionId: text(row.sessionId), eventId: text(row.eventId),
-        roles: ['architect', 'worker', 'qa', 'governor'].includes(row.role) ? [row.role] : [],
+        roles: [tuple.role].filter(Boolean),
         requestedModels: [text(row.requestedModel)].filter(Boolean), requestedEfforts: [text(row.requestedEffort)].filter(Boolean),
         reportedModels: Array.isArray(row.reportedModels) ? row.reportedModels.map(text).filter(Boolean) : [],
-        correlations: [tupleOf(row)], usage: normalizeUsage(row.usage, stats) });
+        correlations: [tuple], usage: normalizeUsage(row.usage, stats) });
     }
   }
   return records;
@@ -182,7 +183,9 @@ function grouped(rows, taskMap) {
     groups.get(id).push(row);
   }
   return [...groups.values()].map(entries => ({ provider: entries[0].provider, taskId: entries[0].taskId,
-    ...aggregate(entries), taskRecord: entries[0].taskId ? taskMap.get(entries[0].taskId) ?? null : null }))
+    ...aggregate(entries), taskRecord: entries[0].taskId ? taskMap.get(entries[0].taskId) ?? null : null,
+    // Task rows carry this on `wholeTasks`; usage without a task has no other row.
+    ...(entries[0].taskId ? {} : { byRole: usageByRole(entries) }) }))
     .sort((a, b) => key(a.provider, a.taskId).localeCompare(key(b.provider, b.taskId)));
 }
 
@@ -355,7 +358,10 @@ export function formatUsageReport(report) {
     lines.push(`${row.provider} ${row.taskId}: ${display(row.usage.totalTokens)} tokens; launches=${row.launches}; status=${row.taskRecord?.status ?? 'unknown'}; recorded completion=${row.taskRecord?.hasRecordedCompletionCommit ?? 'unknown'}`);
     lines.push(`  roles=${row.roles.join(',') || 'unknown'}; reported models=${row.reportedModels.join(',') || 'unknown'}; requested models (intent)=${row.requestedModels.join(',') || 'unknown'}; requested effort (intent)=${row.requestedEfforts.join(',') || 'unknown'}`);
   }
-  for (const row of report.unattributed) lines.push(`Unattributed ${row.provider}: ${display(row.usage.totalTokens)} tokens; launches=${row.launches}`);
+  for (const row of report.unattributed) {
+    lines.push(`Unattributed ${row.provider}: ${display(row.usage.totalTokens)} tokens; launches=${row.launches}`);
+    lines.push(`  by role: ${row.byRole.map(entry => `${entry.role ?? 'unknown'}=${display(entry.usage.totalTokens)}`).join('; ')}`);
+  }
   for (const row of report.wholeTasks) {
     lines.push(`Whole task ${row.taskId}: ${display(row.usage.totalTokens)} tokens; providers=${row.providers.join(',')}; roles=${row.roles.join(',') || 'unknown'}; launches=${row.launches}; delivery=${row.delivery.status} (record-only)`);
     lines.push(`  correlation tuples=${row.correlation.tuples.length + row.correlation.omittedTuples}; ambiguous records=${row.correlation.ambiguousRecords}; unknown plan revision records=${row.correlation.unknownRecords.planRevision}`);

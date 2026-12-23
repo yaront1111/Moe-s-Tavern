@@ -42,7 +42,7 @@ The report groups raw usage by provider/task, keeps unattributed sessions separa
 
 Use observed consumption across planning, implementation, review, repair and retries when assessing a task. These counters do not establish proportional subscription savings or a dollar bill. Model and effort defaults remain unchanged; cheaper routing requires separate task comparisons with the same quality gates.
 
-In JSON, each `wholeTasks` row has a `byRole` breakdown of deduplicated usage, with unassigned or ambiguous observations grouped under `role: null`. `diagnosticTools` is record-only: it counts task-bound toolbox invocations by exact tool identity and sums each run's wall time separately from model tokens and launches. An unknown store or unknown duration is not zero; a readable empty store is a known zero.
+In JSON, each `wholeTasks` row and each `unattributed` row has a `byRole` breakdown of deduplicated usage, with unassigned or ambiguous observations grouped under `role: null`. `diagnosticTools` is record-only: it counts task-bound toolbox invocations by exact tool identity and sums each run's wall time separately from model tokens and launches. An unknown store or unknown duration is not zero; a readable empty store is a known zero.
 
 ## Retention and API migration
 

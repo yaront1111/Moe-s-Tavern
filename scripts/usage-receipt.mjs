@@ -23,7 +23,7 @@ export function normalizeUsageContext(raw) {
   const context = object(raw) ? raw : {};
   return {
     taskId: identifier(context.taskId), workerId: identifier(context.workerId),
-    role: oneOf(context.role, ['architect', 'worker', 'qa', 'governor']),
+    role: oneOf(context.role, ['architect', 'worker', 'qa', 'governor', 'excellence']),
     attemptId: identifier(context.attemptId), launchId: identifier(context.launchId),
     requestedModel: identifier(context.requestedModel), requestedEffort: identifier(context.requestedEffort),
     launchMode: oneOf(context.launchMode, ['headless', 'interactive']),

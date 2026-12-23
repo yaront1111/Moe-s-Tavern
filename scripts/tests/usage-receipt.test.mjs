@@ -120,6 +120,13 @@ test('metadata validation rejects malformed values and never stores arbitrary fi
   }
 });
 
+test('a receipt keeps the excellence role', t => {
+  const r = run(t, 'claude', [{ type: 'result', usage }], {
+    MOE_USAGE_CONTEXT_JSON: JSON.stringify({ ...context, role: 'excellence' }),
+  });
+  assert.equal(r.receipts[0].role, 'excellence');
+});
+
 test('unwritable receipt output fails open with one bounded data-free warning', t => {
   const r = run(t, 'claude', [
     { type: 'result', uuid: 'one', usage }, { type: 'result', uuid: 'two', usage },
