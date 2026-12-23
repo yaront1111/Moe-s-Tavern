@@ -108,7 +108,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -125,16 +125,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T02:16:38.686Z",
+  "updatedAt": "2026-12-23T02:46:19.732Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-23T02:45:48.016Z",
+    "wallClockMs": 14004256
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-69e55210"
+    "worker-69e55210",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -170,10 +173,11 @@
   "planApprovedAt": "2026-12-22T22:55:35.123Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T01:49:59Z",
-    "at": "2026-12-23T02:16:38.686Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T02:37:55Z",
+    "at": "2026-12-23T02:46:19.732Z"
   },
   "workStartedAt": "2026-12-23T01:50:47.965Z",
   "reviewStartedAt": "2026-12-23T02:16:16.289Z",
@@ -206,5 +210,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T02:45:48.016Z",
+  "reviewCompletedAt": "2026-12-23T02:45:48.016Z",
+  "reviewSummary": "Verified 537997c9fc674c3674ee1b3a34a4eb3bd19a2264 on moe/work-2026-10-24 via git show, branch --contains and diff --check. Parent and tree match the reviewed candidate. Only trust.ts and trust.test.ts, +337/-19 (318 net). Reran task.verification.command = checkRefs[0] verbatim with Git Bash 5.3.9 / Node 24.16 in pinned scratch snapshots (git archive + both overlays, npm ci, npx tsc -p tt.json, focused Vitest). Landed exit 0: 22 files, 1185 passed, 2 existing win32 skips, 0 failed. Worker tree 5e713a91 reproduced 21 files, 1137 passed, same skips, exit 0. Same two blobs; concurrent d9e1877b added 38 formatImportPatch and 10 approvedPatch cases. Separately reran trust (94/94) and formatImportPatch (38/38); bash scripts/tests/parity-check.sh && npm run lint passed. All four DoD met: ordinary approvals, disable and drift preserved; reserved IDs need a live same-project exact owner grant plus reviewTaskId, read-only on-demand diagnostics, DONE task, current producer/revision and latest independent review in round, satisfied delivery, exact full-identity check, protected entries and authenticated pass in a live approved environment. Store-backed tests exercise precise/overbroad fixtures, spoofing, stale evidence, revocations and pinning. No production execution, evidence writer or readiness change. Caller wiring is EX-21b. Ponytail-review: lean already; net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }

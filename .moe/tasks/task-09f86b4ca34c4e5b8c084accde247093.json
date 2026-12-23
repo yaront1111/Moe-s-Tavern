@@ -14,55 +14,93 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. In a tiny isolated package fixture, run the installed Vitest JSON reporter directly and via the new adapter on the same two test files. A static source change selects exactly the one passing consumer; an unrelated failing assertion must still fail the unfiltered final run. Compare full test IDs, counts, locations and failures with the native full gate, then compare all-green runs. Parse adapter stdout with parseDiagnosticReport; no banners. Table-drive edge cases below; budget ≤380 net lines including tests.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
-      "startedAt": "2026-12-22T23:44:43.510Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "Rework after the QA rejection of f0c67929, tests first. QA's two resolver cases and the corrupt-snapshot cases are now rows in the tables. The cases added this session failed on the code before their fix: 6 selector rows, the CLI spec-file row, and both CLI tests once the fixture's temp folder was a link. The real-Vitest fixture compares the native and adapted full gates on the same two files, all green and with one failure: test ids, counts, locations and failures. It ends with an uncertain import that must run and report all three files. The three files total 380 lines, which is the whole budget.",
+      "startedAt": "2026-12-22T23:44:43.510Z",
+      "completedAt": "2026-12-23T02:44:05.954Z"
     },
     {
       "stepId": "step-2",
       "description": "Add a pure selector for the package's src/**/*.test.ts scope. Only advisory selection can narrow. Trace local dependencies from all tests over the supplied source map using delivery/architectureRules.ts extractImports and resolveImport (.js → .ts); guard cycles. Focus only if the sole related file matches the explicitly approved filter. Return unfiltered for zero/multiple matches, missing or partial inputs, config changes, unknown imports/aliases (allow vitest and Node built-ins) or dynamic loading anywhere in the test graph. Even literal import() needs a guard: extractImports lists it as resolved. Test direct/transitive, dynamic, unresolved and mismatched-filter cases.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "QA issues 1 and 2 fixed in selectTest. It now narrows only on './x.js' that resolves to x.ts with no x.js beside it in any letter case; every other mapping ('./other', only other.mjs, index files, .tsx, aliases) runs everything. Ordinary .js to .ts focus still works. Two deliberate differences from the plan text: (1) only nine Node built-ins are allowed (assert, buffer, crypto, events, os, path, timers, url, util), because fs, child_process and similar can read or run any project file; (2) a Vitest config that imports a local file, or sets an option that can load a module, runs everything. I removed each guard in turn: 43 of 44 removals broke a test. The exception is uncertain.length, which the text checks already imply; I kept it because it is part of extractImports' contract.",
+      "startedAt": "2026-12-23T02:44:05.981Z",
+      "completedAt": "2026-12-23T02:44:16.194Z"
     },
     {
       "stepId": "step-3",
       "description": "Convert bounded Vitest 5 JSON to EX-04 wire JSON (moeReport first, tool vitest). Reconcile success, suite/file states, assertion rows, totals and child exit; suite counts include describes. Use refuseRepeatedKeys. Emit a finding per test (stable ID from file/fullName, project-relative path, one-based location, info for pass, warning for skip, error with safe assertion detail for failure) plus checked/skipped coverage. Hash untrusted names, never echo raw stacks, secrets or host paths. Test zero, mixed skip/pending/todo, missing files, duplicate keys, inconsistent counts, truncation, oversized or invalid UTF-8/JSON, nonzero exit and escaped paths: none can pass. Use MAX_REPORT_BYTES and isCleanReport with parseDiagnosticReport, not another pass policy.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "QA issue 3 fixed in vitestReport. A passing run is accepted only if snapshot total equals matched, both are non-negative integers, and every other counter is exactly zero, false or empty. filesRemoved is the one exception: any non-negative integer is allowed, because Vitest also passes with an empty .snap file and counts it as removed. The table sets each snapshot field to a bad value, plus QA's unmatched/total mismatch; all come back incomplete. Replaying QA's edited real report through the CLI gives exit 2, and the unedited one exit 0. Real failed assertions are still reported with exit 1 even when the snapshot counters are off. Changes to timing, meta, tags, benchmarks and location do not affect the verdict, because they say nothing about pass or fail.",
+      "startedAt": "2026-12-23T02:44:16.212Z",
+      "completedAt": "2026-12-23T02:44:20.774Z"
     },
     {
       "stepId": "step-4",
       "description": "Add the opt-in project command, not a daemon launcher. In the pre-provisioned package run node --import tsx scripts/vitest-check.ts. No arguments always runs full; the only other approved form pairs literal --advisory=<src/test-file> with --changed=<src/source-file>. Validate portable paths, never forward options. For advisory only, supply the selector a bounded link-free src inventory. Use process.execPath and package-local node_modules/vitest/vitest.mjs with argv run --reporter=json --includeTaskLocation, a fresh private --outputFile and only the selected filter. Check actual file matches; discard child logs. Mark narrowed coverage incomplete for gate purposes even on a successful focused exit. Bound time and reads, clean up in finally. Emit only the report; nonzero on failures, skips, zero tests or unusable output, incomplete on missing tool, timeout or bad data. Test refused options, missing output and broad fallback. Document exact command/pins inline; no install, PATH lookup or activation.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/scripts/vitest-check.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/scripts/vitest-check.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "Command forms and the run argv are as planned. One addition the plan does not name: an advisory run first calls Vitest's own `list --filesOnly` into the private folder. If that list differs from the src/**/*.test.ts files we inventoried (a spec file, say), nothing is narrowed, because the full gate would run a test the selector never traced. Each Vitest call has a 120 s limit; the private folder is removed in finally. The temp folder is now resolved before use: with a linked temp folder, as on macOS, a green project used to end in exit 2. Known limit, on the safe side: a package with tests outside src/**/*.test.ts always ends in exit 2, full runs included.",
+      "startedAt": "2026-12-23T02:44:20.791Z",
+      "completedAt": "2026-12-23T02:44:26.504Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: try a stale report, a second filename matching Vitest's substring filter and a green focus hiding a broken full suite. Ensure no focused result can discharge an independent check.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/scripts/vitest-check.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
+        "packages/moe-daemon/src/toolbox/vitestAdapter.test.ts"
+      ],
+      "note": "All three attacks in the plan have tests: an old report left on disk is ignored, a second file matching Vitest's substring filter gives exit 2, and a green focus never hides the broken full gate. A focused run always reports complete:false and exits 2 at best, so it cannot satisfy a check. The review also led to fixes: config imports, process.loadEnvFile, four more module-loading options, spec files, and the linked temp folder. Compared with real Vitest in throwaway fixtures: 30 setups (5 safe ones narrowed, 25 hidden dependencies ran everything) and random projects with 224 narrowed runs, none hiding an affected test. The 30 setups and most random runs predate the last small edits; four random seeds and QA's cases were re-run on the final code. tsconfig path mapping cannot redirect built-ins, vitest/config or ./x.js (checked with a control). From reading the code, not run: same-named sibling describes and tests that passed on retry should also give exit 2.",
+      "startedAt": "2026-12-23T02:44:26.535Z",
+      "completedAt": "2026-12-23T02:44:37.704Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Use the fresh exit and test counts as complete_task evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim in Git Bash, Node 24.16.0, after the last edit: exit 0, tsc clean, 7 files / 403 tests passed. Quality gate run separately as its two commands: parity-check.sh exit 0, npm run lint exit 0. Extra runs: the same type check and suites on my branch merged with the target tip 8e8a08a3 (exit 0, 403 passed), and the adapter and report tests on Linux (WSL, Node 24.16.0: 118 passed). macOS itself was not run; only its linked temp folder is imitated in the fixture.",
+      "startedAt": "2026-12-23T02:44:37.724Z",
+      "completedAt": "2026-12-23T02:45:33.965Z"
     }
   ],
   "planRevision": 1,
@@ -84,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-23T01:24:33.369Z",
+  "updatedAt": "2026-12-23T02:45:33.965Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -94,7 +132,7 @@
     "firstClaimAt": "2026-12-22T21:08:27.681Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -106,7 +144,14 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [
     {
       "item": "dynamic or unknown deps fall back broad",
