@@ -1,6 +1,6 @@
-import type { ExecutionAttempt, Task } from '../types/schema.js';
+import type { ExecutionAttempt, StepCompletionSource, Task } from '../types/schema.js';
 import type { StateManager } from '../state/StateManager.js';
-import { currentAttempt, listAttempts, readContextReceipt, readContextSessionId, readStepCompletions } from '../state/attemptStore.js';
+import { currentAttempt, getAttempt, readContextReceipt, readContextSessionId, readStepCompletions } from '../state/attemptStore.js';
 import { decodeStoredPlanRevision } from '../state/taskStore.js';
 import { readExecutionPolicySnapshot, resolveTaskExecutionProfile } from '../delivery/executionProfile.js';
 import { assertAttemptCurrent, type AttemptIdentity } from './enforcement.js';
@@ -95,40 +95,61 @@ export function assertExecutionAuthorized(
   return { attempt: open, planRevision };
 }
 
-/**
- * Completion evidence eligibility (CQ-F08), a third gate separate from approval
- * (the Task) and source validity (the receipt). Read-only. Every plan step needs
- * evidence recorded on the strict binding's attempt under its approved revision.
- * One exception, for a landing retry (task.landingRetry): a step last completed
- * before the failed landing also counts on an earlier attempt's evidence at that
- * revision, if that evidence was recorded since the step's latest start. A
- * rejection or reopen resets the step, so its redo starts later: evidence from an
- * earlier round never vouches for a step redone since, whatever the profile. All
- * other evidence stays recorded but does not count. Malformed evidence fails
- * closed with INVALID_INPUT.
- */
+const SOURCE_KEYS = ['stepId', 'attemptId', 'generation', 'entryIndex', 'landingCount'] as const;
+
+/** Missing, ambiguous or malformed links cannot prove a successful task write. */
+function completionSource(task: Task, stepId: string): StepCompletionSource | undefined {
+  if (typeof stepId !== 'string' || !Array.isArray(task.stepCompletionSources)) return;
+  const matches = task.stepCompletionSources.filter(link => link?.stepId === stepId);
+  if (matches.length !== 1) return;
+  const [link] = matches;
+  const keys = Object.keys(link);
+  if (keys.length !== SOURCE_KEYS.length || !SOURCE_KEYS.every(key => keys.includes(key))
+    || typeof link.attemptId !== 'string' || !link.attemptId.trim()
+    || !Number.isSafeInteger(link.generation) || link.generation < 1
+    || !Number.isSafeInteger(link.entryIndex) || link.entryIndex < 0
+    || !Number.isSafeInteger(link.landingCount) || link.landingCount < 0) return;
+  return link;
+}
+
+/** A retry marker can outlive the work it refers to. A later failure must
+ * advance the count, even if a reset and redo happen in the same clock tick. */
+function predatesFailure(link: StepCompletionSource, completedAt: string | undefined, retry: Task['landingRetry']): boolean {
+  return !!retry && Number.isSafeInteger(retry.count) && retry.count > link.landingCount
+    && typeof completedAt === 'string' && typeof retry.at === 'string' && Date.parse(completedAt) <= Date.parse(retry.at);
+}
+
+/** CQ-F08: separate from approval and receipt freshness. Decode the current
+ * attempt even without links, and only the named earlier attempts on a retry.
+ * An append alone never proves the following task write succeeded. */
 export function assertCompletionEvidenceEligible(
   state: StateManager, task: Task, strict: StrictExecution, toolName: string
 ): void {
   const { attempt, planRevision } = strict;
-  const evidence = (attempts: ExecutionAttempt[]) => attempts
-    .flatMap((a) => readStepCompletions(a.stepCompletions)).filter((e) => e.planRevision === planRevision);
-  const own = new Set(evidence([attempt]).map((e) => e.stepId));
-  let missing = (task.implementationPlan ?? []).filter((s) => !own.has(s.stepId));
-  // Earlier attempts are read only here: a malformed old record blocks no ordinary completion.
-  if (missing.length > 0 && task.landingRetry) {
-    const ms = (iso?: string) => Date.parse(iso ?? ''); // absent or unreadable is NaN, which passes no comparison
-    const failedAt = ms(task.landingRetry.at);
-    const earlier = evidence(listAttempts(state, task.id));
-    missing = missing.filter((s) => !(ms(s.completedAt) <= failedAt
-      && earlier.some((e) => e.stepId === s.stepId && ms(e.completedAt) >= ms(s.startedAt))));
-  }
+  const decode = (a: ExecutionAttempt) => ({ generation: a.generation, entries: readStepCompletions(a.stepCompletions) });
+  const evidence = new Map([[attempt.id, decode(attempt)]]);
+  const missing = (task.implementationPlan ?? []).filter(step => {
+    const link = completionSource(task, step.stepId);
+    if (!link) return true;
+    if (link.attemptId !== attempt.id && (link.generation >= attempt.generation
+      || !predatesFailure(link, step.completedAt, task.landingRetry))) return true;
+
+    let record = evidence.get(link.attemptId);
+    if (!record) {
+      const prior = getAttempt(state, link.attemptId);
+      if (!prior || prior.taskId !== task.id || prior.id !== link.attemptId || prior.generation !== link.generation) return true;
+      record = decode(prior);
+      evidence.set(prior.id, record);
+    }
+    const entry = record.entries[link.entryIndex];
+    return record.generation !== link.generation || entry?.stepId !== step.stepId || entry.planRevision !== planRevision;
+  });
   if (missing.length > 0) {
     const steps = missing.map((s) => s.stepId);
     throw conflict(
       `${toolName} on task ${task.id}: no step evidence for ${steps.join(', ')} on attempt ${attempt.id} at plan revision ` +
-        `${planRevision}; any earlier evidence stays recorded but was produced under another attempt or revision. ` +
-        'Re-execute those steps through moe.request_replan.',
+        `${planRevision}; only evidence linked by a successful strict step completion counts. ` +
+        'Re-execute those steps through moe.request_replan, or on a VM seat call moe.report_blocked.',
       { taskId: task.id, attemptId: attempt.id, generation: attempt.generation, planRevision, steps },
       'EXECUTION_EVIDENCE_INELIGIBLE');
   }

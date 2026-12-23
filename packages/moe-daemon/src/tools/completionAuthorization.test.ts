@@ -7,30 +7,20 @@ import { completeTaskTool } from './completeTask.js';
 import { getContextTool } from './getContext.js';
 import { amendPlanStepTool } from './amendPlanStep.js';
 import { claimNextTaskTool } from './claimNextTask.js';
+import { deregisterWorkerTool } from './deregisterWorker.js';
 import { finalizeAttemptTool } from './finalizeAttempt.js';
 import { qaRejectTool } from './qaReject.js';
 import { releaseTaskTool } from './releaseTask.js';
+import { submitPlanTool } from './submitPlan.js';
 import { ToolTestHarness } from './toolTestHarness.js';
+import * as readiness from '../delivery/readinessHolder.js';
 import { getAttempt, openAttempt, setAttemptPhase } from '../state/attemptStore.js';
 import { MoeErrorCode, type MoeError } from '../util/errors.js';
 import { resetPlanStepsToPending } from '../util/reopen.js';
 import type { ExecutionAttempt, ExecutionProfile, ImplementationStep, Task } from '../types/schema.js';
 
-/** Off by default: the real readiness assertion runs unless a describe block opens it. */
-const readiness = vi.hoisted(() => ({ mockedReady: false }));
-vi.mock('../delivery/executionProfile.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../delivery/executionProfile.js')>();
-  return {
-    ...actual,
-    assertExecutionProfileReady: (profile: unknown): void => {
-      if (!readiness.mockedReady) actual.assertExecutionProfileReady(profile);
-    },
-  };
-});
-
 const STRICT = { version: 2, profile: 'verified-local', planRevision: 3, deliveryPolicy: 'local-branch' } as const;
 const LEGACY = { ...STRICT, profile: 'legacy', deliveryPolicy: 'legacy' } as const;
-const S1 = 'worker-s@2026-10-26T00:00:00Z';
 const SB = 'worker-b@2026-10-26T00:00:00Z';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const NONE = { attemptId: undefined, generation: undefined, sessionId: undefined };
@@ -54,7 +44,12 @@ describe('completion authorization (CQ-F08)', () => {
 
   const task = () => h.state.getTask('task-1')!;
   const open = () => openAttempt(h.state, { taskId: 'task-1', workerId: 'worker-s', runnerId: 'runner-s', workspace: h.testDir });
-  const serve = () => getContextTool(h.state).handler({ taskId: 'task-1', workerId: 'worker-s', sessionId: S1 }, h.state);
+  const ids = () => ({ workerId: attempt.workerId, attemptId: attempt.id, generation: attempt.generation,
+    sessionId: `${attempt.workerId}@2026-10-26T00:00:00Z` });
+  const serve = () => {
+    const { workerId, sessionId } = ids();
+    return getContextTool(h.state).handler({ taskId: 'task-1', workerId, sessionId }, h.state);
+  };
   /** A raw WORKING row with an open attempt; `served` also reads get_context, recording this session's receipt. */
   async function seed(over: Partial<Task> = {}, served = true): Promise<void> {
     h.createTask({
@@ -79,7 +74,6 @@ describe('completion authorization (CQ-F08)', () => {
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), ...patch }));
     await h.state.load();
   }
-  const ids = () => ({ workerId: 'worker-s', attemptId: attempt.id, generation: attempt.generation, sessionId: S1 });
   const tools = {
     start: (over: Over = {}) => startStepTool(h.state).handler({ taskId: 'task-1', stepId: 'step-1', ...ids(), ...over }, h.state),
     step: (over: Over = {}) => completeStepTool(h.state).handler(
@@ -128,6 +122,7 @@ describe('completion authorization (CQ-F08)', () => {
       await finish();
       await h.state.updateTask('task-1', { definitionOfDone: ['A changed contract'] });
       expect(task()).toMatchObject({ planRevision: 4, approvedPlanRevision: 3 });
+      expect(task()).not.toHaveProperty('stepCompletionSources');
       await refused('task', {}, 'PLAN_REVISION_NOT_APPROVED');
       expect(getAttempt(h.state, attempt.id)?.phase).toBe('running');
     });
@@ -246,29 +241,54 @@ describe('completion authorization (CQ-F08)', () => {
     });
   });
 
-  describe('landing retry: a step keeps the evidence of its latest execution', () => {
+  describe('landing retry: only a successful strict task write links a step to evidence', () => {
     beforeEach(async () => {
-      readiness.mockedReady = true;
+      vi.spyOn(readiness, 'heldReadiness').mockReturnValue({ ...readiness.DEFAULT_READINESS, ready: true, missingCapabilities: [] });
       h.createTask({
         status: 'WORKING', planRevision: 3, approvedPlanRevision: 3,
         implementationPlan: [step('step-1'), step('step-2')], executionPolicySnapshot: STRICT,
       } as Partial<Task>);
       await h.state.load();
     });
-    afterEach(() => { readiness.mockedReady = false; });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const setProfile = (executionProfile: ExecutionProfile) => h.state.updateSettings({ executionProfile });
+    async function observePlan(): Promise<void> {
+      h.createTask({ status: 'PLANNING' });
+      await h.state.load();
+      h.state.project!.settings.deliveryPolicy = 'local-branch';
+      await h.state.updateSettings({ worktreeMode: 'on', executionProfile: 'observe' });
+      await submitPlanTool(h.state).handler({
+        taskId: 'task-1', steps: [{ description: 'edit file', affectedFiles: ['file.ts'] }],
+      }, h.state);
+      await h.state.approveTask('task-1', 1);
+      expect(task().executionPolicySnapshot).toMatchObject({ profile: 'observe', planRevision: 1 });
+    }
+    async function failStepWrite(): Promise<void> {
+      const write = h.state.writeEntity.bind(h.state);
+      const spy = vi.spyOn(h.state, 'writeEntity').mockImplementation(async (kind, id, entity) => {
+        if (kind === 'tasks') throw new Error('task write failed');
+        await write(kind, id, entity);
+      });
+      await expect(tools.step({ modifiedFiles: [] })).rejects.toThrow('task write failed');
+      spy.mockRestore();
+      expect(evidence()).toMatchObject([{ stepId: 'step-1' }]);
+      expect(task().implementationPlan[0].status).toBe('IN_PROGRESS');
+      expect(task()).not.toHaveProperty('stepCompletionSources');
+    }
 
     /** What the VM seat's runner and its one context read do before the CLI works: claim in a worktree, serve. */
-    async function claim(): Promise<void> {
+    async function claim(workerId = 'worker-s'): Promise<void> {
       h.state.project!.settings.worktreeMode = 'on';
       const claimed = await claimNextTaskTool(h.state).handler(
-        { taskId: 'task-1', workerId: 'worker-s', statuses: ['WORKING'], executionRoute: 'vm' }, h.state) as { attemptId: string };
+        { taskId: 'task-1', workerId, statuses: ['WORKING'], executionRoute: 'vm' }, h.state) as { attemptId: string };
       attempt = getAttempt(h.state, claimed.attemptId)!;
       await serve();
     }
     const work = async (stepId: string) => { await tools.start({ stepId }); await tools.step({ stepId }); };
     const release = () => releaseTaskTool(h.state).handler({ taskId: 'task-1', workerId: 'worker-s' }, h.state);
     const finalize = (outcome: Over) => finalizeAttemptTool(h.state).handler(
-      { taskId: 'task-1', workerId: 'worker-s', attemptId: attempt.id, generation: attempt.generation, ...outcome }, h.state);
+      { taskId: 'task-1', workerId: attempt.workerId, attemptId: attempt.id, generation: attempt.generation, ...outcome }, h.state);
     /** The runner reports that nothing of this completion reached the target. */
     const unland = () => finalize({ outcome: 'unlanded', unlandedReason: 'gate', rescueRef: 'refs/moe/rescue/task-1/1' });
     /** A new attempt completes every step and the task. */
@@ -284,11 +304,39 @@ describe('completion authorization (CQ-F08)', () => {
       await unland();
     }
 
+    it('links only the successful second append after a failed task write', async () => {
+      await claim();
+      await tools.start();
+      await failStepWrite();
+      await tools.step({ startNext: true });
+      await tools.step({ stepId: 'step-2' });
+      expect(evidence()?.map(e => e.stepId)).toEqual(['step-1', 'step-1', 'step-2']);
+      expect(task().stepCompletionSources).toEqual(['step-1', 'step-2'].map((stepId, i) => ({
+        stepId, attemptId: attempt.id, generation: 1, entryIndex: i + 1, landingCount: 0,
+      })));
+      await expect(tools.task()).resolves.toMatchObject({ status: 'REVIEW' });
+    });
+
+    it('refuses the failed append even on the current attempt if the step finished under observe', async () => {
+      await observePlan();
+      await claim(); // Observe snapshot: only the live setting makes this attempt strict.
+      await setProfile('verified-local');
+      await tools.start();
+      await failStepWrite();
+      await setProfile('observe');
+      await tools.step();
+      expect(task()).not.toHaveProperty('stepCompletionSources');
+      await setProfile('verified-local');
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ generation: 1, steps: ['step-1'] });
+    });
+
     it('accepts a new attempt that only reads its context and completes, again after a second failed landing', async () => {
       const guest = JSON.parse(fs.readFileSync(new URL('../../../../scripts/local-runner/guest-mcp-tools.json', import.meta.url), 'utf8'));
       expect(Object.keys(guest.worker)).toEqual(expect.arrayContaining(['moe.get_context', 'moe.complete_task']));
       await failLanding();
       for (const generation of [2, 3]) {
+        await h.state.load();
         expect(task()).toMatchObject({ status: 'WORKING', assignedWorkerId: null, planRevision: 3, landingRetry: { count: generation - 1 } });
         await claim();
         expect(attempt.generation).toBe(generation);
@@ -311,6 +359,9 @@ describe('completion authorization (CQ-F08)', () => {
     it.each([
       ['the approved plan revision moved', () => ({ planRevision: 4, approvedPlanRevision: 4 }), 4],
       ['the failed landing has no readable time', () => ({ landingRetry: { ...task().landingRetry, at: 'zzz' } }), 3],
+      ['the failure predates the steps', () => ({ landingRetry: { ...task().landingRetry, at: '2000-01-01T00:00:00Z' } }), 3],
+      ['the failure count is not numeric', () => ({ landingRetry: { ...task().landingRetry, count: '1' } }), 3],
+      ['old progress has no links', () => ({ stepCompletionSources: undefined }), 3],
     ])('refuses every step once %s', async (_n, patch, planRevision) => {
       await failLanding();
       await rawEdit('tasks', 'task-1', patch());
@@ -320,13 +371,87 @@ describe('completion authorization (CQ-F08)', () => {
         { taskId: 'task-1', attemptId: attempt.id, generation: 2, planRevision, steps: ['step-1', 'step-2'] });
     });
 
-    it('refuses a step reset and redone after the failed landing by an attempt that is gone', async () => {
+    it.each([
+      ['wrong generation', { generation: 2 }],
+      ['dangling index', { entryIndex: 2 }],
+      ['non-numeric index', { entryIndex: '0' }],
+      ['unknown attempt', { attemptId: 'attempt-missing' }],
+      ['negative landing count', { landingCount: -1 }],
+      ['an extra field', { extra: true }],
+    ])('refuses only the step with a broken source: %s', async (_label, patch) => {
+      await failLanding();
+      const source = { attemptId: attempt.id, generation: 1, landingCount: 0 };
+      await rawEdit('tasks', 'task-1', { stepCompletionSources: [
+        { ...source, stepId: 'step-1', entryIndex: 0, ...patch }, { ...source, stepId: 'step-2', entryIndex: 1 },
+      ] });
+      await claim();
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ steps: ['step-1'] });
+    });
+
+    it('does not credit a named attempt belonging to another task', async () => {
+      await failLanding();
+      const source = attempt.id;
+      await claim();
+      await rawEdit('attempts', source, { taskId: 'task-2' });
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ generation: 2, steps: ['step-1', 'step-2'] });
+    });
+
+    it('checks the generation again for a second step linked to the same earlier attempt', async () => {
+      await failLanding();
+      await claim();
+      await tools.task();
+      await unland();
+      const [first, second] = task().stepCompletionSources!;
+      await rawEdit('tasks', 'task-1', { stepCompletionSources: [first, { ...second, generation: 2 }] });
+      await claim();
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ generation: 3, steps: ['step-2'] });
+    });
+
+    it('never decodes unrelated history on a retry', async () => {
+      await claim();
+      const unrelated = attempt.id;
+      await release();
+      await failLanding();
+      await rawEdit('attempts', unrelated, { stepCompletions: 'junk' });
+      await claim();
+      await expect(tools.task()).resolves.toMatchObject({ status: 'REVIEW' });
+    });
+
+    it('keeps links on an unchanged board echo but cannot replay them after a reset at the same revision', async () => {
+      await failLanding();
+      const { implementationPlan, stepCompletionSources } = task();
+      expect(stepCompletionSources).toHaveLength(2);
+      await h.state.updateTask('task-1', { implementationPlan, stepCompletionSources: [] });
+      expect(task().stepCompletionSources).toEqual(stepCompletionSources);
+      await h.state.updateTask('task-1', { implementationPlan: resetPlanStepsToPending(implementationPlan), stepsCompleted: [] });
+      expect(task()).not.toHaveProperty('stepCompletionSources');
+      await h.state.updateTask('task-1', { implementationPlan, stepCompletionSources });
+      expect(task()).not.toHaveProperty('stepCompletionSources');
+      await claim();
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ planRevision: 3, steps: ['step-1', 'step-2'] });
+    });
+
+    it('drops only the replaced completion when the plan revision stays the same', async () => {
+      await failLanding();
+      const [first, second] = task().implementationPlan;
+      await h.state.updateTask('task-1', { implementationPlan: [{ ...first, modifiedFiles: ['changed.ts'] }, second] });
+      await claim();
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toMatchObject({ planRevision: 3, steps: ['step-1'] });
+    });
+
+    it('refuses a step redone after a failed landing even in the same clock tick', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       await failLanding();
       await h.state.updateTask('task-1', { implementationPlan: resetPlanStepsToPending(task().implementationPlan), stepsCompleted: [] });
       expect(task()).toMatchObject({ planRevision: 3, landingRetry: { count: 1 } });
-      await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(Date.parse(task().landingRetry!.at)));
       await claim();
       await work('step-1');
+      expect(task().implementationPlan[0].completedAt).toBe(task().landingRetry!.at);
       await release();
       await claim();
       await work('step-2');
@@ -336,30 +461,54 @@ describe('completion authorization (CQ-F08)', () => {
 
     it("never counts one step's evidence for another", async () => {
       await failLanding();
-      // step-1 as a step completed under observe leaves it: COMPLETED, with no evidence.
-      await rawEdit('attempts', attempt.id, { stepCompletions: evidence()!.filter((e) => e.stepId === 'step-2') });
+      const second = evidence()![1];
+      await rawEdit('attempts', attempt.id, { stepCompletions: [second, second] });
       await claim();
       const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
       expect(err.context).toMatchObject({ generation: 2, planRevision: 3, steps: ['step-1'] });
     });
 
     it('refuses steps redone under observe after a rejection, whatever the rejected round recorded', async () => {
-      const setProfile = (profile: ExecutionProfile) => { h.state.project!.settings.executionProfile = profile; };
       await rawEdit('tasks', 'task-1', { executionPolicySnapshot: { ...STRICT, profile: 'observe' } });
-      setProfile('verified-local');
+      await setProfile('verified-local');
       await completeAll();
       await finalize({ outcome: 'landed', landedRevision: 'c'.repeat(40) });
       const rejected = attempt.id;
-      setProfile('observe');
+      await setProfile('observe');
       await qaRejectTool(h.state).handler({ taskId: 'task-1', reason: 'step-2 is wrong' }, h.state);
       await failLanding();
       expect([evidence(rejected)?.map((e) => e.stepId), evidence()]).toEqual([['step-1', 'step-2'], undefined]);
       expect(task()).toMatchObject({ status: 'WORKING', planRevision: 3, approvedPlanRevision: 3, landingRetry: { count: 1 } });
-      setProfile('verified-local');
+      await setProfile('verified-local');
       await claim();
       const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
       expect(err.context).toEqual(
         { taskId: 'task-1', attemptId: attempt.id, generation: 3, planRevision: 3, steps: ['step-1', 'step-2'] });
+    });
+
+    it('refuses an orphaned strict append when another worker finished that same step under observe', async () => {
+      await observePlan();
+      await setProfile('verified-local');
+      await claim('worker-a');
+      await tools.start();
+      await failStepWrite();
+      await deregisterWorkerTool(h.state).handler({ workerId: 'worker-a', reason: 'terminal_closed' }, h.state);
+
+      await setProfile('observe');
+      await claim('worker-b');
+      await tools.step({ modifiedFiles: ['file.ts'] });
+      expect(evidence()).toBeUndefined();
+      await tools.task();
+      await unland();
+      expect(task().landingRetry?.count).toBe(1);
+
+      await setProfile('verified-local');
+      await claim('worker-c');
+      const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
+      expect(err.context).toEqual(
+        { taskId: 'task-1', attemptId: attempt.id, generation: 3, planRevision: 1, steps: ['step-1'] });
+      expect(task().status).toBe('WORKING');
+      expect(getAttempt(h.state, attempt.id)?.phase).toBe('running');
     });
   });
 
@@ -369,6 +518,7 @@ describe('completion authorization (CQ-F08)', () => {
       await finish(NONE);
       await expect(tools.task(NONE)).resolves.toMatchObject({ success: true, status: 'REVIEW', attemptId: attempt.id });
       expect(getAttempt(h.state, attempt.id)).not.toHaveProperty('stepCompletions');
+      expect(task()).not.toHaveProperty('stepCompletionSources');
     });
 
     it('completes a legacy row that presents its current identity, recording no evidence', async () => {
@@ -382,10 +532,9 @@ describe('completion authorization (CQ-F08)', () => {
   it('writes evidence before the task: a failed attempt write leaves the step in progress, and a retry records once', async () => {
     await seed();
     const write = vi.spyOn(h.state, 'writeEntity').mockRejectedValueOnce(new Error('disk full'));
-    const update = vi.spyOn(h.state, 'updateTask');
     await expect(tools.step()).rejects.toThrow('disk full');
+    expect(write).toHaveBeenCalledTimes(1);
     expect(write.mock.calls[0][0]).toBe('attempts');
-    expect(update).not.toHaveBeenCalled();
     expect(task().implementationPlan[0].status).toBe('IN_PROGRESS');
     await expect(tools.step()).resolves.toMatchObject({ success: true });
     expect(evidence()).toHaveLength(1);

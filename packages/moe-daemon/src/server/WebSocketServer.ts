@@ -80,6 +80,8 @@ const UPDATE_TASK_DENYLIST: ReadonlySet<string> = new Set([
   'reopenCount',
   'reopenedAt',
   'stepsCompleted',
+  // Only complete_step may link progress to a strict attempt entry.
+  'stepCompletionSources',
   'contextFetchedBy',
   'priorHandoffs',
   'rejectionHistory',

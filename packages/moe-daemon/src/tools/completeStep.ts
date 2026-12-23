@@ -1,5 +1,6 @@
 import type { ToolDefinition } from './index.js';
 import type { StateManager } from '../state/StateManager.js';
+import type { StepCompletionSource } from '../types/schema.js';
 import { notFound, invalidState, invalidInput, missingRequired, MoeError, MoeErrorCode } from '../util/errors.js';
 import { MAX_STEP_FILES, MAX_STEP_NOTE_CHARS } from '../util/planSize.js';
 import { normalizeAffectedFiles } from '../util/affectedFiles.js';
@@ -8,6 +9,7 @@ import { recommendSkillFor } from '../util/recommendSkill.js';
 import { activeAmendment, effectiveStepDescription } from '../util/planAmendments.js';
 import { accountSwitchFor, accountSwitchReply } from '../state/accountStore.js';
 import { recordStepCompletion } from '../state/attemptStore.js';
+import { updateTask } from '../state/taskStore.js';
 import { requestMilestones } from '../toolbox/milestones.js';
 import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { startStepTool } from './startStep.js';
@@ -113,15 +115,19 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
       // Only an omitted list falls back to them.
       const modifiedFilesReported = Array.isArray(params.modifiedFiles);
 
-      // Strict evidence goes on the attempt BEFORE the task write, on purpose:
-      // evidence without the task write is repaired by the worker's retry, while
-      // the reverse order would strand a COMPLETED step with no evidence, which
-      // complete_task then refuses. Fail-safe ordering, not a transaction.
+      // Append first so a failed task write leaves a retryable step, not a
+      // COMPLETED step without evidence. Only the successful write links its append.
+      let stepCompletionSource: StepCompletionSource | undefined;
       if (strict) {
-        await recordStepCompletion(state, {
-          attemptId: strict.attempt.id, workerId: params.workerId as string,
+        const { id: attemptId, workerId, generation } = strict.attempt;
+        const entries = await recordStepCompletion(state, {
+          attemptId, workerId,
           stepId: params.stepId, planRevision: strict.planRevision,
         });
+        stepCompletionSource = {
+          stepId: params.stepId, attemptId, generation, entryIndex: entries.length - 1,
+          landingCount: task.landingRetry?.count ?? 0,
+        };
       }
 
       const steps = task.implementationPlan.map((step) =>
@@ -147,11 +153,12 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         executedStepCount: (priorMetrics.executedStepCount ?? 0) + 1,
       };
 
-      const updatedTask = await state.updateTask(
-        task.id,
+      const updatedTask = await updateTask(
+        state, task.id,
         { implementationPlan: steps, stepsCompleted, metrics: nextMetrics },
         'STEP_COMPLETED',
-        params.workerId
+        params.workerId,
+        stepCompletionSource ? { stepCompletionSource } : undefined
       );
       await state.touchWorker(task.assignedWorkerId || params.workerId, { status: 'CODING', currentTaskId: task.id });
 

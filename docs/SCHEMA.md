@@ -619,9 +619,10 @@ interface Task {
   comments: TaskComment[];       // Oldest first, appended by moe.add_comment and the board's ADD_COMMENT; every writer keeps the newest 200 (MOE_MAX_COMMENTS_PER_TASK)
   hasPendingQuestion?: boolean;  // true on a board comment whose author is 'human'; false at create_task and on every moe.add_comment. Read by get_pending_questions and wait_for_task
 
-  // Ownership + ordering bookkeeping (Phase 3; both optional)
+  // Ownership, ordering and completion evidence (optional)
   contextFetchedBy?: string[];   // De-duplicated workerIds that invoked moe.get_context for this task
   stepsCompleted?: string[];     // Ordered stepIds already marked COMPLETED
+  stepCompletionSources?: StepCompletionSource[]; // Daemon-owned links to successful strict completions, absent when empty
 
   // Timestamps
   createdAt: string;
@@ -886,6 +887,20 @@ interface LandingRetry {
   targetTip: string | null;   // The attempted 40-hex target tip, or null when not reported
   count: number;              // Consecutive unlanded finalizes since landed/nothing-to-commit, starting at 1
   at: string;                 // ISO timestamp of this unlanded finalize
+}
+```
+
+### `stepCompletionSources`
+
+`Task.stepCompletionSources` links each strictly completed step to one append on an attempt of this task. Each link has exactly the fields below. Only the daemon's strict `STEP_COMPLETED` write can add a link, in the same task image as the transition from `IN_PROGRESS` to `COMPLETED`. Both the store and board `UPDATE_TASK` ignore caller-supplied links. Unchanged completed steps keep their links across other updates and consecutive landing retries. Resetting, removing or replacing a step drops its link; changing the plan revision drops them all. Replaying a saved plan cannot restore a link. Older rows load without migration; a timestamp or step ID alone never establishes a link.
+
+```typescript
+interface StepCompletionSource {
+  stepId: string;
+  attemptId: string;
+  generation: number;     // Generation of that attempt
+  entryIndex: number;     // Zero-based index in its append-only stepCompletions
+  landingCount: number;   // landingRetry.count at step completion, or 0 without a retry
 }
 ```
 
@@ -1414,7 +1429,9 @@ interface StepCompletionEvidence {
 
 **`contextReceipt`.** One latest-wins slot, written only by `moe.get_context` (default or `view: "full"`, with a presented `sessionId`) for a `running` attempt, by its own worker, who must also be the task's assignee. `taskId`, `attemptId`, `generation` and `workerId` come from the stored attempt, never the caller. The decoder (`readContextReceipt`) is strict: an exact key set, nothing coerced. It records what was served to whom; `moe.start_step`, `moe.complete_step` and `moe.complete_task` compare it under `verified-local`, but it is never approval.
 
-**`stepCompletions`.** Daemon-owned and append-only, written only by a strict `moe.complete_step` on the caller's own `running` attempt, before the task write. `moe.complete_task` counts an entry only when its `planRevision` is the task's approved revision and either its attempt is current or, on a landing retry, it is from its step's latest execution (recorded at or after the step's `startedAt`) and that execution ended before the failed landing (**Strict completion** under `moe.complete_task` in [`docs/MCP_SERVER.md`](MCP_SERVER.md)). Any other entry stays recorded but does not count. It is historical record, never approval. The decoder (`readStepCompletions`) is strict: exactly `stepId`, `planRevision` and `completedAt`, and malformed stored evidence fails closed with `INVALID_INPUT`.
+**`stepCompletions`.** Only a strict `moe.complete_step` appends to its own `running` attempt, before writing the task. A failed task write leaves an unlinked entry. A non-strict completion never links it. The decoder (`readStepCompletions`) requires exactly `stepId`, `planRevision` and `completedAt`; malformed evidence fails closed with `INVALID_INPUT`.
+
+Strict `moe.complete_task` requires the task's link to the matching entry for that step at the approved revision. The attempt must be current unless a later landing failed: `landingRetry.count > landingCount` and the step's readable `completedAt` is no later than the readable `landingRetry.at`. A retry reads the named earlier attempt, not a copy. Unlinked entries remain history, never approval or proof of completion. See **Strict completion** under `moe.complete_task` in [`docs/MCP_SERVER.md`](MCP_SERVER.md).
 
 Phase changes (restart parking, reattach, finalizing, closing) keep both fields.
 

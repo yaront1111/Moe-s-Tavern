@@ -1080,6 +1080,8 @@ export interface Task {
   hasPendingQuestion?: boolean;
   contextFetchedBy?: string[];
   stepsCompleted?: string[];
+  /** Daemon-owned links from unchanged COMPLETED steps to their successful strict writes. Absent when empty. */
+  stepCompletionSources?: StepCompletionSource[];
   /** Unlanded worktree retries: set by finalize_attempt 'unlanded', or by the finalizing close (deregister, DEAD-record removal) of a worktree attempt whose REVIEW task has no completion recorded for its round; landed/nothing-to-commit null it. Absent until first retry. */
   landingRetry?: LandingRetry | null;
   /**
@@ -1425,16 +1427,22 @@ export interface ExecutionAttempt {
   stepCompletions?: StepCompletionEvidence[];
 }
 
+/** Published with COMPLETED, never inferred from the step's timestamps or from attempt history alone. */
+export interface StepCompletionSource {
+  stepId: string;
+  attemptId: string;
+  generation: number;
+  /** Zero-based index into the attempt's append-only stepCompletions. */
+  entryIndex: number;
+  /** landingRetry.count when this step completed, or zero before the first failure. */
+  landingCount: number;
+}
+
 /**
- * One step completion recorded under strict (verified-local) authorization
- * (CQ-F08). Execution evidence, appended only by attemptStore.recordStepCompletion
- * on the attempt that completed the step, never rewritten or deleted. Purely
- * additive: no migration, no schemaVersion bump. Decode it with
- * readStepCompletions. It counts toward moe.complete_task only when planRevision
- * is the task's approved revision and either that attempt is current or, on a
- * landing retry, the entry was recorded in the step's latest execution, which
- * ended before the failed landing (see assertCompletionEvidenceEligible). It is
- * NEVER approval.
+ * Strict execution evidence (CQ-F08), appended by recordStepCompletion before
+ * the task write. A failed write leaves an unlinked entry, not proof of progress.
+ * Decode with readStepCompletions; eligibility also requires the task's link
+ * (see assertCompletionEvidenceEligible). Never approval.
  */
 export interface StepCompletionEvidence {
   stepId: string;

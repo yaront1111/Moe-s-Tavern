@@ -18,7 +18,10 @@
 import fs from 'fs';
 import path from 'path';
 import type { StateManager } from './StateManager.js';
-import type { ActivityEventType, ExecutionPolicySnapshot, PlanReuseRecord, RecipeInstance, RequiredCheckSnapshot, Task, TaskComment, TaskPriority, TaskStatus } from '../types/schema.js';
+import type {
+  ActivityEventType, ExecutionPolicySnapshot, PlanReuseRecord, RecipeInstance, RequiredCheckSnapshot,
+  StepCompletionSource, Task, TaskComment, TaskPriority, TaskStatus,
+} from '../types/schema.js';
 import {
   assertExecutionProfileReady,
   readExecutionPolicySnapshot,
@@ -158,6 +161,27 @@ function sameSanitizedSurface(a: unknown, b: unknown): boolean {
     );
   }
   return false;
+}
+
+/** Bind only the fresh task image. Resetting or replacing progress revokes its
+ * link even if a later board echo restores the exact same COMPLETED step. */
+function bindStepCompletionSources(task: Task, updated: Task, source?: StepCompletionSource): void {
+  if (!source && task.stepCompletionSources === undefined) return;
+  delete updated.stepCompletionSources;
+  if (decodeStoredPlanRevision(task) !== updated.planRevision) return;
+
+  // An unchanged approval surface guarantees the same sanitized step ids and order.
+  const before = sanitizeImplementationPlan(task.implementationPlan);
+  const after = sanitizeImplementationPlan(updated.implementationPlan);
+  const unchanged = new Set(after.filter((step, i) =>
+    step.status === 'COMPLETED' && sameSanitizedSurface(before[i], step)).map(step => step.stepId));
+  const links = Array.isArray(task.stepCompletionSources)
+    ? task.stepCompletionSources.filter(link => unchanged.has(link?.stepId)) : [];
+  if (source) {
+    const i = after.findIndex(step => step.stepId === source.stepId);
+    if (before[i]?.status === 'IN_PROGRESS' && after[i].status === 'COMPLETED') links.push(source);
+  }
+  if (links.length) updated.stepCompletionSources = links;
 }
 
 /**
@@ -431,7 +455,7 @@ export async function updateTask(
   state: StateManager, taskId: string, updates: Partial<Task>, event?: ActivityEventType, actorWorkerId?: string,
   daemonOwned?: { requiredCheckSnapshot?: RequiredCheckSnapshot; approvedPlanRevision?: number;
     planSourceBasis?: { commit: string }; planReuse?: PlanReuseRecord;
-    recipeInstance?: Omit<RecipeInstance, 'version' | 'planRevision'> },
+    recipeInstance?: Omit<RecipeInstance, 'version' | 'planRevision'>; stepCompletionSource?: StepCompletionSource },
 ): Promise<Task> {
   const task = state.tasks.get(taskId);
   if (!task) {
@@ -452,6 +476,8 @@ export async function updateTask(
   // The approval stamp is daemon-owned too: only the daemonOwned argument below
   // writes it, so no caller may forge, null or erase it.
   delete sanitized.approvedPlanRevision;
+  // Only a strict complete_step supplies a source through daemonOwned.
+  delete sanitized.stepCompletionSources;
   // executionPolicySnapshot is daemon-owned as well: only the PLAN_SUBMITTED
   // capture below writes it, so no caller (MCP tool, plugin UPDATE_TASK, a
   // board echo of the whole row) may forge, reset, null or erase it. Deleting
@@ -600,6 +626,7 @@ export async function updateTask(
     ...stamp,
     updatedAt: now
   };
+  bindStepCompletionSources(task, updated, event === 'STEP_COMPLETED' ? daemonOwned?.stepCompletionSource : undefined);
   if (event === 'PLAN_SUBMITTED' && daemonOwned) {
     if (daemonOwned.requiredCheckSnapshot) updated.requiredCheckSnapshot = daemonOwned.requiredCheckSnapshot;
     else delete updated.requiredCheckSnapshot;
