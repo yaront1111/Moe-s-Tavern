@@ -157,6 +157,13 @@ describe('findDaemonInfo', () => {
     expect(info.projectPath).toBe(project);
   });
 
+  it('finds the daemon of a project from a subfolder two levels down', () => {
+    const project = makeProjectWithDaemon(54321);
+    const subfolder = path.join(project, 'packages', 'app');
+    fs.mkdirSync(subfolder, { recursive: true });
+    expect(findDaemonInfo({ projectPath: subfolder })).toMatchObject({ port: 54321, projectPath: project });
+  });
+
   it('rejects daemon.json with invalid port', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-plugin-bad-'));
     const moeDir = path.join(tmp, '.moe');
@@ -326,7 +333,7 @@ describe('daemon.json size cap', () => {
   });
 
   it('closes the descriptor and stays not-found when the read throws', () => {
-    const { project, file } = makeProjectWithDaemonBytes(200);
+    const { project, file } = makeProjectWithDaemonBytes(4096);
     const open = vi.spyOn(fs, 'openSync');
     const close = vi.spyOn(fs, 'closeSync');
     vi.spyOn(fs, 'readSync').mockImplementation(() => {
