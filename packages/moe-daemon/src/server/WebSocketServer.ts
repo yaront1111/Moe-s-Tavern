@@ -35,6 +35,7 @@ import { buildReopenClearingUpdates } from '../util/reopen.js';
 import { invalidInput, MoeError, MoeErrorCode } from '../util/errors.js';
 import { decodeClientHello, type CapabilityAgreement } from './clientCapabilities.js';
 import { applyAccountMessage, type AccountMessageType } from './accountMessages.js';
+import { Excellence } from './excellence.js';
 import { authenticateRunner, type RunnerIdentity } from './runnerChannel.js';
 
 /**
@@ -176,6 +177,12 @@ export type PluginMessage =
   | { type: 'ADD_TASK_COMMENT'; payload: { taskId: string; content: string; author?: string } }
   | { type: 'GET_CHANNELS' }
   | { type: 'GET_METRICS'; payload?: { epicId?: string; sinceIso?: string } }
+  // /ws operator control only. EXCELLENCE_STATUS goes only to the requester: payload
+  // {role:'excellence', revision, status: stopped|running|exhausted, budget:
+  // {maxBatches,batchesUsed,maxModelCalls:0}, report, unavailable}. Use the last
+  // revision for a change; stale/replayed requests only return current status.
+  | { type: 'EXCELLENCE'; payload: { action: 'status' } | { action: 'stop'; ifRevision: string }
+      | { action: 'start' | 'restart'; ifRevision: string; maxBatches?: number; invocationIds?: string[] } }
   | { type: 'GET_EXECUTION_READINESS'; payload?: { refresh?: boolean } }
   | {
       type: 'AGENT_TOOL_EVENT';
@@ -230,6 +237,7 @@ export function isAllowedUpgradeOrigin(origin: string | undefined): boolean {
 
 export class MoeWebSocketServer {
   private wss: WSS;
+  private readonly excellence: Excellence;
   private pluginClients = new Set<WebSocket>();
   // Absent = legacy; null = attempted but not yet successfully negotiated.
   private clientCapabilities = new WeakMap<WebSocket, CapabilityAgreement | null>();
@@ -253,6 +261,7 @@ export class MoeWebSocketServer {
     private readonly state: StateManager,
     private readonly mcpAdapter: McpAdapter
   ) {
+    this.excellence = new Excellence(state);
     // Cap incoming frame size to prevent memory exhaustion from malicious clients.
     // 2MB is generous for state snapshots and MCP tool args; activity log queries are paginated.
     // verifyClient runs inside ws's handleUpgrade, so every 'upgrade' routed here is checked
@@ -367,7 +376,8 @@ export class MoeWebSocketServer {
       this.attachMcpClient(ws);
       return;
     }
-    if (pathnameOf(url) === '/runner') {
+    const endpoint = pathnameOf(url);
+    if (endpoint === '/runner') {
       // Authenticate before any handler is attached: a refused socket never reaches a tool.
       const runner = authenticateRunner(req, this.state.projectPath);
       if (!runner) {
@@ -382,7 +392,7 @@ export class MoeWebSocketServer {
     this.pluginClients.add(ws);
     this.sendStateSnapshot(ws);
     ws.on('message', (data: WebSocket.RawData) => {
-      this.handlePluginMessage(ws, data.toString()).catch((err) => {
+      this.handlePluginMessage(ws, data.toString(), endpoint).catch((err) => {
         logger.error({ error: err, endpoint: 'plugin' }, 'Unhandled error in plugin message handler');
       });
     });
@@ -418,6 +428,7 @@ export class MoeWebSocketServer {
   /** The same filtered snapshot to every plugin client (a reload); never the raw, ARCHIVED-inclusive one. */
   broadcastStateSnapshot(): void {
     if (this.isClosed) return;
+    this.excellence.syncProject();
     const message = this.snapshotFrame();
     for (const client of Array.from(this.pluginClients)) this.safeSend(client, message);
   }
@@ -445,7 +456,7 @@ export class MoeWebSocketServer {
     return delivery ? { ...task, delivery } : task;
   }
 
-  private async handlePluginMessage(ws: WebSocket, raw: string): Promise<void> {
+  private async handlePluginMessage(ws: WebSocket, raw: string, endpoint: string): Promise<void> {
     let message: PluginMessage;
     try {
       const parsed: unknown = JSON.parse(raw);
@@ -1032,6 +1043,16 @@ export class MoeWebSocketServer {
           this.safeSend(ws, JSON.stringify({ type: 'CHANNELS', payload: { channels } }));
           return;
         }
+        case 'EXCELLENCE': {
+          try {
+            if (endpoint !== '/ws' || this.isClosed) throw invalidInput('EXCELLENCE', 'unavailable');
+            const payload = this.excellence.control(message);
+            this.safeSend(ws, JSON.stringify({ type: 'EXCELLENCE_STATUS', payload }));
+          } catch {
+            this.safeSend(ws, JSON.stringify({ type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' }));
+          }
+          return;
+        }
         case 'GET_METRICS': {
           const payload = (message.payload || {}) as { epicId?: string; sinceIso?: string };
           const epicId = typeof payload.epicId === 'string' && payload.epicId.length > 0 ? payload.epicId : undefined;
@@ -1482,6 +1503,7 @@ export class MoeWebSocketServer {
 
     // Mark as closed to prevent new operations
     this.isClosed = true;
+    this.excellence.reset();
 
     this.closePromise = (async () => {
       // Brief delay to let shutdown messages flush

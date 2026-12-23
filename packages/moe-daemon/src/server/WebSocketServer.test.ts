@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi, type MockInstance } from 'vitest';
 import { createServer, Server } from 'http';
 import WebSocket from 'ws';
 import fs from 'fs';
@@ -6,10 +6,12 @@ import path from 'path';
 import os from 'os';
 import { MoeWebSocketServer } from './WebSocketServer.js';
 import { StateManager } from '../state/StateManager.js';
+import { openAttempt } from '../state/attemptStore.js';
 import { McpAdapter } from './McpAdapter.js';
 import { activeWaiters } from '../tools/waitForTask.js';
 import { activeChatWaiters } from '../tools/chatWait.js';
 import * as speedMode from '../tools/submitPlan.js';
+import * as reports from '../toolbox/excellenceReport.js';
 import { decodeClientHello } from './clientCapabilities.js';
 import {
   readExecutionReadiness, readinessProjectionDeps, _resetReadinessRefreshForTests,
@@ -148,8 +150,8 @@ describe('MoeWebSocketServer Integration', () => {
     // Helper: connect and collect messages in order to avoid race conditions.
     // The STATE_SNAPSHOT can arrive before a late-registered handler, so we
     // buffer messages from the start.
-    function connectAndCollect(endpoint = '/ws') {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
+    function connectAndCollect(endpoint = '/ws', target = port) {
+      const ws = new WebSocket(`ws://127.0.0.1:${target}${endpoint}`);
       const messages: string[] = [];
       let waiting: ((msg: string) => void) | null = null;
 
@@ -178,6 +180,246 @@ describe('MoeWebSocketServer Integration', () => {
 
       return { ws, ready, nextMessage };
     }
+
+    describe('EXCELLENCE', () => {
+      type Client = ReturnType<typeof connectAndCollect>;
+      const tick = (ms = 150) => vi.advanceTimersByTimeAsync(ms);
+      const source = 'inv-' + 'a'.repeat(32);
+      beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+      afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+      async function connect(target = port, endpoint = '/ws') {
+        const client = connectAndCollect(endpoint, target);
+        await client.ready;
+        const snapshot = JSON.parse(await client.nextMessage());
+        expect(snapshot.type).toBe('STATE_SNAPSHOT');
+        expect(snapshot.payload).not.toHaveProperty('excellence');
+        return client;
+      }
+      async function ask(client: Client, payload: unknown = { action: 'status' }) {
+        client.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
+        const frame = JSON.parse(await client.nextMessage());
+        expect(frame.type).toBe('EXCELLENCE_STATUS');
+        return frame.payload as { revision: string };
+      }
+      async function anotherServer(root: string) {
+        const other = new StateManager({ projectPath: root });
+        await other.load();
+        const http = createServer();
+        await new Promise<void>(resolve => http.listen(0, '127.0.0.1', resolve));
+        const server = new MoeWebSocketServer(http, other, new McpAdapter(other));
+        onTestFinished(async () => { await server.close(); http.close(); });
+        return { client: await connect((http.address() as { port: number }).port), server };
+      }
+
+      it('shares one fenced lease across concurrent starts, reconnect and replays', async () => {
+        const read = vi.spyOn(reports, 'readExcellenceReport');
+        const [a, b] = await Promise.all([connect(), connect()]);
+        const initial = await ask(a);
+        expect(initial).toMatchObject({ role: 'excellence', status: 'stopped', report: null, unavailable: false });
+        expect(initial.revision).toMatch(/\S/);
+        const start = { action: 'start', ifRevision: initial.revision };
+        const [first, second] = await Promise.all([ask(a, start), ask(b, start)]);
+        expect(first).toEqual(second);
+        expect(first.revision).not.toBe(initial.revision);
+        a.ws.terminate();
+        b.ws.terminate();
+        await tick();
+        const c = await connect();
+        const running = await ask(c);
+        expect(running).toMatchObject({ status: 'running', revision: first.revision,
+          budget: { batchesUsed: 1, maxBatches: 16, maxModelCalls: 0 } });
+        expect(await ask(c, start)).toEqual(running);
+        expect(await ask(c, { ...start, ifRevision: first.revision, maxBatches: 1 })).toEqual(running);
+        const restart = { action: 'restart', ifRevision: first.revision, maxBatches: 32 };
+        const next = await ask(c, restart);
+        expect(next.revision).not.toBe(first.revision);
+        await tick();
+        const renewed = await ask(c);
+        expect(renewed).toMatchObject({ budget: { batchesUsed: 1, maxBatches: 32 } });
+        expect(await ask(c, restart)).toEqual(renewed);
+        expect(await ask(c, { action: 'stop', ifRevision: first.revision })).toEqual(renewed);
+        state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+        const stop = { action: 'stop', ifRevision: next.revision };
+        const stopped = await ask(c, stop);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(stopped).toMatchObject({ status: 'stopped', report: null });
+        expect(stopped.revision).not.toBe(next.revision);
+        expect(await ask(c, stop)).toEqual(stopped);
+        expect(await ask(c, { ...stop, ifRevision: stopped.revision })).toEqual(stopped);
+        expect(read).toHaveBeenCalledTimes(2);
+      });
+
+      it('isolates budgets, reports, stop and shutdown across roots with identical project ids', async () => {
+        const root = path.join(testDir, 'copy');
+        fs.cpSync(moePath, path.join(root, '.moe'), { recursive: true });
+        state.getTask('task-1')!.metrics = { rejectCount: 3 };
+        const a = await connect();
+        const { client: b, server } = await anotherServer(root);
+        const [initial, other] = await Promise.all([ask(a), ask(b)]);
+        expect(other).toMatchObject({ status: 'stopped' });
+        expect(other.revision).not.toBe(initial.revision);
+        await ask(a, { action: 'start', ifRevision: initial.revision });
+        expect(await ask(b)).toEqual(other);
+        const last = await ask(b, { action: 'start', ifRevision: other.revision, maxBatches: 1 });
+        await tick();
+        const running = await ask(a);
+        expect(running).toMatchObject({ status: 'running', report: { board: { totalRejectCount: 3 } } });
+        expect(await ask(b)).toMatchObject({ status: 'exhausted', budget: { batchesUsed: 1 },
+          report: { board: { totalRejectCount: 0 } } });
+        await ask(b, { action: 'stop', ifRevision: last.revision });
+        expect(await ask(a)).toEqual(running);
+        vi.useRealTimers();
+        await server.close();
+        expect(await ask(a)).toEqual(running);
+      });
+
+      function holdFirstRead(fail = false) {
+        let release!: () => void;
+        const wait = new Promise<void>(resolve => { release = resolve; });
+        const real = reports.readExcellenceReport;
+        const read = vi.spyOn(reports, 'readExcellenceReport').mockImplementationOnce(async (...args) => {
+          const report = await real(...args);
+          await wait;
+          if (fail) throw new Error('SECRET');
+          return report;
+        });
+        return { read, release };
+      }
+
+      it('coalesces task bursts, charges failed reads without retry and retains the final report', async () => {
+        const c = await connect();
+        const { read, release } = holdFirstRead();
+        const timers = vi.spyOn(state, 'detachFromMutexContext');
+        const payload = state.getTask('task-1')!;
+        const start = { action: 'start', ifRevision: (await ask(c)).revision, invocationIds: [source], maxBatches: 4 };
+        const { revision } = await ask(c, start);
+        await tick(149);
+        expect(read).not.toHaveBeenCalled();
+        state.emit({ type: 'TASK_UPDATED', payload });
+        expect(timers).toHaveBeenCalledTimes(1);
+        expect((timers.mock.results[0].value as NodeJS.Timeout).hasRef()).toBe(false);
+        await tick(1);
+        expect(await ask(c)).toMatchObject({ budget: { batchesUsed: 1 }, report: null });
+        for (let i = 0; i < 100; i++) state.emit({ type: 'TASK_UPDATED', payload });
+        await tick(1000);
+        expect(read).toHaveBeenCalledTimes(1);
+        read.mockRejectedValueOnce(new Error('SECRET'));
+        release();
+        await tick(149);
+        expect(await ask(c)).toMatchObject({ report: { coverage: { selected: 1, unavailable: 1 } } });
+        await tick(1);
+        expect(await ask(c)).toEqual({ role: 'excellence', revision, status: 'running', unavailable: true, report: null,
+          budget: { maxModelCalls: 0, maxBatches: 4, batchesUsed: 2 } });
+        await tick(60000);
+        expect(read).toHaveBeenCalledTimes(2);
+        for (const type of ['TASK_CREATED', 'TASK_DELETED'] as const) {
+          state.emit({ type, payload });
+          await tick();
+        }
+        const last = await ask(c);
+        expect(last).toMatchObject({ status: 'exhausted', unavailable: false, report: { board: { taskCount: 1 } } });
+        state.emit({ type: 'TASK_UPDATED', payload });
+        expect(await ask(c, { ...start, ifRevision: revision })).toEqual(last);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it.each(['stop', 'restart', 'reload', 'root', 'close'].flatMap(action => [true, false].map(fail => ({ action, fail }))))(
+        'fences a late read after $action (failure: $fail)', async ({ action, fail }) => {
+          const c = await connect();
+          const { read, release } = holdFirstRead(fail);
+          const first = await ask(c, { action: 'start', ifRevision: (await ask(c)).revision });
+          await tick();
+          const signal = read.mock.calls[0][2];
+          state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+          if (action === 'close') {
+            const closing = wsServer.close();
+            await tick();
+            await closing;
+            expect(signal.aborted).toBe(true);
+            release();
+            state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+            await tick(1000);
+            expect(read).toHaveBeenCalledTimes(1);
+            expect(await ask((await anotherServer(testDir)).client)).toMatchObject({ status: 'stopped', report: null });
+            return;
+          }
+          if (action === 'reload' || action === 'root') {
+            state.project![action === 'reload' ? 'id' : 'rootPath'] = 'replacement';
+            wsServer.broadcastStateSnapshot();
+            expect(JSON.parse(await c.nextMessage()).type).toBe('STATE_SNAPSHOT');
+          } else await ask(c, { action, ifRevision: first.revision });
+          expect(signal.aborted).toBe(true);
+          const current = await ask(c);
+          expect(current).toMatchObject({ status: action === 'restart' ? 'running' : 'stopped', report: null });
+          expect(current.revision).not.toBe(first.revision);
+          const next = action === 'restart' ? current : await ask(c, { action: 'start', ifRevision: current.revision });
+          await tick(1000);
+          expect(read).toHaveBeenCalledTimes(1);
+          release();
+          await tick(0);
+          expect(await ask(c)).toEqual(next);
+          await tick(1000);
+          expect(read).toHaveBeenCalledTimes(2);
+          expect(await ask(c)).toMatchObject({ revision: next.revision, unavailable: false, budget: { batchesUsed: 1 },
+            report: { board: { taskCount: 1 } } });
+        });
+
+      it('rejects invalid or privileged commands atomically without echo; no fallback endpoint or MCP tool', async () => {
+        const c = await connect(), peer = await connect(port, '/legacy');
+        const initial = await ask(c);
+        const start = { action: 'start', ifRevision: initial.revision };
+        const error = { type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' };
+        for (const payload of [null, {}, { action: 'start' }, { action: 'stop' }, { action: 'restart' },
+          { ...start, action: 'status' }, { ...start, action: 'stop', invocationIds: [] }, { ...start, action: 'SECRET' },
+          ...[0, 33, 1.1, null, '1'].map(maxBatches => ({ ...start, maxBatches })),
+          ...[null, 'SECRET', ['SECRET'], [source, source]].map(invocationIds => ({ ...start, invocationIds })),
+          ...['role', 'workerId', 'taskId', 'sessionId', 'maxModelCalls', 'approve', 'delivery', 'runnerKey']
+            .map(key => ({ ...start, [key]: 'SECRET' }))]) {
+          c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
+          expect(JSON.parse(await c.nextMessage())).toEqual(error);
+        }
+        c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload: start, workerId: 'SECRET' }));
+        expect(JSON.parse(await c.nextMessage())).toEqual(error);
+        peer.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload: start }));
+        expect(JSON.parse(await peer.nextMessage())).toEqual(error);
+        const rpc = connectAndCollect('/mcp');
+        await rpc.ready;
+        rpc.ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+          params: { name: 'moe.excellence', arguments: start } }));
+        expect(JSON.parse(await rpc.nextMessage()).error.code).toBe(-32601);
+        expect(await ask(c)).toEqual(initial);
+      });
+
+      it('ignores idle and worker events without changing a held task, seat, attempt, resources or evidence', async () => {
+        const taskId = 'task-1', workerId = 'w-owner';
+        const worker = await state.createWorker({ id: workerId, type: 'CLAUDE', projectId: 'proj-test',
+          epicId: 'epic-1', currentTaskId: taskId, status: 'CODING' });
+        await state.updateTask(taskId, { status: 'AWAITING_APPROVAL' });
+        await state.runExclusive(() => state.approveTask(taskId, 0));
+        await state.updateTask(taskId, { assignedWorkerId: workerId });
+        const attempt = await state.runExclusive(() => openAttempt(state, { taskId, workerId, runnerId: 'r', workspace: testDir }));
+        await state.acquireResource({ resourceId: 'box', taskId, workerId });
+        state.candidates.set('c', { id: 'c', taskId, attemptId: attempt.id, treeSha: 'a'.repeat(40),
+          baseRevision: 'b'.repeat(40), deliveryTarget: 'refs/heads/test', createdAt: attempt.startedAt });
+        const board = () => structuredClone([state.project, state.tasks, state.workers, state.teams, state.resources,
+          state.attempts, state.proposals, state.candidates, state.checkRuns, state.reviews, state.receipts]);
+        const before = board(), write = vi.spyOn(state, 'writeEntity');
+        const c = await connect(), read = vi.spyOn(reports, 'readExcellenceReport');
+        for (const action of ['start', 'restart', 'stop']) {
+          await ask(c, { action, ifRevision: (await ask(c)).revision });
+          await tick();
+          const status = await ask(c);
+          expect(status).toMatchObject({ budget: { maxModelCalls: 0 } });
+          state.emit({ type: 'WORKER_UPDATED', payload: worker });
+          await tick(60000);
+          expect(await ask(c)).toEqual(status);
+          expect(board()).toEqual(before);
+        }
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(write).not.toHaveBeenCalled();
+      });
+    });
 
     describe('rail-proposal resolution', () => {
       type Command = 'APPROVE_PROPOSAL' | 'REJECT_PROPOSAL';
