@@ -96,21 +96,27 @@ function jsonLines(raw: string): { rows: unknown[]; malformedLines: number } {
   }
   return { rows, malformedLines };
 }
-export async function readUsageReceipts(dir: string) {
+export async function readUsageReceipts(dir: string, forComparison = false) {
   const rows: unknown[] = []; const notes: string[] = []; let malformedLines = 0; let bytes = 0;
+  let emptyFiles = 0;
   try {
-    if (!(await fs.lstat(dir)).isDirectory()) return { rows, malformedLines, notes: ['receipt directory unavailable'] };
-    const files = (await fs.readdir(dir, { withFileTypes: true })).filter(f => f.isFile() && f.name.endsWith('.jsonl')).sort((a, b) => a.name.localeCompare(b.name));
+    if (!(await fs.lstat(dir)).isDirectory()) fail('receipt directory unavailable');
+    const entries = (await fs.readdir(dir, { withFileTypes: true })).filter(f => f.name.endsWith('.jsonl'));
+    const files = entries.filter(f => f.isFile()).sort((a, b) => a.name.localeCompare(b.name));
+    let unavailable = forComparison && files.length !== entries.length;
     if (files.length > 64) notes.push('receipt file limit reached');
     for (const file of files.slice(0, 64)) {
       try {
         const raw = await readBounded(path.join(dir, file.name), 16 * OUTPUT_LIMIT - bytes); bytes += Buffer.byteLength(raw);
         const parsed = jsonLines(raw); rows.push(...parsed.rows); malformedLines += parsed.malformedLines;
-      } catch { if (!notes.includes('receipt data unavailable or over limit')) notes.push('receipt data unavailable or over limit'); }
+        // usage-session creates the file before the wrapper's best-effort pending append.
+        if (forComparison && !parsed.rows.length && !parsed.malformedLines) emptyFiles++;
+      } catch { unavailable = true; }
     }
+    if (unavailable || emptyFiles) notes.push('receipt data unavailable or over limit');
     if (malformedLines) notes.push('malformed receipt lines skipped');
   } catch { notes.push('receipt directory unavailable'); }
-  return { rows, malformedLines, notes };
+  return { rows, malformedLines, notes, ...(forComparison && { emptyFiles }) };
 }
 /** Archives project's toolbox receipts byte for byte. No store means no tool ran, so an empty archive. Any doubtful entry throws
  * and leaves no archive: usage-report.mjs reads that as unknown, and would count a shorter one as fewer runs. */
@@ -409,17 +415,21 @@ async function readTask(state: RunState): Promise<Json> {
   return jsonFile(path.join(state.project, '.moe/tasks', state.taskId + '.json'));
 }
 const USAGE_LOG = 'logs/moe-usage';
-const usageRows = async (state: RunState) => (await readUsageReceipts(path.join(state.project, USAGE_LOG))).rows.map(object);
+const usageReceipts = (state: RunState) => readUsageReceipts(path.join(state.project, USAGE_LOG), !!state.opts.comparison);
+function launchMismatch(comparison: Comparison, rows: readonly unknown[]) {
+  const requests = rows.map(object);
+  const stray = comparison.config.roles.find(({ role, model, effort }) =>
+    requests.some(r => r.role === role && (r.requestedModel !== model || r.requestedEffort !== effort)));
+  return stray && `${stray.role} launch requested a model or effort other than the comparison config`;
+}
 async function poll(state: RunState): Promise<{ status: Status; wallClockMs: number; failureReason?: string }> {
+  const { comparison } = state.opts;
   while (true) {
     let task: Json = {};
     try { task = await readTask(state); } catch { /* retry a transient task read within the cap */ }
-    // The wrapper writes a launch's request before it starts the CLI, so DONE is never read before QA's own launch is checked.
-    const rows = state.opts.comparison ? await usageRows(state) : [];
-    const stray = state.opts.comparison?.config.roles.find(({ role, model, effort }) =>
-      rows.some(r => r.role === role && (r.requestedModel !== model || r.requestedEffort !== effort)));
+    const mismatch = comparison && launchMismatch(comparison, (await usageReceipts(state)).rows);
     const now = Date.now(); const wallClockMs = Math.max(0, now - state.startedAt);
-    if (stray) return { status: 'failed', wallClockMs, failureReason: `${stray.role} launch requested a model or effort other than the comparison config` };
+    if (mismatch) return { status: 'failed', wallClockMs, failureReason: mismatch };
     const stop = decideStop(task, state.startedAt, state.opts.capMs ?? CAP, now);
     if (stop) return stop;
     if (state.opts.signal?.aborted) return { status: 'aborted', wallClockMs, failureReason: 'run aborted' };
@@ -431,13 +441,14 @@ async function poll(state: RunState): Promise<{ status: Status; wallClockMs: num
     await delay(Math.min(state.opts.pollMs ?? 1000, remaining(state)));
   }
 }
-/** Returns once no launch has only its pending row, or after drainMs. One that never finishes keeps that row, which reads as unknown. */
+/** An empty file or a pending-only launch is unresolved until the bounded wait expires. */
 async function drainUsage(state: RunState): Promise<void> {
   const { opts } = state; const end = Date.now() + (opts.drainMs ?? DRAIN);
   while (Date.now() < end && !opts.signal?.aborted) {
-    const rows = await usageRows(state);
+    const receipts = await usageReceipts(state);
+    const rows = receipts.rows.map(object);
     const finished = new Set(rows.filter(r => r.coverage !== 'pending').map(r => r.launchId));
-    if (rows.every(r => finished.has(r.launchId))) return;
+    if (!receipts.emptyFiles && rows.every(r => finished.has(r.launchId))) return;
     await delay(Math.min(opts.pollMs ?? 1000, Math.max(1, end - Date.now())));
   }
 }
@@ -465,7 +476,7 @@ async function observe(state: RunState) {
     qaApprovals = events.filter(r => r.event === 'QA_APPROVED').length;
     qaRejections = events.filter(r => r.event === 'QA_REJECTED').length;
   } catch { state.notes.push('QA activity counters unavailable'); }
-  const receipts = await readUsageReceipts(path.join(state.project, USAGE_LOG));
+  const receipts = await usageReceipts(state);
   const roles = rolesFromReceipts(receipts.rows, state.taskId ?? null, state.opts.command ?? 'claude');
   state.notes.push(...receipts.notes, ...roles.notes);
   const archive = path.join(state.root, 'usage', state.opts.workload.id);
@@ -473,7 +484,15 @@ async function observe(state: RunState) {
   const dest = path.join(archive, USAGE_LOG); await fs.mkdir(dest, { recursive: true });
   // Re-serialize only the bounded parsed rows, never follow links or copy uncontrolled trees.
   await fs.writeFile(path.join(dest, 'observed.jsonl'), receipts.rows.map(r => JSON.stringify(r) + '\n').join(''), { mode: 0o600, flag: 'wx' });
-  return { task, qaApprovals, qaRejections, roles: roles.roles };
+  if (receipts.emptyFiles) {
+    // usage-report counts empty files as unknown. An empty observed.jsonl already accounts for one.
+    for (let i = receipts.rows.length ? 0 : 1; i < receipts.emptyFiles; i++) {
+      await fs.writeFile(path.join(dest, `empty-${i}.jsonl`), '', { mode: 0o600, flag: 'wx' });
+    }
+  }
+  // The pending write is best-effort: a request may first appear in the final row after DONE.
+  const mismatch = state.opts.comparison && launchMismatch(state.opts.comparison, receipts.rows);
+  return { task, qaApprovals, qaRejections, roles: roles.roles, mismatch };
 }
 export async function runBaselineWorkload(opts: RunOptions): Promise<{ runRoot: string; recordPath: string; record: OutcomeRecord }> {
   // Snapshot caller-owned data before the first await: validation must remain
@@ -508,7 +527,8 @@ export async function runBaselineWorkload(opts: RunOptions): Promise<{ runRoot: 
     if (stopped.status === 'completed') await (opts.comparison ? drainUsage(state) : delay(opts.killGraceMs ?? 1000));
     await teardown(state);
   }
-  const observations = await observe(state);
+  const { mismatch, ...observations } = await observe(state);
+  if (mismatch && stopped.status === 'completed') stopped = { ...stopped, status: 'failed', failureReason: mismatch };
   const version = await boundedCommand(opts.command ?? 'claude', ['--version'], root, state.env, 10_000);
   const assessment = state.seats.length ? await runAssessment(opts.workload, state.project, { timeoutMs: 60_000 }) : unassessed(opts.workload, 'no wrapper seat started');
   const record = buildOutcomeRecord({ ...opts, ...stopped, ...observations, startedAt: state.startedAt, usageTaskId: state.taskId,

@@ -158,8 +158,8 @@ node packages/moe-daemon/dist/benchmarks/baselineRun.js --workload <id> --parent
 - Both arms get the same manifest and tool files in the first commit. Only `--arm after` approves them, in the throwaway project.
 - Plan routing is off in both arms, so every launch requests the config's model and effort. A launch that requested anything else fails the run.
 - `--check-environment` fills `settings.checkEnvironments` in both arms. Without it, every tool run is refused.
-- After DONE the driver waits up to 5 minutes, outside `wallClockMs`, for each launch's last usage receipt. A launch that never writes one stays unknown.
-- Each run directory holds `records/<id>.json` and `usage/<id>`, with the usage receipts in `logs/moe-usage` and the toolbox receipts in `.moe/receipts/toolbox`. An empty toolbox directory means no tool run finished, and a missing one means unknown. Collect one arm's `records` and `usage` from all its runs for the report command above.
+- After DONE the driver waits up to 5 minutes, outside `wallClockMs`, for each launch's final usage receipt, even if the file is still empty. If only a pending row or an empty file remains, usage is unknown, not a saved launch.
+- Each run directory holds `records/<id>.json` and `usage/<id>`, with the usage receipts in `logs/moe-usage` and the toolbox receipts in `.moe/receipts/toolbox`. Keep the empty `.jsonl` files alongside `observed.jsonl`: they tell the report that coverage is incomplete. An empty toolbox directory means no tool run finished, and a missing one means unknown. Collect one arm's `records` and `usage` from all its runs for the report command above.
 
 ## What this corpus is not
 

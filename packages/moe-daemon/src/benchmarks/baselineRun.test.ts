@@ -223,6 +223,15 @@ it('U7 refuses another arm, and a run of another commit or corpus before creatin
   }
   expect(await fs.readdir(parentDir)).toEqual([]);
 });
+it.each<[string, (file: string) => Promise<unknown>, number]>([
+  ['a blank receipt', file => fs.writeFile(file, ' \n'), 1],
+  ['a non-file receipt', file => fs.mkdir(file), 0],
+])('U8 %s makes only comparison coverage incomplete', async (_name, create, emptyFiles) => {
+  const dir = await temp(); await create(path.join(dir, 'launch.jsonl'));
+  const legacy = { rows: [], malformedLines: 0, notes: [] };
+  expect(await readUsageReceipts(dir)).toEqual(legacy);
+  expect(await readUsageReceipts(dir, true)).toEqual({ ...legacy, emptyFiles, notes: ['receipt data unavailable or over limit'] });
+});
 it.each<[string, (store: string) => Promise<unknown>]>([
   ['an oversized receipt', async store => { await fs.writeFile(path.join(store, 'b.json'), ''); await fs.truncate(path.join(store, 'b.json'), 16 * 1024 * 1024); }],
   ['a link', store => canSymlink ? fs.symlink(path.join(store, 'a.json'), path.join(store, 'b.json')) : fs.mkdir(path.join(store, 'b.json'))],
@@ -246,8 +255,19 @@ function call(tool,args={}) {
   const result=JSON.parse(output); if(result.error || result.success === false || result.code) throw new Error('fake tool failed '+tool+': '+output); return result;
 }
 const context=call('get_context'); const task=context.task, taskId=task.id, mode=env.FAKE_MODE;
-const silent={hang:'worker',before:'qa'}[mode]===role; // this launch never prints its result
-if(mode==='stray') fs.writeFileSync(env.MOE_PROJECT_PATH+'/logs/moe-usage/stray.jsonl',JSON.stringify({version:1,role,launchId:'stray',requestedModel:model,requestedEffort:'low'})+'\\n');
+const silent={hang:'worker',before:'qa',empty:'qa'}[mode]===role; // this launch never prints its result
+const usage={input_tokens:7,output_tokens:3};
+if(mode==='late'||mode==='empty') {
+  Object.assign(usage,{cache_read_input_tokens:0,cache_creation_input_tokens:0});
+  if(role==='qa') {
+    // Simulate usage-session's precreated file when the best-effort pending append failed.
+    const dir=path.join(env.MOE_PROJECT_PATH,'logs/moe-usage');
+    const file=fs.readdirSync(dir).map(name=>path.join(dir,name)).find(f=>JSON.parse(fs.readFileSync(f,'utf8').split('\\n')[0]).role===role);
+    fs.truncateSync(file);
+  }
+}
+const stray=()=>fs.writeFileSync(env.MOE_PROJECT_PATH+'/logs/moe-usage/stray.jsonl',JSON.stringify({version:1,role,launchId:'stray',requestedModel:model,requestedEffort:'low'})+'\\n');
+if(mode==='stray') stray();
 if(role==='worker'&&['before','after'].includes(mode)) fs.writeFileSync(env.FAKE_PID_DIR+'/search.json',JSON.stringify(call('toolbox',{action:'search'})));
 if(role==='worker'&&mode==='after') {
   const {id:tool,identity}=call('toolbox',{action:'describe',tool:'tap-summary'}), invocationId='inv-'+'0'.repeat(32), dir=env.MOE_PROJECT_PATH+'/.moe/receipts/toolbox';
@@ -270,8 +290,10 @@ if(role==='worker') {
   }
 }
 if(role==='qa') { cp.execFileSync(process.execPath,['--check','value.mjs']); call('qa_approve',{taskId,candidateId:context.currentCandidate?.id,summary:'Fake fixture: node --check value.mjs passed.'});
-  if(mode==='after') cp.execFileSync('sleep',['2']); if(silent) setInterval(()=>{},1000); }
-if(!silent) console.log(JSON.stringify({type:'result',subtype:'success',session_id:role,modelUsage:{[model]:{}},usage:{input_tokens:7,output_tokens:3},result:'fixture done'}));
+  if(['after','late','late-stray'].includes(mode)) cp.execFileSync('sleep',['2']);
+  if(mode==='late-stray') stray();
+  if(silent) setInterval(()=>{},1000); }
+if(!silent) console.log(JSON.stringify({type:'result',subtype:'success',session_id:role,modelUsage:{[model]:{}},usage,result:'fixture done'}));
 `;
 const runnable = process.platform !== 'win32' && ['bash', 'python3', 'git'].every(cmd => spawnSync(cmd, ['--version']).status === 0)
   && ['moe-daemon', 'moe-proxy'].every(pkg => existsSync(path.join(moeRoot, `packages/${pkg}/dist/index.js`)));
@@ -423,12 +445,12 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     const git = (...args: string[]) => spawnSync('git', ['-C', project, ...args], { encoding: 'utf8' }).stdout.trim();
     const launched = (await launches(opts.seatEnv.FAKE_CLAUDE_LOG)).map(({ role, model, effort }) => ({ role, cli: 'claude', model, effort }));
     const rows = (await fs.readFile(path.join(archive, 'logs/moe-usage/observed.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
-    return { config, project, launched, run: result.record.run, notes: result.record.notes.join(' '),
+    const usage = (await import(pathToFileURL(path.join(moeRoot, 'scripts/usage-report.mjs')).href)).buildUsageReport(archive);
+    return { config, project, launched, usage, record: result.record, run: result.record.run, notes: result.record.notes.join(' '),
       coverage: PINS.map(({ role }) => rows.filter(r => r.role === role).map(r => r.coverage)),
       receipts: path.join(archive, '.moe/receipts/toolbox'), json, search: () => json(path.join(opts.parentDir, 'search.json')),
       settings: () => json(path.join(result.runRoot, 'effective-settings.json')),
-      tree: git('ls-tree', '-r', '--format=%(objectmode) %(path)', git('rev-list', '--max-parents=0', 'HEAD')).split('\n'),
-      tools: async () => (await import(pathToFileURL(path.join(moeRoot, 'scripts/usage-report.mjs')).href)).buildUsageReport(archive).wholeTasks[0].diagnosticTools };
+      tree: git('ls-tree', '-r', '--format=%(objectmode) %(path)', git('rev-list', '--max-parents=0', 'HEAD')).split('\n') };
   }
   const ARM_TREE = [...TOOL_FILES, 'value.mjs'].map(name => `${name === 'tools/tap-summary.mjs' ? 100755 : 100644} ${name}`);
   it('E7 the after arm approves the config tools, pins every launch and waits for the last usage receipt', async () => {
@@ -444,7 +466,7 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(arm.run.endedAt).toBe(task.completedAt);
     const [name] = await fs.readdir(arm.receipts);
     expect(await fs.readFile(path.join(arm.receipts, name))).toEqual(await fs.readFile(path.join(arm.project, '.moe/receipts/toolbox', name)));
-    expect(await arm.tools()).toMatchObject({ status: 'observed', invocations: 1, durationMs: { observedMs: 250 } });
+    expect(arm.usage.wholeTasks[0].diagnosticTools).toMatchObject({ status: 'observed', invocations: 1, durationMs: { observedMs: 250 } });
   }, 120_000);
   it('E8 the before arm has the same files, no approval and an empty receipt store; a lost usage receipt stays pending', async () => {
     const arm = await runArm('before', 'before', { drainMs: 300 });
@@ -455,12 +477,36 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(await arm.settings()).not.toHaveProperty('toolbox');
     expect(arm.coverage).toEqual([['pending', 'reported'], ['pending', 'reported'], ['pending']]);
     expect(await fs.readdir(arm.receipts)).toEqual([]);
-    expect(await arm.tools()).toMatchObject({ status: 'observed', invocations: 0 });
+    expect(arm.usage.wholeTasks[0].diagnosticTools).toMatchObject({ status: 'observed', invocations: 0 });
+  }, 120_000);
+  it('E8 a precreated QA file can receive a late result, but an empty one cannot imply a saved launch', async () => {
+    const before = await runArm('before', 'late', { drainMs: 10_000 });
+    const after = await runArm('after', 'empty', { drainMs: 300 });
+    const { id, category, caseDigest, corpusVersion } = before.record.workload;
+    const expected = { corpusVersion, workloads: [{ id, category, caseDigest }] };
+    const input = ({ record, usage }: typeof before) => ({ records: [record], usageByWorkload: { [id]: usage } });
+    const { buildComparisonReport } = await import(pathToFileURL(path.join(moeRoot, 'scripts/baseline-comparison.mjs')).href);
+    const report = buildComparisonReport({ config: before.config, expected, before: input(before), after: input(after) });
+    expect(before.coverage[2]).toEqual(['reported']);
+    expect(before.usage.summary.coverageComplete).toBe(true);
+    expect(after.usage.summary).toMatchObject({ coverageComplete: false, emptyFiles: 1 });
+    expect(report).toMatchObject({ conclusive: false, reasons: ['after-incomplete-usage'] });
+    expect(report.pairs).toMatchObject([{ matched: true, before: { acceptance: 'accepted' }, after: { acceptance: 'accepted' },
+      invocationsAvoided: { reason: 'incomplete-usage', total: null, byRole: { qa: null } } }]);
+    expect(report.metrics.before.byRole.qa.usage.totalTokens.observedTokens).toBe(10);
+    expect(report.metrics.after.byRole.qa).toMatchObject({
+      launches: { observed: null }, usage: { totalTokens: { observedTokens: null, unknownRecords: 1 } },
+    });
+    expect(report.delta).toMatchObject({ tokensPerAcceptedChange: null, byRole: { qa: { launches: null } } });
   }, 120_000);
   it('E9 a launch that requested another effort fails the run before the next seat launches', async () => {
     const { run, launched } = await runArm('after', 'stray');
     expect(run).toMatchObject({ status: 'failed', failureReason: 'architect launch requested a model or effort other than the comparison config' });
     expect(launched).toEqual([PINS[0]]);
+  }, 120_000);
+  it('E9 a wrong request first observed after DONE still fails the run', async () => {
+    const { run } = await runArm('after', 'late-stray');
+    expect(run).toMatchObject({ status: 'failed', failureReason: 'qa launch requested a model or effort other than the comparison config' });
   }, 120_000);
   it('E10 the command line refuses a bad comparison by name before it starts anything', async () => {
     const { file, config, save } = await comparisonFixture(); config.tools[0].tool = 'absent'; await save();
