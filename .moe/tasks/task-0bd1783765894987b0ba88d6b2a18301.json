@@ -79,7 +79,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:58:24.518Z",
+  "updatedAt": "2026-12-23T21:58:56.069Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -127,10 +127,11 @@
   "planApprovedAt": "2026-12-23T21:35:51.201Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T21:36:19Z",
-    "at": "2026-12-23T21:47:38.240Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T21:49:46Z",
+    "at": "2026-12-23T21:58:56.069Z"
   },
   "workStartedAt": "2026-12-23T21:37:00.423Z",
   "reviewStartedAt": "2026-12-23T21:46:15.901Z",
