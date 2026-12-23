@@ -10,10 +10,53 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Accept the role and show it for usage without a task.\n- scripts/usage-receipt.mjs: add 'excellence' to the role list in normalizeUsageContext. This is the only role list.\n- scripts/usage-report.mjs, readReceipts: drop the second role list and take `roles` from the role that tupleOf(row) already returns (none when it is null).\n- scripts/usage-report.mjs, grouped: a row without a taskId also gets `byRole: usageByRole(entries)`. Rows with a taskId keep their exact fields.\n- formatUsageReport: under each `Unattributed <provider>` line, add one line such as `  by role: excellence=1200; governor=500 (+1 unknown records)`. Use display() for the figures and `unknown` for the null role. The existing lines keep their text.\n- docs/PROMPT_CACHING.md: the sentence on `byRole` says that `unattributed` rows have it too.\n\nTests, added as new cases (no existing case pins the full shape of an unattributed row, so none needs an edit):\n- usage-receipt.test.mjs: a receipt with the role excellence keeps it. The existing 'invented' case covers an unknown role (stored as null).\n- usage-report.test.mjs: one governor and one excellence launch of the same provider with taskId null and different token counts, plus one receipt file with an unknown role. byRole gives each role its own tokens and puts the unknown role under null; the totals in the unattributed row and in `providers` are the sum of all three; the text report holds the by-role line; a row in `tasks` has no byRole.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/usage-receipt.mjs",
+        "scripts/usage-report.mjs",
+        "scripts/tests/usage-receipt.test.mjs",
+        "scripts/tests/usage-report.test.mjs",
+        "docs/PROMPT_CACHING.md"
+      ],
+      "modifiedFiles": [
+        "scripts/usage-receipt.mjs",
+        "scripts/usage-report.mjs",
+        "scripts/tests/usage-receipt.test.mjs",
+        "scripts/tests/usage-report.test.mjs",
+        "docs/PROMPT_CACHING.md"
+      ],
+      "note": "excellence added to the one role list; report takes roles from tupleOf; unattributed rows carry byRole and a by-role text line. 2 new cases: red before the change, green after.",
+      "startedAt": "2026-12-23T19:05:41.380Z",
+      "completedAt": "2026-12-23T19:06:27.502Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification: run checkRefs[0] from the task worktree in Git Bash on Windows. It copies HEAD plus the four script files of this task into a WSL folder, builds the daemon and the proxy there (case G1 of usage-receipt.test.mjs needs both) and runs the four usage test files. On bec4e35d without the change it took 9 s with 81 tests passed, so expect more than 81 and EXIT=0. The same four files took 295 s on Windows. The 8 tests that run only there use the PowerShell engines of usage-attribution.test.mjs on launcher code that this task does not change. The command leaves its snapshot in /tmp.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] in a WSL snapshot: 83 tests, 83 pass, 0 fail, EXIT=0, 9 s.",
+      "startedAt": "2026-12-23T19:06:27.538Z",
+      "completedAt": "2026-12-23T19:06:42.087Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Self-review of this task's diff. Check that no existing test case was edited, that no second role list is left in the two scripts, and that a receipt whose copies name two different roles still counts once, under the null role.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review: no existing case edited (additions only); no second role list left (only normalizeUsageContext names 'governor'); a session whose copies name governor and excellence counts once under role null (checked with a scratch project). No change needed.",
+      "startedAt": "2026-12-23T19:06:42.108Z",
+      "completedAt": "2026-12-23T19:07:14.963Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,16 +68,97 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:15.747Z",
-  "updatedAt": "2026-12-23T18:55:21.858Z",
+  "updatedAt": "2026-12-23T19:07:51.396Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.364Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T18:55:19.805Z"
+    "firstClaimAt": "2026-12-23T18:55:19.805Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
-    "architect-1e17afb8"
-  ]
+    "architect-1e17afb8",
+    "worker-f7e5d48e"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T19:05:01.541Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/baseline-comparison.mjs reads only unattributed.length, and packages/moe-daemon/src/server/excellence.ts takes only the summary and wholeTasks figures, so a new field on unattributed rows needs no change there.",
+      "scripts/usage-session.mjs validates the launch context with normalizeUsageContext from scripts/usage-receipt.mjs, so it accepts the new role without an edit."
+    ],
+    "checkRefs": [
+      "(set -o pipefail; cd \"$(git rev-parse --show-toplevel)\" && { git archive HEAD packages scripts docs package.json; tar -cf - scripts/usage-re{ceipt,port}.mjs scripts/tests/usage-re{ceipt,port}.test.mjs; } | MSYS_NO_PATHCONV=1 wsl.exe -e bash -c 'S=$(mktemp -d /tmp/xa7-XXXXXX) && tar -xi -C $S && cd $S && PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin || exit 1; b() { cd packages/$1 && npm ci --no-audit --no-fund --loglevel=error && npm run build; }; (b moe-daemon) >d.log 2>&1 & d=$!; (b moe-proxy) >p.log 2>&1 & p=$!; wait $d && wait $p || { tail d.log p.log; exit 1; }; node --test scripts/tests/usage-{report,receipt,attribution,session}.test.mjs; r=$?; echo SNAP=$S SECS=$SECONDS EXIT=$r; exit $r')"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "34398c33d007e237e392b3e7f5a8465a87e32b0c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T19:05:01.581Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-f7e5d48e@2026-12-23T19:05:12Z",
+    "at": "2026-12-23T19:07:51.396Z"
+  },
+  "workStartedAt": "2026-12-23T19:05:41.380Z",
+  "reviewStartedAt": "2026-12-23T19:07:22.205Z",
+  "verification": {
+    "command": "(set -o pipefail; cd \"$(git rev-parse --show-toplevel)\" && { git archive HEAD packages scripts docs package.json; tar -cf - scripts/usage-re{ceipt,port}.mjs scripts/tests/usage-re{ceipt,port}.test.mjs; } | MSYS_NO_PATHCONV=1 wsl.exe -e bash -c 'S=$(mktemp -d /tmp/xa7-XXXXXX) && tar -xi -C $S && cd $S && PATH=$HOME/.nvm/versions/node/v24.21.0/bin:/usr/bin:/bin || exit 1; b() { cd packages/$1 && npm ci --no-audit --no-fund --loglevel=error && npm run build; }; (b moe-daemon) >d.log 2>&1 & d=$!; (b moe-proxy) >p.log 2>&1 & p=$!; wait $d && wait $p || { tail d.log p.log; exit 1; }; node --test scripts/tests/usage-{report,receipt,attribution,session}.test.mjs; r=$?; echo SNAP=$S SECS=$SECONDS EXIT=$r; exit $r')",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 83\nℹ pass 83\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5876.015098\nSNAP=/tmp/xa7-HIcTuy SECS=9 EXIT=0",
+    "reportedAt": "2026-12-23T19:07:22.205Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/usage-receipt.mjs",
+    "scripts/usage-report.mjs",
+    "scripts/tests/usage-receipt.test.mjs",
+    "scripts/tests/usage-report.test.mjs",
+    "docs/PROMPT_CACHING.md"
+  ],
+  "completionSummary": "usage-receipt.mjs accepts role excellence; usage-report.mjs uses that one role list (tupleOf) and gives each unattributed row `byRole` (usageByRole) plus a \"by role:\" line in the text report. Task rows and existing fields unchanged. docs/PROMPT_CACHING.md updated. 2 new cases, both red before the change; no existing case edited. Gate checkRefs[0]: 83/83 pass, EXIT=0 (WSL snapshot). qualityGate (parity-check.sh && npm run lint): exit 0.",
+  "commits": [
+    {
+      "sha": "05d4e6957a2f0430c850c81b66325e291cb43aea",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-f7e5d48e@2026-12-23T19:05:12Z",
+      "paths": [
+        "docs/PROMPT_CACHING.md",
+        "scripts/tests/usage-receipt.test.mjs",
+        "scripts/tests/usage-report.test.mjs",
+        "scripts/usage-receipt.mjs",
+        "scripts/usage-report.mjs"
+      ],
+      "recordedBy": "worker-f7e5d48e",
+      "recordedAt": "2026-12-23T19:07:48.282Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

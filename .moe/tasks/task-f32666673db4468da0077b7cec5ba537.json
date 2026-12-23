@@ -16,39 +16,71 @@
     {
       "stepId": "step-1",
       "description": "In `tools/index.ts` add `excellence` to the `TOOL_AUDIENCE` rows of the 14 calls that contract 2 lists for the agent. Do not add it to `ALL`: that constant also covers calls this role must not have (claim_next_task, report_blocked, wait_for_task and others). In `toolsForRole`, a tool without a row stays visible to the other roles and is hidden from `excellence`.\n\nExport `excellenceMayCall(toolName)`. It is true when the row names `excellence`, when the row is `'wrapper'`, and for create_team, join_team (the launcher makes them), unblock_worker and leave_team (there `workerId` names the seat the call is about). Anything else is false, also a name without a row. These four calls stay out of the role's tools/list, so do not put `excellence` in their rows.\n\nCorrect the comment above `TOOL_AUDIENCE`: it says that tools/call is never filtered and that a tool without a row is visible to all.\n\nIn `toolAudience.test.ts` add: the sorted tools/list of `excellence` equals the 14 names written out in the test, and `excellenceMayCall` is false for a name without a row. Leave the existing cases as they are.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/index.ts",
         "packages/moe-daemon/src/tools/toolAudience.test.ts"
       ],
-      "startedAt": "2026-12-23T19:02:38.624Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/index.ts",
+        "packages/moe-daemon/src/tools/toolAudience.test.ts"
+      ],
+      "note": "Added exactly 14 Excellence listing rows and an allow check for those rows, wrapper rows, and the four explicitly exempted calls. Snapshot Vitest red: 3 expected failures; green: 5/5.",
+      "startedAt": "2026-12-23T19:02:38.624Z",
+      "completedAt": "2026-12-23T19:04:12.422Z"
     },
     {
       "stepId": "step-2",
       "description": "In `server/McpAdapter.ts` refuse a tools/call when the `workerId` in its arguments resolves to `excellence` and `excellenceMayCall` is false. Throw the existing `notAllowed` error inside the inner `try`, before `withResolvedTaskId`, so the reply has the usual code and `codeName` and the handler never runs. tools/list already resolves the role from a `workerId`: use one private method for both. It must accept missing, null and non-object arguments. Test the role first and call `excellenceMayCall` only for `excellence`. Correct the comment in the tools/list branch that says tools/call serves every tool.\n\nIn `McpAdapter.test.ts` the mock of `../tools/index.js` must also pass the real `excellenceMayCall`, and `getTeamForWorker` must be stubbed as the tools/list cases do. Install a spy tool for each name and add:\n- a table over the ten calls in the DoD: an `excellence-` id gets code -32003 with codeName NOT_ALLOWED and the spy is not called. For the same names, an architect, worker, qa and governor id and a call without `workerId` reach the spy;\n- a table over create_team, join_team, lease_account, report_account_usage, heartbeat, deregister_worker, unblock_worker and leave_team: with an `excellence-` id the spy is called;\n- `moe.test_tool`, which has no row, is refused for an `excellence-` id;\n- a seat with an `excellence-` id on a team with the role architect is not refused.\n\nIn `packages/moe-daemon/CLAUDE.md` add one bullet of one line directly after the first bullet (Adding/changing daemon MCP tools). Say that tools/list filters by `TOOL_AUDIENCE` for every role, that tools/call refuses only the Excellence role, what that role may call, that a new tool is refused for it until its row names it, and that this is a guard against mistakes and not a security boundary. Two open tasks edit the Dead-worker and account rotation bullets, so do not touch or move other lines.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/McpAdapter.ts",
         "packages/moe-daemon/src/server/McpAdapter.test.ts",
         "packages/moe-daemon/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/McpAdapter.ts",
+        "packages/moe-daemon/src/server/McpAdapter.test.ts",
+        "packages/moe-daemon/CLAUDE.md"
+      ],
+      "note": "Shared role resolution for list and call; Excellence denials use NOT_ALLOWED before argument resolution or handler invocation. Added single/batch, compatibility and exception coverage; snapshot adapter suite red: 11 expected failures, green: 46/46. Added one doc bullet including XA-5's cap per the updated plan.",
+      "startedAt": "2026-12-23T19:04:12.445Z",
+      "completedAt": "2026-12-23T19:06:01.327Z",
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "In `server/McpAdapter.ts` refuse a tools/call when the `workerId` in its arguments resolves to `excellence` and `excellenceMayCall` is false. Throw the existing `notAllowed` error inside the inner `try`, before `withResolvedTaskId`, so the reply has the usual code and `codeName` and the handler never runs. tools/list already resolves the role from a `workerId`: use one private method for both. It must accept missing, null and non-object arguments. Test the role first and call `excellenceMayCall` only for `excellence`. Correct the comment in the tools/list branch that says tools/call serves every tool.\n\nIn `McpAdapter.test.ts` the mock of `../tools/index.js` must also pass the real `excellenceMayCall`, and `getTeamForWorker` must be stubbed as the tools/list cases do. Install a spy tool for each name and add:\n- a table over the ten calls in the DoD: an `excellence-` id gets code -32003 with codeName NOT_ALLOWED and the spy is not called. For the same names, an architect, worker, qa and governor id and a call without `workerId` reach the spy;\n- a table over create_team, join_team, lease_account, report_account_usage, heartbeat, deregister_worker, unblock_worker and leave_team: with an `excellence-` id the spy is called;\n- `moe.test_tool`, which has no row, is refused for an `excellence-` id;\n- a seat with an `excellence-` id on a team with the role architect is not refused.\n\nIn `packages/moe-daemon/CLAUDE.md` add one bullet of one line directly after the first bullet (Adding/changing daemon MCP tools). Say that tools/list filters by `TOOL_AUDIENCE` for every role, that tools/call refuses only the Excellence role, what that role may call, that a new tool is refused for it until its row names it, and that this is a guard against mistakes and not a security boundary. Also say that create_task refuses this role's fourth open task with NOT_ALLOWED (task XA-5), the one exception to the advisory create_task guardrails that the bullet \"Task-size + verification gates\" describes. Two open tasks edit the Dead-worker and account rotation bullets, so do not touch or move other lines.",
+          "reason": "XA-5 (task-18177120) makes the sentence \"create_task guardrails are all advisory\" wrong for the Excellence role and does not edit CLAUDE.md. The new bullet of this step now names that exception. Nothing else in the step changed.",
+          "amendedBy": "architect-3d3fe1bb",
+          "amendedAt": "2026-12-23T19:03:55.088Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-3",
       "description": "Run the command in `executionContract.checkRefs[0]` with Git Bash from the task worktree. It copies the working tree, so uncommitted edits are tested, and it takes about 15 seconds. Pass: exit code 0 with 3 test files green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran the exact checkRefs[0] in Git Bash: snapshot install, 65/65 tests across all three files, TypeScript clean, exit 0. Project quality gate (parity and role-doc lint) also exited 0.",
+      "startedAt": "2026-12-23T19:06:01.360Z",
+      "completedAt": "2026-12-23T19:06:56.358Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that no existing test case changed, that no `TOOL_AUDIENCE` row lost or gained a role other than `excellence`, and that a refused call cannot reach the handler through a batch request.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the full diff: existing test cases unchanged (only shared test setup/imports touched); mechanically compared every existing audience row after stripping Excellence and found no other changes. Batch dispatch goes through the same role check, and a mixed-batch test proves denial before the handler without dropping the allowed call. The guard reads role state synchronously, changes no state, and retains missing/invalid input behavior. git diff --check passed.",
+      "startedAt": "2026-12-23T19:06:56.382Z",
+      "completedAt": "2026-12-23T19:07:02.729Z"
     }
   ],
-  "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ef737eee",
+  "planRevision": 2,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -70,7 +102,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:11.802Z",
-  "updatedAt": "2026-12-23T19:02:38.624Z",
+  "updatedAt": "2026-12-23T19:07:22.534Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.271Z",
@@ -79,7 +111,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T18:48:34.230Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -89,7 +122,12 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:55:14.735Z",
   "executionContract": {
@@ -124,5 +162,21 @@
     "sessionId": "architect-3d3fe1bb@2026-12-23T18:48:31Z",
     "at": "2026-12-23T18:55:43.459Z"
   },
-  "workStartedAt": "2026-12-23T19:02:38.624Z"
+  "workStartedAt": "2026-12-23T19:02:38.624Z",
+  "reviewStartedAt": "2026-12-23T19:07:22.532Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); trap 'rm -rf \"$S\"' EXIT; D=packages/moe-daemon; git ls-files -z -co --exclude-standard -- \"$D\" | tar --null -T - -cf - | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit -p . & T=$!; npx vitest run src/tools/toolAudience.test.ts src/tools/noTeamMembershipAudience.test.ts src/server/McpAdapter.test.ts; wait $T)",
+    "exitCode": 0,
+    "outputTail": "Test Files  3 passed (3)\nTests  65 passed (65)\nDuration  2.44s\nTypeScript --noEmit exited 0.",
+    "reportedAt": "2026-12-23T19:07:22.532Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/tools/index.ts",
+    "packages/moe-daemon/src/tools/toolAudience.test.ts",
+    "packages/moe-daemon/src/server/McpAdapter.ts",
+    "packages/moe-daemon/src/server/McpAdapter.test.ts",
+    "packages/moe-daemon/CLAUDE.md"
+  ],
+  "completionSummary": "Excellence lists exactly its 14 agent tools. MCP dispatch rejects disallowed calls before resolving task IDs or invoking the handler, including inside batches; wrapper calls and launcher/target-ID exceptions still dispatch. Other roles, role-less callers, and team-role precedence are unchanged. The daemon guide documents the workflow guard and the separate XA-5 create_task cap. Verified: 65 tests across 3 files, TypeScript, parity and role-doc lint all passed."
 }

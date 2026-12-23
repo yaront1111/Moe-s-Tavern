@@ -14,21 +14,28 @@
     {
       "stepId": "step-1",
       "description": "In accounts/cli.ts make `refresh` measure Codex accounts through the existing helper command `node scripts/moe-account-lease.mjs codex-sample <id> <configDir> <sampleFile> <codex words>`. It prints the sign-in state and writes `{accountId, windows, refused}` only when Codex reported windows. No second Codex client, and no change to the helper.\n- Find the helper from this module's own path in exactly two layouts: `daemon/accounts` (IDE bundle) → `../../scripts`, and `packages/moe-daemon/{dist,src}/accounts` → `../../../../scripts`. An npm-only daemon has none: that is a reported reason.\n- Run it with runAccountCommand: this node, codexEnv, and `pinned` carried over from codexCommand(env, project) so --protected-project still holds (the helper reads a `.cmd` shell from ComSpec, so set that to pinned.cmd). Words = command.file + prefix. Use a private temp sample folder, removed in `finally`.\n- Feed the windows through parseUsageWindows and replaceSample, then write the usage file. If no live window is left after replaceSample, write nothing: an empty file would make a spent account eligible.\n- Otherwise print `MOE_ACCOUNT_USAGE_UNKNOWN` with the account, the reason (signed out, not a ChatGPT subscription, no usage reported, no answer or Codex not found, helper missing) and \"its stored usage is unchanged\", exit 1, and go on to the next account. Do not touch the stored sign-in.\nUpdate the header comment and USAGE; drop the \"measured by the launcher\" message. Claude's branch stays as it is.\nTests in cli.test.ts with a fake app server through MOE_CODEX_BIN: 100% → 0% with the same resetsAt is replaced (red on the current code), for `refresh` and `refresh codex.1`; signed-out, empty, expired-window and no-answer replies leave the file byte-identical and name the reason; both helper layouts resolve.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/accounts/cli.ts",
         "packages/moe-daemon/src/accounts/cli.test.ts"
       ],
-      "startedAt": "2026-12-23T19:00:50.364Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/accounts/cli.ts",
+        "packages/moe-daemon/src/accounts/cli.test.ts"
+      ],
+      "note": "`accounts refresh` measures Codex through `moe-account-lease.mjs codex-sample` and replaces the stored usage. Red first: 9 of 10 new tests failed on the old code; the tenth (account removed meanwhile) was proved by a mutant, as were the ComSpec pin and the no-live-window guard. cli.test.ts 27/27 and tsc clean on Windows. The built CLI with the real codex.exe, an empty CODEX_HOME and --protected-project said \"it is signed out\" and exited 1. The helper is looked up by folder names, not just by relative path, so an npm install in a project never runs that project's scripts/.",
+      "startedAt": "2026-12-23T19:00:50.364Z",
+      "completedAt": "2026-12-23T19:07:04.015Z"
     },
     {
       "stepId": "step-2",
       "description": "In state/accountStore.ts let the startAccountWatch tick re-measure a spent Codex pool. When at least one Codex account has signIn `subscription` and `choose` finds none eligible, run `accounts refresh <id> --accounts-file <registryFilePath()> --protected-project <state.projectPath>` for each subscription account whose usage `updatedAt` is 10 minutes old or more. Allow one round per 10 minutes per daemon (a constant, no setting). `updatedAt` is what keeps several daemons on one machine from repeating a measurement that succeeded.\n- Start CLI_SCRIPT with async execFile (process.execPath, windowsHide, 90 s timeout), never sync: the tick runs on the daemon's event loop. On failure logger.warn the account id and the CLI's stderr. On success do nothing: the next tick sees the new file, and parked seats lease again within MOE_ACCOUNT_RETRY_SEC.\n- Make the runner an optional parameter of startAccountWatch that takes the CLI argv, so tests can pass one that calls runAccountsCli in process.\n- replaceSample also clears a stored refusal. That is intended: a refusal recorded at 100% must not outlive an early reset.\nTests in accountStore.test.ts, through startAccountWatch: two spent accounts are measured with exactly that argv, and after a lower reading leaseAccount hands one out; no second round inside 10 minutes, then one after; nothing runs while an account is eligible, for a signed-out account, for a fresh reading, or for a spent Claude pool; a failed run leaves the pool spent and is retried only at the next interval.\nThe header comment says the daemon never runs codex. Reword it: the daemon starts its own accounts CLI, which does. scripts/tests/account-trust-docs.test.mjs pins the sentence \"The daemon never runs claude and never opens a file inside a Claude config…\", so keep that one.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/state/accountStore.ts",
         "packages/moe-daemon/src/state/accountStore.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:07:04.048Z"
     },
     {
       "stepId": "step-3",
@@ -67,11 +74,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:09:51.351Z",
-  "updatedAt": "2026-12-23T19:00:50.364Z",
+  "updatedAt": "2026-12-23T19:07:04.048Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:10:42.016Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 7
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -89,7 +97,9 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T17:15:34.748Z",
   "executionContract": {

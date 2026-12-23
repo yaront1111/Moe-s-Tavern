@@ -70,8 +70,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -90,7 +90,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:09.261Z",
-  "updatedAt": "2026-12-23T19:01:42.897Z",
+  "updatedAt": "2026-12-23T19:07:34.934Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:44:09.116Z",
@@ -100,7 +100,9 @@
     "firstClaimAt": "2026-12-23T18:41:53.051Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T19:07:34.932Z",
+    "wallClockMs": 1541881
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -182,5 +184,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:07:34.932Z",
+  "reviewCompletedAt": "2026-12-23T19:07:34.932Z",
+  "reviewSummary": "Reviewed ab51273d (4 files, +158/-14; tree 76267eb1 equals the candidate; it is the tip of origin/moe/work-2026-10-24).\n\nCommands I ran, all in a snapshot of that commit except parity and lint:\n- checkRefs[0] verbatim: 3 files, 338 passed, tsc clean, 27 s, exit 0.\n- Wider check: src/toolbox and McpAdapter tests, 897 passed, 1 skipped, exit 0.\n- moe-proxy toolbox.integration.test.ts: 4 of 4 passed, including the local author test that timed out for the worker (task-12eac8d7), so that looks load-related.\n- parity-check.sh and npm run lint: exit 0.\n- 9 mutants of the new code (run guard, disabled filter and refusal, every/some, total, cap of 20, ids across lists, U+2028/2029, empty tools without commands): each one failed a new test; the unmodified control passed.\n\nDoD:\n1. Only commands, only tools and both parse; bad or repeated ids, empty, multi-line or too long text and unknown keys are refused with the field named and no value echoed.\n2. Both test files have 0 deleted lines and pass. Tool identity is equal with and without commands. Without commands, search adds no key.\n3. Words match over id and purpose in any case; total counts both kinds; 20 is the cap for both lists together.\n4. architect, worker, qa, governor, excellence and no workerId all find and describe a command without a task.\n5. run throws TOOL_NOT_CALLABLE with the run text, before assertCallable, pinTool and createToolExecutor; no receipts folder and no executor call.\n6. A disabled id is left out of search; describe and run give TOOL_DISABLED.\n7. The verification command exits 0.\n\nThe other manifest readers I read (manifestGrants, milestones, baselineRun, trust) use only manifest.tools. The search-first rule is in the tool description word for word. No duplication or dead code found. docs/MCP_SERVER.md is left to XA-11, as the task says.",
+  "requiredCheckAtDone": null
 }

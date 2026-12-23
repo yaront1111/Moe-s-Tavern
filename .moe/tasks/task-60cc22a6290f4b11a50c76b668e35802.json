@@ -15,12 +15,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: plan the launch and the menu item now. Coding still waits for dependsOn.",
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
@@ -39,5 +39,10 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T18:55:14.783Z"
+  "updatedAt": "2026-12-23T19:06:25.340Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T19:06:25.340Z",
+    "seq": 1
+  }
 }

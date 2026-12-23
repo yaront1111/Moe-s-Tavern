@@ -35,24 +35,38 @@
     {
       "stepId": "step-2",
       "description": "In `tools/setTaskStatus.ts`, next to the `needsHumanReview` refusal and before any write: when `params.workerId !== undefined`, the task has createdBy EXCELLENCE, its status is BACKLOG and the target is another status, throw `notAllowed('set_task_status', ...)`. The message says that only a person moves this task out of BACKLOG. ARCHIVED counts as a move out of BACKLOG here; `archive_task` stays as it is. Add the rule to the tool description in one sentence, and keep its first words, because case d1 of the role gate test pins them.\n\nDo not widen the rule to tasks that already left BACKLOG or are ARCHIVED: contract 2 limits only the move out of BACKLOG.\n\nTests in `setTaskStatus.roleGate.test.ts`: an architect seat and a governor seat are refused for PLANNING, WORKING, REVIEW and ARCHIVED, and the task does not change; without workerId the move to PLANNING works; both seats still move a BACKLOG task with createdBy HUMAN to PLANNING.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/setTaskStatus.ts",
         "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts"
       ],
-      "startedAt": "2026-12-23T19:03:17.469Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/setTaskStatus.ts",
+        "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts"
+      ],
+      "note": "set_task_status refuses (NOT_ALLOWED, before any write) a call with a workerId that moves a createdBy EXCELLENCE task out of BACKLOG, ARCHIVED included. The 8 refusal cases failed before the change. The e2/e3 guard cases and the \"other roles are not limited\" case of step 1 were each proven with a deliberate fault. In a snapshot: setTaskStatus suites 55 passed.",
+      "startedAt": "2026-12-23T19:03:17.469Z",
+      "completedAt": "2026-12-23T19:04:27.925Z"
     },
     {
       "stepId": "step-3",
       "description": "Run the command in `executionContract.checkRefs[0]` with Git Bash from the task worktree. It copies the working tree, so uncommitted edits are tested, and it takes about 15 seconds. Pass: the last line ends with EXIT=0, with 5 test files green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim from the task worktree: SECS=15 EXIT=0, 5 files / 106 tests passed, tsc clean. The project quality gate also passes: parity-check.sh exit 0, npm run lint exit 0.",
+      "startedAt": "2026-12-23T19:04:27.950Z",
+      "completedAt": "2026-12-23T19:04:53.667Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that the limit is counted before anything is written, that a refused call leaves no task in memory or on disk, and that no existing test case changed.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review clean, no code change. The limit is counted before state.createTask, the first write, and the refusal test pins both the file count and the in-memory count. create_task is not a blocking tool, so the state mutex serializes two calls. request_replan and start_step need WORKING, so they cannot move a BACKLOG row. Test diffs are additions only (65+0, 29+0). Theoretical, no code added: the daemon does not validate the createdBy enum, so a caller whose id gives no role could send createdBy EXCELLENCE itself. Known gap left as planned: archive_task and then ARCHIVED -> WORKING with set_task_status.",
+      "startedAt": "2026-12-23T19:04:53.687Z",
+      "completedAt": "2026-12-23T19:05:06.199Z"
     }
   ],
   "planRevision": 1,
@@ -72,7 +86,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:12.901Z",
-  "updatedAt": "2026-12-23T19:03:17.469Z",
+  "updatedAt": "2026-12-23T19:05:06.199Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.540Z",
@@ -82,7 +96,7 @@
     "firstClaimAt": "2026-12-23T18:48:42.418Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 6,
-    "executedStepCount": 1
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -96,7 +110,10 @@
     "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:54:11.901Z",
