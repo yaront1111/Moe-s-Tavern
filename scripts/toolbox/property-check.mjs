@@ -1,23 +1,16 @@
 #!/usr/bin/env node
-// usage: node property-check.mjs --module=<project path>... [--property=<id> [--path=<fast-check path>]]
-//          [--seed=<int32, default 1>] [--runs=<1..10000, default 100>] [--seconds=<1..540, default 60, for the whole run>]
-//
-// Runs property-based tests with the project's own fast-check (4.11 or newer) and prints one diagnostic report
-// (packages/moe-daemon/src/toolbox/diagnostics.ts) as the whole of stdout. It installs nothing.
-//
-// A property module default-exports its properties by id:
+// Checks a project's properties with its own fast-check (4.11 or newer; it installs nothing) and prints one diagnostic
+// report (packages/moe-daemon/src/toolbox/diagnostics.ts) as the whole of stdout. A module default-exports them by id:
 //   import * as fc from 'fast-check';
 //   export default { 'sorting keeps the length': fc.property(fc.array(fc.nat()), (list) => sort(list).length === list.length) };
 // Properties are for invariants and state transitions. Write a state transition as an array of actions, because
 // fc.commands cannot be replayed by seed and path. A property must not change its inputs, or a replay sees other ones.
 // A model first runs the id it wants to check, and adds a property module only when the answer is property-undefined.
-//
 // A counterexample's actual holds the seed, path and runs that replay it. The seed is fixed unless given, so the same
 // arguments on the same source find the same input again. A path too long for the report is null; run without --path then.
 // Exit 1: a counterexample. 2: no answer (a timeout, a crash, bad arguments, a report cut to fit). 0: anything else.
 // This never replaces a test suite: each property that did not run counts as skipped, so a chosen property among others,
 // or a replay that passes, exits 0 but its report is not clean. Only the given modules count, so a check must name them all.
-// The time cap also ends an endless loop, but a blocking call, such as execFileSync, only once it returns.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -37,6 +30,7 @@ const RULES = {
   'property-replay-missed': ['error', 'the path leads to no input: the seed, the path or the generator is another one'],
   'property-undefined': ['error', 'no given module defines this property'],
   'property-duplicate': ['error', 'an earlier module defines this id too, so no property was run'],
+  'module-skipped': ['warning', 'the run ended before this module loaded, so its properties are not counted'],
   'module-failed': ['error', 'the module did not load, or its default export is not an object of properties by id'],
   'tool-unavailable': ['error', "fast-check 4.11 or newer is not installed in the project's node_modules"],
 };
@@ -52,7 +46,7 @@ function inside(path) {
 function textOf(make) {
   try { return String(make()).slice(0, MAX_TEXT); } catch { return 'could not be printed'; }
 }
-const errorText = (error) => textOf(() => String(error).replace(HOST_FOLDER, '.'));
+const errorText = (error) => textOf(() => String(error).replaceAll(pathToFileURL(root).href, '.').replace(HOST_FOLDER, '.'));
 
 /** fast-check as Node finds it from the module's folder, but never from above the working directory. */
 function fastCheckFor(file) {
@@ -110,10 +104,8 @@ async function checkProperty({ fc, property }, { seed, path, runs }, tell) {
   return tell('property-counterexample', { ...found, minimal, reproduced });
 }
 
-/**
- * The worker thread. It posts [key, finding]: a later finding replaces an earlier one with the same key, null removes it,
- * and one without a rule is still running. A property's key is its number, and 'done' means that nothing was cut.
- */
+// The worker thread. It posts [key, finding]: a later finding replaces an earlier one with the same key, null removes it,
+// and one without a rule is still running. A property's key is its number, and 'done' means that nothing was cut.
 async function work({ port, modules, chosen, ...input }) {
   port.on('message', () => {}); // keeps the thread alive, so that a promise that never settles is a timeout and not a crash
   const post = (key, finding) => port.postMessage([key, finding]);
@@ -128,15 +120,17 @@ async function work({ port, modules, chosen, ...input }) {
     try {
       const { fc, version } = fastCheckFor(file);
       rule = 'module-failed';
-      for (const [id, property] of await propertiesOf(file)) defined.push({ from, id, fc, version, property });
+      for (const [id, property] of await propertiesOf(file)) {
+        post(defined.length, { rule: 'property-skipped', path: from, symbol: id }); // now, because a later module can end the run
+        defined.push({ from, id, fc, version, property });
+      }
       post(key, null);
     } catch (error) { refuse(key, { rule, path: from, actual: { error: errorText(error) } }); }
   }
   // A module that did not load may be the one that defines the chosen id.
   if (!refused && chosen !== undefined && !defined.some(({ id }) => id === chosen)) refuse('chosen', { rule: 'property-undefined', symbol: chosen });
   for (const [key, { from, id }] of defined.entries()) {
-    const duplicate = defined.findIndex((other) => other.id === id) < key;
-    (duplicate ? refuse : post)(key, { rule: duplicate ? 'property-duplicate' : 'property-skipped', path: from, symbol: id });
+    if (defined.findIndex((other) => other.id === id) < key) refuse(key, { rule: 'property-duplicate', path: from, symbol: id });
   }
 
   for (const [key, entry] of refused ? [] : defined.entries()) {
@@ -149,7 +143,7 @@ async function work({ port, modules, chosen, ...input }) {
   process.exit(); // whatever the modules left running
 }
 
-/** Runs the worker until it ends or the time cap ends it, and gives what it posted. */
+/** Runs the worker until it ends or the time cap ends it, and gives what it posted. The cap waits for a blocking call, such as execFileSync. */
 async function supervise({ seconds, ...input }) {
   const { port1, port2 } = new MessageChannel();
   const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { ...input, port: port2 }, transferList: [port2], stdout: true, stderr: true });
@@ -161,7 +155,7 @@ async function supervise({ seconds, ...input }) {
   const code = await new Promise((ended) => { worker.on('exit', ended); });
   clearTimeout(timer);
 
-  const posted = new Map();
+  const posted = new Map(input.modules.map(({ path }) => [`module ${path}`, { rule: 'module-skipped', path }])); // until the worker reaches it
   for (let next; (next = receiveMessageOnPort(port1)); ) posted.set(...next.message);
   const findings = [...posted.values()].filter(Boolean).map((finding) => {
     if (finding.rule) return finding;
@@ -242,6 +236,7 @@ if (isMainThread) {
   const options = parseArguments(process.argv.slice(2));
   const { text, exit } = options ? reportOf(await supervise(options)) : { exit: 2 };
   if (text) console.log(text);
-  else console.error('usage: node property-check.mjs --module=<path>... [--property=<id> [--path=<path>]] [--seed=<int32>] [--runs=<1..10000>] [--seconds=<1..540>]');
+  else console.error('usage: node property-check.mjs --module=<project path>... [--property=<id> [--path=<fast-check path>]]\n'
+    + '  [--seed=<int32, default 1>] [--runs=<1..10000, default 100>] [--seconds=<1..540, default 60, for the whole run>]');
   process.exitCode = exit;
 } else await work(workerData);

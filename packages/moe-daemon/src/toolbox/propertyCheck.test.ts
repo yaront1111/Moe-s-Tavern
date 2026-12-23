@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,35 +7,35 @@ import { afterAll, expect, it } from 'vitest';
 import { isCleanReport, MAX_REPORT_BYTES, parseDiagnosticReport } from './diagnostics.js';
 
 const SCRIPT = fileURLToPath(new URL('../../../../scripts/toolbox/property-check.mjs', import.meta.url));
-const FAST_CHECK = dirname(createRequire(import.meta.url).resolve('fast-check/package.json'));
+const FAST_CHECK = fileURLToPath(new URL('../../node_modules/fast-check', import.meta.url));
 const TIMEOUT = 60_000;
 
 const define = (properties: string, setup = '') => `import * as fc from 'fast-check';\n${setup}\nexport default { ${properties} };\n`;
 const holds = (id: string) => `'${id}': fc.property(fc.nat(), (n) => n >= 0)`;
 const fails = (id: string) => `'${id}': fc.property(fc.constant(1), () => false)`;
+const fake = (folder: string, version: string) => ({ 'a.mjs': define(holds('p')), [`${folder}/fast-check/package.json`]: JSON.stringify({ version }) });
 
-const roots: string[] = [];
+const TEMP = fs.realpathSync.native(fs.mkdtempSync(join(os.tmpdir(), 'moe property-')));
 const links: string[] = [];
 afterAll(() => {
   for (const path of links) fs.unlinkSync(path); // first, so that no delete can follow one
-  for (const path of roots) fs.rmSync(path, { recursive: true, force: true, maxRetries: 5 });
+  fs.rmSync(TEMP, { recursive: true, force: true, maxRetries: 5 });
 });
 function link(target: string, path: string) {
   fs.symlinkSync(target, path, 'junction');
   links.push(path);
 }
 
-/** A temp project of {path: text}, with the daemon's own fast-check linked into its node_modules. */
-function project(files: Record<string, string>, installed = true) {
-  const root = fs.realpathSync.native(fs.mkdtempSync(join(os.tmpdir(), 'moe property-')));
-  roots.push(root);
-  fs.mkdirSync(join(root, 'project/node_modules'), { recursive: true });
-  if (installed) link(FAST_CHECK, join(root, 'project/node_modules/fast-check'));
+/** A temp project of {path: text}, with the daemon's own fast-check linked into its node_modules unless the files bring one. */
+function project(files: Record<string, string>) {
+  const root = join(fs.mkdtempSync(join(TEMP, 'p')), 'project');
+  fs.mkdirSync(join(root, 'node_modules'), { recursive: true });
+  if (!Object.keys(files).some((path) => path.includes('fast-check'))) link(FAST_CHECK, join(root, 'node_modules/fast-check'));
   for (const [path, text] of Object.entries(files)) {
-    fs.mkdirSync(dirname(join(root, 'project', path)), { recursive: true });
-    fs.writeFileSync(join(root, 'project', path), text);
+    fs.mkdirSync(dirname(join(root, path)), { recursive: true });
+    fs.writeFileSync(join(root, path), text);
   }
-  return join(root, 'project');
+  return root;
 }
 
 async function check(cwd: string, args: string[]) {
@@ -46,7 +45,7 @@ async function check(cwd: string, args: string[]) {
   expect(stdout, 'the report names the host folder').not.toContain(basename(dirname(cwd)));
   const report = parseDiagnosticReport(stdout, true);
   const actual = report.findings.map((finding) => finding.actual === undefined ? undefined : JSON.parse(finding.actual));
-  return { exit, stdout, stderr, report, actual, clean: isCleanReport(report), rules: report.findings.map(({ rule, symbol }) => symbol ? `${rule} ${symbol}` : rule) };
+  return { exit, stdout, stderr, report, actual, clean: isCleanReport(report), rules: report.findings.map(({ rule, symbol, path }) => `${rule} ${symbol ?? path}`) };
 }
 
 // The door may not be open and locked at once. Locking an open door does nothing, so only lock, open can break it.
@@ -91,11 +90,13 @@ it.concurrent.each<[string, Record<string, string>, string[], number, string[], 
   ['a loop entered while shrinking', only(`if (n > 100) return false; if (n > 50) ${FOREVER}`), [CAP], 1,
     ['property-counterexample p'], { minimal: false }],
   ['a promise that never settles', { 'a.mjs': define(`p: fc.asyncProperty(fc.nat(), () => ${NEVER})`) }, [CAP], 2, ['property-timeout p']],
-  ['a module that never loads', only('', `await ${NEVER};`), [CAP], 2, ['property-timeout']],
+  ['a module that never loads', only('', `await ${NEVER};`), [CAP], 2, ['property-timeout a.mjs']],
+  ['a module that never loads, among others', { 'a.mjs': define(holds('p')), 'b.mjs': `await ${NEVER};`, 'c.mjs': define(holds('r')) },
+    ['--module=b.mjs', '--module=c.mjs', CAP], 2, ['property-timeout b.mjs', 'module-skipped c.mjs', 'property-skipped p']],
   ['a property that exits', only('process.exit(0)'), [], 2, ['property-crashed p'], { error: 'the thread exited with code 0' }],
   ['a generator that throws', { 'a.mjs': define("p: fc.property(fc.nat().map(() => { throw new Error('no') }), () => {})") }, [], 2,
     ['property-crashed p'], { error: 'Error: no' }],
-  ['a module that exits', only('', 'process.exit(0);'), [], 2, ['module-failed']],
+  ['a module that exits', only('', 'process.exit(0);'), [], 2, ['module-failed a.mjs']],
   ['inputs that are all discarded', only('fc.pre(false)'), [], 2, ['property-exhausted p']],
   ['a replay whose inputs are all discarded', only('fc.pre(false)'), ['--property=p', '--path=0'], 2, ['property-exhausted p']],
   ['a property that fails once', only('return ++calls !== 1', 'let calls = 0;'), [], 1, ['property-counterexample p'],
@@ -110,38 +111,29 @@ it.concurrent.each<[string, Record<string, string>, string[], number, string[], 
     ['property-duplicate p', 'property-skipped p']],
   ['an id that no module defines', { 'a.mjs': define(holds('p')) }, ['--property=q'], 2, ['property-undefined q', 'property-skipped p']],
   ['a chosen id while a module is broken', { 'a.mjs': define(holds('p')), 'b.mjs': "import './missing.mjs';" }, ['--module=b.mjs', '--property=q'], 2,
-    ['module-failed', 'property-skipped p'], { error: expect.stringMatching(/Cannot find module '\.[\\/]missing\.mjs'/) }],
+    ['module-failed b.mjs', 'property-skipped p'], { error: expect.stringMatching(/Cannot find module '\.[\\/]missing\.mjs'/) }],
+  ['an error that names a file URL', { 'a.mjs': "import './x.json';", 'x.json': '{}' }, [], 2, ['module-failed a.mjs'],
+    { error: expect.stringContaining('"./x.json"') }],
   ['a generator that throws while shrinking', { 'a.mjs': define(
     "p: fc.property(fc.integer({ min: 0, max: 1000 }).map((n) => { if (n < 100) throw new Error('no'); return n; }), () => false)") }, [], 1,
     ['property-counterexample p'], { minimal: false, reproduced: true }],
-  ['a module without properties', { 'a.mjs': 'export default {};' }, [], 2, ['module-failed']],
-  ['a value that is no property', { 'a.mjs': define(`${holds('p')}, q: fc.nat()`) }, [], 2, ['module-failed']],
-  ['an id that the report would alter', { 'a.mjs': define(holds('p\\u200b')) }, [], 2, ['module-failed']],
-  ['a missing module', {}, [], 2, ['module-failed']],
+  ['a path and a counterexample that are too long', { 'a.mjs': define( // every shrink turns one more 1 into 0, so the path grows by a step for each
+    "p: fc.property(fc.array(fc.nat(1), { minLength: 1200, maxLength: 1200 }), () => { throw new Error('\"\\u200b'.repeat(3000)) })") }, [], 1,
+    ['property-counterexample p'], { path: null, minimal: true, reproduced: true, error: expect.stringMatching(/^Error: ("\u200b)+"?…$/),
+      counterexample: expect.stringMatching(/^\[\[(0,){680,}0?…$/) }], // it fills the rest of actual's 2000 characters
+  ['a module without properties', { 'a.mjs': 'export default {};' }, [], 2, ['module-failed a.mjs']],
+  ['a value that is no property', { 'a.mjs': define(`${holds('p')}, q: fc.nat()`) }, [], 2, ['module-failed a.mjs']],
+  ['an id that the report would alter', { 'a.mjs': define(holds('p\\u200b')) }, [], 2, ['module-failed a.mjs']],
+  ['a missing module', {}, [], 2, ['module-failed a.mjs']],
+  ['a fast-check from above the project', fake('../node_modules', '5.0.1'), [], 2, ['tool-unavailable a.mjs'], { error: 'Error: no fast-check' }],
+  ['a fast-check that is too old', fake('node_modules', '4.10.3'), [], 2, ['tool-unavailable a.mjs'], { error: 'Error: fast-check 4.10.3 is too old' }],
 ])('%s', async (_name, files, args, exit, rules, actual) => {
   const result = await check(project(files), ['--module=a.mjs', ...args]);
   expect([result.stderr, result.exit, result.rules]).toEqual(['', exit, rules]);
   expect(result.report.status).toBe(exit === 2 || args.includes(CAP) ? 'incomplete' : 'complete');
+  expect(result.report.coverage?.total, 'counted but not listed').toBe(result.report.findings.filter(({ path, symbol }) => path && symbol).length);
   expect(result.clean).toBe(rules.length === 1 && rules[0].startsWith('property-holds'));
   if (actual) expect(result.actual[0]).toMatchObject(actual);
-}, TIMEOUT);
-
-it.concurrent('needs a fast-check of the project, 4.11 or newer', async () => {
-  const fake = (folder: string, version: string) => project({ 'a.mjs': define(holds('p')), [`${folder}/fast-check/index.js`]: '',
-    [`${folder}/fast-check/package.json`]: JSON.stringify({ name: 'fast-check', version }) }, false);
-  await Promise.all([fake('../node_modules', '5.0.1'), fake('node_modules', '4.10.3')].map(async (cwd) => {
-    expect(await check(cwd, ['--module=a.mjs'])).toMatchObject({ exit: 2, rules: ['tool-unavailable'], report: { status: 'incomplete' } });
-  }));
-}, TIMEOUT);
-
-it.concurrent('keeps actual valid JSON when the path and the counterexample are too long for it', async () => {
-  // Every shrink turns one more 1 into 0, so the path grows by a step for each.
-  const long = "p: fc.property(fc.array(fc.nat(1), { minLength: 1200, maxLength: 1200 }), () => { throw new Error('\"\\u200b'.repeat(3000)) })";
-  const { exit, report, actual: [actual] } = await check(project({ 'a.mjs': define(long) }), ['--module=a.mjs']);
-  expect([exit, actual.path, actual.minimal, actual.reproduced]).toEqual([1, null, true, true]);
-  expect(actual.error).toMatch(/^Error: ("\u200b)+"?…$/);
-  expect(actual.counterexample).toMatch(/^\[\[(0,)+0?…$/);
-  expect(report.findings[0].actual!.length).toBeGreaterThan(1900);
 }, TIMEOUT);
 
 it.concurrent.each([['holds', 2], ['counterexample', 1]])('cuts a report that is too long, errors first: %s', async (last, exit) => {
