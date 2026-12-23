@@ -44,20 +44,27 @@
     {
       "stepId": "step-3",
       "description": "Keep forwardFailed’s fixed SEAT_FORWARD_FAILED code and message. Only a matching JSON-RPC 2.0 error without result (integer code, string message) may add error.data.codeName: require a primitive string passing agent-seat’s existing CODE, without coercion or trimming. Use a dedicated rejection type exported by guest-session and imported by agent-seat so seatForward’s outer catch preserves only this sanitized refusal. In reply pass its name to refusal(request.id, …); never reflect arbitrary throws. Keep transport/isError fallback, session TIMEOUT, cleanup and success paths intact. Correct the fixed-only comments.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/agent-seat.mjs",
         "scripts/local-runner/guest-session.mjs"
       ],
-      "startedAt": "2026-12-23T09:52:09.457Z"
+      "modifiedFiles": [
+        "scripts/local-runner/agent-seat.mjs",
+        "scripts/local-runner/guest-session.mjs"
+      ],
+      "note": "Validated the matched JSON-RPC 2.0 envelope (no result; integer code; string message). Moved agent-seat's existing CODE regex unchanged into guest-session's isBridgeCode for both the original seat check and the SeatForwardError constructor. Its private field carries only a validated primitive codeName; both catches ignore unrelated throws without probing their properties. Seat code/message and cleanup, isError, TIMEOUT and success paths unchanged. node --test --test-name-pattern=\"^(H1[01] |H4replies|H9 |SF[1-4] )\" scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs → 8/8 passed on each of WSL Node 24.21 and Windows Node 24.16. WSL AE1/SH5 re-run still RED only on the old shim message; id 7 data.code now matches.",
+      "startedAt": "2026-12-23T09:52:09.457Z",
+      "completedAt": "2026-12-23T09:55:10.944Z"
     },
     {
       "stepId": "step-4",
       "description": "In _reply format REFUSED as 'Moe refused the tool call: <CODE>.' using only the code already checked by take_frames. Keep data.code, -32004 and all other replies unchanged. Update the error-text comment. The frame stays error: {code}; leave guest-supervisor.py and certification pins untouched.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/local-runner/guest-mcp-shim.py"
-      ]
+      ],
+      "startedAt": "2026-12-23T09:55:10.989Z"
     },
     {
       "stepId": "step-5",
@@ -86,12 +93,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T09:52:09.457Z",
+  "updatedAt": "2026-12-23T09:55:10.989Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:42:07.543Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -103,7 +110,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:46:43.116Z",

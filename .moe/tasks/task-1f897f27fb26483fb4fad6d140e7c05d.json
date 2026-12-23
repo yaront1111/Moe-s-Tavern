@@ -22,7 +22,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -35,7 +35,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:40:52.413Z",
-  "updatedAt": "2026-12-23T09:52:45.919Z",
+  "updatedAt": "2026-12-23T09:55:33.927Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:06.919Z",
@@ -45,11 +45,14 @@
     "firstClaimAt": "2026-12-23T09:47:53.865Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 0,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T09:55:13.618Z",
+    "wallClockMs": 439753
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-a1cc53b6"
+    "worker-a1cc53b6",
+    "qa-d3526356"
   ],
   "tier": "light",
   "effort": "high",
@@ -80,10 +83,10 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "nothing",
-    "kind": "completion",
+    "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-a1cc53b6@2026-12-23T09:49:37Z",
-    "at": "2026-12-23T09:52:45.919Z"
+    "sessionId": "qa-d3526356@2026-12-23T09:53:14Z",
+    "at": "2026-12-23T09:55:33.927Z"
   },
   "workStartedAt": "2026-12-23T09:50:57.410Z",
   "reviewStartedAt": "2026-12-23T09:52:24.138Z",
@@ -95,5 +98,9 @@
     "source": "agent-reported"
   },
   "filesModified": [],
-  "completionSummary": "No edits required: existing fix verified in fresh snapshot of 8d621b724cf14c7336186a541ab62547617305dc on native Windows Node v24.16.0 with TEMP/os.tmpdir on D: and OS account home on C:. npm ci --prefer-offline succeeded; HOME/USERPROFILE row passed and asserted exact OS account store path (not skipped). certificationEvidence test suite: 99 passed, 1 skipped. Quality gate `bash scripts/tests/parity-check.sh && npm run lint` also passed."
+  "completionSummary": "No edits required: existing fix verified in fresh snapshot of 8d621b724cf14c7336186a541ab62547617305dc on native Windows Node v24.16.0 with TEMP/os.tmpdir on D: and OS account home on C:. npm ci --prefer-offline succeeded; HOME/USERPROFILE row passed and asserted exact OS account store path (not skipped). certificationEvidence test suite: 99 passed, 1 skipped. Quality gate `bash scripts/tests/parity-check.sh && npm run lint` also passed.",
+  "completedAt": "2026-12-23T09:55:13.618Z",
+  "reviewCompletedAt": "2026-12-23T09:55:13.618Z",
+  "reviewSummary": "No-change (verification-only) review. The approved plan permits no edits; noChangeReview is [], outcome MOE_COMMIT_NOTHING_TO_COMMIT, no checkpoints, task branch ref sits at 8d621b72. Reported revision 8d621b724cf14c7336186a541ab62547617305dc is the tip of moe/work-2026-10-24 and contains the fix 5e6dc526 (task-124632e5, +3/-1 in certificationEvidence.test.ts); neither certificationEvidence file changed after it.\n\nDoD 1 and 3: fresh git archive snapshot of 8d621b72, npm ci, win32 x64 Node v24.16.0, os.tmpdir() on D:, os.userInfo().homedir on C:. Ran verbatim `npm test -- src/delivery/certificationEvidence.test.ts --reporter=verbose`: exit 0, 99 passed, 1 skipped (100). The row \"HOME and USERPROFILE never move the store\" ran and passed. The one skip is the symlinked/loose store row, unrelated to this bug.\n\nDoD 2: the test pins the exact path os.userInfo().homedir/.moe/certification and rejects the planted report. Two scratch-only negative controls on the same split drives: (A) certificationStoreDir switched to os.homedir() fails at :223 (planted D: path received, C: account store expected); (B) the pre-fix test file from 5e6dc526^ fails at :224, reproducing the reported bug.\n\nQuality gate parts run in the same snapshot: parity-check.sh exit 0, npm run lint exit 0. Diff size for this task: 0 lines. A NO-COMPLETION-COMMIT warning is expected for this route.",
+  "requiredCheckAtDone": null
 }
