@@ -86,15 +86,19 @@
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree with executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Require exit 0, clean typecheck and all seven test files passing; use fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:33:43.828Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim via Git Bash (Windows Node 24.16.0, inherited TMPDIR archive) from worktree. Exit 0 in 14.7 s, scoped npx tsc -p tt.json clean, 244/244 tests passed across 7/7 files. Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint passed (PASS parity, OK all 3 role docs).",
+      "startedAt": "2026-12-23T10:33:43.828Z",
+      "completedAt": "2026-12-23T10:34:34.617Z"
     },
     {
       "stepId": "step-7",
       "description": "Use adversarial-self-review on the diff: trace late and replayed observations, mixed tool/infra/code history and forged or truncated diagnostics. Check no double activation, raw text leak, budget reset or route around approval.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:34:34.659Z"
     }
   ],
   "planRevision": 1,
@@ -128,7 +132,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T10:33:43.828Z",
+  "updatedAt": "2026-12-23T10:34:34.659Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -138,7 +142,7 @@
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -153,7 +157,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:05:06.258Z",
