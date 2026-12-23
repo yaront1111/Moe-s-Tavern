@@ -163,7 +163,8 @@ function decoded<T>(unreadable: string[], name: string, decode: () => T): T | nu
  * (running, finalizing or reconciling; null with none). Configuration identity
  * only: never approval, readiness, runner trust, delivery verification or
  * completion. effectiveProfile names the governing profile, not its readiness:
- * verified-local is unconditionally unavailable (assertExecutionProfileReady).
+ * verified-local is refused only while the daemon's held readiness is not ready
+ * (assertExecutionProfileReady).
  * Never writes. Snapshots are decoded into fresh primitive-only objects, so the
  * response never aliases stored state.
  *

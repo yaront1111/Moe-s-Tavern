@@ -101,8 +101,9 @@ A stamped approval is consumed, not just recorded: under an effective `verified-
 `moe.start_step`, `moe.complete_step` and `moe.complete_task` require `Task.approvedPlanRevision` to equal the
 current `planRevision` (`PLAN_REVISION_NOT_APPROVED`). An `amend_plan_step`, or a DoD or contract edit, on a
 `WORKING` strict task therefore blocks further step entry and completion until a human re-approves the current
-revision. Execution progress never changes the revision. A served-context receipt never grants approval, and
-`verified-local` itself stays unavailable (`EXECUTION_PROFILE_NOT_READY`); legacy and observe tasks are unchanged.
+revision. Execution progress never changes the revision. A served-context receipt never grants approval. The
+daemon refuses `verified-local` itself (`EXECUTION_PROFILE_NOT_READY`) only while its held readiness is not ready;
+legacy and observe tasks are unchanged.
 
 ## Error contract
 

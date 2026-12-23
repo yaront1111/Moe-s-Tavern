@@ -15,8 +15,9 @@
 // so it is never committed, snapshotted or IDE-synced.
 //
 // Documented limit: under legacy and observe a host agent can read the key (a
-// secret in a shared environment). No trust is claimed there; verified-local
-// stays unavailable until its isolation is certified.
+// secret in a shared environment). No trust is claimed there. The daemon refuses
+// verified-local only while its held readiness, which includes the certified
+// isolation, is not ready.
 //
 // This module deliberately imports no logger, so it can never log the key.
 

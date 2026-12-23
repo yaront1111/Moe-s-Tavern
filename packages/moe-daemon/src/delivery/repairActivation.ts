@@ -8,8 +8,8 @@
 // bookkeeping (no reopenCount, tier, effort or model change: the code-repair
 // budget is the bound), and request_replan's PLANNING shape. No scheduler and
 // no revision authority: retry-infra is returned to the runner, which
-// re-dispatches. Legacy and observe tasks are never judged. verified-local stays
-// unavailable, so only a hand-edited strict snapshot reaches this today.
+// re-dispatches. Legacy and observe tasks are never judged. The daemon refuses
+// verified-local only while its held readiness is not ready.
 
 import type { StateManager } from '../state/StateManager.js';
 import type { Candidate, CheckDispatch, CheckRun, Task } from '../types/schema.js';

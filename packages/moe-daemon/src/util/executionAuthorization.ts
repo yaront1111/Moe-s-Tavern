@@ -22,8 +22,9 @@ function conflict(message: string, context: Record<string, unknown>, codeName: s
 /**
  * Execution authorization (CQ-F07 step entry; CQ-F08 reuses it for step and task
  * completion). Read-only: every refusal precedes any write. Passing grants ENTRY
- * only, never readiness: verified-local stays unavailable at claim and at
- * progression. Returns null for legacy/observe, else the strict binding.
+ * only, never readiness: claim and progression refuse verified-local only while
+ * the daemon's held readiness is not ready. Returns null for legacy/observe, else
+ * the strict binding.
  * Decision order:
  *  1. Every profile: a malformed identity is INVALID_INPUT (never coerced), and a
  *     presented attempt that is superseded, closed or future is ATTEMPT_SUPERSEDED.
