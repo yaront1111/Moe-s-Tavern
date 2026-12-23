@@ -60,17 +60,23 @@
     {
       "stepId": "step-4",
       "description": "In _reply format REFUSED as 'Moe refused the tool call: <CODE>.' using only the code already checked by take_frames. Keep data.code, -32004 and all other replies unchanged. Update the error-text comment. The frame stays error: {code}; leave guest-supervisor.py and certification pins untouched.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/guest-mcp-shim.py"
       ],
-      "startedAt": "2026-12-23T09:55:10.989Z"
+      "modifiedFiles": [
+        "scripts/local-runner/guest-mcp-shim.py"
+      ],
+      "note": "The shim's REFUSED template now interpolates only data['code'] after take_frames validated the exact code-only frame. Preserved -32004, data.code and other responses. WSL GREEN: node --test --test-name-pattern=\"^(AE1|SH5) \" scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs → 2/2 passed (all four AE1 CLI/role pairs), zero skips. git diff --check clean. Supervisor SHA256 adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb and certification pins untouched; guest-bootstrap computes the shim digest separately.",
+      "startedAt": "2026-12-23T09:55:10.989Z",
+      "completedAt": "2026-12-23T09:55:41.410Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: check wrong-id or late replies cannot relabel another failure, and malformed replies cannot leak host data or break the next call.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T09:55:41.440Z"
     },
     {
       "stepId": "step-6",
@@ -93,12 +99,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T09:55:10.989Z",
+  "updatedAt": "2026-12-23T09:55:41.440Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:42:07.543Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -111,7 +117,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:46:43.116Z",
