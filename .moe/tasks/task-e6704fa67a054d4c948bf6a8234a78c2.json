@@ -57,20 +57,27 @@
     {
       "stepId": "step-4",
       "description": "Verify once under the jetbrains-gradle lease: run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), JDK 21 and Node 24. Require both legs green and record fresh output; release the lease even on failure.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T13:49:43.546Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash under the jetbrains-gradle lease (JDK 21.0.11, Node 24.16.0): exit 0 in 45 s, both legs green. JetBrains: ExcellencePanelTest 9, MoeSettingsDialogTest 11, SettingsPolicyCorpusTest 2, MoeProjectConnectionTest 42; 0 failures, 0 skipped. VS Code: npm ci, compile, settings-*.test.cjs 31/31.\nExtra run in the same lease, because fa8b2c1d landed on the target after my base and changes how MoeProjectService and MoeMessageDispatcher deliver events: target tip plus my test file, the same four classes and ModalDialogDispatchTest, 65 tests, 0 failures. git merge-tree reports no conflict.\nLease released. bash scripts/tests/parity-check.sh && npm run lint: exit 0.",
+      "startedAt": "2026-12-23T13:49:43.546Z",
+      "completedAt": "2026-12-23T13:53:47.420Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: would ignoring the revision, rendering a stale reply or leaking a diagnostic through an error still pass? Check the legacy settings and board paths remain usable.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read the whole diff as an attacker. Nothing to change.\n- Revision ignored: fails. The test compares every EXCELLENCE payload exactly, including ifRevision on start and stop.\n- Stale reply shown: fails. The fixture repeats each previous reply late, so matching by order or by a constant request id breaks the expected sequence.\n- Diagnostic leaked through an error: fails. The tagged error and the old daemon's refusal must both stay out of onError and onDaemonError, and the sentinel must not appear in any text or tooltip.\n- The fault runs from steps 1 and 2 still apply: since then the test file changed only in two comments and one reflowed list (diffed against the fault copy).\n- The fixture replies match the daemon's code (server/excellence.ts, toolbox/excellenceReport.ts and the EXCELLENCE case in WebSocketServer.ts): same fields, and the revision changes only on start, stop, restart or a project switch.\n- The old-daemon test does not depend on its 300 ms timeout winning or losing: the dispatcher drops that refusal by its text, pending call or not.\n- Legacy paths: no JetBrains production code changed. VS Code gains static text only; Save still sends the four form keys, and the live policy section is untouched.\nFor QA: the plan's sentence says \"Moe Settings\", but the JetBrains dialog is titled \"Moe Project Settings\" (gear button in the Moe tool window). I kept the plan's exact sentence.",
+      "startedAt": "2026-12-23T13:53:47.442Z",
+      "completedAt": "2026-12-23T13:58:20.662Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ec076262",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -112,7 +119,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-23T13:49:43.547Z",
+  "updatedAt": "2026-12-23T14:00:51.908Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",
@@ -122,7 +129,7 @@
     "firstClaimAt": "2026-12-22T22:56:33.223Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -135,7 +142,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:03:06.566Z",
@@ -162,11 +171,43 @@
   "planApprovedAt": "2026-12-22T23:03:06.616Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:56:31Z",
-    "at": "2026-12-22T23:03:34.978Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ec076262@2026-12-23T13:20:38Z",
+    "at": "2026-12-23T14:00:51.908Z"
   },
-  "workStartedAt": "2026-12-23T13:21:34.536Z"
+  "workStartedAt": "2026-12-23T13:21:34.536Z",
+  "reviewStartedAt": "2026-12-23T14:00:26.679Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; ( S=$(mktemp -d) && git archive HEAD moe-vscode moe-jetbrains/src | tar -x -C \"$S\" && cp --parents moe-vscode/src/panels/SettingsPanel.ts moe-vscode/tests/settings-wire.test.cjs \"$S\" && cd \"$S/moe-vscode\" && npm ci --no-audit --no-fund --loglevel=error && npm run compile && node --test tests/settings-*.test.cjs ) & v=$!; r=0; ( cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest ) || r=1; wait \"$v\" || r=1; exit \"$r\" )",
+    "exitCode": 0,
+    "outputTail": "✔ S12: with no project the page says Excellence is unavailable here and offers no control for it (1.484ms)\n✔ S12: with hostile toolbox settings the page says Excellence is unavailable here and offers no control for it (1.3821ms)\nℹ tests 31\nℹ suites 0\nℹ pass 31\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1012.6063\n[...]\n> Task :test\n[...]\nBUILD SUCCESSFUL in 44s\n11 actionable tasks: 3 executed, 8 up-to-date\n\n(From this run's JUnit XML, not the console: MoeProjectConnectionTest 42, ExcellencePanelTest 9, MoeSettingsDialogTest 11, SettingsPolicyCorpusTest 2; 0 failures, 0 errors, 0 skipped.)",
+    "reportedAt": "2026-12-23T14:00:26.679Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+    "moe-vscode/src/panels/SettingsPanel.ts",
+    "moe-vscode/tests/settings-wire.test.cjs"
+  ],
+  "completionSummary": "Proves the JetBrains Excellence dashboard end to end and adds the explicit \"unavailable\" notice to VS Code. No JetBrains production code changed.\n\nDoD 1, start, stop and inspect in JetBrains: a new test clicks Refresh, Start, Refresh and Stop on the real panel, over the real service and a loopback socket. It checks every request exactly (one start and one stop, each with the right ifRevision), the state and budget shown, today's grant kept apart from older results, and that no task, agent or settings message is sent. A second test covers an old daemon: its refusal leaves Excellence unavailable and the board still updates.\nDoD 2, secondary IDE: VS Code Settings says Excellence is unavailable there and points to JetBrains. It has no controls and sends no requests; Save still sends the same four keys.\nDoD 3, no raw logs or secrets: every reply object, and an Excellence error, carries a marker that must not reach any text, tooltip or generic error listener.\n\nGate (contract command): exit 0 in 45 s. JetBrains 64 tests, 0 failures; VS Code 31/31. With my test file on target tip fa8b2c1d, the JetBrains classes plus ModalDialogDispatchTest pass too (65). parity-check and lint: exit 0.\nThe Kotlin tests cover code that had already landed, so I broke that code in a scratch copy: 9 of 9 faults caught in step 1, 19 of 19 in step 2. The VS Code test failed first, then caught 7 of 7.\n\nFor QA:\n- The \"Excellence\" heading above the VS Code notice is my addition; the plan asked only for the sentence.\n- That sentence says \"Moe Settings\", but the JetBrains dialog is titled \"Moe Project Settings\". I kept the plan's wording.\n- The full moe-vscode npm test fails 11 tests in an agent seat, on clean HEAD too. With a neutral TEMP: 847 passed, 0 failed. Filed as task-02d0d7862f694646a14ad2aea85932c6; not in this gate.",
+  "commits": [
+    {
+      "sha": "22931e0b7b13aba537fa398f9e388f8254ac763e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ec076262@2026-12-23T13:20:38Z",
+      "paths": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+        "moe-vscode/src/panels/SettingsPanel.ts",
+        "moe-vscode/tests/settings-wire.test.cjs"
+      ],
+      "recordedBy": "worker-ec076262",
+      "recordedAt": "2026-12-23T14:00:51.908Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

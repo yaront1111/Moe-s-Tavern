@@ -50,18 +50,25 @@
     {
       "stepId": "step-3",
       "description": "Record the real-VM outcomes and the promotion decision. Resume here once the governor has unblocked the row, and read every outcome comment posted on it since the step-2 runbook.\n\nIF EITHER HOST'S RUN FAILED: file one bug row per distinct failure in this epic (moe.create_task with the evidence lines and the failing code). Then call moe.report_blocked on this row, with blockedOnTaskIds naming those rows and a reason asking the governor to re-run that host after they land. End the session. Never record a promotion on a failed run.\n\nWHEN BOTH PASSED, edit docs/baselines/cq-m06/README.md:\n- the Decision line and its paragraph: the human's decision exactly as the outcome comments state it, with the date and the plugin and report sha256s;\n- Platform support: the linux x64 and win32 x64 rows gain the end-to-end outcome and its comment ids; the 'any platform, verified-local enabled' and 'this host' rows are restated from the runs; darwin x64 and arm64 stay unsupported (not certified);\n- the Gates table only as far as rolloutDecision.test.ts allows. That test recomputes the gate rows from code at the default held readiness, so the readiness, vm and check rows keep describing that default. Put the real-run evidence in a new section; never rewrite a pinned row.\n\nRead packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts first, and change it only where it pins the Decision line and the human's decision changes that line. No other expectation changes.\n\nBefore completing this step, run checkRefs[2], which includes rolloutDecision.test.ts.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/baselines/cq-m06/README.md",
         "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
       ],
-      "startedAt": "2026-11-14T14:33:25.816Z"
+      "modifiedFiles": [
+        "docs/baselines/cq-m06/README.md",
+        "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
+      ],
+      "note": "Recorded the human's exact 2026-12-23 opt-in decision (comment-84f0c810), not a runtime activation or savings claim. README now contains the Windows E1-E10 outcome, build/plugin/report hashes, WSL-only certification, no native Linux seat run, no macOS certification, scripted-not-IDE launch, historical legacy/refusal builds, host IPv4/ACL workarounds, and both failed predecessor tasks. Explicitly says the real-VM run exercised neither follow-up fix; no new run was a condition of the human's decision. G1 alone pins Decision: promotion; all default readiness gate/baseline/honesty checks remain unchanged. Both fixes are DONE with pushed completion records (8a8f5caf e20e6556; d4671b00 dbcc909c). Per governor comment-feae2beb, verification uses freshly fetched origin target fa8b2c1dbf54ae1158bee383b91b3e1318aca75d archived without .moe plus our three files (activation acceptance test, README, rolloutDecision.test.ts), not the stale worktree runtime. No peer edits to those paths since base. checkRefs[2] body unchanged: npm ci then named vitest suites; exit 0, 6 files/141 tests passed, 14.29s test duration. Snapshot under inherited TEMP: m07fa-wPrd8r. WSL archive needs explicit GIT_DIR/GIT_WORK_TREE because the worktree .git uses Windows paths; no .git edits made. Initial unmapped archive attempt stopped before npm. No Multipass or branch writes. Serena remains unavailable; handoff will be on this row.",
+      "startedAt": "2026-11-14T14:33:25.816Z",
+      "completedAt": "2026-12-23T13:53:28.046Z"
     },
     {
       "stepId": "step-4",
       "description": "Regression in snapshots of the task worktree, once, inside the 20-minute gate budget (global rail; the human's ruling of 2026-11-04 18:07Z). This covers DoD 9 and the in-budget part of extra 1 of comment-8bf3a7e4. Use the regression-check skill.\n\n- Run checkRefs[0] (Linux, the gate) and checkRefs[1] (Windows) exactly as written. They are independent and may run at the same time. Hold the jetbrains-gradle lease for the whole of checkRefs[1], and release it on every path (mem:convention-jetbrains-gradle-lease).\n- checkRefs[0] runs three legs in parallel, each logging to $S/logs:\n  - VS Code: npm ci, npm test, npm run compile;\n  - parity-check.sh, then npm run lint;\n  - builds, then tests: proxy npm ci and build, daemon npm ci and build, then daemon npm test and node --test scripts/tests/*.test.mjs side by side. The scripts suite needs both dists: daemon-json-cap.test.mjs reads packages/moe-proxy/dist/utils.js, and usage-receipt.test.mjs G1 runs onboarding.mjs, which refuses without the proxy build.\n  It prints each log's tail, then SECS=<n> EXIT=<r>. `timeout 1200` makes 20 minutes a hard limit: exit 124 means over budget.\n- checkRefs[1]: Windows npm ci and build of daemon and proxy, then gradlew.bat test --rerun buildPlugin, then parity-check.ps1. It prints SECS=<n>.\n- Planner timing, taken once on 2026-11-04 at 18:23Z, on a snapshot of target edc3e937 at load average 5-10:\n  - checkRefs[0]: SECS=124, EXIT=0. Daemon 293 files, 7631 passed, 18 skipped. node --test 1607 tests, 0 fail, 219 skipped (119 s, the longest leg). VS Code 799 tests, 0 fail, 10 skipped; compile clean. Parity and lint OK.\n  - checkRefs[1] without Gradle: SECS=10, covering the snapshot copy, Windows npm ci and both builds, and parity-check.ps1. An architect seat cannot take the lease (mem:gotcha-architect-cannot-take-gradle-lease), so Gradle was not timed here. Earlier QA runs took about 2 min: test --rerun 55 s (WT-19), buildPlugin 55 s (task-864103f3).\n- Cut from revision 1's gate, and what covers each:\n  - `node scripts/tests/postflight-safe.mjs` under bash (31-45 min), powershell and pwsh (53 min or more each). The rail keeps the full launcher suites out of task gates. Today ci.yml's build-all-platforms runs them on every PR #230 push; once task-669e6aff lands, nightly.yml runs them on moe/work-2026-10-24. This row changes no wrapper byte.\n  - proxy and claude-plugin npm test. No CQ-M07 commit touches either package, and ci.yml's Test TypeScript job runs both on every push (task-669e6aff keeps the fast jobs per push). The proxy is still built, because the scripts suite needs its dist.\n  - the separate `npx tsc --noEmit`. npm run build runs the same tsc on the same tsconfig.json, so a type error still fails the gate.\n- Name the CI run that covers the cut launcher suites, by rule (mem:gotcha-dod-ci-run-after-worktree-landing). It is the first non-cancelled run that executes the bash, powershell and pwsh postflights on bytes that contain this worktree's base (`git merge-base HEAD moe/work-2026-10-24` in the worktree), which holds every dependsOn completion. Today that is ci.yml's build-all-platforms on a PR #230 push; once task-669e6aff lands, it is a nightly.yml run of moe/work-2026-10-24.\n  - Resolve it with `gh.exe run list -R yaront1111/Moe-s-Tavern --branch moe/work-2026-10-24 --limit 20 --json databaseId,workflowName,headSha,status,conclusion` and `git merge-base --is-ancestor <base> <tested sha>`. A nightly run that checks out another ref than its own branch has its tested sha in the checkout step's log.\n  - Quote the conclusions of its three postflight steps, or say it has not finished yet.\n- Never run npm in the shared checkout (project rail).\n- Start each run detached (nohup, record $!) and poll with bounded until-loops (mem:gotcha-qa-ps1-postflight-from-wsl). Kill only PIDs this session started; never pattern-kill.\n- Error handling for a red run:\n  - Read the failing leg's log in $S/logs. Rerun a timing-sensitive daemon file alone first (mem:gotcha-daemon-linux-snapshot-gate).\n  - Rerun the red suite once on the target's bytes from before this epic's last slice, to tell an older red from one this epic caused. A red this epic caused gets a bug row and a block. A pre-existing red is named in the summary with its tracking row.\n  - Exit 124 gets one rerun. A second overrun becomes a bug row asking to split the suite (global rail). Never raise the timeout.\n- The summary gives counts and SECS per suite: daemon files and tests, node --test, VS Code, parity and lint, the gradle XML totals and the buildPlugin zip sha256, plus the CI run named by rule.\n- complete_task's verification is checkRefs[0]; quote checkRefs[1]'s result in the summary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T13:53:28.086Z"
     },
     {
       "stepId": "step-5",
@@ -311,12 +318,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T13:51:02.862Z",
+  "updatedAt": "2026-12-23T13:53:28.086Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-b742aab1",
@@ -417,7 +424,8 @@
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-11-04T18:32:50.726Z",
