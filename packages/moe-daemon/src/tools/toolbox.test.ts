@@ -2,6 +2,15 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as basis from '../context/planReuseState.js';
+import { evaluateDeliveryEvidence } from '../delivery/policy.js';
+import { definitionDigest } from '../delivery/requiredChecks.js';
+import { McpAdapter } from '../server/McpAdapter.js';
+import { openAttempt, recordContextReceipt } from '../state/attemptStore.js';
+import { recordCandidate } from '../state/candidateStore.js';
+import { StateManager } from '../state/StateManager.js';
+import * as host from '../toolbox/host.js';
+import type { ToolExecutionResult, ToolExecutor } from '../toolbox/invocation.js';
 import { MAX_MANIFEST_BYTES, parseToolboxManifest } from '../toolbox/manifest.js';
 import { CURRENT_SCHEMA_VERSION } from '../types/schema.js';
 import { toolboxTool } from './toolbox.js';
@@ -82,11 +91,10 @@ describe('moe.toolbox', () => {
     expect(await refusal({ action: 'run', tool: 'fix', workerId })).toMatch(callable ? /^\[TOOL_RUNNER_UNAVAILABLE\]/ : /^\[TOOL_NOT_CALLABLE\]/);
   });
 
-  it('run verifies the source, then refuses because no runner exists', async () => {
+  it('run verifies the source before looking for an installed host', async () => {
     declare([spec('lint')]);
-    const { identity } = parseToolboxManifest(manifest(spec('lint'))).tools[0];
-    expect(await refusal({ action: 'run', tool: 'lint' })).toBe(
-      `[TOOL_RUNNER_UNAVAILABLE] Tool lint 1.2.0 (${identity}) is approved, but this daemon cannot run toolbox tools yet`);
+    await expect(rpc(new McpAdapter(h.state), run)).rejects.toThrow(/^\[TOOL_RUNNER_UNAVAILABLE\]/);
+    expect(fs.existsSync(receipts())).toBe(false);
     fs.appendFileSync(path.join(h.testDir, ENTRY), '// edited\n');
     expect(await refusal({ action: 'run', tool: 'lint' })).toMatch(/^\[TOOL_SOURCE_DRIFT\]/);
     expect(toolboxTool(h.state).blocking).toBe(true); // that hashing must not hold the state mutex
@@ -143,5 +151,115 @@ describe('moe.toolbox', () => {
     const message = await refusal(args);
     expect(message).toContain(`[INVALID_INPUT] Invalid ${field}: must `);
     expect(message.length).toBeLessThan(120);
+  });
+});
+
+const invocationId = 'inv-' + 'a'.repeat(32);
+const identity = parseToolboxManifest(manifest(spec('lint'))).tools[0].identity;
+const project = { scope: 'project', invocationId };
+const run = { ...project, action: 'run', tool: 'lint', identity, args: { target: 'src' } };
+const result = { ...project, action: 'result' };
+const owner = { taskId: 'task-1', attemptId: 'attempt-1', generation: 1 };
+const seat = { ...owner, scope: 'task', workerId: 'worker-1', sessionId: 'seat' };
+const commit = 'b'.repeat(40), tree = 'c'.repeat(40);
+const receipts = () => path.join(h.moePath, 'receipts/toolbox');
+
+async function rpc(adapter: McpAdapter, args: object, name = 'moe.toolbox'): Promise<unknown> {
+  const reply = await adapter.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+  if (!reply || Array.isArray(reply)) throw Error('Expected one response');
+  if (reply.error) throw Error(reply.error.message);
+  return JSON.parse((reply.result as { content: [{ text: string }] }).content[0].text);
+}
+
+describe('moe.toolbox invocation over MCP', () => {
+  let adapter: McpAdapter, finish: (result: ToolExecutionResult) => void;
+  const execute = vi.fn<ToolExecutor>(() => new Promise(resolve => { finish = resolve; }));
+  beforeEach(async () => {
+    const revision = { planRevision: 1, approvedPlanRevision: 1 };
+    h.createTask({ ...revision, status: 'WORKING', assignedWorkerId: seat.workerId });
+    await h.state.load();
+    await openAttempt(h.state, { ...seat, id: seat.attemptId, runnerId: 'runner', workspace: h.testDir });
+    await recordContextReceipt(h.state, { ...seat, ...revision, packetId: 'sha256:' + 'a'.repeat(64), view: 'default' });
+    declare([spec('lint')]);
+    h.state.project!.settings.checkEnvironments = ['vm'];
+    adapter = new McpAdapter(h.state);
+    vi.spyOn(basis, 'capturePlanSourceBasis').mockResolvedValue({ commit });
+    vi.spyOn(host, 'createToolExecutor').mockReturnValue(execute.mockClear());
+  });
+
+  it('advertises both actions and all the caller inputs but no result submission', () => {
+    expect(toolboxTool(h.state).inputSchema).toMatchObject({
+      properties: { action: { enum: ['search', 'describe', 'run', 'result'] } }, additionalProperties: false,
+    });
+    expect(Object.keys(toolboxTool(h.state).inputSchema.properties as object).sort())
+      .toEqual(Object.keys({ ...run, ...seat, candidateId: '', query: '' }).sort());
+  });
+
+  it.each([
+    ['TASK_NOT_FOUND', { ...seat, taskId: 'task-2' }],
+    ['NOT_ALLOWED', { ...seat, workerId: 'worker-2' }],
+    ['ATTEMPT_SUPERSEDED', { ...seat, attemptId: 'attempt-2' }],
+    ['ATTEMPT_SUPERSEDED', { ...seat, generation: 2 }],
+    ['NOT_ALLOWED', { ...seat, attemptId: undefined }],
+    ['NOT_ALLOWED', { ...seat, sessionId: 'other' }],
+    ['NOT_ALLOWED', { ...seat, candidateId: 'cand-2' }],
+    ['INVALID_INPUT', { identity: parseToolboxManifest(manifest(spec('lint', { version: '2' }))).tools[0].identity }],
+    ['INVALID_INPUT', { scope: undefined }],
+    ['INVALID_INPUT', { workerId: seat.workerId }],
+    ['INVALID_INPUT', { attemptId: seat.attemptId }],
+    ['INVALID_INPUT', { outcome: 'completed' }],
+    ['INVALID_INPUT', { approved: true }],
+    ['INVALID_INPUT', { query: '' }],
+  ] as const)('refuses %s for %j before reserving', async (code, change) => {
+    await expect(rpc(adapter, { ...run, ...change })).rejects.toThrow(`[${code}]`);
+    expect(fs.existsSync(receipts())).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('never restarts a project invocation, even after losing the in-flight executor', async () => {
+    expect(await rpc(adapter, run)).toEqual({ invocationId });
+    expect(await rpc(adapter, run)).toEqual({ invocationId });
+    expect(await rpc(adapter, result)).toMatchObject({ outcome: 'pending' });
+    const fresh = new StateManager({ projectPath: h.testDir });
+    await fresh.load();
+    fresh.project!.settings = h.state.project!.settings;
+    const restarted = new McpAdapter(fresh);
+    expect(await rpc(restarted, run)).toEqual({ invocationId });
+    expect(await rpc(restarted, result)).toMatchObject({ outcome: 'interrupted' });
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the board responsive and the task receipt private and advisory even for clean diagnostics', async () => {
+    const task = h.state.getTask(seat.taskId)!, requiredChecks = [{ id: 'lint', command: 'lint' }];
+    task.executionContract = { requiredChecks };
+    task.requiredCheckSnapshot = { version: 1, revision: commit, definitionDigest: definitionDigest(requiredChecks), entries: [] };
+    h.state.project!.settings.deliveryPolicy = 'local-branch';
+    const candidateId = 'cand-1';
+    await recordCandidate(h.state, { ...owner, id: candidateId, treeSha: tree, baseRevision: commit, deliveryTarget: 'main', protectedEntries: [] });
+    const checks = path.join(h.moePath, 'checks');
+    const files = () => fs.existsSync(checks) ? fs.readdirSync(checks) : [];
+    const before = files();
+    expect(evaluateDeliveryEvidence(h.state, task).missingEvidence).toContain('required-check:lint');
+    expect(await rpc(adapter, { ...run, ...seat, candidateId })).toEqual({ invocationId });
+    expect(host.createToolExecutor).toHaveBeenCalledWith(h.testDir);
+    expect(execute.mock.calls[0][0]).toMatchObject({ owner, args: run.args, candidateTree: tree });
+    const read = { ...result, ...seat };
+    expect(await rpc(adapter, read)).toMatchObject({ outcome: 'pending' });
+    expect(await rpc(adapter, { taskId: seat.taskId, content: 'still running' }, 'moe.add_comment')).toMatchObject({ success: true });
+
+    fs.rmSync(manifestFile());
+    setToolbox({ disabled: ['lint'] });
+    vi.mocked(host.createToolExecutor).mockRestore();
+    const coverage = { total: 1, checked: 1, skipped: 0 };
+    const stdout = Buffer.from(JSON.stringify({ moeReport: 1, tool: 'lint', complete: true, coverage, findings: [] }));
+    finish({ outcome: 'completed', exitCode: 0, environment: 'vm', source: { commit, tree }, stdout });
+    await vi.waitFor(async () => expect(await rpc(adapter, read)).toMatchObject({
+      invocationId, identity, advisory: true, outcome: 'completed', exitCode: 0, report: { status: 'complete', coverage, findings: [] },
+    }));
+    for (const other of [result, { ...read, workerId: 'worker-2' }, { ...read, sessionId: 'other' }])
+      await expect(rpc(adapter, other)).rejects.toThrow('[NOT_ALLOWED]');
+    await expect(rpc(adapter, { ...read, result: {} })).rejects.toThrow('[INVALID_INPUT]');
+    expect(files()).toEqual(before);
+    expect(evaluateDeliveryEvidence(h.state, h.state.getTask(seat.taskId)!).missingEvidence).toContain('required-check:lint');
   });
 });

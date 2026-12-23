@@ -349,7 +349,11 @@ A read presenting neither field is unchanged: the full packet, no `contextDelta`
 
 **Plan reuse (CQ-C07).** `task.planReuse` is served to every role, never role-trimmed, when the task has an implementation plan and a reuse view exists: the current recorded assessment (`PlanReuseRecord`, see `docs/SCHEMA.md`) or, with no current record, the live view `{ decision, reasons }`. `decision` is `reuse`, `refresh`, `reassess`, `replan`, or `pending` (an approved plan whose source assessment has not run). A record is current only for its `planRevision` and, in PLANNING, its `planningEntry.seq`. `moe.claim_next_task` serves the same value as a top-level `planReuse`. See `moe.claim_next_task` for when a PLANNING row is withheld or resumed. A reuse decision is a recorded assessment; it never creates or changes an approval.
 
-**Execution identity over moe-proxy (CQ-F09, CQ-F12a, CQ-V06a).** Through `moe-proxy`, the session environment supplies `sessionId` (`MOE_SESSION_ID`) to `moe.get_context`, `moe.start_step`, `moe.complete_step`, `moe.complete_task`, `moe.qa_approve` and `moe.qa_reject`, and `attemptId` plus `generation` (`MOE_ATTEMPT_ID` and `MOE_ATTEMPT_GENERATION`, both or neither; `generation` is sent as a JSON number) to all of them but `moe.get_context`. A caller-presented value that differs from the env value is refused `EXECUTION_IDENTITY_SUBSTITUTED` (`-32003`); a malformed or half env identity is refused `EXECUTION_IDENTITY_INVALID` (`-32602`), never coerced, and nothing is forwarded. JSON-RPC batch elements are fenced the same way. With no identity env the proxy forwards unchanged, which is the legacy path. On a VM seat the host guest session (`scripts/local-runner/guest-session.mjs`) stamps the same fields onto the same six tools, from its frozen binding and its session id, after scoping; a guest that presents `attemptId` or `generation` is refused `BRIDGE_IDENTITY_MISMATCH`, and one that presents `sessionId` is refused `BRIDGE_ARGUMENT_DENIED`. The env vars are in `docs/CONFIGURATION.md`.
+**Execution identity over moe-proxy.** The proxy supplies `sessionId` (`MOE_SESSION_ID`) to `moe.get_context`. It supplies that session plus `attemptId` and numeric `generation` (`MOE_ATTEMPT_ID` and `MOE_ATTEMPT_GENERATION`, both or neither) to `moe.start_step`, `moe.complete_step`, `moe.complete_task`, `moe.qa_approve`, `moe.qa_reject` and **`moe.toolbox` actions `run` and `result`**. On these two toolbox actions it also checks `workerId` against `MOE_WORKER_ID`, even for project scope. Toolbox discovery keeps the usual worker injection but no execution identity check.
+
+A value different from the session's is refused `EXECUTION_IDENTITY_SUBSTITUTED` (`-32003`); a malformed or half attempt pair or malformed session id is refused `EXECUTION_IDENTITY_INVALID` (`-32602`) on calls carrying it. Nothing is forwarded on refusal. JSON-RPC batch elements are fenced too. An absent env group adds no fields; the daemon still checks the request. See `docs/CONFIGURATION.md`.
+
+A VM seat's host guest session (`scripts/local-runner/guest-session.mjs`) stamps only six tools from its frozen binding and session id after scoping: `moe.get_context` (session only), `moe.start_step`, `moe.complete_step`, `moe.complete_task`, `moe.qa_approve` and `moe.qa_reject`. Guest-supplied `attemptId` or `generation` is refused `BRIDGE_IDENTITY_MISMATCH`, and `sessionId` is refused `BRIDGE_ARGUMENT_DENIED`. The guest bridge does not offer `moe.toolbox` (`BRIDGE_TOOL_DENIED`).
 
 **Execution policy context.** `executionPolicy` is `{ effectiveProfile, taskSnapshot, attemptSnapshot, unreadable? }`: the profile that governs the task (`settings.executionProfile`, floored by a stored `verified-local` snapshot, the one rule the progression backstop, claim admission and `qa_approve` share), the task's `executionPolicySnapshot`, and the snapshot of its open attempt (`running`, `finalizing` or `reconciling`; `null` when there is none or it recorded none). Both snapshots are decoded into fresh copies on every call, so nothing in the response aliases stored state (shapes in [`docs/SCHEMA.md`](SCHEMA.md), `executionPolicySnapshot`). The key is **omitted** when the setting, the task snapshot and the open attempt's snapshot are all absent, so a project that never used profiles sees an unchanged payload. A record that does not decode is served as `null` and named in `unreadable` (`settings.executionProfile`, `taskSnapshot`, `attemptSnapshot`), never echoed and never thrown, so a hand-edited record cannot break the read; `effectiveProfile` is `null` when the setting or the task snapshot is unreadable. Every role's default view and `view: "full"` carry it; `view: "status"` does not. It is configuration identity, not readiness: `effectiveProfile: "verified-local"` names a strict task, and every progression of one is refused `EXECUTION_PROFILE_NOT_READY` (see `moe.claim_next_task`). `effectiveProfile` is task-level only. After a project rollback, an open attempt whose own snapshot is `verified-local` shows as `attemptSnapshot.profile: "verified-local"` under a non-strict `effectiveProfile` (when the task's own stored snapshot is not `verified-local`: a stored `verified-local` task snapshot floors `effectiveProfile` at `verified-local`), and `moe.start_step`, `moe.complete_step` and `moe.complete_task` still treat that attempt as strict (see **Strict completion** under `moe.complete_task`).
 
@@ -3340,53 +3344,86 @@ A project can declare its own tools in a manifest, `moe-toolbox.json` in the pro
 
 ### moe.toolbox
 
-Find a project tool, read how to call it, and run it. Every role sees this one tool in `tools/list`.
+Every role sees this single dispatcher in `tools/list`. Use `search` to find approved tools, `describe` for an exact identity and argument contract, `run` to start a read-only invocation and `result` to poll it. **Receipts are advisory.** Even clean diagnostics at exit 0 never satisfy a required check, authorize a patch or produce delivery evidence.
 
-**Parameters:**
+**Parameters** (send only the fields for the action and scope):
 ```typescript
 {
-  action: 'search' | 'describe' | 'run',
-  query?: string,     // search: part of a tool id, in any case; at most 64 characters
-  tool?: string,      // Required for describe and run: a tool id
-  workerId?: string   // Injected by moe-proxy; decides the caller's role
+  action: 'search' | 'describe' | 'run' | 'result',
+  query?: string,        // search only: case-insensitive tool id substring, at most 64 characters
+  tool?: string,         // describe and run: exact tool id
+  identity?: string,     // run: identity from describe, including the version in its digest
+  args?: Record<string, string | number | boolean>, // run: required, {} if none
+  scope?: 'task' | 'project', // run and result: required
+  invocationId?: string, // run and result: caller chooses inv- followed by 32 lowercase hex digits
+  taskId?: string,       // task scope: full id
+  workerId?: string,     // task scope: owner; also used for discovery role checks
+  attemptId?: string, generation?: number, sessionId?: string, // task scope: current execution identity
+  candidateId?: string   // optional, task run only: latest candidate of this attempt
 }
 ```
 
+- **Task.** Both actions require all five task/seat fields, even under legacy. The proxy supplies the seat fields from the launcher's environment. The worker must hold the task and its running attempt, with context served to that session at the current plan and approval revisions. The receipt binds the project, workspace, owner, attempt, generation, session, revisions and execution policies. Reads recheck the binding and any bound candidate, not just the id.
+- **Project.** Explicit standalone use only. Omit **all** task/seat fields and `candidateId`. A seat cannot opt out of proxy stamping by requesting this scope. A missing or stale attempt never falls back to project scope. Project receipts are shared within the same standalone project and policy context. These checks enforce workflow identity, not authentication of a direct MCP client.
+- **Arguments.** Supply all required and only declared names (up to 16). Types are boolean, safe integer, string (up to 4096 Unicode code points without controls or lone surrogates), or portable project-relative path (up to 1024 UTF-8 bytes). Never send approval, executor, source, outcome or result fields.
+
 **Returns:**
 ```typescript
-// search: the tools this caller can use, in manifest order
-{ total: number, tools: [{ id, version, outcomes }] }   // tools holds at most 20; total counts every match
+// search: manifest order; total counts all matches, tools holds at most 20
+{ total, tools: [{ id, version, outcomes }] }
 // describe
 { id, version, identity, outcomes, arguments: [{ name, type, required }], scope: { read, write }, limits: { timeoutMs, maxOutputBytes, maxCpuSeconds } }
+// run: reservation, not completion
+{ invocationId }
+// result
+{
+  invocationId, advisory: true, tool, identity, startedAt, finishedAt?,
+  outcome: 'pending' | 'interrupted' | 'completed' | 'timeout' | 'cpu-limit' | 'output-limit' | 'cancelled' | 'unavailable' | 'failed',
+  exitCode?: number | null, environment?: string | null, source?: { commit, tree } | null,
+  report?: null | {
+    status: 'complete' | 'incomplete' | 'malformed',
+    coverage: { total, checked, skipped } | null, findingCount,
+    findings: [{ fingerprint, severity: 'error' | 'warning' | 'info' }]
+  }
+}
 ```
 
-`run` returns nothing yet. It checks the tool's approval and its files, then refuses with `TOOL_RUNNER_UNAVAILABLE` until the daemon has a tool runner.
+Tool ids are at most 64 characters, versions 32. Identities and fingerprints are `sha256:` plus 64 lowercase hex digits. Each scope list holds up to 32 paths. Limits are 1000–600000 ms, 1024–8388608 output bytes and 1–600 CPU seconds.
 
-**Who can use a tool:**
-- The tool must be in the manifest, approved for this project at its current identity, and not disabled.
-- Its `triggers` must include `on-demand`.
-- A tool whose `outcomes` include `patch` is only for a worker seat, or for a caller with no `workerId` (a human, the IDE, `moe-call.sh`). Like the other role gates this guards the workflow and is not a security boundary, because a caller can name any `workerId`.
+Times are Unix milliseconds. Only a finalized receipt has `finishedAt`. Exit code (0–255), approved environment (up to 255 characters) and Git commit/tree (40 or 64 hex digits each) are present and non-null only for `completed`. Execution failure can leave these fields and `report` absent. Non-diagnostic tools have no report. Diagnostics parse at most 256 KiB within the tool's output limit. Coverage counts are nonnegative safe integers; `findingCount` counts all normalized findings, but only the first 64 fingerprint/severity pairs are returned. No guest text, raw arguments or host paths are returned in a receipt.
 
-`search` leaves out a tool that fails one of these rules. `describe` and `run` refuse it, also when the caller remembers its id from an earlier `search`.
+**Admission and replay:**
+- `search`, `describe` and `run` require a tool approved at its current identity, enabled and triggered `on-demand`. Patch tools are visible only to worker seats and callers without `workerId`; `run` never executes them. `search` omits tools outside these rules; remembering an id does not bypass them.
+- `run` pins the declared entry and config bytes in the daemon's project root and requires a trusted installed host (an IDE bundle or full distribution with `scripts/local-runner/tool-host.mjs`, not npm alone). It rechecks trust and identity and requires at least one owner-approved `settings.checkEnvironments` id on every profile. Both `run` and `result` enforce profile readiness.
+- The daemon reserves the id in `.moe/receipts/toolbox` before launching. It returns without waiting for a VM. Detached work captures Git HEAD in the attempt workspace (project root for standalone). The host exports that commit, not dirty files, and checks the tree against the candidate if bound. A missing source or later host loss yields an outcome, not a fallback to running project code on the host.
+- Poll `result` with the same id, scope and caller fields, without `tool`, `identity`, `args` or `candidateId`. It does not require the host, manifest, tool approval, discovery role or approved environment list. After a lost reply, retrying `run` still goes through admission. The same binding, tool identity, arguments, candidate and approved environment set replay the id, never a second execution. A pending reservation with no live execution after restart reads `interrupted`. This is final: use a **new** id for a deliberate rerun.
 
 **Refusals:**
 
 | `codeName` | Code | When |
 |---|---|---|
-| `INVALID_INPUT` | `-32602` | A bad argument; a manifest that is malformed, not UTF-8, over 256 KiB, a link or not a regular file; or a malformed `settings.toolbox`. `search` refuses these too, so a broken setup never looks like an empty toolbox |
+| `INVALID_INPUT` | `-32602` | Bad input, including a mismatched identity, extra invocation fields or seat fields in project scope. Discovery and run also reject a manifest that is malformed, not UTF-8, over 256 KiB, a link or not a regular file, or malformed `settings.toolbox` |
 | `TOOL_UNKNOWN` | `-32001` | The manifest has no such tool, or the project has no manifest |
 | `TOOL_DISABLED` | `-32003` | The owner disabled it |
 | `TOOL_NOT_APPROVED` | `-32003` | Its current identity is not approved. The message holds the entry the owner would add |
-| `TOOL_NOT_CALLABLE` | `-32003` | It has no `on-demand` trigger, or it produces a patch and the caller is a seat that is not a worker |
+| `TOOL_NOT_CALLABLE` | `-32003` | No on-demand trigger, role cannot discover a patch tool, or a patch tool was requested for execution |
 | `TOOL_SOURCE_DRIFT` | `-32003` | `run` only: a declared file is missing, a link, or does not match its `sha256` in the manifest |
-| `TOOL_RUNNER_UNAVAILABLE` | `-32002` | `run` only: every check passed, but this daemon cannot run the tool. The message names its version and identity |
+| `TOOL_RUNNER_UNAVAILABLE` | `-32002` | `run` only: missing or unsafe installed host after file pinning, before invocation admission. No reservation, no project fallback |
+| `TASK_NOT_FOUND` / `NOT_FOUND` | `-32001` | Unknown task / no such invocation |
+| `TASK_NOT_CLAIMED` / `ATTEMPT_SUPERSEDED` | `-32002` | Unclaimed task / stale attempt or generation |
+| `NOT_ALLOWED` | `-32003` | Wrong owner, served session, attempt, candidate or receipt binding, or no approved environment for a run |
+| `EXECUTION_PROFILE_NOT_READY` | `-32003` | Verified-local readiness missing |
+| `STEP_ENTRY_IDENTITY_REQUIRED` | `-32602` | Missing strict execution identity |
+| `ATTEMPT_NOT_RUNNING` / `PLAN_REVISION_NOT_APPROVED` / `CONTEXT_RECEIPT_STALE` | `-32002` | Strict step-entry checks failed (see `moe.start_step`) |
+| `INVOCATION_CONFLICT` | `-32002` | Id already reserved for a different request |
+| `INVALID_STATE` | `-32002` | Project not loaded, damaged receipt or failed reservation |
 
 **Notes:**
-- **Live reload.** Every call reads the manifest from the daemon's project root, never from a task worktree, and uses the current `settings.toolbox`, which the file watcher reloads. A tool that was just committed, approved, changed or disabled is therefore seen on the next call of a session that is already open, with no daemon, proxy or agent restart. A changed tool is refused until its new identity is approved; the older version is not offered in its place.
+- **Live reload.** Each search, describe or run reads the manifest from the daemon's project root, never from a task worktree, and uses the current `settings.toolbox`, which the file watcher reloads. Changes apply to the next such call without restarting the daemon, proxy or agent. An in-flight invocation keeps its original pin. A changed tool is refused until its new identity is approved; the older version is not offered in its place.
 - **`tools/list` never names a project tool**, and approving one does not change it or send a list-changed notification. An open session reaches a new tool only through `search`, `describe` and `run`.
 - A project without a manifest has an empty toolbox: `search` returns `{ total: 0, tools: [] }`, or `INVALID_INPUT` while `settings.toolbox` is malformed.
 - A manifest caught half-written is `INVALID_INPUT` for that call only.
-- It writes no state and does not refresh the worker's heartbeat. `blocking: true`: it runs outside the state mutex, because `run` may hash up to 256 MiB of declared files.
+- No action refreshes the worker's heartbeat. `blocking: true` keeps file hashing (up to 256 MiB) and execution outside the global state mutex. The invocation service serializes reservation, reads and finalization.
 
 ---
 

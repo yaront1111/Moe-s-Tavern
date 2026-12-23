@@ -815,6 +815,43 @@ describe('stampExecutionIdentity', () => {
   const refusal = (code: number, codeName: string) => expect.objectContaining({ code, codeName });
   const messageOf = (result: unknown) => String((result as { message?: unknown }).message);
 
+  describe.each(['run', 'result'])('toolbox %s', action => {
+    const workerId = 'worker-t', env = { ...FULL, MOE_WORKER_ID: workerId };
+    it.each(['moe.toolbox', 'moe_toolbox', 'toolbox'])('stamps %s in both scopes, even without prior injection', name => {
+      for (const scope of ['task', 'project']) {
+        const msg = call(name, { action, scope });
+        expect(stampExecutionIdentity(msg, env)).toBe(true);
+        expect(msg.params.arguments).toEqual({ action, scope, workerId, ...IDENTITY });
+      }
+    });
+
+    it.each(['workerId', 'attemptId', 'generation', 'sessionId'])('refuses a substituted %s without mutation or echo', field => {
+      const msg = call('moe.toolbox', { action, [field]: MARK });
+      injectWorkerId(msg, workerId);
+      const before = structuredClone(msg);
+      const result = stampExecutionIdentity(msg, env);
+      expect(result).toEqual(refusal(-32003, 'EXECUTION_IDENTITY_SUBSTITUTED'));
+      expect(messageOf(result)).not.toContain(MARK);
+      expect(messageOf(result)).not.toContain(workerId);
+      expect(msg).toEqual(before);
+    });
+
+    it('stamps only present groups, and refuses half an attempt', () => {
+      const msg = call('moe.toolbox', { action });
+      expect(stampExecutionIdentity(msg, { MOE_ATTEMPT_ID: 'a' })).toEqual(refusal(-32602, 'EXECUTION_IDENTITY_INVALID'));
+      expect(stampExecutionIdentity(msg, {})).toBe(false);
+      expect(msg.params.arguments).toEqual({ action });
+      expect(stampExecutionIdentity(msg, FULL)).toBe(true);
+      expect(msg.params.arguments).toEqual({ action, ...IDENTITY });
+    });
+  });
+
+  it.each(['search', 'describe', 'RUN', 'result ', undefined])('leaves toolbox action %j alone even on a broken seat', action => {
+    const msg = call('moe.toolbox', { action, workerId: 'other' });
+    expect(stampExecutionIdentity(msg, { MOE_WORKER_ID: 'w', MOE_ATTEMPT_ID: 'a' })).toBe(false);
+    expect(msg.params.arguments).toEqual({ action, workerId: 'other' });
+  });
+
   it('is the legacy proxy when the session carries no identity, even for presented fields', () => {
     for (const env of [{}, { MOE_SESSION_ID: '', MOE_ATTEMPT_ID: '  ', MOE_ATTEMPT_GENERATION: '' }]) {
       for (const args of [{ taskId: 't1' }, { taskId: 't1', attemptId: 'x' }, { taskId: 't1', generation: '7' }]) {

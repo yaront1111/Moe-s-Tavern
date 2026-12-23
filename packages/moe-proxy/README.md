@@ -50,7 +50,7 @@ Send one message per line. The proxy refuses a JSON-RPC batch (a JSON array) and
 
 - `MOE_PROJECT_PATH` - Project path, where the proxy reads `.moe/daemon.json` (default: the current directory)
 - `MOE_DAEMON_HOST` - Daemon host (default: 127.0.0.1)
-- `MOE_WORKER_ID` - Launcher-set. The seat's worker id, added as `workerId` to every `tools/call` that omits one, and to `tools/list` so the daemon lists only the tools for the seat's role. `moe.get_activity_log` never gets it, because its `workerId` is a filter. A blank value counts as unset
+- `MOE_WORKER_ID` - Launcher-set. The seat's worker id, added as `workerId` to every `tools/call` that omits one, and to `tools/list` so the daemon lists only the tools for the seat's role. `moe.get_activity_log` never gets it, because its `workerId` is a filter. On `moe.toolbox` actions `run` and `result` a supplied `workerId` must match. A blank env value counts as unset
 - `MOE_RUNNER_PROCESS_STARTED_AT` and `MOE_RUNNER_HOST` - Launcher-set, for architect, QA and governor seats only. The runner identity, added as `processStartedAt` and `host` to a `moe.claim_next_task` that names neither key, so a task claimed inside the session can be reattached after a daemon restart. Both must be non-blank, or neither is sent
 - `MOE_SESSION_ID` - The session id the proxy stamps onto the identity tools (see Execution identity)
 - `MOE_ATTEMPT_ID` and `MOE_ATTEMPT_GENERATION` - The execution attempt the proxy stamps onto the identity tools; set both or neither
@@ -81,10 +81,11 @@ When `MOE_PROXY_ONESHOT_DEADLINE_MS` passes, the proxy writes one `Proxy deadlin
 
 ## Execution identity
 
-The runner, never the CLI caller, owns the session's execution identity. `scripts/moe-agent.{sh,ps1}` export the three variables above for the seat, and the proxy stamps their values onto the tools below. A blank value counts as unset.
+The runner, never the CLI caller, owns the session's execution identity. `scripts/moe-agent.{sh,ps1}` export the variables below for the seat, and the proxy stamps their values onto the tools below. A blank value counts as unset.
 
 | Env value | Rule |
 |-----------|------|
+| `MOE_WORKER_ID` | On toolbox invocations, check the supplied `workerId` or fill it from this value. |
 | `MOE_SESSION_ID` | At most 255 characters, no NUL, CR or LF. Sent verbatim as `sessionId`. |
 | `MOE_ATTEMPT_ID` + `MOE_ATTEMPT_GENERATION` | Both or neither. `attemptId` matches `[A-Za-z0-9_-]{1,128}`. `generation` is a positive safe integer in plain decimal digits (no sign, no leading zero), sent as a JSON number. |
 
@@ -93,12 +94,13 @@ The runner, never the CLI caller, owns the session's execution identity. `script
 | `moe.get_context` | `sessionId` |
 | `moe.start_step`, `moe.complete_step`, `moe.complete_task` | `attemptId`, `generation`, `sessionId` |
 | `moe.qa_approve`, `moe.qa_reject` | `attemptId`, `generation`, `sessionId` |
+| `moe.toolbox` (`run` and `result`, both scopes) | `workerId`, `attemptId`, `generation`, `sessionId` |
 
-This holds under every spelling (`moe.x`, `moe_x` and bare `x`) and covers no other tool. A field whose env group is absent is not stamped, and a value the caller presents for it reaches the daemon untouched. Under verified-local the daemon requires QA's own identity on `moe.qa_approve` and `moe.qa_reject` (CQ-V06); under legacy and observe a presented attempt still gets the daemon's `ATTEMPT_SUPERSEDED` freshness check, as `moe.complete_task` does.
+This holds under every spelling (`moe.x`, `moe_x` and bare `x`) and covers no other tool or action. Toolbox `search` and `describe` still get ordinary worker injection, not the execution identity checks. Stamping both invocation scopes lets the daemon reject a seat asking for standalone `project` scope. A field whose env group is absent is not stamped, and a value the caller presents for it reaches the daemon untouched. Under verified-local the daemon requires QA's own identity on `moe.qa_approve` and `moe.qa_reject` (CQ-V06); under legacy and observe a presented attempt still gets the daemon's `ATTEMPT_SUPERSEDED` freshness check, as `moe.complete_task` does.
 
 A presented field must equal the stamped env value exactly (`===`: `"7"` does not match `7`). Anything else is refused before the call is forwarded, and nothing is mutated or echoed:
 
-- `EXECUTION_IDENTITY_SUBSTITUTED` (JSON-RPC `-32003`): a presented `attemptId`, `generation` or `sessionId` differs from the session's value. Omit the field so the proxy supplies it.
+- `EXECUTION_IDENTITY_SUBSTITUTED` (JSON-RPC `-32003`): a presented `attemptId`, `generation` or `sessionId` (also `workerId` on toolbox invocations) differs from the session's value. Omit the field so the proxy supplies it.
 - `EXECUTION_IDENTITY_INVALID` (`-32602`): the env group a tool carries is malformed or partial, or the check hit an unexpected error (it fails closed). A broken attempt group refuses only the tools that carry it, so `moe.get_context` still gets its `sessionId`.
 
 The error carries `error.data = { tool, codeName }`. A JSON-RPC batch is fenced per element, and one refusal drops the whole frame; a batch that passes the fence is still refused (see Usage). With no identity env the proxy is the legacy proxy: it adds nothing, the daemon decides, and the line is forwarded byte-for-byte unless another step (alias rename, `workerId`, runner identity or worker type) already rewrote it.

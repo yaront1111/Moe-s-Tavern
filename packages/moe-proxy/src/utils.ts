@@ -338,23 +338,24 @@ export function injectWorkerType(
 
 export interface ExecutionIdentityRefusal { code: number; codeName: string; message: string }
 
-type IdentityGroup = 'attempt' | 'session';
+type IdentityGroup = 'attempt' | 'session' | 'worker';
 type IdentityFields = Record<string, string | number>;
 /** A group's env read: null when absent, a reason string when partial or malformed. */
 type GroupRead = IdentityFields | string | null;
 
 /** The tools that carry the session's execution identity, under every spelling. */
-const EXECUTION_IDENTITY_TOOLS = new Map<string, readonly IdentityGroup[]>();
+const EXECUTION_IDENTITY_TOOLS = new Map<string, { tool: string; groups: readonly IdentityGroup[] }>();
 for (const [tool, groups] of [
   ['get_context', ['session']], ['start_step', ['attempt', 'session']],
   ['complete_step', ['attempt', 'session']], ['complete_task', ['attempt', 'session']],
   ['qa_approve', ['attempt', 'session']], ['qa_reject', ['attempt', 'session']],
+  ['toolbox', ['attempt', 'session', 'worker']],
 ] as const) {
-  for (const name of [`moe.${tool}`, `moe_${tool}`, tool]) EXECUTION_IDENTITY_TOOLS.set(name, groups);
+  for (const name of [`moe.${tool}`, `moe_${tool}`, tool]) EXECUTION_IDENTITY_TOOLS.set(name, { tool, groups });
 }
 
 const IDENTITY_ENV: Record<string, string> = {
-  attemptId: 'MOE_ATTEMPT_ID', generation: 'MOE_ATTEMPT_GENERATION', sessionId: 'MOE_SESSION_ID',
+  attemptId: 'MOE_ATTEMPT_ID', generation: 'MOE_ATTEMPT_GENERATION', sessionId: 'MOE_SESSION_ID', workerId: 'MOE_WORKER_ID',
 };
 
 const nonBlank = (value: string | undefined) => (typeof value === 'string' && value.trim() !== '' ? value : undefined);
@@ -389,14 +390,19 @@ function readAttemptGroup(env: Record<string, string | undefined>): GroupRead {
 
 const GROUP_READERS: Record<IdentityGroup, (env: Record<string, string | undefined>) => GroupRead> = {
   attempt: readAttemptGroup, session: readSessionGroup,
+  worker: env => {
+    const workerId = nonBlank(env.MOE_WORKER_ID);
+    return workerId ? { workerId } : null;
+  },
 };
 
 /**
  * CQ-F09, CQ-F12a, CQ-V06a: stamp the session's execution identity onto
  * moe.get_context (sessionId) and onto moe.start_step, moe.complete_step,
  * moe.complete_task, moe.qa_approve and moe.qa_reject
- * (attemptId, generation, sessionId). The
- * runner (the wrapper's env), never the CLI caller, owns that identity: the
+ * (attemptId, generation, sessionId). moe.toolbox run/result also fence
+ * workerId, even in project scope: injectWorkerId alone accepts a supplied id.
+ * The runner (the wrapper's env), never the CLI caller, owns that identity: the
  * same transport as injectRunnerIdentity, except the caller can never
  * override it. A presented field must equal the env value exactly, and a
  * malformed or partial env group refuses the calls that carry it. With no
@@ -416,12 +422,13 @@ export function stampExecutionIdentity(
     const params = msg.params as Record<string, unknown> | undefined;
     if (!params || typeof params !== 'object') return false;
     const tool = params.name;
-    const groups = typeof tool === 'string' ? EXECUTION_IDENTITY_TOOLS.get(tool) : undefined;
-    if (!groups) return false;
+    const rule = typeof tool === 'string' ? EXECUTION_IDENTITY_TOOLS.get(tool) : undefined;
+    if (!rule) return false;
     const args = params.arguments as Record<string, unknown> | undefined;
     if (!args || typeof args !== 'object' || Array.isArray(args)) return false;
+    if (rule.tool === 'toolbox' && args.action !== 'run' && args.action !== 'result') return false;
     const stamp: IdentityFields = {};
-    for (const group of groups) {
+    for (const group of rule.groups) {
       const read = GROUP_READERS[group](env);
       if (typeof read === 'string') {
         return { code: -32602, codeName: 'EXECUTION_IDENTITY_INVALID', message: `${tool}: ${read}; fix the session environment` };
