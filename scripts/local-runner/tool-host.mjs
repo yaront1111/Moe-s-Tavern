@@ -43,11 +43,11 @@ if (process.connected && process.argv.length <= 3 && handle) {
   });
   process.once('message', async input => {
     const reply = await handle(input, { signal: controller.signal }).catch(() => unavailable);
-    // Cleanup has now settled. Aborted provisioning may still have live handles.
+    // Cleanup has settled. Wait for the IPC write, not a runner WebSocket close handshake.
     if (!process.connected) process.exit(1);
     process.send(reply, error => {
-      if (error) process.exitCode = 1;
-      if (process.connected) process.disconnect();
+      if (error || !process.connected) process.exitCode = 1;
+      process.exit();
     });
   });
 } else process.exitCode = 1;

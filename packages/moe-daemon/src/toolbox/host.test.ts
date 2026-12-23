@@ -372,7 +372,7 @@ it.each([
 });
 
 const contextRead = 'moe.get_context', dispatch = 'moe.record_check_dispatch', observation = 'moe.record_check_observation';
-async function serveRunner(context: object) {
+async function serveRunner(context: object, pauseAfterReply = false) {
   vi.stubEnv('MOE_RUNNER_KEY_DIR', relative(process.cwd(), state('keys')));
   await ensureRunnerKey(project);
   const health = { projectPath: project, bindHost: '127.0.0.1', status: 'healthy' };
@@ -388,12 +388,27 @@ async function serveRunner(context: object) {
       calls.push(params);
       const answer = params.name === contextRead ? context : { checkRun: { outcome: params.arguments.outcome } };
       client.send(JSON.stringify({ id, result: { content: [{ text: JSON.stringify(answer) }] } }));
+      if (pauseAfterReply) client.pause();
     });
   });
   await once(server.listen(0, health.bindHost), 'listening');
   write(join(project, '.moe/daemon.json'), JSON.stringify({ ...health, port: (server.address() as AddressInfo).port }));
   return calls;
 }
+
+it('exits after one refusal even when the runner never acknowledges close', slow, async () => {
+  const { basis, edit, executor } = patchFixture();
+  const staged = await executor.stage({ ...basis, edit });
+  const calls = await serveRunner({}, true);
+  const child = fork(controller, ['check'], { execArgv: [], serialization: 'advanced', timeout: 10_000 });
+  const replies: unknown[] = [];
+  child.on('message', reply => replies.push(reply));
+  child.send({ ...basis, ...staged, candidateId: 'cand-1', projectPath: project });
+  const closed = await once(child, 'close');
+  expect(calls.map(c => c.name)).toEqual([contextRead]);
+  expect(replies).toEqual([{ ok: false, code: 'PATCH_CHECK_REFUSED' }]);
+  expect(closed).toEqual([0, null]);
+});
 
 async function recordedPatch() {
   const { git, basis, edit, executor, snapshot } = patchFixture();
