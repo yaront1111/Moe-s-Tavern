@@ -166,7 +166,7 @@ async function materialize(projectRoot: string, commit: string, limits: Material
   let disposed = false;
   const dispose = async () => {
     if (disposed) return;
-    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     disposed = true;
   };
   return Object.freeze({ dir, commit, tree, files: wanted.length, bytes, skipped: Object.freeze(skipped), dispose });

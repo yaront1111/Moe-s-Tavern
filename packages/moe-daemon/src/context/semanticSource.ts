@@ -91,7 +91,7 @@ async function privateHome(): Promise<{ dir: string; linked: boolean }> {
 async function removeHome(home: { dir: string; linked: boolean }): Promise<void> {
   // Unlink the cache link first, so the recursive removal can never descend into the real cache.
   if (home.linked) await fs.unlink(path.join(home.dir, 'language_servers'));
-  await fs.rm(home.dir, { recursive: true, force: true });
+  await fs.rm(home.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 const analyzerEnv = (home: string): Record<string, string> => ({ ...Object.fromEntries(ENV_KEYS.flatMap(key => {
   const value = process.env[key];

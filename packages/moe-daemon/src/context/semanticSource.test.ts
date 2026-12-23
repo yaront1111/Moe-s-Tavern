@@ -1,10 +1,11 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MoeErrorCode } from '../util/errors.js';
-import type { MaterializedCommit, MaterializeResult } from './commitMaterializer.js';
+import { logger } from '../util/logger.js';
+import { materializeCommit, type MaterializedCommit, type MaterializeResult } from './commitMaterializer.js';
 import { openAnalyzerSession, type AnalyzerCallResult, type AnalyzerLaunch, type AnalyzerOpenResult, type AnalyzerTool } from './mcpStdioClient.js';
 import { readRepositorySource, type SourceQuery } from './repositorySource.js';
 import { readSemanticSource, SEMANTIC_TOOLS, type SemanticOptions, type SemanticQuery, type SemanticSource } from './semanticSource.js';
@@ -140,6 +141,42 @@ describe('readSemanticSource', () => {
     const { env } = log.open[0], allowed = ['PATH', 'HOME', 'USERPROFILE', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'SERENA_HOME'];
     expect([Object.keys(env).filter(key => !allowed.includes(key)), env.SERENA_HOME.startsWith(path.join(os.tmpdir(), 'moe-serena-home-'))]).toEqual([[], true]);
   });
+  it.each([
+    ['home', 'EPERM'], ['commit', 'EBUSY'],
+  ] as const)('keeps the semantic answer when %s cleanup exhausts retries (%s)', async (held, code) => {
+    const error = Object.assign(new Error('directory still held'), { code });
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const close = vi.fn(async () => {});
+    const remove = fs.promises.rm;
+    const retry = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
+    let cleanupRoots: string[] = [], heldPath: string | undefined;
+    const rm = vi.spyOn(fs.promises, 'rm').mockImplementation((target, options) =>
+      heldPath !== undefined && target === heldPath ? Promise.reject(error) : remove(target, options));
+    try {
+      const { log, result } = await run([sym()], {}, {
+        materialize: materializeCommit,
+        open: async ({ cwd, env }) => {
+          cleanupRoots = [env.SERENA_HOME, cwd];
+          heldPath = held === 'home' ? env.SERENA_HOME : cwd;
+          rm.mockClear(); // Only the post-session removals are in scope.
+          return { ok: true, session: { server: SERVER, tools: TOOLS, close,
+            call: async () => ({ ok: true, text: 'semantic answer', truncated: false }) } };
+        },
+      });
+      expect([rows(result), result.items[0].content, result.complete, log.fallback]).toEqual([served('s'), 'semantic answer', true, []]);
+      expect(warn).toHaveBeenCalledExactlyOnceWith({ error }, 'Semantic source cleanup failed');
+      const payload: unknown = warn.mock.calls[0]?.[0];
+      expect(payload && typeof payload === 'object' && 'error' in payload && payload.error).toBe(error);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close.mock.invocationCallOrder[0]).toBeLessThan(rm.mock.invocationCallOrder[0]);
+      expect(rm.mock.calls).toEqual(cleanupRoots.map(dir => [dir, retry]));
+      expect(cleanupRoots.filter(dir => fs.existsSync(dir))).toEqual([heldPath]);
+    } finally {
+      rm.mockRestore();
+      warn.mockRestore();
+      await Promise.all(cleanupRoots.map(dir => remove(dir, retry)));
+    }
+  });
   it('T12 an exhausted budget fails the remaining items explicitly, and a failed fallback is a limitation', async () => {
     const { log, result } = await run(ALL, { answer: tool => (tool === 'find_symbol' ? { ok: true, text: 'x', truncated: false } : new Promise(() => {})) }, { limits: { timeBudgetMs: 300 } });
     expect([rows(result), log.calls.length, log.close]).toEqual([[...served('s'), ...down('time-budget', ['r', 'o'])], 2, 1]);
@@ -172,6 +209,42 @@ async function gone(pid: number): Promise<boolean> {
   }
   return false;
 }
+
+it.skipIf(posix)('disposes a materialized commit after a transient Windows cwd hold', { timeout: 30_000 }, async () => {
+  const result = await materializeCommit(root, commit);
+  if (!result.ok) throw new Error(`Could not materialize fixture: ${result.reason}`);
+  const { dir, dispose } = result.materialized;
+  try {
+    const child = spawn(process.execPath, ['-e', `
+      process.stdin.once('data', () => setTimeout(() => process.exit(0), 250));
+      process.stdout.write('ready\\n');
+      process.stdin.resume();
+    `], { cwd: dir, stdio: ['pipe', 'pipe', 'ignore'], timeout: 20_000, killSignal: 'SIGKILL' });
+    const closed = new Promise<number | null>(resolve => child.once('close', resolve));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('cwd holder readiness deadline')), 10_000);
+        child.once('error', reject);
+        child.stdin.once('error', reject);
+        child.once('close', () => reject(new Error('cwd holder exited before readiness')));
+        let output = '';
+        child.stdout.on('data', chunk => { output += chunk; if (output === 'ready\n') resolve(); });
+      });
+      clearTimeout(timer);
+      child.stdin.end('release');
+      await dispose();
+      expect(fs.existsSync(dir)).toBe(false);
+      expect(await closed).toBe(0);
+    } finally {
+      clearTimeout(timer);
+      child.kill('SIGKILL');
+      await closed;
+    }
+  } finally {
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
 
 describe('readSemanticSource with the real materializer and MCP client', () => {
   // Above the reader's own 60 s budget, so a hung analyzer is reported by the assertions below.
