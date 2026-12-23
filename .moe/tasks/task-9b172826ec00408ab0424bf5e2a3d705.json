@@ -85,7 +85,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -97,7 +97,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T15:59:30.078Z",
-  "updatedAt": "2026-12-23T17:19:47.650Z",
+  "updatedAt": "2026-12-23T17:23:52.914Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T15:59:48.596Z",
     "plannedStepCount": 6,

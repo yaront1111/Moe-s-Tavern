@@ -1,0 +1,32 @@
+{
+  "id": "task-277f1d1ddeae4dec92360a8dd943970f",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-5] Excellence in the JetBrains Agents menu",
+  "description": "Add Excellence to the Agents menu and the Start actions.",
+  "definitionOfDone": [
+    "The menu item offers the same providers as the other roles and starts the excellence role.",
+    "Tests check the built command on PowerShell and Bash.",
+    "All Agents starts the same seats as before, with a test.",
+    "./gradlew test and buildPlugin pass."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-17868155d25846c8a3c41c7cd3627baf"
+  ],
+  "priority": "MEDIUM",
+  "order": 5,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:56:57.773Z",
+  "updatedAt": "2026-12-23T17:56:57.773Z"
+}

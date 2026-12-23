@@ -1,0 +1,33 @@
+{
+  "id": "task-deb4d3017b95446eaed2a80e515215bb",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-6] Excellence integration with a trial on OSIOS",
+  "description": "Epic-final task. Check the parts together, update the docs, then record one real run on OSIOS that the owner starts. Continue only if at least one proposal is useful and none repeats an existing tool.",
+  "definitionOfDone": [
+    "The full daemon, launcher, JetBrains and lint checks pass on the epic's final revision.",
+    "README.md, CLAUDE.md, docs/ARCHITECTURE.md and docs/CONFIGURATION.md describe five roles, and the VS Code role type accepts excellence.",
+    "One owner-started run on OSIOS is recorded with its tokens and its proposals.",
+    "The run changed no OSIOS source file and created at most three BACKLOG tasks.",
+    "The owner's verdict for each proposal is recorded, with the decision to continue, change the guide or stop."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-277f1d1ddeae4dec92360a8dd943970f"
+  ],
+  "priority": "MEDIUM",
+  "order": 6,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:56:58.618Z",
+  "updatedAt": "2026-12-23T17:56:58.618Z"
+}

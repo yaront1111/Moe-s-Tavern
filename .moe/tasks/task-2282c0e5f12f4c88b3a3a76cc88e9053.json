@@ -45,7 +45,7 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -58,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:29:56.518Z",
-  "updatedAt": "2026-12-23T17:22:35.266Z",
+  "updatedAt": "2026-12-23T17:58:25.693Z",
   "planningEntry": {
     "from": "REVIEW",
     "at": "2026-12-23T17:01:02.475Z",
@@ -70,12 +70,15 @@
     "plannedDistinctFileCount": 1,
     "executedStepCount": 9,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T17:57:49.024Z",
+    "wallClockMs": 5152960
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
     "architect-81b5b197",
-    "worker-66e0abfe"
+    "worker-66e0abfe",
+    "qa-306f7beb"
   ],
   "tier": "heavy",
   "stepsCompleted": [
@@ -107,10 +110,11 @@
   "planApprovedAt": "2026-12-23T17:03:10.330Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T17:03:12Z",
-    "at": "2026-12-23T17:22:35.266Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T17:43:23Z",
+    "at": "2026-12-23T17:58:25.693Z"
   },
   "workStartedAt": "2026-12-23T16:37:42.620Z",
   "reviewStartedAt": "2026-12-23T17:22:06.676Z",
@@ -172,7 +176,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T17:01:02.435Z",
+  "reviewCompletedAt": "2026-12-23T17:57:49.024Z",
   "rejectionDetails": {
     "failedDodItems": [
       "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step"
@@ -229,5 +233,8 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "lowEffortEligible": true
+  "lowEffortEligible": true,
+  "completedAt": "2026-12-23T17:57:49.024Z",
+  "reviewSummary": "Reviewed 44a64875 on origin/moe/work-2026-10-24; tree equals the candidate's. This round: 1 test file, +57/-35. All rounds: +79/-11, 3 files.\n\nGATE: checkRefs[0] verbatim, Windows Git Bash, archive of 44a64875: exit 0, 9 pass / 1 Linux-only skip, then 48 pass / 0 skipped. WSL Node 24 workflow suite: 10 pass / 0 skipped. parity-check, lint, actionlint, git diff --check exit 0. Merged tip f3bb6601 passes too.\n\nDoD 1 PASS: the step is in Ubuntu job test-typescript, no if: on job or step. Run exactly as ci.yml writes it on Linux Node 24 after npm install: 48 pass / 0 skipped. Breaking the daemon's toolbox/manifest.ts turned it red.\n\nDoD 2 PASS:\n- 72 cases on the real ci.yml and test tree: all as expected. The Windows guard and false guard name all four files, a commented-out file only itself; a Linux guard passes. Rejected c8a1111b has 33 false greens on the same cases.\n- Independent oracle (PyYAML, Actions evaluator, bash), 60,000 random jobs: 0 false greens in ordinary forms; c8a1111b has 7,602.\n- 21 mutants of the checker's own conditions all turn a row red.\n- R7: 57 files owned, SKIP empty.\n\nNOT BLOCKING: contrived forms still count as owners: a quoted 'if' key, `if :`, parse-only shell:, needs: on a job that never runs, a whitespace-only line in a wrapped if:, [self-hosted, ubuntu-latest], and runner names in a trailing comment (`os: [ubuntu-latest] # [ubuntu-latest, windows-latest]`, or a runs-on comment with a comma). That matrix comment can hide the three Windows-only suites from R7, not the examples, which run in a fixed Ubuntu job; the previous check missed it too. When steps() is next edited: [^\\]]+ in the matrix regex, cut runs-on at ' #'.\n\nNOT VERIFIED: no hosted Actions run.",
+  "requiredCheckAtDone": null
 }

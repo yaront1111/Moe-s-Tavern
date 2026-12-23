@@ -66,16 +66,19 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: in separate fresh TEMP copies only, make Stop-MoeCheckDispatch no-op at grace 1, wait all 30 s at grace 30, or retain CheckDispatchProcess at grace 5. Record the respective U5, U8 and U9 assertion failures, not harness faults; check cleanup.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
       ],
-      "startedAt": "2026-12-23T17:18:07.137Z"
+      "modifiedFiles": [],
+      "note": "The three planned wrapper mutants, in fresh scratch copies, on 5.1 and pwsh 7. All six runs exit 1 with their own row's assertion, no harness fault:\n- U5, Stop-MoeCheckDispatch no-op at grace 1: stop rows '', while the dispatch row has stopAtStart false (the fake had started).\n- U8, waits all 30 s at grace 30: '31s, expected under 15 s (the wrapper waited out the grace)'.\n- U9, record kept at grace 5: 'left record=True, expected record=False'.\nTwo more variants of mine, both engines: with the invoker's finally stop removed at grace 5, U9 fails with 'the dispatch <pid> outlived its stop'; with a 14 s start everything passes, so the 15 s limits no longer include the start.\nCleanup: no node process alive after any run. No temp files left, except the wrapper's own three tmp files in the two variants that leave its child running (U5 and the removed finally stop).\nSelf-review, no code change needed: SGV, SGU and SG8 in the section's normal order pass on both engines. The log reader raced live node appends for 15 s per engine: about 267,000 reads, 0 errors, 0 partial rows.\nFiled task-c837a18e21da4fc9a347eab244246855: U5 and U7 of the bash twin have the same startup race.",
+      "startedAt": "2026-12-23T17:18:07.137Z",
+      "completedAt": "2026-12-23T17:23:50.042Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ec076262",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -90,7 +93,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:07:34.589Z",
-  "updatedAt": "2026-12-23T17:18:07.137Z",
+  "updatedAt": "2026-12-23T17:23:52.764Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T16:31:26.330Z",
@@ -100,7 +103,7 @@
     "firstClaimAt": "2026-12-23T16:31:28.686Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -115,7 +118,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T16:35:55.258Z",

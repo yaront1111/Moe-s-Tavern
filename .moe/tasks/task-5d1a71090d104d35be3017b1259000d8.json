@@ -1,0 +1,34 @@
+{
+  "id": "task-5d1a71090d104d35be3017b1259000d8",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-2] Excellence role in the daemon",
+  "description": "Add excellence to the team roles and enforce its limits when a tool is called. Known role lists: types/schema.ts TeamRole, state/validators.ts, tools/createTeam.ts, tools/index.ts, tools/createTask.ts, util/mentionRouter.ts, util/chatPayload.ts. Search for others. If this passes the size limits, split it into the role lists and the enforcement.",
+  "definitionOfDone": [
+    "An excellence seat registers and joins a team with that role.",
+    "A call outside the allowlist in the epic notes is refused with a clear code; tests cover claim_next_task, submit_plan, qa_approve, set_task_status and toolbox.",
+    "Its tasks are BACKLOG and createdBy EXCELLENCE whatever the arguments say.",
+    "The fourth create_task in one session is refused and writes no task.",
+    "Tests show that the four existing roles list and call the same tools as before.",
+    "docs/MCP_SERVER.md and docs/SCHEMA.md describe the role and its limits."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-496a811f8ea54790bddfaa408c138dcb"
+  ],
+  "priority": "MEDIUM",
+  "order": 2,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:54:51.798Z",
+  "updatedAt": "2026-12-23T17:54:51.798Z"
+}

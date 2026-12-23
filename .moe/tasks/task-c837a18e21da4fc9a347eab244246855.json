@@ -1,0 +1,27 @@
+{
+  "id": "task-c837a18e21da4fc9a347eab244246855",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: strong-gate rows U5 and U7 of postflight-vm-route.sh fail when the fake dispatcher takes more than 1 s to start",
+  "description": "Bash twin of task-060e3001, which fixed the ps1 rows only. Both rows set MOE_CHECK_DISPATCH_TIMEOUT_SEC=1, and run_check_dispatch counts that second from the spawn. If the fake has not installed its SIGTERM handler by then, the TERM kills it before it logs, and the row fails with \"0 TERMs\" although the wrapper behaved correctly.\nMeasured 2026-12-23 in WSL with the real functions sliced from moe-agent.sh and U5's settings: no delay gives 1 dispatch row and 1 term row; a 1500 ms delay in the generated stub gives neither. U7 has the same 1 s bound (read in the code, not run). I have not seen either row fail without the injected delay.",
+  "definitionOfDone": [
+    "U5 and U7 of postflight-vm-route.sh pass when the fake dispatcher takes more than 1 s to start. Show it with an injected start delay, not by repeating until green.",
+    "The rows still fail when the wrapper sends a timed-out dispatch no TERM or a second one, or clears its pid before the stop finishes (U7)."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 564.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:23:32.254Z",
+  "updatedAt": "2026-12-23T17:23:32.254Z"
+}
