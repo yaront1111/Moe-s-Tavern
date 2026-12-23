@@ -63,19 +63,27 @@
     {
       "stepId": "step-4",
       "description": "Docs, from the landed code.\n- docs/MCP_SERVER.md `### moe.toolbox`: run and result parameters; the exact returned fields and their caps; refusal codes; what binds the source commit and the owner; project scope only for a caller with no seat fields; poll result, since run never waits; the same id replays, interrupted is final and a rerun needs a new id; a receipt is advisory and never satisfies a required check. Remove EX-05's statement that run is always refused.\n- Same file, 'Execution identity over moe-proxy': add moe.toolbox run/result, workerId included. A VM seat's bridge does not offer moe.toolbox (BRIDGE_TOOL_DENIED), so its 'same six tools' stays true: name them.\n- packages/moe-proxy/README.md: the identity table, 'covers no other tool' and the MOE_WORKER_ID entry. docs/CONFIGURATION.md: the MOE_WORKER_ID, MOE_SESSION_ID and MOE_ATTEMPT_ID rows.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "packages/moe-proxy/README.md",
         "docs/CONFIGURATION.md"
       ],
-      "startedAt": "2026-12-22T23:59:55.104Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-proxy/README.md",
+        "docs/CONFIGURATION.md"
+      ],
+      "note": "Documented both actions, bounded result and diagnostic fields, refusal codes, task and project bindings, source capture, polling and interrupted replay, advisory-only limits and the six VM-bridge tools. Updated the proxy and configuration identity rows; clarified checkEnvironments as well because its legacy/observe exclusion only describes delivery checks. npx vitest run src/util/daemonGitDocs src/util/executionContractDocs in the daemon snapshot: 21 passed. git diff --check clean.",
+      "startedAt": "2026-12-22T23:59:55.104Z",
+      "completedAt": "2026-12-23T00:01:52.359Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows) with Node 24, from the task worktree. Pass = exit 0. The existing suites took about 2.5 minutes here. `exits immediately when no pending requests` in the proxy's index.test.ts is a 500 ms timing test that failed once here on a busy host (839 ms); if it is the only red, run the whole command again.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T00:01:52.376Z"
     },
     {
       "stepId": "step-6",
@@ -111,7 +119,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-22T23:59:55.104Z",
+  "updatedAt": "2026-12-23T00:01:52.376Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -121,7 +129,7 @@
     "firstClaimAt": "2026-12-22T21:00:23.796Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -137,7 +145,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:06:34.643Z",

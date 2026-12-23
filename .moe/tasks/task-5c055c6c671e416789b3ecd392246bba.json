@@ -61,7 +61,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -74,7 +74,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:19:44.726Z",
-  "updatedAt": "2026-12-23T00:01:16.219Z",
+  "updatedAt": "2026-12-23T00:04:37.253Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.048Z",
@@ -84,11 +84,14 @@
     "firstClaimAt": "2026-12-22T23:55:10.245Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T00:04:15.581Z",
+    "wallClockMs": 545336
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-79284a81"
+    "worker-79284a81",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -121,10 +124,11 @@
   "planApprovedAt": "2026-12-22T23:57:19.608Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-22T23:57:19Z",
-    "at": "2026-12-23T00:01:16.219Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:01:53Z",
+    "at": "2026-12-23T00:04:37.253Z"
   },
   "workStartedAt": "2026-12-22T23:58:15.710Z",
   "reviewStartedAt": "2026-12-23T00:00:56.581Z",
@@ -157,5 +161,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T00:04:15.581Z",
+  "reviewCompletedAt": "2026-12-23T00:04:15.581Z",
+  "reviewSummary": "Reviewed completion 4e8579fa5bcf956fae6b67bf1d58a6fef66ffc1c on moe/work-2026-10-24 (candidate tree matches; +32/-1, two declared files; git show --check clean). The shared response projection omits only settings.toolbox before any role/view, section/taskless or packet/delta return; status already has no settings. The regression verifies exact preservation of other settings and live trust data across five caller roles in default/full views plus section and taskless reads. moe.toolbox still reads project.settings directly. Independently ran `cd packages/moe-daemon && npx --no-install tsc --noEmit && npm test -- src/tools/getContext src/tools/toolbox.test.ts src/toolbox/trust.test.ts` in a fresh archive of the completion on Windows Node 24.16.0: exit 0, typecheck passed, 273/273 tests in 10 files. `bash scripts/tests/parity-check.sh && npm run lint` passed. With only getContext.ts swapped to its first-parent blob in scratch, all seven new cases failed on the returned toolbox key (exit 1); restored the committed blob.",
+  "requiredCheckAtDone": null
 }

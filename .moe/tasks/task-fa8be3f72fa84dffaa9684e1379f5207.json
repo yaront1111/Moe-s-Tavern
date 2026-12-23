@@ -15,37 +15,53 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend the harness with a Git repo under isolated tmpdir(), a sparse linked .worktrees/<taskId> on moe/task/<taskId>, committed recipe and script. Assert postCommit’s sole parent, tree and one 100644 diff with exact Unicode/CRLF bytes. Compare refs, both indexes, checkout, hook marker and private temp contents on success, refusal and injected failure. Table-test shared/foreign/redirected worktrees, wrong branch, detached or stale HEAD even with equal tree, wrong base tree, MERGE_HEAD alone, staged/dirty/untracked files, missing/linked/executable target, control path, extra edit, no-op, stale hashes and buffer tampering. Use Git modes, not symlink privileges, on Windows and POSIX.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
       ],
-      "startedAt": "2026-12-22T23:59:39.046Z"
+      "modifiedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "Reopen: existing AP1–4 already exercise the real sparse linked Git fixture, indexes, hooks, exact replacement, cleanup and refusal table. Extended AP1's second concurrent stage with the unchanged workspace and daemon-spelled project root (JetBrains slashes on Windows, trailing / on POSIX); AP2 now rejects a ../project round trip to the same workspace. RED: node --test --test-name-pattern='^AP[12] ' scripts/tests/local-runner-dispatch.test.mjs on Windows v24.16.0 and WSL v24.21.0 both exited 1 as expected (AP1 false !== true at second stage; AP2 green).",
+      "startedAt": "2026-12-22T23:59:39.046Z",
+      "completedAt": "2026-12-23T00:01:54.813Z"
     },
     {
       "stepId": "step-2",
       "description": "In approved-patch.mjs strictly validate and detach the two job shapes in planningNotes. Share a worktree guard using validOwner, exportGit outside both roots and openRepository’s bounded Git argv. Check registered .worktrees/<taskId> without link/junction redirects, distinct gitdir and same canonical common dir as project. Require symbolic HEAD refs/heads/moe/task/<taskId>, exact baseCommit and baseTree, clean porcelain with all untracked files and no MERGE_HEAD. Reopen and recheck before returning success; overlay alone misses staged changes.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/approved-patch.mjs"
+      ],
+      "note": "Both jobs now validate a non-traversing absolute projectPath, match claimNextTask's native path.join, and require that joined workspace (not daemon input spelling) to equal path.resolve. Thus a drive-less Windows root still fails, but separators and a trailing slash on an absolute root work. Rechecked validOwner, exact keys, both Git roots, linked registration and branch, tree, porcelain, hidden flags and merge checks; no relaxation. GREEN: node --test --test-name-pattern='^AP[1-4] ' scripts/tests/local-runner-dispatch.test.mjs, Windows and WSL 10/10 each.",
+      "startedAt": "2026-12-23T00:01:54.848Z",
+      "completedAt": "2026-12-23T00:02:40.375Z"
     },
     {
       "stepId": "step-3",
       "description": "In stageApprovedPatch, validateImport one non-executable replacement before any await. Match the private copy’s sha256 to expectedSha256 and the exact existing 100644 path’s hash in exportSourceSnapshot(baseCommit) to originalSha256. Refuse dirt and no-ops. Pass only this manifest and the approved full tree to admitCandidate, which owns the private index and cleanup. Use unsigned, hook-free commit-tree with fixed identity and sole parent baseCommit. Verify and return {ok:true,postCommit,tree}; no checkout, ref or real-index writes.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Reverified the existing stage implementation rather than duplicating it. validateImport copies bytes before the first await, source and original hash match the exact non-executable entry, admitCandidate checks modes and writes only its temporary index with cleanup in finally, commit-tree has fixed identity and --no-gpg-sign, and workspaceAtBase reopens before success. AP1–4 Windows and POSIX (10 passed on each) verified concurrent native/alternate forms, exact one-file diff and bytes, refusal and failure cleanup, and unchanged state outside Git objects.",
+      "startedAt": "2026-12-23T00:02:40.404Z",
+      "completedAt": "2026-12-23T00:02:56.061Z"
     },
     {
       "stepId": "step-4",
       "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T00:02:56.080Z"
     },
     {
       "stepId": "step-5",
@@ -105,12 +121,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-22T23:59:39.046Z",
+  "updatedAt": "2026-12-23T00:02:56.080Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8,
+    "executedStepCount": 11,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -122,7 +138,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [
     {
       "item": "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",

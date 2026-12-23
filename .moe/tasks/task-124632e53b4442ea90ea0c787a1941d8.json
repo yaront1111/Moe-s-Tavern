@@ -12,36 +12,55 @@
     {
       "stepId": "step-1",
       "description": "Use the two existing Windows planted-Git tests as the regression cases. For path.win32.relative(cwd, resolved), use the outside-root rule from FileWatcher.normalizeEventPath: absolute result, exactly `..`, or `..` followed by the separator. Keep the absolute Git path assertion and all three real runner checks.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/util/gitExecutable.test.ts"
       ],
-      "startedAt": "2026-12-23T00:01:14.126Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/gitExecutable.test.ts"
+      ],
+      "note": "Native Windows 24.16.0 baseline on 958eaa206 with D: TEMP and C: Git reproduced both containment failures (plus the QA-reported HOME row): 3 failed, 108 passed, 1 skipped. The Git assertion now follows FileWatcher’s exact outside-root rule with win32 paths; it retains the absolute-path assertion and all three real runner checks. Step 3 runs the green matrix.",
+      "startedAt": "2026-12-23T00:01:14.126Z",
+      "completedAt": "2026-12-23T00:02:05.721Z"
     },
     {
       "stepId": "step-2",
       "description": "Apply the same rule with native path.relative(home, dir), path.sep and path.isAbsolute in the HOME/USERPROFILE test flagged by QA. Preserve the exact OS-account store expectation and planted-evidence checks. No production changes.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/certificationEvidence.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/certificationEvidence.test.ts"
+      ],
+      "note": "Replaced only the HOME/USERPROFILE containment assertion with the same separator-aware outside-root rule using native paths. The exact OS account store expectation, planted evidence check, and missing-account checks are unchanged. The D: fixture/C: account baseline failed exactly at the old containment assertion; step 3 runs the green matrix.",
+      "startedAt": "2026-12-23T00:02:05.777Z",
+      "completedAt": "2026-12-23T00:02:13.667Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify on native Windows in packages/moe-daemon of a fresh seat-TEMP snapshot including both edits. Run checkRefs[0] with TEMP and Git on the same drive and on different drives; record both results with the three affected cases executed, not skipped.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in a seat-TEMP archive of 958eaa206 overlaid with both byte-verified edits, npm ci --prefer-offline, native Windows Node 24.16.0. D: TEMP/D: Git (scratch copy of installed Git 2.54.0.windows.1) and D: TEMP/C: installed Git each exited 0: 2 files passed, 111 cases passed, 1 unrelated symlink case skipped. Verbose output confirms git.exe, git.com, and HOME/USERPROFILE all passed in both runs; the OS account home was C:.",
+      "startedAt": "2026-12-23T00:02:13.687Z",
+      "completedAt": "2026-12-23T00:03:10.791Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial review: in a disposable snapshot substitute path.join(cwd, name) for the resolved Git path. Both git.exe and git.com rows must fail at the containment assertion. Confirm a store under the fake home is likewise rejected.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "In a separate disposable snapshot, fed path.join(cwd, name) to both Git rows and path.join(home, '.moe', 'certification') to the store containment assertion. Vitest exited 1, exactly 3 failed at the containment assertions (gitExecutable.test.ts:85 for git.exe and git.com; certificationEvidence.test.ts:226 for fake home), 108 passed, 1 skipped. No mutants touched deliverable files. Reviewed empty/equal paths, nested paths, '..'-prefixed child names, and cross-drive targets: only paths outside qualify. Existing fixture setup, cleanup and runner assertions are unchanged. Worktree quality gate `bash scripts/tests/parity-check.sh && npm run lint` exited 0; git diff --check was clean.",
+      "startedAt": "2026-12-23T00:03:10.812Z",
+      "completedAt": "2026-12-23T00:04:05.407Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -60,7 +79,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:55:21.907Z",
-  "updatedAt": "2026-12-23T00:01:14.126Z",
+  "updatedAt": "2026-12-23T00:04:35.836Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.852Z",
@@ -69,7 +88,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T23:58:23.035Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -80,7 +100,12 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T00:00:27.655Z",
   "executionContract": {
@@ -108,5 +133,18 @@
     "sessionId": "architect-5144b70d@2026-12-22T23:58:17Z",
     "at": "2026-12-23T00:00:47.288Z"
   },
-  "workStartedAt": "2026-12-23T00:01:14.126Z"
+  "workStartedAt": "2026-12-23T00:01:14.126Z",
+  "reviewStartedAt": "2026-12-23T00:04:35.834Z",
+  "verification": {
+    "command": "npm test -- src/util/gitExecutable.test.ts src/delivery/certificationEvidence.test.ts --reporter=verbose",
+    "exitCode": 0,
+    "outputTail": " ✓ src/delivery/certificationEvidence.test.ts > readCertificationStore > OVERSIZE: one mismatching file is refused with its own code (#16) 2ms\r\n ↓ src/delivery/certificationEvidence.test.ts > readCertificationStore > refuses a symlinked store, a symlinked or directory report and a loose store 4ms\r\n ✓ src/delivery/certificationEvidence.test.ts > readCertificationStore > refuses a store inside the project or its (symlinked) .moe, bad input and an unsupported host, never throwing 8ms\r\n ✓ src/delivery/certificationEvidence.test.ts > readCertificationStore > HOME and USERPROFILE never move the store: it comes from the OS account record 5ms\r\n\r\n Test Files  2 passed (2)\r\n      Tests  111 passed | 1 skipped (112)\r\n   Start at  02:04:15\r\n   Duration  389ms (tests 90%, import 5%, transform 3%, worker 2%)\r\n\r\n",
+    "reportedAt": "2026-12-23T00:04:35.834Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/util/gitExecutable.test.ts",
+    "packages/moe-daemon/src/delivery/certificationEvidence.test.ts"
+  ],
+  "completionSummary": "Fixed two Windows-sensitive test assertions only. A path is outside the fixture when its relative result is absolute (cross-drive), exactly '..', or begins with '..' plus the path separator. Kept all three Git runner checks and the exact OS-account store / planted-evidence checks. Native Windows Node 24.16.0 in a seat-TEMP git archive with both edits and lockfile install: D: TEMP / D: Git (scratch copy) and D: TEMP / C: Git both exit 0 (111 passed, 1 unrelated symlink skip), with both planted Git rows and the HOME/USERPROFILE case executed. Fresh D:/C: run matched. Unedited baseline failed all three; disposable planted-path mutants failed precisely the three new containment checks. Worktree parity + lint and git diff --check passed."
 }
