@@ -16,31 +16,46 @@
     {
       "stepId": "step-1",
       "description": "In `toolbox/manifest.ts`, let a command have an optional `lines`, an integer from 1 to 1000 (use the existing `integer` helper). Leave the key out of the parsed command when the text has none, so existing entries parse to the same object. Say in the module comment what `lines` is: how many output lines moe-tool prints, 40 without it. Do not touch `tools/toolbox.ts`: it returns the whole entry, and XA-15 rebuilds that reply.\n\nTests in the `shared commands` block: 1 and 1000 are accepted and returned; 0, 1001, 1.5, \"40\" and null are refused with the field path `commands[0].lines`; an entry without it has no `lines` key.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Rechecked the existing parser and boundary tests from 949f9e33. The optional lines field uses integer(1, 1000); absent stays absent. No change per QA round 2. Fresh snapshot with npm ci --prefer-offline: npx vitest run src/toolbox/manifest.test.ts src/tools/toolbox.test.ts passed 179/179.",
+      "startedAt": "2026-12-23T20:03:01.822Z",
+      "completedAt": "2026-12-23T20:03:46.922Z"
     },
     {
       "stepId": "step-2",
       "description": "Create `scripts/moe-tool.mjs`, a plain CLI with Node built-ins only: `moe-tool <id> [arguments]`.\n\n- Control checkout: `MOE_PROJECT_PATH` (every launcher exports it). Project root: the Git top of the cwd plus the `--show-prefix` of the control checkout. Read `moe-toolbox.json` there, and `settings.toolbox.disabled` from `<control>/.moe/project.json`; a task worktree has no `.moe`.\n- Check only what is used: valid JSON, protocol 1, the entry with this id, its `run` and `lines`. The daemon's parser stays the full check.\n- Placeholder: `<name>`, starting with a letter, spaces allowed inside but not before `>`; also when it stands alone in quotes (`\"<name>\"`). A repeated name gets the same value. Extra arguments go at the end.\n- Run the text once with `shell: true` (sh, or cmd.exe on Windows) in the project root, stdout and stderr both to one log file descriptor. Quote each argument: single quotes for sh; for cmd.exe double quotes with trailing backslashes doubled, and refuse an argument with `\"`, `%` or a line break, which cmd.exe cannot pass safely.\n- Print the verdict line (`passed` or `failed`, exit code, duration), the last `lines` lines, then the absolute log path. Read only the last 1 MiB of the log and cut a line at 500 characters. Exit with the job's code, or 128 + the signal number.\n- Every refusal happens before anything runs or is written: one line on stderr, exit 64. This includes no `MOE_PROJECT_PATH`, no Git work tree and no commit.\n\nTests run the real CLI in a throwaway repository: DoD 1 and 2, with a job that prints 60 lines to both streams, and arguments with spaces, `&`, `|`, `$` and a trailing backslash that arrive unchanged. For a refusal, the file that the job would write is absent.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "scripts/moe-tool.mjs",
-        "scripts/tests/moe-tool.test.mjs"
-      ]
-    },
-    {
-      "stepId": "step-3",
-      "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run: sha256 over the commit and, for each path of `git --no-optional-locks status --porcelain=v1 -z -uall --no-renames`, the path and its content (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
+      "modifiedFiles": [],
+      "note": "Confirmed the CLI's quoting, refusals, verdict/exit code, and log/tail behavior. Windows Node --test (moe-tool, step 2 cases) passed 8/8. QA's unexpected exit 64 comes from cleanup in logDirectory, not the command or verdict code; fixing it with the storage tests in step 3.",
+      "startedAt": "2026-12-23T20:03:46.941Z",
+      "completedAt": "2026-12-23T20:04:20.317Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run: sha256 over the commit and, for each path of `git --no-optional-locks status --porcelain=v1 -z -uall --no-renames`, the path and its content (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Fixed QA round 2: cleanup handles each stale file independently, so a concurrent removal or Windows lock cannot refuse a job. Setup, link rejection and result-save errors are unchanged. The new Windows case reproduced exit 64 on EBUSY before the fix; 4/4 focused cleanup/publication tests passed afterward. A separate Windows probe preserved all 66 exit codes (44 zero, 22 nonzero) in pairs and groups of four with 330 expired files and a locked log; the next run removed that log after release. The new same-size/same-index-time edit test passed on Windows and WSL; a scratch WSL mutant without preserveTimestamps failed on localChanges as intended. The existing single-file CLI suite was already 300 lines. Kept both required cases there (+25), since a fixture split would add a path outside the approved gate/size scope. Only QA-required edits; no new waiver requested.",
+      "startedAt": "2026-12-23T20:04:20.335Z",
+      "completedAt": "2026-12-23T20:08:59.637Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -55,28 +70,40 @@
     {
       "stepId": "step-4",
       "description": "Ship it. Add `moe-tool.mjs` to the `scripts` files in `bundle-manifest.json` and to the hard-coded file list in the fixture of `local-runner-bundle.test.mjs`; without the second edit every \"actual bundler\" row fails (mem:gotcha-bundle-manifest-test-fixture-list). In ci.yml add `scripts/tests/moe-tool.test.mjs` to the `node --test` line of the step \"Test Moe CLI response transport\", which has no `if:` and so runs on all three systems. Keep it on one line: `ci-workflows.test.mjs` R7 refuses a wrapped one. In the moe-tool test, assert that the bundle manifest names the program.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/bundle-manifest.json",
         "scripts/tests/local-runner-bundle.test.mjs",
         ".github/workflows/ci.yml"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "No shipping changes needed. Rechecked the bundle manifest, local-runner fixture, and the unconditional single-line node --test invocation across Linux, Windows and macOS. The manifest assertion and ci-workflows R7 passed (2/2); the full bundle fixture suite is in checkRefs[0].",
+      "startedAt": "2026-12-23T20:08:59.698Z",
+      "completedAt": "2026-12-23T20:09:10.307Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run checkRefs[0] from the task worktree, in Git Bash or WSL. It ends with `EXIT=0`; without the new test it took 40 s on this host. Quoting differs by system, so also run `node --test scripts/tests/moe-tool.test.mjs` once on the other system of this host (WSL or Windows) and put both results in the completion summary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash (Windows Node 24, clean daemon snapshot): exit 0 after 44 s. tsc passed, 103 manifest tests passed, Node 41 passed including 17 CLI and 15 bundle tests; 3 platform skips. WSL Node 20 node --test scripts/tests/moe-tool.test.mjs: 17 passed, 2 Windows skips, exit 0. Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint: exit 0.",
+      "startedAt": "2026-12-23T20:09:10.329Z",
+      "completedAt": "2026-12-23T20:10:09.734Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this task's diff. Look for: a test that writes into the real control checkout because it inherited the seat's `MOE_PROJECT_PATH` (clear `MOE_*` and `GIT_*` as `env()` in `serena-ignore.test.mjs` does), an argument that the shell can still interpret, and a purge that can delete anything outside `logs/moe-tools` or follow a link.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the complete diff and checked the two intended paths only (git diff --check passed). The catch is per directory entry: no retry loop or suppression of errors opening the log, preparing directories or saving a result. Lock fd released in finally. Five Windows cases passed with invalid inherited MOE/GIT paths; each sentinel stayed absent. WSL probe rejected a linked logs root, left an expired file link and its external target intact, deleted the expired regular file and delivered shell metacharacters literally. Concurrent Windows probe passed 66/66. As before, control is trusted not to replace parent directories during a run. Gate: 103 manifest + 41 Node passed (3 skips) on Windows; 17 CLI passed (2 skips) on WSL.",
+      "startedAt": "2026-12-23T20:10:09.753Z",
+      "completedAt": "2026-12-23T20:11:56.556Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -111,7 +138,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T20:01:25.590Z",
+  "updatedAt": "2026-12-23T20:12:57.542Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -121,12 +148,13 @@
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 12,
+    "executedStepCount": 18,
     "rejectCount": 2,
     "reopenCount": 2
   },
   "contextFetchedBy": [
-    "qa-1833b315"
+    "qa-1833b315",
+    "worker-ef737eee"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -135,7 +163,14 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [
     {
       "item": "The saved result holds every field of contract 6. It is in the control checkout, also when the call comes from a task worktree, and git status shows no new file.",
@@ -176,26 +211,25 @@
   "planApprovedAt": "2026-12-23T19:10:13.330Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-1833b315@2026-12-23T19:43:58Z",
-    "at": "2026-12-23T20:01:25.590Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-23T20:01:41Z",
+    "at": "2026-12-23T20:12:57.542Z"
   },
   "workStartedAt": "2026-12-23T19:11:22.173Z",
-  "reviewStartedAt": "2026-12-23T19:43:34.620Z",
+  "reviewStartedAt": "2026-12-23T20:12:37.315Z",
   "verification": {
     "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD $D | tar -x -C \"$S\"; cp --parents $D/src/toolbox/manifest{,.test}.ts \"$S\"; R=0; node --test scripts/tests/{moe-tool,ci-workflows,local-runner-bundle}.test.mjs & N=$!; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; npx tsc --noEmit -p . & T=$!; NO_COLOR=1 npx vitest run src/toolbox/manifest.test.ts || R=1; wait $T || R=1; wait $N || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
     "exitCode": 0,
-    "outputTail": "ℹ tests 42\nℹ suites 0\nℹ pass 39\nℹ fail 0\nℹ cancelled 0\nℹ skipped 3\nℹ todo 0\nℹ duration_ms 55848.7724\nSECS=57 EXIT=0\n",
-    "reportedAt": "2026-12-23T19:43:34.620Z",
+    "outputTail": "Windows (Git Bash): tsc clean; manifest 103 passed. Node: 44 tests, 41 passed, 0 failed, 3 skipped, 0 cancelled (43057.7522 ms). Gate duration 44 s, exit 0.",
+    "reportedAt": "2026-12-23T20:12:37.315Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "scripts/moe-tool.mjs",
     "scripts/tests/moe-tool.test.mjs"
   ],
-  "completionSummary": "XA-13 round 2 fixes DoD 3 without re-landing 949f9e33. scripts/moe-tool.mjs lets git diff refresh only a temporary copy of the current worktree's index. Touching or editing then reverting a file no longer changes source or localChanges, and the original index remains byte-for-byte intact. The nested project regression in scripts/tests/moe-tool.test.mjs checks all three before git status can refresh the index.\n\nWindows and WSL both failed this regression with the original runner (wrong fingerprint) and with only the flag removed (index rewritten), then passed the fix. Independent CLI probes on both systems passed for config override, four parallel runs, edit/revert, argument quoting and cleanup after invalid-index failure.\n\nFresh checkRefs[0] in Git Bash/Windows Node 24: exit 0 in 57s; tsc clean, manifest 103 passed, Node 39 passed (15 CLI), 3 platform skips. WSL Node 20 node --test scripts/tests/moe-tool.test.mjs: 16 passed, 1 Windows skip. Snapshot npx vitest run src/tools/toolbox.test.ts: 76 passed. Parity, lint, git diff --check passed.\n\nQA's size exception filed as prop-d82605329a6341b597d7a23aa52672c6 and routed via #governors. Owner approval not assumed; governor msg-c5b051ef advised proceeding to review. Cumulative net 559 lines: 543 in 949f9e33 plus only the QA fix (+13 runner, +3 tests).",
+  "completionSummary": "XA-13, QA round 2 fix. In scripts/moe-tool.mjs a stale entry that has disappeared or is locked no longer aborts the job with exit 64. Each entry is handled independently; checks on directories and links, and handling of actual run/save errors, stay intact.\n\nAdded two cases in scripts/tests/moe-tool.test.mjs. An exclusive Windows log lock reproduced EBUSY and exit 64 before the fix; the next job now runs. A same-length edit at the index timestamp changes source and sets localChanges; the test failed on WSL when preserveTimestamps was removed from a scratch copy. No change to fingerprint code.\n\nWindows concurrency probe: 66/66 calls in pairs and groups of four preserved the intended exit code (44 zero, 22 nonzero), removed 330 expired files, and a later run removed the locked log after release. Windows inherited-environment and WSL link/argument probes passed.\n\nFresh checkRefs[0] (Git Bash, Windows Node 24): exit 0 in 44 s, tsc clean, 103 manifest passed, 41 Node passed (17 CLI), 3 platform skips. WSL Node 20 node --test scripts/tests/moe-tool.test.mjs: 17 passed, 2 Windows skips. Separate snapshot manifest + toolbox tests 179/179; parity, lint and git diff --check passed.\n\nCumulative net 585 lines: 543 + 16 + only the two QA-required changes this round (runner +1, tests +25). Existing size proposal prop-d8260532; no approval assumed. QA: see governor comment-d0352b58 and current rails.",
   "commits": [
     {
       "sha": "949f9e33a5c089fb6e12d89876d7ebec20185c9b",
@@ -229,6 +263,21 @@
       ],
       "recordedBy": "worker-ef737eee",
       "recordedAt": "2026-12-23T19:43:56.099Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "f0177a989414a54ac4efe235d447fc652eeb03a9",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-23T20:01:41Z",
+      "paths": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-23T20:12:57.542Z",
       "status": "REVIEW",
       "pushed": true
     }
