@@ -7,6 +7,11 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WRAPPER="$ROOT_DIR/scripts/moe-agent.sh"
+READINESS_ONLY=0
+if (( $# )); then
+  [[ $# == 1 && $1 == --readiness ]] || { echo "usage: $0 [--readiness]" >&2; exit 2; }
+  READINESS_ONLY=1
+fi
 POSTFLIGHT_TIMEOUT_SEC=60
 case "${MOE_POSTFLIGHT_TIMEOUT_SEC:-}" in ''|*[!0-9]*) : ;; *) POSTFLIGHT_TIMEOUT_SEC="$MOE_POSTFLIGHT_TIMEOUT_SEC" ;; esac
 NODE="${MOE_NODE_COMMAND:-$(command -v node 2>/dev/null || true)}"
@@ -75,6 +80,7 @@ vmr_run() {
   VMR_CODE=$?
   VMR_CMD=""
   set -e
+  if (( READINESS_ONLY )); then echo "READINESS_ROW $row"; fi
 }
 vmr_fail() { cat "$OUT" >&2 || true; echo "VM ROUTE FAILED ($1): $2" >&2; exit 1; }
 # vmr_one_reason ROW REASON: a skipped taskless iteration prints exactly ONE
@@ -145,6 +151,9 @@ if(e.FAKE_CP_STALE)for(const d of [require("path").dirname(logDir)+"/copilot-log
 if(e.FAKE_CP_EFFORT_REJECT&&argv.includes("--reasoning-effort")){console.error(" \u25cf Using model \"auto\" for this session because of an administrator-managed setting.\n\nError: Model \"auto\" does not support reasoning effort configuration (requested: \""+argv[argv.indexOf("--reasoning-effort")+1]+"\").");process.exit(1)}
 process.exit(mode==="two"?(n===1?0:1):Number(e.FAKE_CP_EXIT||0));' "$REC" > "$BIN/copilot"
 chmod +x "$BIN/copilot"; cp "$BIN/copilot" "$BIN/copilot.exe"; cp "$BIN/copilot" "$BIN/copilot.cmd"
+
+# C3/C4 need the stub above even when skipping the Copilot exercises.
+if (( ! READINESS_ONLY )); then
 cp_assert() {
   [ "$VMR_CODE" = 0 ] && [ -f "$REC" ] || vmr_fail "$VMR_ROW" "copilot did not launch: $VMR_CODE"
   "$NODE" - "$REC" "$PROJECT" "$1" "${2:-$PROJECT}" "$FAKE_PROXY" "$TMP_DIR/serena-bin/serena" "${3:-}" "${4:-}" <<'JS' || vmr_fail "$VMR_ROW" 'copilot contract'
@@ -321,6 +330,7 @@ JS
   vmr_run CP-EFF-none worker copilot - off - FAKE_CP_EXIT=1 FAKE_CP_STDERR='Error: Model "auto" does not support reasoning effort configuration (requested: "xhigh").'; cp_effort 1 '' 0
 )
 echo '[copilot effort] ok CP-EFF, CP-EFF-env, CP-EFF-none'
+fi
 
 echo "[vm route] today's path: every non-verified-local answer launches the same CLI"
 LEGACY='{"profile":"legacy","ready":true,"missingCapabilities":[],"evaluatedAt":"2026-11-01T00:00:00.000Z"}'
@@ -446,6 +456,10 @@ for r in A1:architect G1:governor; do
   [ "$(vmr_calls | grep -cx get_execution_readiness || true)" = 0 ] || vmr_fail "${r%%:*}" "called get_execution_readiness"
 done
 echo "[vm route] ok architect and governor"
+if (( READINESS_ONLY )); then
+  echo 'PASS vm-route readiness'
+  exit 0
+fi
 
 # P1: under MOE_RUNTIME_PROTECTED=1 the seam is ignored on any host. It is set to
 # the OPPOSITE of /proc/version, so honoring it would change the refusal. Run as

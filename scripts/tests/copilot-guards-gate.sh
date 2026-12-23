@@ -12,6 +12,8 @@
 #               a pristine copy passes; one pinned copilot string removed from ONE wrapper, an
 #               unpaired MOE_COPILOT_ token in one wrapper, and MOE_COPILOT_EFFORT removed from
 #               BOTH wrappers are each rejected by parity-check.sh AND parity-check.ps1 (5.1)
+# With --readiness, run the vm-route readiness rows on all three engines instead
+# of the full vm-route suites and Copilot mutants. Keep syntax, parity and lint.
 # A missing engine is a hard failure, never a skip. Any leg's failure fails the gate.
 # The gate never edits the checkout, builds a package, runs the full postflight or
 # signals a process it did not start (an interrupt stops only the legs' recorded PIDs
@@ -22,6 +24,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TESTS="$ROOT/scripts/tests"
 LEG_TIMEOUT=1100
 die() { echo "GATE FAIL: $*" >&2; exit 1; }
+READINESS_ONLY=0
+if (( $# )); then
+  [[ $# == 1 && $1 == --readiness ]] || die "usage: $0 [--readiness]"
+  READINESS_ONLY=1
+fi
 
 # ---- 0. Hard requirements -----------------------------------------------------
 for tool in bash node python3 npm wslpath timeout powershell.exe pwsh.exe; do
@@ -75,16 +82,20 @@ PARSE_PS='$x=$null;[void][Management.Automation.Language.Parser]::ParseFile((Res
 bash_leg() {
   leg_trap; cd "$TESTS" || return 1
   bounded 300 bash -n ../moe-agent.sh || return 1
-  bounded "$LEG_TIMEOUT" bash postflight-vm-route.sh < /dev/null || return 1
+  bounded "$LEG_TIMEOUT" bash postflight-vm-route.sh "$@" < /dev/null || return 1
   bounded 300 bash parity-check.sh || return 1
   cd "$ROOT" && bounded 600 npm run lint || return 1
   echo "LEG_OK bash"
 }
 win_leg() { # $1 = engine word cmd runs (powershell|pwsh); the rest = the interop prefix of that engine's exe
-  local engine="$1"; shift
+  local engine="$1" selector=; shift
   leg_trap; cd "$TESTS" || return 1
+  # Non-Git fixtures must not inherit a seat's TEMP below the control checkout.
+  mkdir "$S/$engine" || return 1
+  export TEMP="$S/$engine" TMP="$S/$engine" WSLENV="$WSLENV:TEMP/p:TMP/p"
+  if (( READINESS_ONLY )); then selector=' -ReadinessOnly'; fi
   # The established bridge: pwsh -> cmd -> engine, so Windows PowerShell 5.1 runs the harness natively.
-  bounded "$LEG_TIMEOUT" "${PWSH7[@]}" -nop -c "cmd /c $engine -nop -ep Bypass -f postflight-vm-route.ps1; exit \$LASTEXITCODE" || return 1
+  bounded "$LEG_TIMEOUT" "${PWSH7[@]}" -nop -c "cmd /c $engine -nop -ep Bypass -f postflight-vm-route.ps1$selector; exit \$LASTEXITCODE" || return 1
   bounded 300 "$@" -nop -c "$PARSE_PS" || return 1
   bounded 300 "$@" -nop -ep Bypass -f parity-check.ps1 || return 1
   echo "LEG_OK $engine"
@@ -172,37 +183,72 @@ mutants_leg() {
 
 # ---- 3. Run the legs in parallel, aggregate every status ------------------------
 START=$SECONDS
-( bash_leg ) > "$S/bash.log" 2>&1 & PID[bash]=$!
+legs=(bash powershell pwsh)
+( bash_leg "$@" ) > "$S/bash.log" 2>&1 & PID[bash]=$!
 ( win_leg powershell "${PS51[@]}" ) > "$S/powershell.log" 2>&1 & PID[powershell]=$!
 ( win_leg pwsh "${PWSH7[@]}" ) > "$S/pwsh.log" 2>&1 & PID[pwsh]=$!
-( mutants_leg ) > "$S/mutants.log" 2>&1 & PID[mutants]=$!
+if (( ! READINESS_ONLY )); then
+  legs+=(mutants)
+  ( mutants_leg ) > "$S/mutants.log" 2>&1 & PID[mutants]=$!
+fi
 
 declare -A RC=()
 failed=0
-for leg in bash powershell pwsh mutants; do
+for leg in "${legs[@]}"; do
   wait "${PID[$leg]}"; RC[$leg]=$?
   [ "${RC[$leg]}" -eq 0 ] || failed=1
 done
 logtext() { tr -d '\r\0' < "$S/$1.log"; }
-for leg in bash powershell pwsh mutants; do
+for leg in "${legs[@]}"; do
   echo "=== $leg: exit ${RC[$leg]} (last lines of $S/$leg.log)"
   if [ "${RC[$leg]}" -eq 0 ]; then logtext "$leg" | tail -n 4; else logtext "$leg" | tail -n 40; fi
 done
 
 # ---- 4. Evidence counts: a skipped harness can never look green ------------------
-count() { { cat "$S"/bash.log "$S"/powershell.log "$S"/pwsh.log "$S"/mutants.log | tr -d '\r\0' | grep -c -- "$1"; } || true; }
-vm_pass="$(count 'PASS postflight-vm-route')"
+readiness_evidence() {
+  local leg="$1"
+  local t=(T-legacy T-legacy2 T-observe T-unreadable T-refuse T-unknown T-fail T-malformed-ready T-malformed-string)
+  local u=(U{1..11} UL UO) refusals checks
+  if [ "$leg" = bash ]; then
+    refusals=(W1 C{1..4} S{1..4} N1 N2)
+    checks=('PASS parity-check.sh')
+  else
+    t+=(T-malformed-number T-malformed-missing T-malformed-id T-malformed-array T-Verified-Local)
+    refusals=(C{1..4} S{1..6} N{1..4})
+    checks=(PARSE_OK 'PASS parity-check.ps1')
+  fi
+  t+=(T-taskless-idle T-taskless-mention)
+  # Compare each engine's actual dispatches, not row names in a summary.
+  # Keep SKIP lines in the comparison so even a skip followed by PASS fails.
+  if ! logtext "$leg" | grep -Ei '^(READINESS_ROW|PASS |PARSE_OK|LEG_OK )|\bSKIP(PED)?\b' |
+      diff -u <(printf 'READINESS_ROW %s\n' "${t[@]}" "${refusals[@]}" "${u[@]}" A1 G1
+                printf '%s\n' "$vm_banner" "${checks[@]}" "LEG_OK $leg") -; then
+    echo "GATE FAIL: $leg readiness evidence differs from the required rows and checks"
+    return 1
+  fi
+  echo "READINESS $leg: T=${#t[@]}, refusals=${#refusals[@]}, U=${#u[@]} (${u[*]}), A1 G1"
+}
+count() { { cat "$S"/*.log | tr -d '\r\0' | grep -c -- "$1"; } || true; }
+if (( READINESS_ONLY )); then
+  vm_banner='PASS vm-route readiness'
+  extra_counts=
+  for leg in "${legs[@]}"; do readiness_evidence "$leg" || failed=1; done
+else
+  vm_banner='PASS postflight-vm-route'
+  mut_ok="$(count '^\[mutants\] ok ')"
+  cp_rows="$(count '^\[copilot\] ok ')"
+  extra_counts=", mutant checks=$mut_ok (need $MUT_EXPECTED), vm-route [copilot] rows=$cp_rows"
+  [ "$mut_ok" -eq "$MUT_EXPECTED" ] || { echo "GATE FAIL: expected $MUT_EXPECTED mutant checks, saw $mut_ok"; failed=1; }
+fi
+vm_pass="$(count "$vm_banner")"
 parity_pass="$(count 'PASS parity-check')"
 leg_ok="$(count '^LEG_OK ')"
 parse_ok="$(count '^PARSE_OK')"
-mut_ok="$(count '^\[mutants\] ok ')"
-cp_rows="$(count '^\[copilot\] ok ')"
-echo "COUNTS: vm-route PASS=$vm_pass (need 3), parity PASS=$parity_pass (need 3), ParseFile OK=$parse_ok (need 2), legs OK=$leg_ok (need 4), mutant checks=$mut_ok (need $MUT_EXPECTED), vm-route [copilot] rows=$cp_rows, wall=$((SECONDS - START))s"
-[ "$mut_ok" -eq "$MUT_EXPECTED" ] || { echo "GATE FAIL: expected $MUT_EXPECTED mutant checks, saw $mut_ok"; failed=1; }
-[ "$vm_pass" -eq 3 ] || { echo "GATE FAIL: expected exactly 3 'PASS postflight-vm-route' summaries (bash, 5.1, pwsh 7), saw $vm_pass"; failed=1; }
+echo "COUNTS: vm-route PASS=$vm_pass (need 3), parity PASS=$parity_pass (need 3), ParseFile OK=$parse_ok (need 2), legs OK=$leg_ok (need ${#legs[@]})$extra_counts, wall=$((SECONDS - START))s"
+[ "$vm_pass" -eq 3 ] || { echo "GATE FAIL: expected exactly 3 '$vm_banner' summaries (bash, 5.1, pwsh 7), saw $vm_pass"; failed=1; }
 [ "$parity_pass" -eq 3 ] || { echo "GATE FAIL: expected 3 'PASS parity-check' (bash, 5.1, pwsh 7), saw $parity_pass"; failed=1; }
 [ "$parse_ok" -eq 2 ] || { echo "GATE FAIL: expected ParseFile OK on 5.1 and pwsh 7, saw $parse_ok"; failed=1; }
-[ "$leg_ok" -eq 4 ] || { echo "GATE FAIL: expected 4 LEG_OK lines, saw $leg_ok"; failed=1; }
+[ "$leg_ok" -eq "${#legs[@]}" ] || { echo "GATE FAIL: expected ${#legs[@]} LEG_OK lines, saw $leg_ok"; failed=1; }
 [ "$failed" -eq 0 ] || exit 1
 STATUS=0
-echo "PASS copilot-guards-gate"
+if (( READINESS_ONLY )); then echo "PASS vm-route-readiness-gate"; else echo "PASS copilot-guards-gate"; fi

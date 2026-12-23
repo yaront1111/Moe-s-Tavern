@@ -1,7 +1,8 @@
 # CQ-M07n1: twin of postflight-vm-route.sh, without the sh-only WSL rows.
 # Run alone with powershell.exe or pwsh.exe -NoProfile -File this-file.ps1.
 # Exit 0 = all rows passed, 1 = assertion failed, 2 = harness fault; never SKIP.
-param()
+[CmdletBinding()]
+param([switch]$ReadinessOnly)
 $ErrorActionPreference = 'Stop'
 $savedEnv = @{}
 Get-ChildItem Env: | ForEach-Object { $savedEnv[$_.Name] = $_.Value }
@@ -85,6 +86,7 @@ function Invoke-VmrRow([string]$Row, [string]$Role, [string]$Cli, [string]$Readi
         $code = Invoke-WrapperProcess (@('-Project', $project, '-WorkerId', "$Role-vmr", '-Role', $Role, '-Team', 'Smoke', '-NoStartDaemon', '-Command', $command) + $script:VmrLoop + $script:VmjExtraArgs) $out $script:VmrTimeoutSec
     } finally { Pop-Location }
     $tools = @(if (Test-Path -LiteralPath $calls) { Get-Content -LiteralPath $calls | ForEach-Object { ($_ | ConvertFrom-Json).tool } })
+    if ($ReadinessOnly) { Write-Host "READINESS_ROW $Row" }
     [pscustomobject]@{ Row = $Row; Code = $code; Text = [IO.File]::ReadAllText($out); Tools = $tools; Ran = (Test-Path -LiteralPath $rec) }
 }
 function Stop-Vmr($R, [string]$Why) { Write-Host $R.Text; throw "VM ROUTE FAILED ($($R.Row)): $Why" }
@@ -1745,10 +1747,12 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
     }
     $bytes = [IO.File]::ReadAllBytes($wrapper)
     if ($bytes[0] -ne 239 -or $bytes[1] -ne 187 -or $bytes[2] -ne 191) { throw 'wrapper lost its UTF-8 BOM' }
-    Invoke-CopilotRows
-    Invoke-VmcSections
-    Invoke-VmjSections
-    Invoke-SgSections
+    if (-not $ReadinessOnly) {
+        Invoke-CopilotRows
+        Invoke-VmcSections
+        Invoke-VmjSections
+        Invoke-SgSections
+    }
     $legacy = '{"profile":"legacy","ready":true,"missingCapabilities":[],"evaluatedAt":"2026-11-01T00:00:00.000Z"}'
     $r = Invoke-VmrRow T-legacy worker claude $legacy '-'; Assert-VmrLaunched $r
     if (@(Get-Content "$project\.moe\evidence-rpcs.jsonl" | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.tool -eq 'claim_next_task' -and $_.args.PSObject.Properties.Name -contains 'executionRoute' }).Count) { Stop-Vmr $r 'legacy claim marked vm' }
@@ -1847,7 +1851,8 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
         }
     }
     Write-Host '[vm route] ok architect and governor'
-    Write-Host 'PASS postflight-vm-route.ps1'
+    if ($ReadinessOnly) { Write-Host 'PASS vm-route readiness' }
+    else { Write-Host 'PASS postflight-vm-route.ps1' }
     $exitCode = 0
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
