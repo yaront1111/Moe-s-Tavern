@@ -18,7 +18,7 @@ import { MoeError, MoeErrorCode, invalidInput, invalidState } from '../util/erro
 import { workerHasRole } from '../util/workerRole.js';
 import type { ToolDefinition } from './index.js';
 
-const MANIFEST_FILE = 'moe-toolbox.json';
+export const MANIFEST_FILE = 'moe-toolbox.json';
 const ACTIONS = ['search', 'describe', 'run', 'result'] as const;
 const MAX_QUERY = 64;
 const MAX_RESULTS = 20;

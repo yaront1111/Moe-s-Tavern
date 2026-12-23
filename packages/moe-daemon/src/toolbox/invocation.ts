@@ -1,5 +1,6 @@
 import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { capturePlanSourceBasis } from '../context/planReuseState.js';
 import { assertExecutionProfileReady, readExecutionPolicySnapshot } from '../delivery/executionProfile.js';
@@ -10,7 +11,7 @@ import { readJson } from '../state/persistence.js';
 import type { StateManager } from '../state/StateManager.js';
 import { decodeStoredPlanRevision } from '../state/taskStore.js';
 import { resolveAttemptWorkspace } from '../state/validators.js';
-import { readManifest } from '../tools/toolbox.js';
+import { MANIFEST_FILE, readManifest } from '../tools/toolbox.js';
 import type { Candidate, ImplementationStep, Project, ServedContextReceipt } from '../types/schema.js';
 import { assertWorkerHoldsTask } from '../util/enforcement.js';
 import { invalidInput, invalidState, MoeError, MoeErrorCode, notAllowed, notFound } from '../util/errors.js';
@@ -276,8 +277,13 @@ async function admitMilestone(state: StateManager, captured: MilestoneBinding, t
       throw notAllowed(TOOL, 'tool changed');
     check();
   };
+  // Unchanged means no file of the tool was written in between. It says nothing about content: only the pin does.
+  const stamp = () => [{ path: MANIFEST_FILE }, pin.entry, ...pin.configs].map(file => {
+    const { ino, size, mtimeNs, ctimeNs } = lstatSync(path.join(state.projectPath, file.path), { bigint: true });
+    return [ino, size, mtimeNs, ctimeNs];
+  }).join();
   check();
-  return { context, pin, check, refresh };
+  return { context, pin, check, refresh, stamp };
 }
 
 function locationHints(plan: ImplementationStep[], findings: Findings) {
@@ -297,7 +303,7 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
   // Awaiting a detached finalizer while still holding its lock would deadlock.
   if (state.mutex.isHeld() || !(signal instanceof AbortSignal)) return { state: 'refused' } as const;
   try {
-    const { context, pin, check, refresh } = await admitMilestone(state, structuredClone(captured), trigger, toolId, signal);
+    const { context, pin, check, refresh, stamp } = await admitMilestone(state, structuredClone(captured), trigger, toolId, signal);
     const { workspace, binding: { owner }, candidate } = context;
     const basis = await capturePlanSourceBasis(workspace.path);
     check();
@@ -311,13 +317,16 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
     const verify = async () => {
       // Wait for the board first: preview and tool files can change while queued.
       await state.runExclusive(async () => check());
-      if (digest(await host.measure(job, signal)) !== digest(measurement)) throw notAllowed(TOOL, 'source changed');
+      const before = stamp();
       await refresh();
+      // One measurement reads file after file, so it takes two equal ones to hold the preview still between them.
+      for (let pass = 0; pass < 2; pass++)
+        if (digest(await host.measure(job, signal)) !== digest(measurement)) throw notAllowed(TOOL, 'source changed');
+      if (stamp() !== before) throw notAllowed(TOOL, 'tool changed');
     };
     const work = async () => {
       try {
         await refresh(); // Trust may have changed during the pending write. The host remeasures before launch.
-        check();
         const result = await perform(key, state.projectPath, pin, {}, input => host.run(input, measurement, signal),
           { ...measurement, workspace: workspace.path, retain: items => { findings = items; } });
         await verify();
