@@ -104,8 +104,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -147,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-23T11:04:32.052Z",
+  "updatedAt": "2026-12-23T11:16:58.726Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -159,7 +159,9 @@
     "plannedDistinctFileCount": 5,
     "executedStepCount": 14,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T11:16:15.217Z",
+    "wallClockMs": 44251845
   },
   "contextFetchedBy": [
     "worker-69e55210",
@@ -221,10 +223,11 @@
   "planApprovedAt": "2026-12-22T23:03:52.522Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T10:34:03Z",
-    "at": "2026-12-23T10:44:56.349Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T11:04:29Z",
+    "at": "2026-12-23T11:16:58.726Z"
   },
   "workStartedAt": "2026-12-23T10:22:52.245Z",
   "reviewStartedAt": "2026-12-23T10:43:36.601Z",
@@ -278,7 +281,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T10:34:05.876Z",
+  "reviewCompletedAt": "2026-12-23T11:16:15.217Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Known and unknown counters distinct",
@@ -347,5 +350,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T11:16:15.217Z",
+  "reviewSummary": "Approved cand-1913b71c (tree 3c90a77e) = ad249792 on moe/work-2026-10-24, pushed. Size: 399 net lines over bfe04092 + ad249792; this round is +28/-28.\n\nRe-run on git-archive snapshots: `node --test scripts/tests/usage-report.test.mjs` 55 passed, 0 failed, 0 skipped on Windows Node 24.16.0 and on WSL Node 20.18. `bash scripts/tests/parity-check.sh && npm run lint` exit 0.\n\nThe rejected defect is fixed. Same repro: bfe04092 gives conclusive true, +1, -3600; ad249792 gives conclusive false, before-not-assessed, both acceptance deltas null, both pairs matched, 7200 tokens per arm. The 3 new cases fail on the bfe04092 module, and all 10 mutants of this fix are killed.\n\nDoD, checked with my own fixtures:\n1. Known vs unknown: 42 no-verdict cases, all 81 verdict combinations, 8 guard checks. 3000 damaged random reports equal round 1 apart from the verdict rule.\n2. Resume: a repeated session counts once; conflicting totals become unknown.\n3. Tool runs and time stay in their own section, outside tokens, launches and latency.\n4. Accepted-change figures match plain arithmetic over raw receipts in 60 random reports.\n5. No currency, price or savings text.\nWithout --comparison, 22 argument sets give the same output and exit code as before the task. The CLI writes nothing.\n\nNot blocking, noted on EX-24: these guards work but no test fails without them: the unmatched-workloads and *-incomplete-usage reasons, unattributed rows, launch-count mismatch, repetitionsPlanned, the overflow count, and arm totals staying free of tool time. With no matched pair the accepted-change delta shows 0, not unknown; the report is still inconclusive.\nComplexity pass over both commits: net: -0 lines possible.\nNot verified: a real before/after pair. That is a paid run and needs the human's go-ahead.",
+  "requiredCheckAtDone": null
 }

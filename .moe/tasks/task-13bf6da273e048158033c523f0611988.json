@@ -71,26 +71,40 @@
     {
       "stepId": "step-5",
       "description": "Drive the real report through /ws with controlled readToolInvocation results. Assert exact runtimes at 0 and 8 eligible sources, repeated historical pins, zero findings, equal timestamps, positive elapsed and missing, reversed, negative, fractional or unsafe times. Mix task/foreign/stale refusals, incomplete and clipped diagnostics. Check project-only read counts, cancellation, coverage, groups and proposals, and no raw times, invocation ids or hostile details in runtime rows.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
       ],
-      "startedAt": "2026-12-23T11:10:52.720Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts"
+      ],
+      "note": "Snapshot red: npx vitest run src/server/WebSocketServer.test.ts src/toolbox/excellenceReport.test.ts -t 'runtime|does not count stale|same-id boards|authorized complete|skipped and zero|64 findings|reads a copy' = 9 failures, all missing runtimes. Covers 8 pins/order/time boundaries, zero, exclusions, redaction, cancellation and no additional reads. Scope addition per governor comment-6de04716: EX-20a landed exact report checks after planning. Added only their expected runtimes (incl. toStrictEqual); kept all assertions, used existing invoke result for no-findings duration.",
+      "startedAt": "2026-12-23T11:10:52.720Z",
+      "completedAt": "2026-12-23T11:12:31.149Z"
     },
     {
       "stepId": "step-6",
       "description": "Extend EX-20a’s landed excellenceReport.ts (newFiles only because its prerequisite has not landed yet). At the existing complete-source count append one {identity,durationMs} per invocation in selection order, not per finding or distinct tool. Use the validated pinned identity; subtract startedAt from finishedAt only for ordered nonnegative safe integers, otherwise durationMs:null. Publish runtimes with the successful report only. No extra reads or changes to cancellation or aggregation.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/excellenceReport.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ],
+      "note": "Appended a compact timing row at each existing complete source and count coverage from those rows; only ordered nonnegative safe integers yield an elapsed duration. No added receipt read or grant check. A further DoD 5 test in the planned WS suite went red when a malformed stored identity leaked through a zero-finding source; validate its pinned SHA-256 shape before projection (malformed = unavailable). Snapshot scoped tsc (incl. separate report-test config), WebSocket EXCELLENCE and exact report checks: 51/51 after guard. Standalone excellenceReport.test.ts 29/29 before the extra guard.",
+      "startedAt": "2026-12-23T11:12:31.174Z",
+      "completedAt": "2026-12-23T11:15:07.976Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify once from the task worktree with Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and passing protocol and toolbox suites; capture fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T11:15:07.998Z"
     },
     {
       "stepId": "step-8",
@@ -130,12 +144,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T11:10:52.720Z",
+  "updatedAt": "2026-12-23T11:15:07.998Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -150,7 +164,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:06:51.835Z",

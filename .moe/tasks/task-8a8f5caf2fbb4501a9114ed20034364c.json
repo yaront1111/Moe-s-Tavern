@@ -67,7 +67,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:11:28.240Z",
+  "updatedAt": "2026-12-23T11:16:19.461Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
@@ -81,7 +81,8 @@
     "qa-a19b17a1"
   ],
   "dependsOn": [
-    "task-7d154d34faf2414490a72af1379d0472"
+    "task-7d154d34faf2414490a72af1379d0472",
+    "task-13bf6da273e048158033c523f0611988"
   ],
   "tier": "heavy",
   "planSizeWarnings": [

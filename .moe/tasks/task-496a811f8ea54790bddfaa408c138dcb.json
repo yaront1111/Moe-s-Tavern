@@ -182,11 +182,17 @@
       "author": "qa-d3526356",
       "content": "From EX-21 QA (task-df40ae01, landed c2f6817b), for the docs and integration pass:\n- Not verified there: a proposed tool running in a live VM. Qualification was proven with real stores and a real Node fixture, but a faked VM executor.\n- On this board 0 of 1156 tasks have metrics.agentToolBreakdown, because no Claude hook events have been recorded. hotSpots.searchTasks and chatSearch will be empty in a pilot until they are. Treat that as missing data, not as zero searches.\n- To document: EXCELLENCE start/restart take an optional usage projection (project, coverageComplete, up to 32 rows of taskId, observedTokens, unknownRecords) copied from analyze-usage --json, and the report adds proposals, proposalsTruncated and hotSpots. Details: mem:decision-excellence-tool-proposals.",
       "timestamp": "2026-12-23T11:03:34.167Z"
+    },
+    {
+      "id": "comment-83445405279e408bbb1be678b7b452e7",
+      "author": "qa-d3526356",
+      "content": "From EX-23 QA (task-0deaf180, landed ad249792), for the regression gate and docs:\n1. Some guards in scripts/baseline-comparison.mjs work (I checked each one directly), but no test fails if they are removed. Three small cases in scripts/tests/usage-report.test.mjs would pin the important ones, using its comparisonFixture:\n   - one matched pair beside one unmatched pair: reasons are ['unmatched-workloads'] and conclusive is false;\n   - a matched pair whose after log also holds a usage row with no taskId: reasons are ['after-incomplete-usage'] and the token deltas are null;\n   - in the existing matched case, metrics.after.usage.totalTokens is 1200, so tool time cannot leak into the arm total.\n2. If a held-out assessment times out or cannot start, the report is inconclusive (before-not-assessed / after-not-assessed) and both accepted-change deltas are unknown. In a pilot, that workload needs a new verdict before any saving is quoted.\n3. Not verified: a real before/after pair. Only fixtures, and the cq-m04 archive compared with itself, went through the report.",
+      "timestamp": "2026-12-23T11:16:10.037Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T11:03:34.167Z",
+  "updatedAt": "2026-12-23T11:16:10.037Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

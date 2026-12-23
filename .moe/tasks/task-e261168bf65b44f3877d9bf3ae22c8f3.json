@@ -16,11 +16,12 @@
     {
       "stepId": "step-1",
       "description": "Load and check the comparison. In baselineRun.ts export `readComparison(file, arm, { environment, moeRoot })`; its result is a new RunOptions field `comparison`.\n- Validate FILE with readComparisonConfig from moeRoot's scripts/baseline-record.mjs, imported the way validateRecord imports its contract. Refuse roles that name more than one cli: a record holds one cliVersion.\n- The tools sit in FILE's own folder. Parse its moe-toolbox.json with parseToolboxManifest, then call pinTool (toolbox/trust.ts) for each config tool, in both arms, passing a project whose settings.toolbox approves exactly the config's identities. That already refuses an unknown tool, a different identity and changed file bytes. Report the tool id and the code name only: pinTool's message tells the reader to edit project.json.\n- Keep the manifest text and pinned bytes for step 2; never read them again.\nrunBaselineWorkload refuses a corpusVersion or moeCommit other than the config's before it creates anything, and takes capMs and command from the config.\nmain: `--comparison FILE --arm before|after [--check-environment ID]`. The last two need --comparison, which needs --arm and excludes --cap-minutes and --command. Read it before main's git calls and print its refusal reason, which the catch hides today.\nUnit tests, on every OS, using a temp copy of examples/toolbox: a valid config; an invalid config; mixed clis; an unknown tool; a different identity; an edited tool file; a different commit.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.ts",
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:16:40.325Z"
     },
     {
       "stepId": "step-2",
@@ -69,7 +70,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-dda2780b",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -85,14 +86,15 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-23T10:34:22.459Z",
+  "updatedAt": "2026-12-23T11:16:40.325Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:12:19.391Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-dda2780b"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -133,5 +135,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T23:12:17Z",
     "at": "2026-12-22T23:18:17.416Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T11:16:40.325Z"
 }
