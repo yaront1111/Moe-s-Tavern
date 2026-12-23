@@ -86,8 +86,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -99,7 +99,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:18:16.217Z",
-  "updatedAt": "2026-12-23T15:04:24.797Z",
+  "updatedAt": "2026-12-23T15:12:43.847Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:19:03.267Z",
@@ -111,7 +111,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 12,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T15:12:19.501Z",
+    "wallClockMs": 3176156
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -156,10 +158,11 @@
   "planApprovedAt": "2026-12-23T14:23:20.756Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T14:50:18Z",
-    "at": "2026-12-23T15:04:13.969Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T15:04:18Z",
+    "at": "2026-12-23T15:12:43.847Z"
   },
   "workStartedAt": "2026-12-23T14:24:12.092Z",
   "reviewStartedAt": "2026-12-23T15:03:47.364Z",
@@ -211,7 +214,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T14:50:11.055Z",
+  "reviewCompletedAt": "2026-12-23T15:12:19.501Z",
   "rejectionDetails": {
     "failedDodItems": [
       "A worktree-mode task whose worker is lost after its last completed step and before moe.complete_task can be claimed by the next worker seat, which finishes it with no governor or human step."
@@ -242,5 +245,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T15:12:19.501Z",
+  "reviewSummary": "Both DoDs pass. git show, git branch --contains and diff --check: 361d7004 and 81388735 on moe/work-2026-10-24; 81388735 matches candidate tree 1c5291ef (round 2 +74/-16, both rounds net +157 across five paths). Git Bash checkRefs[0] verbatim at 81388735: exit 0, tsc and 460/460 in 7 suites. Reproduced 457 with a18e0ec1 + state overlay, 459 with the two releaseTask files too; 37ad9c34 added one case. Parent archives + new tests failed as expected: deregistration and reconcile expiry on 62106de2, fenced launch outage on 37ad9c34 (REVIEW not WORKING). Shared/absent controls passed. Matching worktree releases now leave completed steps claimable without a retry. Six extra daemon flows covered restart, outage with/without checkpoint, mode flip, duplicate/late calls and reload expiry through worker B’s verification, fixture commit/finalize and QA's observed SHA; three strict replay probes passed (mock readiness, no VM). Test-inclusive tsc, 287/287 related Vitest cases, bash scripts/tests/parity-check.sh && npm run lint passed. Launcher dispatch traced, not run. Guide sync and exceptional partial-write cleanup tracked separately by task-1d53b025, task-e66a993f and task-e7d461f3.",
+  "requiredCheckAtDone": null
 }

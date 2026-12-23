@@ -28,17 +28,23 @@
     {
       "stepId": "step-2",
       "description": "Add --readiness to the existing WSL gate. Reuse the three parallel legs, native bridge, syntax checks, both parity validators, root lint, limits and status handling. Use isolated Windows fixture TEMP/TMP under the gate's existing managed scratch, not inside a Git checkout. Omit only the unrelated mutant leg in this mode; preserve the no-argument Copilot contract (including all 16 checks). Reject unknown options. Pass the matching selector to each harness. Require each engine's own log to show its scoped pass, T controls (11 Bash/16 Windows today) and exactly U1–U11, UL, UO once each; reject skips, empty/partial selections and nonzero exits. Print per-engine evidence, COUNTS, elapsed seconds and a distinct readiness verdict.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/copilot-guards-gate.sh"
       ],
-      "startedAt": "2026-12-23T15:06:43.819Z"
+      "modifiedFiles": [
+        "scripts/tests/copilot-guards-gate.sh"
+      ],
+      "note": "Added --readiness routing to the WSL gate and isolated each Windows fixture TEMP/TMP via WSLENV path conversion under gate scratch. Per-engine validation compares row-by-row dispatch and exact scoped, parse, parity and LEG_OK markers; only default mode starts/checks all 16 mutants. TDD scratch probe with stubbed bounded commands: before change --readiness and unknown flag incorrectly ran the default; after change all 14 cases passed (readiness and default success; bad and extra arguments, missing/duplicate/empty rows, skip, wrong T, missing C3, nonzero wrapper, missing banner, lint failure and 15/16 mutants rejected). Bash syntax, shellcheck -S error and diff --check clean. Verified TEMP/TMP path conversion with real /init on both PowerShell engines.",
+      "startedAt": "2026-12-23T15:06:43.819Z",
+      "completedAt": "2026-12-23T15:10:26.523Z"
     },
     {
       "stepId": "step-3",
       "description": "From the task root in Windows Git Bash, run executionContract.checkRefs[0] verbatim. Require exit 0, three engines with U1–U11/UL/UO, parity ×3, ParseFile ×2, lint and <1200 s wall; record fresh output. Fake CLIs only.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T15:10:26.544Z"
     },
     {
       "stepId": "step-4",
@@ -74,12 +80,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:54:45.008Z",
-  "updatedAt": "2026-12-23T15:06:43.819Z",
+  "updatedAt": "2026-12-23T15:10:26.544Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T14:54:56.412Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -91,7 +97,8 @@
   "codexModel": "gpt-6.3-astra",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:03:13.459Z",

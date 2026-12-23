@@ -33,7 +33,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -48,7 +48,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:57.978Z",
-  "updatedAt": "2026-12-23T15:09:10.439Z",
+  "updatedAt": "2026-12-23T15:12:26.164Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:22.512Z",
@@ -60,7 +60,8 @@
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-66e0abfe"
   ],
   "tier": "standard",
   "effort": "high",
@@ -90,5 +91,12 @@
     "planRevision": 1
   },
   "planApprovedAt": "2026-12-23T15:09:10.439Z",
-  "approvedPlanRevision": 1
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-23T15:05:38Z",
+    "at": "2026-12-23T15:09:46.729Z"
+  }
 }

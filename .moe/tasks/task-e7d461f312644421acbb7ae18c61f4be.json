@@ -8,10 +8,39 @@
     "Exercise both failure paths with daemon tests. Preserve shared and absent mode routing, restart holds and finalizing safeguards."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development): extend the last-step loss matrix in attemptHandback.test.ts with two cases, keeping the prerequisite’s cases intact. Neither new path calls complete_task before losing the seat.\n• DEAD cleanup: fail only task-W’s tasks write during deregistration, restore writes, assert worker-1 is DEAD but still assigned with generation 1 running, then call deleteWorker.\n• Startup orphan: remove just worker-1’s file from the test fixture and reload. Assert the worker is absent and reconcileRunningAttempts parks generation 1 as reconciling, then call purgeAllWorkers.\nReload after cleanup. Reuse the matrix assertions: generation 1 closed; worktree WORKING unassigned, completed step intact, no verification or retry; worker-2 reclaims, completes and lands before QA. Shared still goes to REVIEW after settings change. For both cleanups also check an all-done row with workspaceMode omitted from openAttempt goes to REVIEW unassigned.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In workerStore.ts, import assignedWorkspaceMode from workerLifecycle and pass it the original, still-assigned task at both release sites (deleteWorker and purgeAllWorkers). Use nextStatusForRelease(task, 'requeue', assignedWorkspaceMode(state, task)) as in assigned release_task. Correct the nearby all-done comments. Keep the existing hold checks, write paths, events and attempt-close ordering.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/workerStore.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows) from the task worktree. Record fresh exit 0, typecheck and all four Vitest suites passing for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial self-review: check a DEAD owner whose finalizing attempt closes just before routing, a different owner’s landing, and a present reconciling worker. Only the matching assignee supplies mode; no protected hold may be lost.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -34,16 +63,46 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:51.780Z",
-  "updatedAt": "2026-12-23T15:09:14.490Z",
+  "updatedAt": "2026-12-23T15:12:41.166Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:23.487Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T15:08:56.752Z"
+    "firstClaimAt": "2026-12-23T15:08:56.752Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T15:12:41.106Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "task-e66a993f owns the newest-attempt lookup, including closed attempts, and extends the same test matrix. Both prerequisites are declared. At 81388735 an isolated probe of both cleanup paths persisted REVIEW instead of WORKING; both shared controls passed."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerStore,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,workerStore,StateManager,finalizingCloseRetry}.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8138873520ce0a35af7039797a5c0ffe700218da",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T15:12:41.166Z",
+  "approvedPlanRevision": 1
 }
