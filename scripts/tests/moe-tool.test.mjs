@@ -208,6 +208,22 @@ test('a nested project shares results across checkouts and ignores mtimes withou
   assert.equal(record(output(f.run(['job'], work))).text, '["local"]');
 });
 
+test('detects a same-size edit with the same timestamp as the Git index', t => {
+  const f = fixture(t);
+  const file = path.join(f.repo, 'input');
+  const write = value => { put(file, value); fs.utimesSync(file, 1, 1); };
+  f.git('config', 'core.trustctime', 'false');
+  write('one');
+  f.git('add', 'input');
+  f.git('commit', '-qm', 'input');
+  fs.utimesSync(path.join(f.repo, '.git/index'), 1, 1);
+  const before = record(output(f.run()));
+  write('two');
+  const after = record(output(f.run()));
+  assert.equal(after.localChanges, true);
+  assert.notEqual(after.source, before.source);
+});
+
 test('fingerprints worktree bytes before the job; ignores Moe and Git-ignored files', t => {
   const f = fixture(t);
   const source = () => record(output(f.run())).source;
@@ -277,6 +293,15 @@ test('refuses linked log directories before purge or execution', t => {
   assert.equal(f.run().status, 64);
   assert.deepEqual(fs.readdirSync(outside), ['keep']);
   assert.equal(fs.existsSync(path.join(f.repo, 'ran')), false);
+});
+
+test('an old log held open on Windows does not block a new job', { skip: !windows }, t => {
+  const f = fixture(t);
+  const { log } = output(f.run());
+  fs.utimesSync(log, 1, 1);
+  const fd = fs.openSync(log, 0x10000000); // libuv UV_FS_O_EXLOCK: no sharing
+  try { assert.deepEqual(output(f.run(['job', 'next'])).lines, ['["next"]']); }
+  finally { fs.closeSync(fd); }
 });
 
 test('purges only old files directly in the results directory', t => {

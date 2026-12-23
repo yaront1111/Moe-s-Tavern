@@ -151,10 +151,11 @@ function logDirectory() {
   for (const name of fs.readdirSync(dir)) {
     if (name === '.gitignore') continue;
     const file = path.join(dir, name);
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (stat?.isFile() && stat.mtimeMs < cutoff) {
-      try { fs.unlinkSync(file); }
-      catch (error) { if (error.code !== 'ENOENT') throw error; }
+    try {
+      const stat = fs.lstatSync(file);
+      if (stat.isFile() && stat.mtimeMs < cutoff) fs.unlinkSync(file);
+    } catch {
+      // Another call may have removed it, or Windows may have it locked. Retry next run.
     }
   }
   return dir;
