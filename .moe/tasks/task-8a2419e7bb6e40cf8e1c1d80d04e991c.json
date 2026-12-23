@@ -100,8 +100,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -117,12 +117,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:50.403Z",
-  "updatedAt": "2026-12-23T02:12:17.389Z",
+  "updatedAt": "2026-12-23T02:24:32.140Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:46:01.542Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-23T02:23:49.251Z",
+    "wallClockMs": 16667709
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -170,10 +172,11 @@
   "planApprovedAt": "2026-12-22T21:52:50.736Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T01:49:52Z",
-    "at": "2026-12-23T02:11:47.692Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T02:12:11Z",
+    "at": "2026-12-23T02:24:32.140Z"
   },
   "workStartedAt": "2026-12-23T01:50:42.182Z",
   "reviewStartedAt": "2026-12-23T02:10:58.193Z",
@@ -212,5 +215,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T02:23:49.251Z",
+  "reviewCompletedAt": "2026-12-23T02:23:49.251Z",
+  "reviewSummary": "Verified d9e1877baaa522201c8e30921fb14e9da32c16d5 with git show, git branch --contains and git diff --check db462c52485b27c7d8cdcff65a6d59f355c80518 d9e1877baaa522201c8e30921fb14e9da32c16d5: on moe/work-2026-10-24, candidate tree b7b28ab0 matches, 5 declared files +387/-68 (319 net). Re-ran task.verification.command = checkRefs[0] verbatim on a pinned detached clone under Git Bash/Node 24.16: offline archive, npx tsc -p tt.json clean, Vitest 280/280 in 5 files, exit 0. bash scripts/tests/parity-check.sh && npm run lint passed. WSL Node 24.21 archive vitest run src/toolbox/{approvedPatch,formatImportPatch}.test.ts: 82/82, both snapshots blob-matched. Verified one-file exact formatter bytes and EX-11 unique literal import splice, no-op refusal, empty inputs, dual grants and live attempt, drift/ambiguity/protected or extra edits/missing evidence refused; docs flow intact. Scratch Vitest 8/8 including real installed tool and stage forks, in-process protected check dispatch, concurrent admission, dirty workspace, stale session and post-check producer revocation. Synthetic native output and VM, not live certification. No project invocation, publication, checkout/index changes or QA bypass. EX-24 step 5 owns docs. Scratch q12d-9ed6de left to managed cleanup after host policy refused removal.",
+  "requiredCheckAtDone": null
 }
