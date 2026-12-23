@@ -25,7 +25,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -38,7 +38,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:08:55.680Z",
-  "updatedAt": "2026-12-23T04:37:50.640Z",
+  "updatedAt": "2026-12-23T04:42:50.598Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T04:31:29.510Z",
@@ -48,11 +48,14 @@
     "firstClaimAt": "2026-12-23T04:31:49.804Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T04:42:10.549Z",
+    "wallClockMs": 620745
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-26ae7953"
+    "worker-26ae7953",
+    "qa-a19b17a1"
   ],
   "tier": "light",
   "effort": "high",
@@ -83,10 +86,11 @@
   "planApprovedAt": "2026-12-23T04:32:32.886Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T04:32:37Z",
-    "at": "2026-12-23T04:37:50.640Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T04:38:12Z",
+    "at": "2026-12-23T04:42:50.598Z"
   },
   "workStartedAt": "2026-12-23T04:33:11.163Z",
   "reviewStartedAt": "2026-12-23T04:37:20.181Z",
@@ -117,5 +121,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T04:42:10.549Z",
+  "reviewCompletedAt": "2026-12-23T04:42:10.549Z",
+  "reviewSummary": "Reviewed landed completion 9393f49e4034a74a437de5e86537a4a904ee7b9e (`git show` and branch containment verified); diff is only packages/moe-proxy/src/index.test.ts, 2 insertions/2 deletions (0 net LOC), matching plan. Reran from a fresh archive of that SHA: `npm ci --prefer-offline --no-audit --no-fund && npm test -- src/index.test.ts` — exit 0, 39 passed/3 skipped, 86.65s. The real stdin-end-to-child-exit measurement remains; `<1000ms` admits the reported ~603ms teardown and rejects a 2000ms grace wait (test still uses 2000ms shutdown grace).",
+  "requiredCheckAtDone": null
 }
