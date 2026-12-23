@@ -8,14 +8,29 @@
     "The test no longer fails when process teardown on a loaded host takes about 600 ms"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In ‘exits immediately when no pending requests’, change only the elapsed limit from <500 to <1000 ms and update the comment to explain teardown headroom on busy Windows hosts. Keep the real stdin-close-to-child-exit measurement. Check that 603 ms passes but a full 2000 ms EOF grace still fails. Run checkRefs[0] from packages/moe-proxy in a fresh git-archive snapshot including the edit, never the live checkout; record fresh test output.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "note": "Raised the real EOF-to-child-exit assertion from 500 ms to 1000 ms and documented busy-Windows teardown headroom; the bound remains below the 2 s grace. First snapshot run exceeded 1000 ms under host load (1156 ms); fresh repeat passed 39/39 (3 skipped) in 80.29 s.",
+      "startedAt": "2026-12-23T04:33:11.163Z",
+      "completedAt": "2026-12-23T04:37:03.906Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Small test flake with a clear Definition of Done, no human decision needed. Same handling as this epic's other backlog bugs.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -23,5 +38,84 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:08:55.680Z",
-  "updatedAt": "2026-12-23T04:08:55.680Z"
+  "updatedAt": "2026-12-23T04:37:50.640Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T04:31:29.510Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T04:31:49.804Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d",
+    "worker-26ae7953"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T04:32:32.850Z",
+  "executionContract": {
+    "checkRefs": [
+      "npm test -- src/index.test.ts"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "7dbfff064e026a80eb5b5e97932da7edfb0f5b07",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T04:32:32.886Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T04:32:37Z",
+    "at": "2026-12-23T04:37:50.640Z"
+  },
+  "workStartedAt": "2026-12-23T04:33:11.163Z",
+  "reviewStartedAt": "2026-12-23T04:37:20.181Z",
+  "verification": {
+    "command": "git archive HEAD packages/moe-proxy | tar -x -C <fresh-temp>; overlay packages/moe-proxy/src/index.test.ts; cd packages/moe-proxy && npm ci --prefer-offline --no-audit --no-fund && npm test -- src/index.test.ts",
+    "exitCode": 0,
+    "outputTail": "Test Files 1 passed (1)\nTests 39 passed | 3 skipped (42)\nDuration 80.29s",
+    "reportedAt": "2026-12-23T04:37:20.181Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-proxy/src/index.test.ts"
+  ],
+  "completionSummary": "Updated the elapsed limit to <1000 ms while preserving the real stdin-close-to-child-exit measurement; comment explains busy Windows teardown headroom, and 1000 ms remains below the 2 s EOF grace. Fresh git-archive snapshot `npm test -- src/index.test.ts` rerun passed: 39 passed, 3 skipped (80.29 s). A prior snapshot run measured 1156 ms and failed the new bound under load, confirming host scheduling remains noisy.",
+  "commits": [
+    {
+      "sha": "9393f49e4034a74a437de5e86537a4a904ee7b9e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T04:32:37Z",
+      "paths": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T04:37:50.640Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -14,21 +14,20 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "The feature is landed (8e8a08a3, bf0b5b40). Only QA round 2's DoD 3 finding is open: `verify()` in runMilestoneInvocation measures the source, then awaits a slow re-pin. Read mem:gotcha-toolbox-invocation-recovery.\n\nKeep the board read first in `verify()`, then in this order:\n1. Take a synchronous stamp of the tool: lstat (bigint) ino, size, mtimeNs and ctimeNs of the manifest, the entry and each config. Export MANIFEST_FILE from tools/toolbox.ts for it.\n2. `refresh()`, the existing content re-pin.\n3. `host.measure` twice, one after the other. Both must equal the original measurement.\n4. Compare the stamp again. Nothing is awaited after this: the final check(), receipt comparison and hints stay synchronous.\n\nTwo measurements, because one reads file after file. The stamp, because the tool can change during them. Do not run pin and measure in parallel: a failed pin would return before the host child exits. The pre-save call in work() shares this function.\n\nAdd rows to the 'discards drift while waiting' test, each paused in the terminal write and expecting only {state:'refused'} after one launch:\n- QA's regression: file.ts is 'drift' at the terminal write; the first post-save trust.pinTool call changes the preview digest, then restores file.ts, then forwards to the real pin. See it fail on the landed code first.\n- The preview changes between the two post-save measurements.\n- The tool changes during the last measurement.",
-      "status": "PENDING",
+      "description": "Only QA round 3's DoD 3 finding is open in the landed code (b18c776c). Read mem:gotcha-toolbox-invocation-recovery and the contract invariants below.\n\nIn `verify()` of runMilestoneInvocation keep the order: board read, stamp, refresh(), two measurements. Replace the final stamp compare with one synchronous check:\n1. The stamp equals the first one. This also bounds what is read next.\n2. The manifest bytes are UTF-8 and parse to the pinned identity. Entry and configs equal the bytes in the pin (`data`).\n3. The stamp still equals the first one.\n\nstamp() keeps its four stats and also applies pinTool's path rule to the entry and configs: `fs.realpathSync.native(file)` equals the declared path under the real project root. Plain `realpathSync` misses a rename from bin to Bin on Windows. Do not apply the rule to the manifest, because readManifest does not.\n\nUse the default `fs` import, so a test can spy on lstatSync. In comments, state the event-loop cost, and call the two measurements matching evidence, not a snapshot. trust.ts and toolbox.ts do not change.\n\nReference, to read and not to apply: D:/projexts/moes/.scratch/architect-81b5b197/ex13b-round4-prototype.patch. It passed typecheck, the three gate suites on Windows and invocation.test.ts on WSL, all with a mocked host.",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts",
-        "packages/moe-daemon/src/tools/toolbox.ts"
-      ]
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "startedAt": "2026-12-23T04:29:55.644Z"
     },
     {
       "stepId": "step-2",
-      "description": "Bring the task back to at most 400 net lines: `git diff --numstat 537997c9` over the three files, summed. It is at exactly 400 now, and QA rejects above that. In a scratch prototype step 1 cost 13 lines, and 11 came back without losing an assertion: the held-lock and missing-signal test merged into the next test, repeated `not.toHaveBeenCalled()` lines joined in one loop, the check() that directly follows `await refresh()` in work() dropped. Find the rest the same way, only in lines this task added. Do not drop a test case or an assertion.",
+      "description": "Extend the test 'discards drift while waiting' in invocation.test.ts. Give automatic() a nested entry (bin/tool) and config (etc/lint.json).\n\nModel one clock tick: after the paused terminal write, make fs.lstatSync return the stats it first saw for each path, in every row except 'undone'. New rows, all expecting only {state:'refused'}:\n- version in pin (QA's repro): at the first post-save trust.pinTool call, edit the manifest from version 1 to 2 and leave it.\n- bin and etc (QA's repro): during the last measurement, rename the folder to moved and put a junction in its place.\n- Bin: rename bin to Bin during the last measurement. It is red on the old code only on Windows.\n- undone: edit the entry during the first post-save measurement and restore it during the second.\nThe moe-toolbox.json row now changes the version instead of writing invalid JSON. See the new rows except undone fail on the landed code first, after switching it to the default fs import.\n\nSize: the total over the three files must stay at most 400 net lines, `git diff --numstat 537997c9`. The prototype ends at 399 with every test and assertion kept. It gets there by running check inside reserve(), a shorter candidateBinding and taskBinding, and tables instead of the `if` chains in the two drift tests. Do not drop a case or an assertion to save lines.",
       "status": "PENDING",
       "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
       ]
     },
     {
@@ -39,14 +38,14 @@
     },
     {
       "stepId": "step-4",
-      "description": "Adversarial self-review of this round's diff: an await left between the last measurement and the return, a preview or tool edit at each post-save await, an abort during the second measurement (must be cancelled, after the child exits), and a lstat failure on a deleted tool file (must be refused, with no path in the reply). State the cumulative net line count in the completion summary.",
+      "description": "Adversarial self-review of this round's diff. Look for an await after the final check, a path or error text in a refusal, and a lost assertion in the table rewrite. Then repeat QA's repros where they were found: compiled daemon, linked worktree, forked tool-host and the simulated VM from host.test.ts. Cover the junction, bin to Bin, a same-size version edit left in place, and an unchanged control that must stay fresh. In the completion summary give the cumulative net line count and the event-loop cost from the invariants.",
       "status": "PENDING",
       "affectedFiles": []
     }
   ],
-  "planRevision": 2,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "planRevision": 3,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 3,
@@ -88,62 +87,62 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T04:24:47.618Z",
+  "updatedAt": "2026-12-23T04:30:10.614Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 3,
+    "plannedDistinctFileCount": 2,
     "executedStepCount": 20,
     "rejectCount": 3,
     "reopenCount": 3
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-66e0abfe"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [],
-  "failedDodItems": [
-    {
-      "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
-      "rejectedAt": "2026-12-23T04:18:40.961Z",
-      "rejectedBy": "qa-a19b17a1"
-    }
-  ],
-  "planSubmittedAt": "2026-12-23T03:11:23.389Z",
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T04:29:27.034Z",
   "executionContract": {
     "invariants": [
-      "'fresh' means: after the terminal save there was a moment when the preview, the tool and the authorization were all the ones the receipt names, and tool and authorization still hold at the synchronous return. An edit to a preview file that the last measurement has already read is a later edit. EX-13 rechecks before it notifies."
+      "`fresh`, part 1, the tool. QA (qa-a19b17a1) accepted parts 1 to 4 for DoD 3 in chat msg-bd219875; the question is task comment-cc4d34fe. They replace the plan 2 wording. After the terminal save, verify() ends with one synchronous pass over the disk, and nothing but the promise hand-over lies between it and the return. In that pass the manifest gives the pinned identity, the entry and configs resolve by pinTool's path rule and hold the pinned bytes, and all stats equal those taken before the last pin and measurements.",
+      "`fresh`, part 2, authorization. In the same synchronous stretch the daemon's live state still allows this owner, session, plan revision, candidate, environment set and tool approval, the signal is not aborted, and the stored receipt is the one returned.",
+      "`fresh`, part 3, the preview. Two measurements taken after the save, between the two stamps, both match the receipt. This is matching evidence, not proof of an atomic snapshot.",
+      "`fresh`, part 4, accepted and not caught: an edit to a preview file that the last measurement has already read (EX-13 rechecks before it notifies); a write by another process during or after the synchronous pass; a preview change undone between the reads of the two measurements; a tool change undone within one clock tick; an approval edited in .moe/project.json that the daemon has not loaded yet.",
+      "Event-loop cost, accepted by QA: the synchronous pass reads and compares at most the 256 MiB a tool may pin. Measured on this host: about 110 ms at 256 MiB and 3 ms at 8 MiB, twice per invocation. It is a byte comparison, not a hash. No pin, Git, measurement or tool file read happens under the board lock."
     ],
     "checkRefs": [
       "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)"
     ]
   },
   "planningNotes": {
-    "approachesConsidered": "Swapping to pin then measure only moves the gap to the tool. Pin, measure, pin, measure proves a common moment but misses a tool edit during the last measurement and reads up to 256 MiB twice. Dropping the re-pin for the stamp alone would miss a same-size edit within one timestamp tick."
+    "approachesConsidered": "A last asynchronous pinTool call leaves a gap inside itself: the manifest can change while a config is read. Refusing files with recent timestamps depends on the clock and still trusts the stats. Dropping the stats for content alone would miss a tool change that was undone during the measurements.",
+    "risks": "Known surviving mutants in the prototype, from 14 tried: dropping either one of the two stamp compares (the other catches it), the isUtf8 check, and check inside reserve()."
   },
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 2,
+    "planRevision": 3,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "ef156dc8fa3bd4b53d6509e686ac789497d690d0",
-    "planRevision": 2
+    "commit": "7dbfff064e026a80eb5b5e97932da7edfb0f5b07",
+    "planRevision": 3
   },
-  "planApprovedAt": "2026-12-23T03:11:23.418Z",
-  "approvedPlanRevision": 2,
+  "planApprovedAt": "2026-12-23T04:29:27.092Z",
+  "approvedPlanRevision": 3,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T04:08:58Z",
-    "at": "2026-12-23T04:18:49.635Z"
+    "sessionId": "architect-81b5b197@2026-12-23T04:18:59Z",
+    "at": "2026-12-23T04:30:10.613Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
   "reviewStartedAt": "2026-12-23T04:00:56.989Z",
