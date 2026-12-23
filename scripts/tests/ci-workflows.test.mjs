@@ -45,15 +45,17 @@ function blocks(source, indent) {
 }
 const jobs = blocks(blocks(ci, 0).jobs, 2);
 
-// Each `- ` step of a job: its name, if: guard, working directory and run commands, one per line.
+// Each `- ` step of a job: its name, job and step guards, working directory and run commands, one per line.
 function steps(job) {
+  const jobGuard = /^ {4}if: (.+)$/m.exec(job)?.[1] ?? '';
   return job.split(/\n {6}- /).slice(1).map((text) => {
     const single = /^ {8}run: (?!\|)(.+)$/m.exec(text);
     const block = /^ {8}run: \|\n((?: {10}.*\n?)*)/m.exec(text);
     const commands = single ? [single[1]] : (block?.[1] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
     return {
       name: /^name: (.+)$/m.exec(text)?.[1] ?? text.split('\n')[0],
-      guard: /^ {8}if: (.+)$/m.exec(text)?.[1] ?? '',
+      jobGuard,
+      guard: /^(?: {8})?if: (.+)$/m.exec(text)?.[1] ?? '',
       workingDirectory: /^ {8}working-directory: (.+)$/m.exec(text)?.[1] ?? '',
       commands,
     };
@@ -186,10 +188,19 @@ esac
 
 // A file SKIP names runs in no workflow: file name -> why, plus its fix row (task-...) when the suite is broken.
 const SKIP = {};
-const named = new Set(all.flatMap(({ commands, workingDirectory }) => commands.flatMap((line) => {
-  const match = /^node (?:--import tsx )?--test (.+)$/.exec(line);
-  return match ? match[1].split(/\s+/).map((word) => posix.join(workingDirectory, word)) : [];
-})));
+
+// Exclude literal false, with or without the Actions expression wrapper. OS and nightly guards still count.
+const DISABLED = /^\s*(['"]?)(?:false|\$\{\{\s*false\s*\}\})\1\s*(?:#.*)?$/i;
+function namedTests({ commands, workingDirectory, guard, jobGuard }) {
+  if (DISABLED.test(guard) || DISABLED.test(jobGuard)) return [];
+  return commands.flatMap((line) => {
+    // Only bare arguments to the direct invocation count, not comments or subsequent commands.
+    const [command] = line.split(/\s#|[;&|<>]/, 1);
+    const match = /^node (?:--import tsx )?--test (.+)$/.exec(command.trimEnd());
+    return match ? match[1].split(/\s+/).map((word) => posix.join(workingDirectory, word)) : [];
+  });
+}
+const named = new Set(all.flatMap(namedTests));
 
 test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says why not', () => {
   const files = readdirSync(new URL('.', import.meta.url)).filter((name) => name.endsWith('.test.mjs'));
@@ -204,6 +215,16 @@ test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says w
 });
 
 test('R8: every examples/**/*.test.mjs is run by a ci.yml step', () => {
+  const sample = `
+      - name: Nightly
+        if: inputs.full && runner.os == 'Windows'
+        run: node --test active.test.mjs # commented.test.mjs
+      - name: Disabled
+        if: \${{ false }}
+        run: node --test disabled.test.mjs`;
+  assert.deepEqual(steps(sample).flatMap(namedTests), ['active.test.mjs']);
+  assert.deepEqual(steps('    if: false' + sample).flatMap(namedTests), []);
+
   const examples = fileURLToPath(new URL('../../examples/', import.meta.url));
   const files = readdirSync(examples, { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile() && file.name.endsWith('.test.mjs'))
