@@ -45,21 +45,25 @@ function blocks(source, indent) {
 }
 const jobs = blocks(blocks(ci, 0).jobs, 2);
 
-// Each `- ` step of a job: its name, job and step guards, working directory and run commands, one per line.
+// A key's whole value: the rest of its line and the deeper lines below it, so a wrapped value is never cut short.
+function value(text, indent, key) {
+  return new RegExp(`^(?: {${indent}})?${key}:(.*(?:\\n(?: {${indent + 1},}.*)?)*)`, 'm').exec(text)?.[1].trim() ?? '';
+}
+
+// Each `- ` step of a job: its name, guard, working directory, run commands (one per line) and the runner.os values
+// its job always runs on. A job with an if:, an unknown runner label or a matrix of more than an os list has none.
+const RUNNER_OS = { ubuntu: 'Linux', windows: 'Windows', macos: 'macOS' };
 function steps(job) {
-  const jobGuard = /^ {4}if: (.+)$/m.exec(job)?.[1] ?? '';
-  return job.split(/\n {6}- /).slice(1).map((text) => {
-    const single = /^ {8}run: (?!\|)(.+)$/m.exec(text);
-    const block = /^ {8}run: \|\n((?: {10}.*\n?)*)/m.exec(text);
-    const commands = single ? [single[1]] : (block?.[1] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-    return {
-      name: /^name: (.+)$/m.exec(text)?.[1] ?? text.split('\n')[0],
-      jobGuard,
-      guard: /^(?: {8})?if: (.+)$/m.exec(text)?.[1] ?? '',
-      workingDirectory: /^ {8}working-directory: (.+)$/m.exec(text)?.[1] ?? '',
-      commands,
-    };
-  });
+  const matrix = /^os: \[(.+)\]$/.exec(value(job, 6, 'matrix'))?.[1] ?? '';
+  const labels = value(job, 4, 'runs-on').replace('${{ matrix.os }}', matrix).split(', ');
+  const runners = value(job, 4, 'if') ? [] : labels.flatMap((label) => RUNNER_OS[label.split('-')[0]] ?? []);
+  return job.split(/\n {6}- /).slice(1).map((text) => ({
+    name: value(text, 8, 'name') || text.split('\n')[0],
+    guard: value(text, 8, 'if'),
+    workingDirectory: value(text, 8, 'working-directory'),
+    commands: value(text, 8, 'run').replace(/^\|\n/, '').split('\n').map((line) => line.trim()).filter(Boolean),
+    runners,
+  }));
 }
 const all = Object.entries(jobs).flatMap(([id, text]) => steps(text).map((step) => ({ ...step, job: id })));
 
@@ -189,16 +193,18 @@ esac
 // A file SKIP names runs in no workflow: file name -> why, plus its fix row (task-...) when the suite is broken.
 const SKIP = {};
 
-// Exclude literal false, with or without the Actions expression wrapper. OS and nightly guards still count.
-const DISABLED = /^\s*(['"]?)(?:false|\$\{\{\s*false\s*\}\})\1\s*(?:#.*)?$/i;
-function namedTests({ commands, workingDirectory, guard, jobGuard }) {
-  if (DISABLED.test(guard) || DISABLED.test(jobGuard)) return [];
-  return commands.flatMap((line) => {
-    // Only bare arguments to the direct invocation count, not comments or subsequent commands.
-    const [command] = line.split(/\s#|[;&|<>]/, 1);
-    const match = /^node (?:--import tsx )?--test (.+)$/.exec(command.trimEnd());
-    return match ? match[1].split(/\s+/).map((word) => posix.join(workingDirectory, word)) : [];
-  });
+// R7 and R8 count only the forms ci.yml uses: refusing a new form costs one edit here, while counting it could hide
+// a suite that never runs. runsOn takes an unknown guard for true, so GUARD has to refuse it first.
+const OWNER = 'A step owns the files it names when its only command is one `node [--import tsx] --test <paths>` line with no other option, '
+  + "its job has no if:, and its own if: is absent or a plain runner.os == 'X' or != 'X' test (`inputs.full && ` may come first) "
+  + 'that is true on a runner steps() reads for the job.';
+const GUARD = /^(?:(?:inputs\.full && )?runner\.os [!=]= '(?:Linux|Windows|macOS)')?$/;
+function namedTests({ guard, runners, commands, workingDirectory }) {
+  if (!GUARD.test(guard) || !runners.some((os) => runsOn(guard, os)) || commands.length !== 1) return [];
+  // Paths end at a comment, operator or redirection. Any other word, such as an option that filters tests, is refused.
+  const [command] = commands[0].split(/\s#|[;&|<>]/, 1);
+  const paths = /^node (?:--import tsx )?--test((?: +[\w.][\w./-]*)+)$/.exec(command.trimEnd())?.[1].trim().split(/ +/) ?? [];
+  return paths.map((path) => posix.join(workingDirectory, path));
 }
 const named = new Set(all.flatMap(namedTests));
 
@@ -206,7 +212,7 @@ test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says w
   const files = readdirSync(new URL('.', import.meta.url)).filter((name) => name.endsWith('.test.mjs'));
   assert.ok(files.includes('ci-workflows.test.mjs'), `listed the wrong directory: ${files.length} files`);
   assert.deepEqual(files.filter((name) => !named.has(`scripts/tests/${name}`) && !Object.hasOwn(SKIP, name)), [],
-    'name each file in a ci.yml `node --test` step (a nightly-only step counts), or add it to SKIP with its reason');
+    `name each file in a ci.yml step that owns it, or add it to SKIP with its reason. ${OWNER}`);
   for (const [name, reason] of Object.entries(SKIP)) {
     assert.ok(files.includes(name), `SKIP names ${name}, which is not in scripts/tests`);
     assert.ok(!named.has(`scripts/tests/${name}`), `SKIP names ${name}, which a ci.yml step runs`);
@@ -215,15 +221,31 @@ test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says w
 });
 
 test('R8: every examples/**/*.test.mjs is run by a ci.yml step', () => {
-  const sample = `
-      - name: Nightly
-        if: inputs.full && runner.os == 'Windows'
-        run: node --test active.test.mjs # commented.test.mjs
-      - name: Disabled
-        if: \${{ false }}
-        run: node --test disabled.test.mjs`;
-  assert.deepEqual(steps(sample).flatMap(namedTests), ['active.test.mjs']);
-  assert.deepEqual(steps('    if: false' + sample).flatMap(namedTests), []);
+  const ubuntu = 'runs-on: ubuntu-latest';
+  const matrix = 'runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]';
+  const run = 'run: node --test a.test.mjs';
+  // [whether the step owns a.test.mjs, its job's keys, its own lines]
+  for (const [owns, job, ...lines] of [
+    [true, ubuntu, run],
+    [true, ubuntu, "if: runner.os == 'Linux'", run],
+    [true, ubuntu, `${run} # b.test.mjs`],
+    [true, matrix, "if: inputs.full && runner.os == 'Windows'", run],
+    [false, ubuntu, "if: runner.os == 'Windows'", run],
+    [false, ubuntu, "if: runner.os != 'Linux'", run],
+    [false, ubuntu, "if: runner.os != 'linux'", run], // Actions ignores case when it compares strings.
+    [false, ubuntu, 'if: ${{ false }}', run],
+    [false, ubuntu, "if: github.event_name == 'push' && runner.os == 'Linux'", run],
+    [false, ubuntu, 'if:', "  runner.os == 'Linux'", '  && false', run],
+    [false, `${ubuntu}\n    if: github.event_name == 'push'`, run],
+    [false, 'runs-on: self-hosted', run],
+    [false, `${matrix}\n        exclude: [{ os: windows-latest }]`, "if: runner.os == 'Windows'", run],
+    [false, ubuntu, 'run: |', '  exit 0', '  node --test a.test.mjs'],
+    [false, ubuntu, `${run} --test-name-pattern none`],
+    [false, ubuntu, run, '  --test-name-pattern none'],
+  ]) {
+    const text = `    ${job}\n    steps:\n      - name: x\n${lines.map((line) => `        ${line}\n`).join('')}`;
+    assert.deepEqual(steps(text).flatMap(namedTests), owns ? ['a.test.mjs'] : [], text);
+  }
 
   const examples = fileURLToPath(new URL('../../examples/', import.meta.url));
   const files = readdirSync(examples, { recursive: true, withFileTypes: true })
@@ -232,5 +254,5 @@ test('R8: every examples/**/*.test.mjs is run by a ci.yml step', () => {
     .sort();
   assert.ok(files.includes('native-starters/native.test.mjs'), `listed the wrong directory: ${files.length} files`);
   assert.deepEqual(files.filter((name) => !named.has(`examples/${name}`)), [],
-    'name each example test file in a ci.yml `node --test` or `node --import tsx --test` step');
+    `name each example test file in a ci.yml step that owns it. ${OWNER}`);
 });
