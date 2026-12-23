@@ -34,20 +34,27 @@
     {
       "stepId": "step-2",
       "description": "Verification: run executionContract checkRefs[0] exactly, once, on Linux (WSL on this host) with Node 24 (nvm has v24.21.0; the default there is v20) and MOE_* unset, from a fresh full-tree snapshot on the Linux filesystem. A pass is exit 0 with 0 skipped tests: the end-to-end rows skip silently on Windows or when either dist is missing. Expect about 5 to 6 minutes. E2 has failed under heavy host load; if it is the only red, rerun the file alone.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T12:28:19.781Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim, once, after the last edit: WSL, Node v24.21.0, env -i (no MOE_*), a fresh full-tree snapshot of HEAD 92b9537a plus the three changed files. Exit 0, 43 passed, 0 skipped, 268 s. File hashes were unchanged after the run.\n\nBeside it: parity-check.sh exit 0, npm run lint exit 0, strict tsc over the test file exit 0, git diff --check clean. Two mutants of receiptLost (ignores a cut log; takes a failed append for a loss) both failed U8.",
+      "startedAt": "2026-12-23T12:28:19.781Z",
+      "completedAt": "2026-12-23T12:33:21.533Z"
     },
     {
       "stepId": "step-3",
       "description": "Self-review this round's diff with adversarial-self-review. Look for: a run without --comparison whose notes or archive change; a capped, failed or aborted comparison run that loses the note; and any other way a launched seat can leave no usage row, no empty file and no loss note.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review, no change after the gate.\n\n1. Runs without --comparison: no new note and the same archive, probed with a receipt that was not created, one that was deleted, and a cut seat log. This is probed by hand, not pinned by a test.\n2. Aborted, capped and failed comparison runs all keep the loss note (probed). At most 8 notes come before the receipt notes, so the limit of ten cannot drop it.\n3. Other ways to lose a launch silently: the deleted receipt was the one real gap, fixed in step-1 and covered by E8 `deleted`.\n\nConsidered and left without code:\n- An empty receipt file (its pending append failed) that a seat then deletes has no launch id to remember. It takes two separate faults.\n- A receipt deleted within one poll (1 s) of the launch would not have been read. A real CLI has not made its first tool call by then.\n- The drain does not wait for a deleted receipt. The result is unknown either way.",
+      "startedAt": "2026-12-23T12:33:21.585Z",
+      "completedAt": "2026-12-23T12:34:08.945Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -76,12 +83,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-23T12:28:19.781Z",
+  "updatedAt": "2026-12-23T12:36:21.914Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:12:19.391Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 15,
+    "executedStepCount": 17,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -95,7 +102,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:11:25.425Z",
@@ -124,19 +133,18 @@
   "planApprovedAt": "2026-12-23T12:11:25.458Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T12:09:38Z",
-    "at": "2026-12-23T12:11:50.669Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-23T12:11:33Z",
+    "at": "2026-12-23T12:36:21.914Z"
   },
   "workStartedAt": "2026-12-23T11:16:40.325Z",
-  "reviewStartedAt": "2026-12-23T12:00:27.059Z",
+  "reviewStartedAt": "2026-12-23T12:34:32.188Z",
   "verification": {
     "command": "(cd packages/moe-proxy && npm ci --no-audit --no-fund && npm run build) && (cd packages/moe-daemon && npm ci --no-audit --no-fund && npm run build && npx vitest run src/benchmarks/baselineRun.test.ts)",
     "exitCode": 0,
-    "outputTail": " ✓ src/benchmarks/baselineRun.test.ts (42 tests) 246284ms\n   ✓ real daemon and wrapper, fake agent only (14)\n     ✓ E1 completed run is accepted unchanged, joins usage and preserves boundaries/defaults 27869ms\n     ✓ E2 caps once, kills trees and preserves partial task and usage observations 45862ms\n     ✓ E4 abort after seats start kills processes and writes the aborted record 9644ms\n     ✓ E5 daemon child exit fails the run rather than accepting a supervisor restart 11155ms\n     ✓ E7 the after arm approves the config tools, pins every launch and waits for the last usage receipt 27718ms\n     ✓ E8 the before arm has the same files, no approval and an empty receipt store; a lost usage receipt stays pending 25391ms\n     ✓ E8 a precreated QA file can receive a late result, but an empty one cannot imply a saved launch 58522ms\n     ✓ E9 a launch that requested another effort fails the run before the next seat launches 9666ms\n     ✓ E9 a wrong request first observed after DONE still fails the run 27912ms\n     ✓ E10 the command line refuses a bad comparison by name before it starts anything 622ms\n     ✓ E11 a daemon that does not serve the seeded settings fails the run before a seat starts 868ms\n\n Test Files  1 passed (1)\n      Tests  42 passed (42)\n   Start at  13:53:49\n   Duration  246.97s (tests 100%)",
-    "reportedAt": "2026-12-23T12:00:27.059Z",
+    "outputTail": " ✓ src/benchmarks/baselineRun.test.ts (43 tests) 258982ms\n   ✓ real daemon and wrapper, fake agent only (14)\n     ✓ E1 completed run is accepted unchanged, joins usage and preserves boundaries/defaults 18474ms\n     ✓ E2 caps once, kills trees and preserves partial task and usage observations 45865ms\n     ✓ E4 abort after seats start kills processes and writes the aborted record 6230ms\n     ✓ E5 daemon child exit fails the run rather than accepting a supervisor restart 7437ms\n     ✓ E7 the after arm approves the config tools, pins every launch and waits for the last usage receipt 19704ms\n     ✓ E8 the before arm has the same files, no approval and an empty receipt store; a lost usage receipt stays pending 18227ms\n     ✓ E8 a precreated QA file can receive a late result, but a lost receipt cannot imply a saved launch 93232ms\n     ✓ E9 a launch that requested another effort fails the run before the next seat launches 10536ms\n     ✓ E9 a wrong request first observed after DONE still fails the run 32615ms\n     ✓ E10 the command line refuses a bad comparison by name before it starts anything 2567ms\n     ✓ E11 a daemon that does not serve the seeded settings fails the run before a seat starts 2805ms\n\n Test Files  1 passed (1)\n      Tests  43 passed (43)\n   Start at  14:28:40\n   Duration  259.69s (tests 100%)",
+    "reportedAt": "2026-12-23T12:34:32.188Z",
     "source": "agent-reported"
   },
   "filesModified": [
@@ -144,7 +152,7 @@
     "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
     "docs/matched-workload-corpus.md"
   ],
-  "completionSummary": "EX-23b reopen: a precreated, empty usage file now keeps the comparison drain open until the result arrives, the wait expires or the caller aborts. If it stays empty, the archive preserves the empty file count without using untrusted filenames; EX-23 sees incomplete coverage rather than a saved launch. Empty and non-regular receipt entries also use EX-23's recognized loss note. The same model/effort check now runs on the final receipt set in case the first request evidence arrives after DONE. No change to legacy runs. The guide explains why to retain empty .jsonl files.\n\nE8 now exercises the archive and real comparison consumer on a matched, accepted fake-CLI pair. Before reports late; after never reports. A separate replay of QA's exact case through old and new compiled drivers changed [after coverage, conclusive, avoided QA, tokens/accepted delta] from [true,true,1,-10] to [false,false,null,null]. E9 covers a late mismatch. Eight no-comparison archive/record probes matched, six empty-file counts and timeout/abort probes passed.\n\nFresh checkRefs[0] verbatim in a native WSL snapshot of target 46d6cad1 plus the three byte-verified overlays, Node 24.21.0 with MOE_* unset: both builds, 42 passed, 0 skipped, exit 0 in 251 s. bash scripts/tests/parity-check.sh && npm run lint, strict type-check of the test and git diff --check passed. Net +66 lines this round, 354 cumulative including docs. No paid models ran.",
+  "completionSummary": "Fixes QA reject #2 (DoD 4) on top of 659835d8. Three files, +35 net lines, about 389 for the task.\n\nThe two rejection items:\n1. baselineRun.ts: in a comparison run, observe() adds the existing note \"receipt data unavailable or over limit\" when any seat's captured log has MOE_USAGE_REPORT_UNAVAILABLE. EX-23 then reports the arm as incomplete. No launch is counted, nothing is inferred from an absent role.\n2. baselineRun.test.ts: E8 now takes one before arm and three after arms from archive to report. `unprepared` is QA's case: only QA's usage-session.mjs gets MOE_USAGE_CONTEXT_JSON=null, via seatEnv.MOE_NODE_COMMAND. The accepted pair is inconclusive, with unknown QA usage, avoided launches and token-rate delta.\n\nOther loss paths the governors asked about:\n- Seat log cut at 10 MiB: gets the same note.\n- Receipts deleted by a seat: a second real gap, not in the plan. logs/ is untracked in the throwaway project, so a worker tidying its tree removed the architect's receipt and the report claimed a saved launch. The driver now remembers each launch id it read and adds the note when one is gone (E8 `deleted`).\n- MOE_USAGE_REPORTING=off: only a caller's seatEnv can set it, and \"receipt directory unavailable\" already marks the arm incomplete.\n\nWithout the fix, `unprepared` and `deleted` each gave conclusive:true. Probed by hand, not pinned by a test: runs without --comparison get no new note, and aborted, capped and failed comparison runs keep it.\n\nLeft alone: an empty receipt file that a seat then deletes leaves no trace. That takes two separate faults.\n\nGate: checkRefs[0] verbatim, WSL, Node 24.21.0, MOE_* unset, fresh snapshot: exit 0, 43 passed, 0 skipped, 268 s. parity-check, lint, strict tsc of the test file and git diff --check pass. No paid model ran.",
   "commits": [
     {
       "sha": "d5a8d0f73bb6747f802b60c7cbf78fafb808f197",
@@ -175,6 +183,22 @@
       ],
       "recordedBy": "worker-69e55210",
       "recordedAt": "2026-12-23T12:01:08.549Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "083bdf65f27b9f2421ff9b083c628b803d69a0d6",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-23T12:11:33Z",
+      "paths": [
+        "docs/matched-workload-corpus.md",
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
+        "packages/moe-daemon/src/benchmarks/baselineRun.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-23T12:36:16.887Z",
       "status": "REVIEW",
       "pushed": true
     }
