@@ -46,20 +46,27 @@
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] verbatim from the task worktree, in Bash (Git Bash on Windows) with Node 24. Pass = exit 0 from the typecheck and the vitest run. On 2026-12-23 it took 37 s here on the code landed so far, all green.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T06:21:54.804Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash / Windows Node 24.16.0. Default worker concurrency: typecheck clean; 2 unrelated 5000ms timeouts in reviewBinding and excellenceReport (1350 passed, 3 skipped); filed task-2eb19654ffe34e4cb4fd7c53231f67a5. Fresh unchanged-command rerun with VITEST_MAX_WORKERS=4: exit 0, 26 files, 1352 passed, 3 skipped; 140.20s Vitest. Worktree parity-check and npm run lint both exited 0.",
+      "startedAt": "2026-12-23T06:21:54.804Z",
+      "completedAt": "2026-12-23T06:27:28.610Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) removing `state` from any one of the three call sites turns a test red, (b) no caller argument reaches the trust decision, and (c) the refusal rows fail on trust, not on a missing environment, argument or host.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review of all 3 files: only the tool selector reaches trust; the MCP adapter supplies its own StateManager, settings, manifest, pin and qualification records. Valid environment, args and deferred host are identical across cases; refusals are TOOL_NOT_APPROVED and leave no receipts/execute. Admission runs before reserve under the existing mutex; result and milestone authority untouched. Scratch mutants: separately removing state from discovery, pin, or admission makes the qualified control fail; deleting the admission recheck makes both post-pin timing rows fail by accepting runs. Diff check and byte comparison with the verified archive passed (+175 net lines).",
+      "startedAt": "2026-12-23T06:27:28.651Z",
+      "completedAt": "2026-12-23T06:28:12.909Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -76,12 +83,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:43.106Z",
-  "updatedAt": "2026-12-23T06:21:54.804Z",
+  "updatedAt": "2026-12-23T06:29:09.721Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:55:34.863Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -93,7 +100,9 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:57:51.306Z",
@@ -120,11 +129,43 @@
   "planApprovedAt": "2026-12-22T22:57:51.337Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T22:55:33Z",
-    "at": "2026-12-22T22:58:07.531Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T06:17:59Z",
+    "at": "2026-12-23T06:29:09.721Z"
   },
-  "workStartedAt": "2026-12-23T06:18:55.329Z"
+  "workStartedAt": "2026-12-23T06:18:55.329Z",
+  "reviewStartedAt": "2026-12-23T06:28:33.250Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{toolbox/invocation,tools/toolbox,tools/toolbox.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/tools/toolbox.test.ts\",\"src/toolbox/invocation.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/server/McpAdapter src/state/checkObservationStore src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )",
+    "exitCode": 0,
+    "outputTail": "Node v24.16.0 / Git Bash; VITEST_MAX_WORKERS=4; npm ci and npx tsc -p tt.json exited 0.\nTest Files  26 passed (26)\n      Tests  1352 passed | 3 skipped (1355)\n   Start at  08:24:57\n   Duration  140.20s (tests 99%, transform 1%, import 1%)",
+    "reportedAt": "2026-12-23T06:28:33.250Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/toolbox/invocation.ts",
+    "packages/moe-daemon/src/tools/toolbox.test.ts"
+  ],
+  "completionSummary": "EX-21b uses EX-21a’s existing trust check in on-demand discovery/describe, pinning, and EX-06 admission with the daemon's own state. Policy, MCP schema, milestone path, runner, and result ownership are unchanged. Eight MCP cases use real qualification stores, a test-owned Node fixture and a deferred executor (no live VM). Covers exact owner approval plus independent evidence, refused owner-only/self-review/overbroad and forged inputs, post-pin revocation/supersession before reservation, original readback after revocation, and V2 requiring its own evidence. Three separate missing-state mutants fail the qualified control; deleting the admission recheck fails both timing cases. Three planned paths, +175 net lines; diff check and all archive overlay byte comparisons passed.\n\nWindows Git Bash / Node 24.16.0 checkRefs[0] verbatim: scope typecheck and 26 Vitest files exit 0, 1352 passed, 3 skipped (140.20s Vitest). Used VITEST_MAX_WORKERS=4 on the fresh rerun after default concurrency hit two 5000ms timeouts in unchanged reviewBinding and excellenceReport tests (task-2eb19654ffe34e4cb4fd7c53231f67a5). Quality gate bash scripts/tests/parity-check.sh && npm run lint exited 0.",
+  "commits": [
+    {
+      "sha": "30cf6dc44998b15598ec144d2e1654d02d67a336",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T06:17:59Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T06:29:09.721Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
