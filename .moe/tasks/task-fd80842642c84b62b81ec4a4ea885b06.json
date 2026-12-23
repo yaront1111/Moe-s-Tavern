@@ -16,10 +16,11 @@
     {
       "stepId": "step-1",
       "description": "After EX-24 and CQ-M07 land, check the claims against their merged guides and code, especially the Decision in docs/baselines/cq-m06/README.md (still non-promotion at planning). Keep one short “New on `main`” callout linking Claude rotation and the three opt-ins. Update “Install a release” to point all four to #1-build-from-source, not v0.8.0. Add a benefit-led “What you get” row per new feature linking to its short section before “Extend Moe”. Keep the existing image and rotation walkthrough.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:26:30.079Z"
     },
     {
       "stepId": "step-2",
@@ -56,7 +57,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T19:26:10.324Z",
+  "updatedAt": "2026-12-23T19:26:30.079Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:00:34.486Z",
     "plannedStepCount": 3,

@@ -55,8 +55,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -71,7 +71,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:14.334Z",
-  "updatedAt": "2026-12-23T19:21:16.237Z",
+  "updatedAt": "2026-12-23T19:26:48.603Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.958Z",
@@ -81,7 +81,9 @@
     "firstClaimAt": "2026-12-23T18:54:03.494Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T19:26:30.676Z",
+    "wallClockMs": 1947182
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -122,10 +124,11 @@
   "planApprovedAt": "2026-12-23T19:00:39.079Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-23T19:16:41Z",
-    "at": "2026-12-23T19:20:50.134Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T19:21:11Z",
+    "at": "2026-12-23T19:26:48.603Z"
   },
   "workStartedAt": "2026-12-23T19:17:34.621Z",
   "reviewStartedAt": "2026-12-23T19:20:15.964Z",
@@ -160,5 +163,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:26:30.676Z",
+  "reviewCompletedAt": "2026-12-23T19:26:30.676Z",
+  "reviewSummary": "Reviewed completion 51e6b0f3 (parent 3b326828; remote moe/work-2026-10-24 is at this sha): 3 files, +123/-0, as planned.\n\nDoD 1: read against contract 3 line by line. All nine steps and all limits are present. The 14 calls equal the Excellence rows of TOOL_AUDIENCE. The BACKLOG rule and the limit of three match createTask.ts.\nDoD 2: 55 lines. No project name, path, id or figure found.\nDoD 3: the new test covers a new project and an older one without the file. Mutation in a snapshot: with the excellence.md entry removed from ROLE_DOCS it fails with ENOENT, the other 23 pass.\nDoD 4: in a clone at the parent the unmodified generator gives no diff. With the new guide, its output has the same blob hash as the landed initFiles.ts (463ef2a4).\nDoD 5: checkRefs[0] verbatim from the control checkout at 51e6b0f3: EXIT=0 in 13 s, 4 files / 97 tests, lint OK.\n\nExtra: blockedSeatGuidance, governorQuestionGuidance, qaCommitPolicy and doctor tests in the snapshot: 113 passed, 3 skipped. Transcript facts checked on one Claude file (117 of 117 tool_use blocks in api-request-blob lines repeat assistant ids) and one Codex file (cwd in session_meta).\n\nNot verified: the JetBrains bundle was only read (it enumerates docs/roles), not built.\n\nFor XA-12 (task-346b179f): step 3 of the guide says that moe.toolbox result shows who ran each shared command and how often. This is contract 3 text. The daemon serves it only after XA-15, and that result returns only the last five runs, so it cannot give a full count. Check this sentence there.",
+  "requiredCheckAtDone": null
 }
