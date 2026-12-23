@@ -83,7 +83,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-d3526356",
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -118,7 +118,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-23T01:05:13.760Z",
+  "updatedAt": "2026-12-23T01:05:18.257Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -179,7 +179,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-ec076262@2026-12-23T00:48:38Z",
-    "at": "2026-12-23T01:05:13.759Z"
+    "at": "2026-12-23T01:05:18.257Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [

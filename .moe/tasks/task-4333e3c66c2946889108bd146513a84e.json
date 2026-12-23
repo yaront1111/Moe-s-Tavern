@@ -65,8 +65,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -89,7 +89,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T01:04:50.933Z",
+  "updatedAt": "2026-12-23T01:05:54.005Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
@@ -144,27 +144,25 @@
   "planApprovedAt": "2026-12-22T21:44:56.777Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T00:44:36Z",
-    "at": "2026-12-23T00:53:32.963Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T00:53:27Z",
+    "at": "2026-12-23T01:05:54.005Z"
   },
   "workStartedAt": "2026-12-23T00:23:05.236Z",
-  "reviewStartedAt": "2026-12-23T00:43:29.033Z",
+  "reviewStartedAt": "2026-12-23T01:05:25.912Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/host{,.test}.ts scripts/local-runner/tool-host.mjs \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts )",
     "exitCode": 0,
-    "outputTail": "\nadded 75 packages in 2s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-a1cc53b6/tmp-hsmoAN/tmp.mH8psSyQe8/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  57 passed (57)\n   Start at  02:39:46\n   Duration  54.58s (tests 100%)\n\n",
-    "reportedAt": "2026-12-23T00:43:29.033Z",
+    "outputTail": "\nadded 75 packages in 2s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-79284a81/tmp-tl37z5/tmp.h5WnbtC3aU/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  58 passed (58)\n   Start at  03:01:19\n   Duration  62.38s (tests 100%)\n\n",
+    "reportedAt": "2026-12-23T01:05:25.912Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "packages/moe-daemon/src/toolbox/host.ts",
     "packages/moe-daemon/src/toolbox/host.test.ts",
     "scripts/local-runner/tool-host.mjs"
   ],
-  "completionSummary": "EX-12c: added createPatchExecutor(projectPath) returning only frozen {stage,check}. Reuses EX-06b installation/stamp validation, scrubbed advanced IPC and single-use child, with constant fork arguments, never a payload selector. EX-12b receives the exact job plus factory-supplied projectPath and a local signal. Stage resolves only {postCommit,tree}. Check requires a matching candidateId/tree acknowledgement and resolves the landed {ok:true}, not evidence. Failures are INVALID_STATE with the exact PATCH_STAGE_REFUSED or PATCH_CHECK_REFUSED, otherwise TOOL_RUNNER_UNAVAILABLE. Only check inherits the configured runner key directory; watchdog 24h vs 1h for stage/tools. Disconnect aborts, then exits after cleanup. No MCP, approval, delivery, launcher or policy change. EX-12 must record the candidate between calls and verify recorded evidence independently.\n\nGit Bash -c checkRefs[0] verbatim from the worktree, Node 24.16: exit 0, tsc clean, host Vitest 57/57 including the prior 28. Scratch archive scoped regression (host, invocation, tools/toolbox) 118/118; parity and lint, node --check and git diff --check passed. Real linked Git with BOM/CRLF and unchanged refs/index/checkout, authenticated loopback runner with only check-lifecycle.mjs scripted, drift, malformed/duplicate/late replies and cleanup/PID exit. Compiled scratch smoke: two concurrent stages and seven sanitized job failures. No live VM certification. +333 net lines in the three planned paths.",
+  "completionSummary": "EX-12c reopen: fixed DoD 2's stranded check child. The single-use host exits after its handler (including VM cleanup) settles and the IPC send callback completes, even if /runner never acknowledges WebSocket close. Failed send or lost IPC exits nonzero. No host.ts or runner-client change: one exact response and a clean close are still mandatory. Only tool-host.mjs + host.test.ts changed on reopen (+19/-4; task net +348). EX-12 retains candidate recording and independent verification; {ok:true} is not evidence.\n\nThe new real-fork regression pauses the authenticated peer after a stale context reply. Before: one PATCH_CHECK_REFUSED but the fork timeout produced [null, SIGTERM]. After: exactly that one refusal and [0, null] before socket teardown. Git Bash -c checkRefs[0] verbatim from the task worktree on Node 24.16: exit 0, clean scoped tsc, host 58/58. Archived npx vitest run src/toolbox/invocation.test.ts src/tools/toolbox.test.ts: 61/61. Parity, lint, git diff --check and node --check passed.\n\nCompiled scratch bridge on Windows Node 24.16 and WSL Ubuntu Node 24.21: two concurrent stages then two paused-peer checks, one refusal each and all PIDs gone before teardown, unchanged workspace/refs. Six IPC probes per OS passed including send failure, abort, disconnect during send and a full queued 1 MiB write. Real Git and loopback, simulated VM; no live certification.",
   "commits": [
     {
       "sha": "744f1341ce420e784d82ed00b7a66f090e7848ca",
@@ -179,6 +177,21 @@
       ],
       "recordedBy": "worker-a1cc53b6",
       "recordedAt": "2026-12-23T00:44:00.176Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "d6ebb3fa9e45d64256704cac479ee28628449b6a",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T00:53:27Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T01:05:54.005Z",
       "status": "REVIEW",
       "pushed": true
     }
