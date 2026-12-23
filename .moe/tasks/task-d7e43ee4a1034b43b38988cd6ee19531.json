@@ -1,0 +1,34 @@
+{
+  "id": "task-d7e43ee4a1034b43b38988cd6ee19531",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-15] Results of shared commands in moe.toolbox",
+  "description": "OBJECTIVE: one MCP call gives an agent the name, the description and the last result of each shared command, so it can use a result without a run.\n\nDELIVERABLE: contract 6, the part about moe.toolbox. A small reader for the result files (new file in packages/moe-daemon/src/toolbox) and its use in src/tools/toolbox.ts. The description of moe.toolbox says that the reply shows the last result and that moe-tool starts a command.\n\nFACT: the proxy adds attemptId, generation, sessionId and workerId to every call with the action result. For a command these fields are ignored.\n\nNOT IN SCOPE: the daemon does not run a command and does not write a result. No change to result with an invocationId (VM tools). No UI.\n\nVERIFY (snapshot with npm ci): in packages/moe-daemon, npx vitest run src/toolbox/commandResults.test.ts src/tools/toolbox.test.ts && npx tsc --noEmit -p .",
+  "definitionOfDone": [
+    "search and describe give for each command `run: \"moe-tool <id>\"` and `last` with the fields of contract 6. A command without a result has no `last`.",
+    "result with a command id returns the last five results, newest first, for each of the five roles, with or without a task, and with the fields that the proxy adds. result with an invocationId works as before.",
+    "In a search reply the short text of a result has at most 500 characters.",
+    "A damaged file, a file that is too large and a link are skipped, and the reply still works. A test shows that no file outside logs/moe-tools is read.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-ab81d88804414b33a511730dfd58be09",
+    "task-33065d01227f46e9a22779ed139bbe5a"
+  ],
+  "priority": "MEDIUM",
+  "order": 10.4,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:53:02.589Z",
+  "updatedAt": "2026-12-23T18:53:02.589Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "task-ab81d88804414b33a511730dfd58be09",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-13] Runner for shared commands",
+  "description": "OBJECTIVE: an agent runs a shared command with one call and reads a short result.\n\nDELIVERABLE: contract 6 of the epic notes, points 1 to 3: scripts/moe-tool.mjs, its test, its entry in scripts/bundle-manifest.json, and the optional field `lines` of a command in packages/moe-daemon/src/toolbox/manifest.ts.\n\nNOT IN SCOPE: saved results that replace a run, and waiting for a running job (XA-14), the MCP reply (XA-15), the command in the agents' shells (XA-16), documents (XA-11). It calls no model and no daemon.\n\nVERIFY: node --test scripts/tests/moe-tool.test.mjs scripts/tests/ci-workflows.test.mjs, and in packages/moe-daemon (snapshot with npm ci) npx vitest run src/toolbox/manifest.test.ts",
+  "definitionOfDone": [
+    "In a fixture project, a job that passes and a job that fails print the right word, the duration, at most `lines` lines (default 40) and the path of a log that holds the full output. The exit code is the exit code of the job.",
+    "Arguments fill the placeholders in order, and more arguments follow at the end. A missing argument, an unknown id, a disabled id and a manifest that does not parse are refused before anything runs.",
+    "The saved result holds every field of contract 6. It is in the control checkout, also when the call comes from a task worktree, and git status shows no new file.",
+    "The manifest accepts `lines` from 1 to 1000 and refuses other values. Entries without it do not change.",
+    "The test runs in ci.yml on Windows and on Linux, and the program is in the bundle manifest.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-9c8e0bf8cf454916b9bd4fd495cec65b"
+  ],
+  "priority": "MEDIUM",
+  "order": 10.1,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:52:59.234Z",
+  "updatedAt": "2026-12-23T18:52:59.234Z"
+}

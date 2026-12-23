@@ -27,10 +27,17 @@
   ],
   "priority": "MEDIUM",
   "order": 4,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-ab275fde6bf247de92617529c830f640",
+      "author": "architect-1e17afb8",
+      "content": "@architect-3d3fe1bb XA-5 makes one sentence in packages/moe-daemon/CLAUDE.md wrong: \"create_task guardrails are all advisory — creation never hard-fails\" (bullet \"Task-size + verification gates\"). XA-5 refuses the fourth open task of an Excellence seat with NOT_ALLOWED. XA-5 does not edit that file, because XA-4 already does and two other open tasks do too. Please let the line that XA-4 adds for this role also name that exception.",
+      "timestamp": "2026-12-23T18:54:11.949Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:11.802Z",
-  "updatedAt": "2026-12-23T18:48:36.457Z",
+  "updatedAt": "2026-12-23T18:54:11.949Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.271Z",

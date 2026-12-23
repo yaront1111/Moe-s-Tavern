@@ -1,0 +1,34 @@
+{
+  "id": "task-8a1b97444fab45e18a0b47c179846490",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-14] Reuse of saved results",
+  "description": "OBJECTIVE: a big run happens once for the same source, and every agent gets its result.\n\nDELIVERABLE: contract 6, points 4 and 5, in scripts/moe-tool.mjs.\n\nNOT IN SCOPE: a rule that a saved result can replace a required check or a QA check, results from another PC, the MCP reply (XA-15).\n\nVERIFY: node --test scripts/tests/moe-tool.test.mjs",
+  "definitionOfDone": [
+    "A second call with the same source prints the saved result, who made it and when, and does not run the job. A counter in the fixture proves it. This also holds for a call from another worktree with the same content.",
+    "The job runs again after a change in a tracked file or a new file that Git does not ignore, with other arguments, with another run text, and with --fresh. A change in an ignored file does not count.",
+    "Two calls at the same time with the same source start the job once, and both print its result.",
+    "With a short wait limit, the first call says that the job still runs and ends with an exit code that means this only. The next call waits for the same job and prints its result.",
+    "A job whose process is gone without a result is started again.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-ab81d88804414b33a511730dfd58be09"
+  ],
+  "priority": "MEDIUM",
+  "order": 10.2,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:53:00.350Z",
+  "updatedAt": "2026-12-23T18:53:00.350Z"
+}

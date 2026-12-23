@@ -139,8 +139,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -259,7 +259,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T18:34:23.652Z",
+  "updatedAt": "2026-12-23T18:54:44.267Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -269,7 +269,9 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T18:54:13.513Z",
+    "wallClockMs": 70784275
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -323,10 +325,11 @@
   "planApprovedAt": "2026-12-22T23:22:51.039Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-23T17:43:21Z",
-    "at": "2026-12-23T18:26:05.884Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T18:34:19Z",
+    "at": "2026-12-23T18:54:44.267Z"
   },
   "workStartedAt": "2026-12-23T14:21:28.035Z",
   "commits": [
@@ -399,5 +402,9 @@
     "reportedAt": "2026-12-23T18:25:48.582Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Tests, one gate script and docs only: 400 net lines, the cap. No production code changed; the review found no production defect.\n\nDoD\n1. Regression and launcher parity: the final gate is green (below), with both parity checks and lint.\n2. Trust, update, cancellation, stale-result and hostile-report tests: the existing EX suites, all in the gate, plus new cases for a drifted tool and for an advisory that cannot replace a missing check.\n3. Two projects each run and reload their own tool from one install, on the same daemon PID and client session.\n4. One fresh before/after pair: both arms accepted 1 of 1. Savings are marked unknown: the CLI is scripted, no paid run.\n5. The real verified-local refusal is exercised, never bypassed.\n6. Nothing is enabled in production. TOOLBOX.md has the rollout and rollback steps, each needing owner approval.\n\nEvery run of the final gate\n- Snapshot on the Windows drive: PASS (676 s), then FAIL under load, all time limits (baselineRun E1 and E4, five /runner rows). The snapshot now lives in memory.\n- In memory: one run ended with its session before any test started. Merged with target f3bb6601: PASS (280 s).\n- Final bytes, run 1: FAIL, only local-runner-guard G1, a test this task does not touch. It is a race: alone under load, 69 of 5280 runs fail. Filed with a tested fix as task-526f7059.\n- Final bytes, run 2: PASS (268 s). This is the submitted run.\nIf only G1 goes red for you, run the gate again.\n\nRun 2 counts: daemon 9109 + 44 passed (20 skipped), proxy 375, scripts 878 (14 skipped), starters 30, VS Code 31, JetBrains 9 + 42.\n\nNot covered: a tool in a live VM (runs use a stand-in), a paid comparison, the full wrapper postflights (nightly only).\nAlso filed: task-cf38f598, QA's optional suggestions from earlier rows."
+  "completionSummary": "Tests, one gate script and docs only: 400 net lines, the cap. No production code changed; the review found no production defect.\n\nDoD\n1. Regression and launcher parity: the final gate is green (below), with both parity checks and lint.\n2. Trust, update, cancellation, stale-result and hostile-report tests: the existing EX suites, all in the gate, plus new cases for a drifted tool and for an advisory that cannot replace a missing check.\n3. Two projects each run and reload their own tool from one install, on the same daemon PID and client session.\n4. One fresh before/after pair: both arms accepted 1 of 1. Savings are marked unknown: the CLI is scripted, no paid run.\n5. The real verified-local refusal is exercised, never bypassed.\n6. Nothing is enabled in production. TOOLBOX.md has the rollout and rollback steps, each needing owner approval.\n\nEvery run of the final gate\n- Snapshot on the Windows drive: PASS (676 s), then FAIL under load, all time limits (baselineRun E1 and E4, five /runner rows). The snapshot now lives in memory.\n- In memory: one run ended with its session before any test started. Merged with target f3bb6601: PASS (280 s).\n- Final bytes, run 1: FAIL, only local-runner-guard G1, a test this task does not touch. It is a race: alone under load, 69 of 5280 runs fail. Filed with a tested fix as task-526f7059.\n- Final bytes, run 2: PASS (268 s). This is the submitted run.\nIf only G1 goes red for you, run the gate again.\n\nRun 2 counts: daemon 9109 + 44 passed (20 skipped), proxy 375, scripts 878 (14 skipped), starters 30, VS Code 31, JetBrains 9 + 42.\n\nNot covered: a tool in a live VM (runs use a stand-in), a paid comparison, the full wrapper postflights (nightly only).\nAlso filed: task-cf38f598, QA's optional suggestions from earlier rows.",
+  "completedAt": "2026-12-23T18:54:13.513Z",
+  "reviewCompletedAt": "2026-12-23T18:54:13.513Z",
+  "reviewSummary": "Approved at 702c46ef (tree 66d6a73e, the candidate's). Tests, one gate script and docs: 400 net lines, at the cap. No production file changed; no test removed, skipped or weakened.\n\ncheckRefs[0] re-run verbatim: exit 0, 268 s. The checkout had moved on, so its PASS line names 963605c8: 702c46ef plus one landing with no production code and none of these files. The 4 new tests also pass on exactly 702c46ef; 3 also on native Windows, where E12 does not run.\n\nDoD\n1. Gate: daemon 9148 + 44, proxy 375, scripts 878, starters 30, both parity checks, lint. Also green outside it: full JetBrains 781, VS Code 847, Claude plugin 63, ci.yml's other Linux script suites 749.\n2. Existing suites plus the new cases. I planted 15 faults; all were caught.\n3. Two projects each reload a tool on the same daemon PID and client session; neither reaches the other.\n4. E12: both arms accepted 1 of 1, usage complete, savings marked unknown.\n5. verified-local is still refused (EXECUTION_PROFILE_NOT_READY); delivery code never reads advisory receipts.\n6. Nothing enabled: this project has no toolbox settings or manifest.\nAll 14 comments are handled here or in task-cf38f598, which should land before any paid pilot.\n\nNot covered: a tool in a live VM, a paid comparison, the full wrapper postflights (nightly only).\n\nNot blocking: MCP_SERVER.md's `excerpt` sentence omits two cases that also give fixed text (unmet prerequisite, report missing after an earlier one). E12 prints the comparison's `reasons` without asserting them.\n\nMy own Claude-plugin run from the seat's temp folder reached the live daemon (one read-only call, one `worker-test` activity line). Filed: task-ca67b2d7.\n\nComplexity pass: net: -0 lines possible.",
+  "requiredCheckAtDone": "bash scripts/tests/parity-check.sh && npm run lint"
 }

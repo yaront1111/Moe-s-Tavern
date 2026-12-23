@@ -1,0 +1,33 @@
+{
+  "id": "task-33065d01227f46e9a22779ed139bbe5a",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-16] The moe-tool command in the shell of every agent",
+  "description": "OBJECTIVE: every agent can type `moe-tool <id>`, in Bash and in PowerShell.\n\nDELIVERABLE: scripts/moe-agent.ps1 and scripts/moe-agent.sh make the command available to the CLI that they start, for each role and each CLI. scripts/CLAUDE.md describes it.\n\nFACTS: the launchers do not add a folder to PATH for the CLI today. A file from the plugin bundle can lose its execute bit, and a WSL seat needs /mnt paths, so the launcher can write the two small start files itself at launch. An added folder goes to the end of PATH, so it hides no other program. With MOE_RUNTIME_PROTECTED=1 a folder inside the project must not be on PATH.\n\nNOT IN SCOPE: the program itself (XA-13), a command for a person's own terminal, VM seats.\n\nVERIFY: node --test scripts/tests/moe-tool-shell.test.mjs scripts/tests/protected-agent-command.test.mjs scripts/tests/agent-git-guard.test.mjs scripts/tests/ci-workflows.test.mjs && bash scripts/tests/parity-check.sh",
+  "definitionOfDone": [
+    "With a fake CLI, in Bash and in PowerShell, a shared command of a fixture project runs with moe-tool from the environment that the CLI gets, for architect, worker, QA and governor seats, in the project folder and in a task worktree.",
+    "The order of the other PATH entries does not change.",
+    "With MOE_RUNTIME_PROTECTED=1 no folder inside the project is added, and the existing protected tests pass unchanged.",
+    "The launcher leaves no start file behind when it ends.",
+    "The new test is named in a ci.yml node --test step, and the verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-ab81d88804414b33a511730dfd58be09"
+  ],
+  "priority": "MEDIUM",
+  "order": 10.3,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:53:01.358Z",
+  "updatedAt": "2026-12-23T18:53:01.358Z"
+}

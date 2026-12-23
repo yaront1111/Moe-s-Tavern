@@ -11,10 +11,43 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add `EXCELLENCE` to `Task.createdBy` (`types/schema.ts`) and to `CREATED_BY_VALUES` (`state/taskStore.ts`; without it the store saves HUMAN).\n\nIn `tools/createTask.ts`:\n- Map the role `excellence` to `EXCELLENCE` in `ROLE_TO_CREATED_BY`.\n- When `resolvedRole` is `excellence`, `creationStatus` is BACKLOG, whatever `params.status` says. Pass `creationStatus` to `state.createTask`, which today gets `params.status`.\n- For that role, before the write, count the tasks with createdBy EXCELLENCE and any status except DONE and ARCHIVED. At three, throw `notAllowed('create_task', ...)`. The message gives the limit and the ids of the open tasks, and says that the owner must finish or archive one first.\n- In the tool description, replace \"creation never hard-fails\": the guardrails stay advisory, and the exception is an Excellence seat, whose task always starts in BACKLOG and is refused at three open ones. Leave the enum of the `createdBy` argument alone: the value comes from the role.\n\nTests in `createTask.test.ts`, with an `excellence-` id on a team without a role:\n- a call with status WORKING and createdBy HUMAN stores BACKLOG and EXCELLENCE, also after a second `h.state.load()`;\n- the fourth open task is refused with NOT_ALLOWED and the number of files in `tasks/` stays the same; the next call works after one of the three is DONE, and in a second case ARCHIVED;\n- three open tasks of other authors do not block this role, and an architect can still create a task while three EXCELLENCE tasks are open.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/createTask.ts",
+        "packages/moe-daemon/src/tools/createTask.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In `tools/setTaskStatus.ts`, next to the `needsHumanReview` refusal and before any write: when `params.workerId !== undefined`, the task has createdBy EXCELLENCE, its status is BACKLOG and the target is another status, throw `notAllowed('set_task_status', ...)`. The message says that only a person moves this task out of BACKLOG. ARCHIVED counts as a move out of BACKLOG here; `archive_task` stays as it is. Add the rule to the tool description in one sentence, and keep its first words, because case d1 of the role gate test pins them.\n\nDo not widen the rule to tasks that already left BACKLOG or are ARCHIVED: contract 2 limits only the move out of BACKLOG.\n\nTests in `setTaskStatus.roleGate.test.ts`: an architect seat and a governor seat are refused for PLANNING, WORKING, REVIEW and ARCHIVED, and the task does not change; without workerId the move to PLANNING works; both seats still move a BACKLOG task with createdBy HUMAN to PLANNING.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/setTaskStatus.ts",
+        "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Run the command in `executionContract.checkRefs[0]` with Git Bash from the task worktree. It copies the working tree, so uncommitted edits are tested, and it takes about 15 seconds. Pass: the last line ends with EXIT=0, with 5 test files green.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review of this task's diff. Check that the limit is counted before anything is written, that a refused call leaves no task in memory or on disk, and that no existing test case changed.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,16 +62,60 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:12.901Z",
-  "updatedAt": "2026-12-23T18:48:44.265Z",
+  "updatedAt": "2026-12-23T18:54:44.680Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.540Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T18:48:42.418Z"
+    "firstClaimAt": "2026-12-23T18:48:42.418Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 6
   },
   "contextFetchedBy": [
     "architect-1e17afb8"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 6 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T18:54:11.901Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/createTask.ts: create_task is not a blocking tool, so the state mutex runs its calls one after the other and two calls cannot both pass the count.",
+      "packages/moe-daemon/src/state/taskStore.ts: createTask replaces a createdBy outside CREATED_BY_VALUES with HUMAN."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git ls-files -z -co --exclude-standard -- \"$D\" | tar --null -T - -cf - | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; R=0; npx tsc --noEmit -p . & T=$!; NO_COLOR=1 npx vitest run src/tools/createTask.test.ts src/tools/createTask.shape.test.ts src/tools/createTask.order.test.ts src/tools/setTaskStatus.test.ts src/tools/setTaskStatus.roleGate.test.ts || R=1; wait $T || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)"
+    ]
+  },
+  "planningNotes": {
+    "risks": "Tried at bec4e35d (XA-3 landed) in a snapshot with an equivalent change: tsc passes, and all existing tests in src/tools, src/state, src/server and src/util pass. The documents (docs/MCP_SERVER.md, docs/SCHEMA.md) belong to XA-11. packages/moe-daemon/CLAUDE.md belongs to XA-4."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "bec4e35df94a5a7e3c75fc69683732634aebd65a",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T18:54:11.933Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T18:48:41Z",
+    "at": "2026-12-23T18:54:44.680Z"
+  }
 }

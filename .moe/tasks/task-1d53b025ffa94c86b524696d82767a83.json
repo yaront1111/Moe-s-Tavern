@@ -11,10 +11,11 @@
     {
       "stepId": "step-1",
       "description": "Correct moe.release_task (opening and Side effects) and moe.deregister_worker (opening, before finalizing). For an assigned WORKING task, use the current attempt’s pinned workspaceMode only if its worker matches the assignee, not today’s settings. A worktree stays WORKING unassigned after the last step: the next worker must verify and call moe.complete_task. This creates no retry. An existing landingRetry keeps either mode WORKING. Only a nonempty, fully COMPLETED plan with shared or absent mode and no retry goes to REVIEW; otherwise requeue as WORKING. Already-unassigned release_task repair has no mode and still respects retries. Keep refusal-cascade parking to BACKLOG distinct from deregistration, hot reload and post-completion recovery.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T18:54:40.808Z"
     },
     {
       "stepId": "step-2",
@@ -27,7 +28,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-9ed3085a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -44,7 +45,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:58:07.882Z",
-  "updatedAt": "2026-12-23T15:08:22.678Z",
+  "updatedAt": "2026-12-23T18:54:40.808Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:21.868Z",
@@ -56,7 +57,8 @@
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-9ed3085a"
   ],
   "tier": "light",
   "effort": "high",
@@ -90,5 +92,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T15:05:26Z",
     "at": "2026-12-23T15:08:22.678Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T18:54:40.808Z"
 }

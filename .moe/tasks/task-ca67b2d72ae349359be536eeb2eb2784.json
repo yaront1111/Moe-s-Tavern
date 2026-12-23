@@ -1,0 +1,27 @@
+{
+  "id": "task-ca67b2d72ae349359be536eeb2eb2784",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: the Claude plugin's tests find the live daemon when a seat runs them, so 7 of 63 fail and the run sends it an event",
+  "description": "Found by QA on EX-24 (task-496a811f) on 2026-12-23. EX-24 does not touch this package, which last changed on 2026-11-06.\n\nWHAT HAPPENS\n`npx vitest run` in packages/moe-claude-plugin on Windows with the seat's own TEMP: 7 failed, 56 passed. The same source in a folder with no Moe project above it (WSL, /tmp, Node 24): 63 passed.\n\nCAUSE\nThe tests make their project folders under os.tmpdir(). The launcher points each seat's TEMP at .scratch inside the control project. findDaemonInfo (src/daemonClient.ts) looks in the project folder and then in its parents, 12 folders in all. So a test that expects no daemon finds the real .moe/daemon.json.\n\nFAILING TESTS\n- tests/daemonClient.test.ts: daemon.json missing (once in findDaemonInfo, once in callTool), invalid port, 65537-byte file, 8 MiB file, read throws\n- tests/postToolUse.test.ts: daemon.json over the 64 KiB cap\n\nSIDE EFFECT\nThe run reached the live daemon: one read-only moe.list_tasks call, and one AGENT_TOOL_EVENT line in its activity log with workerId worker-test (evt-65c4e7fa2aba456287a32c926e655722). By the code, no task record changes for a worker that is not registered.\n\nThe parent search is intended: it lets a subfolder of a project find its daemon. Only the tests need isolating.",
+  "definitionOfDone": [
+    "With TEMP and TMPDIR inside a project whose .moe/daemon.json names a listening fake daemon, the whole plugin suite passes and the fake daemon receives no connection",
+    "The suite also passes with the default temp folder, and a test still shows that findDaemonInfo finds a daemon from a subfolder of its project"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 567.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:53:10.781Z",
+  "updatedAt": "2026-12-23T18:53:10.781Z"
+}

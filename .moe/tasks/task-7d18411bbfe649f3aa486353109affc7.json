@@ -1,11 +1,11 @@
 {
-  "id": "task-863b750bbd5a4bb2b33e9d9a64caaaae",
+  "id": "task-7d18411bbfe649f3aa486353109affc7",
   "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
   "title": "[XA-11] Documents for the Excellence role",
   "description": "OBJECTIVE: the documents describe what landed.\n\nDELIVERABLE: README.md, CLAUDE.md, docs/ARCHITECTURE.md, docs/TOOLBOX.md, docs/MCP_SERVER.md, docs/SCHEMA.md, docs/CONFIGURATION.md and docs/DEVELOPMENT.md. That is eight files; do not add more, because a plan can hold ten.\n\nIf task-fd808426 (README text on the toolbox) is still open, leave its sections alone and change only the text about roles.\n\nNOT IN SCOPE: code, role guides, scripts/CLAUDE.md and packages/moe-daemon/CLAUDE.md (XA-8 and XA-4 change them). Make no claim about savings, cost or speed.\n\nVERIFY: npm run lint, a check that every changed link resolves, and in packages/moe-daemon (snapshot with npm ci) npx vitest run src/util/daemonGitDocs.test.ts",
   "definitionOfDone": [
-    "docs/TOOLBOX.md starts with shared commands, shows one complete example, says who can use them, and says when a VM tool is the better choice. It explains the difference between the Excellence agent and the Excellence tab.",
-    "docs/MCP_SERVER.md describes commands in moe.toolbox, project scope for a seat without a task, the allowed calls of the Excellence role, and its rules in create_task and set_task_status.",
+    "docs/TOOLBOX.md starts with shared commands: one complete example from the entry to moe-tool and the result, who can use them, when a saved result is used and what --fresh does, and when a VM tool is the better choice. It explains the difference between the Excellence agent and the Excellence tab.",
+    "docs/MCP_SERVER.md describes commands and their results in moe.toolbox, project scope for a seat without a task, the allowed calls of the Excellence role, and its rules in create_task and set_task_status.",
     "docs/SCHEMA.md has the commands list and the new values of TeamRole and createdBy. docs/CONFIGURATION.md has settings.models.excellence and says that settings.toolbox.disabled also hides commands. docs/DEVELOPMENT.md lists the role for the launchers.",
     "README.md, CLAUDE.md and docs/ARCHITECTURE.md describe five roles.",
     "The documents say that workers and QA inside a Moe VM can run a shared command but cannot search the library.",
@@ -32,12 +32,16 @@
     "task-29c04681a0e74ca7b587c4da1c9afad4",
     "task-60cc22a6290f4b11a50c76b668e35802",
     "task-33b65a3881e049949b04b60fb5a81ab0",
-    "task-3871d9c115254d2a888565601a9ee0ce"
+    "task-3871d9c115254d2a888565601a9ee0ce",
+    "task-ab81d88804414b33a511730dfd58be09",
+    "task-8a1b97444fab45e18a0b47c179846490",
+    "task-d7e43ee4a1034b43b38988cd6ee19531",
+    "task-33065d01227f46e9a22779ed139bbe5a"
   ],
   "priority": "MEDIUM",
   "order": 11,
   "comments": [],
   "hasPendingQuestion": false,
-  "createdAt": "2026-12-23T18:41:20.735Z",
-  "updatedAt": "2026-12-23T18:41:20.735Z"
+  "createdAt": "2026-12-23T18:53:04.000Z",
+  "updatedAt": "2026-12-23T18:53:04.000Z"
 }

@@ -48,7 +48,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:10.123Z",
-  "updatedAt": "2026-12-23T18:50:59.670Z",
+  "updatedAt": "2026-12-23T18:53:27.995Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:11.837Z",
@@ -86,5 +86,12 @@
     "planRevision": 1
   },
   "planApprovedAt": "2026-12-23T18:50:59.670Z",
-  "approvedPlanRevision": 1
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-3c03da39@2026-12-23T18:48:29Z",
+    "at": "2026-12-23T18:53:27.995Z"
+  }
 }

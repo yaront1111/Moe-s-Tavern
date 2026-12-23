@@ -26,11 +26,12 @@
     {
       "stepId": "step-1",
       "description": "Composed lifecycle acceptance test. This is the epic's only cross-slice daemon test: each M07 slice tested its own seam, and this one walks one verified-local task through the real MCP registry in the exact order the VM-route wrappers call it after CQ-M07r/s/t. Read scripts/moe-agent.sh's VM route for that order: seat-start, marked claim, seat-job, land_vm_candidate, then wt_land_rounds with the check-VM gate, the receipt and finalize.\n\nNew file packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts.\n\nSET-UP\n- ToolTestHarness plus createMcpCaller from __acceptance__/mcpCall.ts. `call` is /mcp. `runnerCall` carries authenticateRunner's identity from a temp host key. Copy the callers() set-up of deliveryBypass.acceptance.test.ts; never import from that test file.\n- Hold readiness READY without mocking: `refreshReadiness(inputs, async () => READY)`, as readinessHolder.test.ts:35 `hold` does, with clearReadiness() in afterEach. Never vi.spyOn executionProfile (deliveryBypass does): this test must exercise the real assertExecutionProfileReady and activationGaps.\n- Settings: deliveryPolicy 'local-branch', worktreeMode 'on', qualityGate GATE, checkEnvironments [ENV] (ENV = 'moe-local-vm-v1:' + 64 hex). Then activate executionProfile 'verified-local' through h.state.updateSettings, the recorded path, and assert the PROJECT_SETTINGS_UPDATED record (transition 'activate', accepted).\n- Error handling: assert each refusal by its exact codeName and that it wrote nothing (task bytes unchanged). A fixture or harness failure fails the test; it is never skipped or swallowed.\n\nROWS. Assert exact codeName and status with toBe/toStrictEqual, never truthiness. Read every code from source before asserting it (explore-before-assume).\n- L1, the happy path:\n  - submit_plan with executionContract.requiredChecks [{id:'gate', command: GATE, configs:['package-lock.json']}] (seed that file if the snapshot measure needs it); task.executionPolicySnapshot is verified-local;\n  - worker claim_next_task without executionRoute is NOT_ALLOWED EXECUTION_ROUTE_REQUIRED; with executionRoute 'vm' it is claimed;\n  - get_context with sessionId; start_step, complete_step, then complete_task with verification, which moves the task to REVIEW;\n  - the wrapper's record_candidate (tree M on base B) and its record_commit completion row;\n  - runnerCall record_check_dispatch, then record_check_observation (passed, exitCode 0, ENV) on that candidate;\n  - finalize_attempt landed, then record_delivery_receipt (target, targetBefore B, targetAfter C, landedRevision C);\n  - the QA claim of the REVIEW row is refused without the route and claimed with it;\n  - QA get_context with sessionId, then qa_approve with the stamped identity and candidateId: the task is DONE.\n- L2, the consumer: a second verified-local task with dependsOn [the first] is claimable (with the route) once the first is DONE. After archive_task of the first it stays claimable through the receipt. A twin with no receipt is withheld, naming delivery-receipt.\n- L3, one defect each, A0-style:\n  - (a) no observation: qa_approve is DELIVERY_EVIDENCE_MISSING, naming the required-check token;\n  - (b) only a /mcp record_check_run (what the old host L6 sent): still refused;\n  - (c) a dispatch in an environment checkEnvironments does not list: CHECK_ENVIRONMENT_NOT_APPROVED, and nothing is written;\n  - (d) after clearReadiness(), the next strict claim is EXECUTION_PROFILE_NOT_READY.\n\nMUTATION CHECK, on a scratch copy, reverted after: drop the readiness hold, and L1 must fail at the settings update; drop the receipt, and L2's archived case must fail. Record both in the step note.\n\nRun checkRefs[2] and quote its counts.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T18:53:36.281Z"
     },
     {
       "stepId": "step-2",
@@ -385,7 +386,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T18:52:30.902Z",
+  "updatedAt": "2026-12-23T18:53:36.282Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
