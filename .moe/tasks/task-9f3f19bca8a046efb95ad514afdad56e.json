@@ -92,8 +92,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -136,7 +136,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T15:00:00.687Z",
+  "updatedAt": "2026-12-23T15:09:40.448Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -151,7 +151,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 12,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T15:09:08.322Z",
+    "wallClockMs": 19087988
   },
   "contextFetchedBy": [
     "worker-66e0abfe",
@@ -197,10 +199,11 @@
   "planApprovedAt": "2026-12-23T09:56:23.103Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T14:29:31Z",
-    "at": "2026-12-23T14:59:50.168Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T14:59:53Z",
+    "at": "2026-12-23T15:09:40.448Z"
   },
   "workStartedAt": "2026-12-23T13:49:47.677Z",
   "reviewStartedAt": "2026-12-23T14:59:29.033Z",
@@ -257,7 +260,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T14:29:36.942Z",
+  "reviewCompletedAt": "2026-12-23T15:09:08.322Z",
   "rejectionDetails": {
     "failedDodItems": [
       "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves."
@@ -312,5 +315,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T15:09:08.322Z",
+  "reviewSummary": "Round 2 verified on completion 37ad9c34 (its tree 300ea037 is the reviewed candidate; it is on origin/moe/work-2026-10-24). +29/-9 this round, 184 net lines over both rounds.\n\nThe three items from the last rejection are fixed:\n1. A held seat whose step reset fails is freed. After a reload the task is unassigned, the worker is IDLE with no task, heartbeat answers ok, and get_context without a taskId picks nothing.\n2. An omitted modifiedFiles on a redone step falls back to affectedFiles, whether the lost seat reported [], a list or nothing.\n3. The docs now call the hand-back best effort.\n\nDoD 1: comment-79222386 names the route.\nDoD 2: the daemon test takes a lost seat's row through a real claim to REVIEW with get_context, start_step, complete_step and complete_task, all in the VM worker's tool list.\nDoD 3: I checked \"New attempt\" and \"Redoing the reset steps\" against the code and my probes.\n\nRuns (Windows, Node 24.16.0):\n- checkRefs[0] verbatim: exit 0, tsc clean, 843/843.\n- parity-check.sh && npm run lint: exit 0.\n- 63 other daemon suites that use these tools: 1,809 passed, 18 skipped (conditional skips, not touched here).\n- 13 probes of my own through real claims, all passing: failed task, worker, attempt and close writes, two losses in a row, a seat-freeing report_blocked, a reconciling seat.\n- Red check: with claimNextTask.ts or completeStep.ts put back to round 1, the landed tests fail 1 and 2 cases and my probes 2 and 3.\n- 12 of 12 one-line mutants killed.\n\ncompleteStep.ts and its test are outside the plan's files; the last rejection named that file as the cause. The test lines removed in round 1 were a helper refactor and a swap the plan asked for.\n\nNot verified: a real VM run. Readiness is mocked in all of these tests.",
+  "requiredCheckAtDone": null
 }

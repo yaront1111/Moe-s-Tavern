@@ -12,20 +12,27 @@
     {
       "stepId": "step-1",
       "description": "Add a test-only readiness selection to the vm-route twins (--readiness on Bash, -ReadinessOnly on 5.1/7). Reuse the contiguous [vm route] checks from T-legacy through A1/G1, including the refusal controls and task-56d6620a's U rows when present. Skip the Copilot exercises (keep the stub setup for C3/C4), Invoke-VmcSections, Invoke-VmjSections, Invoke-SgSections and Bash's later sections. Leave both no-argument nightly paths, full PASS banners and cleanup intact. In selected mode emit actual row IDs from vmr_run / Invoke-VmrRow without polluting PowerShell's return stream, and a scoped success line only after assertions pass. Keep hunks clear of 56d's insertions after “ok refusals”; don't copy its tests or wrappers into this branch.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.sh",
         "scripts/tests/postflight-vm-route.ps1"
       ],
-      "startedAt": "2026-12-23T15:04:12.205Z"
+      "modifiedFiles": [
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "note": "Added test-only --readiness/-ReadinessOnly selectors around the existing VM route segment, preserving C3/C4 stubs, the U insertion point, no-argument banners and cleanup. READINESS_ROW uses the actual row after wrapper execution (Write-Host on PS); scoped PASS follows A1/G1 assertions. Scratch first-dispatch probe on Bash, 5.1 and pwsh 7: RED selected CP-H before the change; GREEN selected T-legacy with stub present, default CP-H on all three. Unknown options refused; bash -n and git diff --check passed. Real checkpoint run in step 3.",
+      "startedAt": "2026-12-23T15:04:12.205Z",
+      "completedAt": "2026-12-23T15:06:43.785Z"
     },
     {
       "stepId": "step-2",
       "description": "Add --readiness to the existing WSL gate. Reuse the three parallel legs, native bridge, syntax checks, both parity validators, root lint, limits and status handling. Use isolated Windows fixture TEMP/TMP under the gate's existing managed scratch, not inside a Git checkout. Omit only the unrelated mutant leg in this mode; preserve the no-argument Copilot contract (including all 16 checks). Reject unknown options. Pass the matching selector to each harness. Require each engine's own log to show its scoped pass, T controls (11 Bash/16 Windows today) and exactly U1–U11, UL, UO once each; reject skips, empty/partial selections and nonzero exits. Print per-engine evidence, COUNTS, elapsed seconds and a distinct readiness verdict.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/copilot-guards-gate.sh"
-      ]
+      ],
+      "startedAt": "2026-12-23T15:06:43.819Z"
     },
     {
       "stepId": "step-3",
@@ -67,11 +74,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:54:45.008Z",
-  "updatedAt": "2026-12-23T15:04:12.205Z",
+  "updatedAt": "2026-12-23T15:06:43.819Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T14:54:56.412Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -82,7 +90,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:03:13.459Z",
   "executionContract": {

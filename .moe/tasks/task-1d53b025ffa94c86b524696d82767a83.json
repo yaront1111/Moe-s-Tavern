@@ -7,9 +7,26 @@
     "Release routing docs distinguish the matching attempt’s pinned worktree (WORKING pending complete_task) from a completed shared or absent-mode claim without a retry (REVIEW); keep park and retry exceptions clear."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Correct moe.release_task (opening and Side effects) and moe.deregister_worker (opening, before finalizing). For an assigned WORKING task, use the current attempt’s pinned workspaceMode only if its worker matches the assignee, not today’s settings. A worktree stays WORKING unassigned after the last step: the next worker must verify and call moe.complete_task. This creates no retry. An existing landingRetry keeps either mode WORKING. Only a nonempty, fully COMPLETED plan with shared or absent mode and no retry goes to REVIEW; otherwise requeue as WORKING. Already-unassigned release_task repair has no mode and still respects retries. Keep refusal-cascade parking to BACKLOG distinct from deregistration, hot reload and post-completion recovery.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Align Dead-worker handling → Release routing with the same rule (including workspaceMode, worktree, complete_task, landingRetry and shared or absent mode). Reconcile expiry uses the expiring attempt’s pin after checking ownership. Park takes precedence over requeue: distinguish the blocked-timeout sweep from the release_task refusal cascade. Preserve the BLOCKED exceptions. Cross-check all three passages against nextStatusForRelease and the loss cases in attemptHandback.test.ts and releaseTask.test.ts. Run checkRefs[0] verbatim from the task root in Git Bash or pwsh; record all three OK lines.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/CLAUDE.md"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -18,12 +35,60 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
-    "task-62d87896cb42463aae5e117bf570f906"
+    "task-62d87896cb42463aae5e117bf570f906",
+    "task-9f3f19bca8a046efb95ad514afdad56e",
+    "task-496a811f8ea54790bddfaa408c138dcb"
   ],
   "priority": "MEDIUM",
-  "order": 561.7,
+  "order": 1,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:58:07.882Z",
-  "updatedAt": "2026-12-23T14:58:07.882Z"
+  "updatedAt": "2026-12-23T15:08:22.678Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T15:04:21.868Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T15:05:32.364Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 2
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T15:07:56.365Z",
+  "executionContract": {
+    "checkRefs": [
+      "node -e 'const read=p=>require(\"fs\").readFileSync(p,\"utf8\").replace(/\\r/g,\"\"),m=read(\"docs/MCP_SERVER.md\"),a=require(\"assert\");function test(d,h,end){const s=(d.split(h)[1]||\"\").split(end)[0].replace(/\\s+/g,\" \");for(const k of [\"WORKING\",\"workspaceMode\",\"worktree\",\"complete_task\",\"landingRetry\",\"shared\",\"REVIEW\"])a(s.includes(k),h+\" lacks \"+k);a.match(s,/absent|missing|unset|no mode|without a mode/i);a.doesNotMatch(s,/all-steps-done → REVIEW|→REVIEW if (every step is already done|all steps are done);/);console.log(h.trim(),\"OK\")}test(m,\"### moe.release_task\\n\",\"\\n### \");test(m,\"### moe.deregister_worker\\n\",\"**Closes its own finalizing\");test(read(\"packages/moe-daemon/CLAUDE.md\"),\"Release routing\",\"- **Shared resources**\")'"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8138873520ce0a35af7039797a5c0ffe700218da",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T15:07:56.423Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T15:05:26Z",
+    "at": "2026-12-23T15:08:22.678Z"
+  }
 }

@@ -8,9 +8,31 @@
     "Test with a failing task write. Preserve the existing finalizing hold and retry handling for successful complete_task calls."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first, in `attemptHandback.test.ts`: add two loss variants to the existing `worker lost after the last step, before complete_task` describe.each, so its next-worker case and its shared control both run for them.\n- `deregister after a failed REVIEW write`\n- `reload hold expiry after a failed REVIEW write`: deregister with reason `wrapper_restart` (assert the task is held), then `checkReloadHolds` from `./sweeps.js` just past `holdUntil`.\nBoth variants first call the real `complete_task` with currentBranch `moe/task/task-W` while `writeEntity` rejects only for `tasks`. Assert that it rejects, that the row is still WORKING and assigned to worker-1, and that the attempt is `[1, 'finalizing']`. Restore writes before losing the seat. On current code both worktree variants fail with REVIEW and both shared controls pass.\n\nFix, in `workerLifecycle.ts`: `assignedWorkspaceMode` reads the task's newest attempt, closed ones included (`listAttempts(state, task.id).at(-1)`), instead of `currentAttempt`. Keep the check that the attempt's workerId is the assignee. The row is still assigned to that worker, so its pinned mode still says where the bytes are, even after `closeOwnFinalizingAttempts` closed the attempt. Update the function's comment to say this and drop the unused import.\n\nDo not make `closeOwnFinalizingAttempts` skip the attempt instead: `deleteWorker` keeps a DEAD record while it holds a finalizing attempt, and a reload hold would keep the attempt open. `workerStore.ts` belongs to task-e7d461f3 and the docs to task-1d53b025.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts",
+        "packages/moe-daemon/src/state/workerLifecycle.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification: run executionContract.checkRefs[0] verbatim in Git Bash from the task worktree. It builds its own snapshot with both files overlaid and takes about 25 s. A pass is exit 0 with 7 test files passed and 4 more tests than the 193 that pass today.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this task's diff. Check that a closed attempt of a different worker still never supplies the mode, that a successful complete_task followed by a lost runner still gets its landing retry (finalizingCloseRetry.test.ts passes unedited), and that the new cases set no landingRetry.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -22,9 +44,51 @@
     "task-62d87896cb42463aae5e117bf570f906"
   ],
   "priority": "MEDIUM",
-  "order": 559.7,
+  "order": 2,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:57.978Z",
-  "updatedAt": "2026-12-23T14:32:57.978Z"
+  "updatedAt": "2026-12-23T15:09:10.439Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T15:04:22.512Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T15:05:41.535Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 2
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T15:09:10.404Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/state/workerLifecycle.ts: deregisterWorker runs closeOwnFinalizingAttempts before beginReloadHold and releaseWorkerTasks, so currentAttempt is null when the mode is read. Reproduced at 81388735, and the one-line fix passed the seven gate suites in a scratch snapshot.",
+      "packages/moe-daemon/src/state/attemptStore.ts: listAttempts returns generation order, closed attempts are never deleted, and openAttempt refuses a second open attempt, so an open attempt is always the newest."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts/local-runner/guest-mcp-tools.json | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerLifecycle,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,finalizingCloseRetry,reloadHold,sweeps,workerStore}.test.ts src/tools/{releaseTask,enterGovernance}.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8138873520ce0a35af7039797a5c0ffe700218da",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T15:09:10.439Z",
+  "approvedPlanRevision": 1
 }

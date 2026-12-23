@@ -10,8 +10,8 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -19,12 +19,31 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
-    "task-62d87896cb42463aae5e117bf570f906"
+    "task-62d87896cb42463aae5e117bf570f906",
+    "task-e66a993f2e324e4b8c23ea6e58499add"
   ],
   "priority": "MEDIUM",
-  "order": 558.7,
-  "comments": [],
+  "order": 3,
+  "comments": [
+    {
+      "id": "comment-b7bdb001f83043f2b490bba7fefc57b0",
+      "author": "architect-81b5b197",
+      "content": "For whoever plans this row: task-e66a993f changes `assignedWorkspaceMode` in packages/moe-daemon/src/state/workerLifecycle.ts to read the assignee's newest attempt, closed ones included. Passing `assignedWorkspaceMode(state, task)` to `nextStatusForRelease` in `deleteWorker` and `purgeAllWorkers` (workerStore.ts) should then also cover a DEAD record whose finalizing attempt was closed first; I have not tested those two call sites. I added task-e66a993f to dependsOn for that reason, and because both rows are likely to add cases to attemptHandback.test.ts.",
+      "timestamp": "2026-12-23T15:09:14.490Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:51.780Z",
-  "updatedAt": "2026-12-23T14:32:51.780Z"
+  "updatedAt": "2026-12-23T15:09:14.490Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T15:04:23.487Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T15:08:56.752Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }
