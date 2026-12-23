@@ -33,7 +33,8 @@ class MoeMessageDispatcher(
      * a board-unchanged frame that could not be applied). Called on the EDT right after
      * updateState, so the stored version always belongs to the applied state.
      */
-    private val onBoardVersion: (Long?) -> Unit = {}
+    private val onBoardVersion: (Long?) -> Unit = {},
+    private val invokeStatusLater: ((() -> Unit) -> Unit) = invokeLater
 ) {
     private val log = Logger.getInstance(MoeMessageDispatcher::class.java)
     private val gson = Gson()
@@ -560,101 +561,25 @@ class MoeMessageDispatcher(
         }
     }
 
-    private fun publishState(state: MoeState) {
-        invokeLater {
-            listeners.forEach { it.onState(state) }
-        }
-    }
+    private fun publish(post: ((() -> Unit) -> Unit) = invokeLater, event: (MoeStateListener) -> Unit) =
+        post { listeners.forEach(event) }
 
-    fun publishStatus(isConnected: Boolean, message: String) {
-        invokeLater {
-            listeners.forEach { it.onStatus(isConnected, message) }
-        }
-    }
-
-    fun publishError(operation: String, message: String) {
-        invokeLater {
-            listeners.forEach { it.onError(operation, message) }
-        }
-    }
-
-    private fun publishDaemonError(error: DaemonError) {
-        invokeLater {
-            listeners.forEach { it.onDaemonError(error) }
-        }
-    }
-
-    private fun publishChatMessage(message: ChatMessage) {
-        invokeLater {
-            listeners.forEach { it.onChatMessage(message) }
-        }
-    }
-
-    private fun publishChatMessages(channel: String, messages: List<ChatMessage>) {
-        invokeLater {
-            listeners.forEach { it.onChatMessages(channel, messages) }
-        }
-    }
-
-    private fun publishPins(channel: String, pins: List<PinEntry>) {
-        invokeLater {
-            listeners.forEach { it.onPins(channel, pins) }
-        }
-    }
-
-    private fun publishPinCreated(channel: String, pin: PinEntry) {
-        invokeLater {
-            listeners.forEach { it.onPinCreated(channel, pin) }
-        }
-    }
-
-    private fun publishPinRemoved(channel: String, messageId: String) {
-        invokeLater {
-            listeners.forEach { it.onPinRemoved(channel, messageId) }
-        }
-    }
-
-    private fun publishPinToggled(channel: String, pin: PinEntry) {
-        invokeLater {
-            listeners.forEach { it.onPinToggled(channel, pin) }
-        }
-    }
-
-    private fun publishDecisions(decisions: List<Decision>) {
-        invokeLater {
-            listeners.forEach { it.onDecisions(decisions) }
-        }
-    }
-
-    private fun publishDecisionProposed(decision: Decision) {
-        invokeLater {
-            listeners.forEach { it.onDecisionProposed(decision) }
-        }
-    }
-
-    private fun publishDecisionResolved(decision: Decision) {
-        invokeLater {
-            listeners.forEach { it.onDecisionResolved(decision) }
-        }
-    }
-
-    private fun publishActivityLog(events: List<ActivityEvent>) {
-        invokeLater {
-            listeners.forEach { it.onActivityLog(events) }
-        }
-    }
-
-    private fun publishMetrics(aggregate: MetricsAggregate) {
-        invokeLater {
-            listeners.forEach { it.onMetrics(aggregate) }
-        }
-    }
-
-    private fun publishAccountAdded(accountId: String) {
-        invokeLater {
-            listeners.forEach { it.onAccountAdded(accountId) }
-        }
-    }
+    fun publishStatus(isConnected: Boolean, message: String) = publish(invokeStatusLater) { it.onStatus(isConnected, message) }
+    fun publishError(operation: String, message: String) = publish { it.onError(operation, message) }
+    private fun publishState(state: MoeState) = publish { it.onState(state) }
+    private fun publishDaemonError(error: DaemonError) = publish { it.onDaemonError(error) }
+    private fun publishChatMessage(message: ChatMessage) = publish { it.onChatMessage(message) }
+    private fun publishChatMessages(channel: String, messages: List<ChatMessage>) = publish { it.onChatMessages(channel, messages) }
+    private fun publishPins(channel: String, pins: List<PinEntry>) = publish { it.onPins(channel, pins) }
+    private fun publishPinCreated(channel: String, pin: PinEntry) = publish { it.onPinCreated(channel, pin) }
+    private fun publishPinRemoved(channel: String, messageId: String) = publish { it.onPinRemoved(channel, messageId) }
+    private fun publishPinToggled(channel: String, pin: PinEntry) = publish { it.onPinToggled(channel, pin) }
+    private fun publishDecisions(decisions: List<Decision>) = publish { it.onDecisions(decisions) }
+    private fun publishDecisionProposed(decision: Decision) = publish { it.onDecisionProposed(decision) }
+    private fun publishDecisionResolved(decision: Decision) = publish { it.onDecisionResolved(decision) }
+    private fun publishActivityLog(events: List<ActivityEvent>) = publish { it.onActivityLog(events) }
+    private fun publishMetrics(aggregate: MetricsAggregate) = publish { it.onMetrics(aggregate) }
+    private fun publishAccountAdded(accountId: String) = publish { it.onAccountAdded(accountId) }
 
     private companion object {
         const val READINESS_REQUEST = "GET_EXECUTION_READINESS"

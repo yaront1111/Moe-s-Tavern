@@ -6,6 +6,7 @@ import com.intellij.ide.lightEdit.LightEdit
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project as IdeaProject
@@ -35,7 +36,7 @@ import kotlin.concurrent.withLock
 @Service(Service.Level.PROJECT)
 class MoeProjectService @JvmOverloads constructor(
     private val project: IdeaProject,
-    private val invokeLaterForTests: ((() -> Unit) -> Unit)? = null
+    invokeLaterForTests: ((() -> Unit) -> Unit)? = null
 ) : Disposable {
     private val log = Logger.getInstance(MoeProjectService::class.java)
     private val daemonSupervisor: MoeDaemonSupervisor = MoeDaemonSupervisor(
@@ -59,7 +60,9 @@ class MoeProjectService @JvmOverloads constructor(
     private val disposed = AtomicBoolean(false)
     private val messageDispatcher = MoeMessageDispatcher(
         project = project,
-        invokeLater = ::invokeLater,
+        invokeLater = invokeLaterForTests ?: { ApplicationManager.getApplication().invokeLater(it) },
+        // A disconnect must invalidate controls before a modal Settings dialog closes.
+        invokeStatusLater = invokeLaterForTests ?: { ApplicationManager.getApplication().invokeLater(it, ModalityState.any()) },
         isDisposed = { disposed.get() },
         currentState = { state },
         updateState = { state = it },
@@ -142,15 +145,6 @@ class MoeProjectService @JvmOverloads constructor(
     // slow cold start is not mistaken for a failure and killed prematurely.
     private val maxStartupAttempts = 40
     private val maxRetryDelayMs = 2000L
-
-    private fun invokeLater(action: () -> Unit) {
-        val testDispatcher = invokeLaterForTests
-        if (testDispatcher != null) {
-            testDispatcher(action)
-        } else {
-            ApplicationManager.getApplication().invokeLater(action)
-        }
-    }
 
     fun connect() {
         // LightEdit pseudo-project: never scaffold .moe/ or spawn a daemon for it.

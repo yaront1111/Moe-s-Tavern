@@ -48,6 +48,9 @@ class ExcellencePanelTest {
         }
         answer(stopped)
         edt {
+            ids.text = "invalid"
+            assertFalse(start.isEnabled)
+            ids.text = ""
             repeat(2) { start.doClick(0) }
             expect(Call("start", rev, 16, emptyList()))
             assertFalse(stop.isEnabled || refresh.isEnabled)

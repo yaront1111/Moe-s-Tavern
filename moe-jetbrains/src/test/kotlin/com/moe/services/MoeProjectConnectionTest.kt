@@ -3,12 +3,19 @@ package com.moe.services
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.intellij.openapi.application.Application
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ThreadingSupport
+import com.intellij.openapi.application.impl.AnyModalityState
+import com.intellij.openapi.application.impl.LaterInvocator
 import com.intellij.openapi.project.Project as IdeaProject
 import com.moe.model.DaemonInfo
 import com.moe.model.ExecutionReadiness
 import com.moe.model.MoeState
 import com.moe.model.ReadinessFailure
 import com.moe.model.ReadinessReply
+import com.moe.toolwindow.ExcellencePanel
 import com.moe.util.MoeProjectRegistry
 import com.moe.util.RuntimeProfile
 import org.java_websocket.WebSocket
@@ -38,6 +45,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import javax.swing.SwingUtilities.invokeAndWait
+import javax.swing.SwingUtilities.invokeLater
 import kotlin.concurrent.withLock
 
 class MoeProjectConnectionTest {
@@ -687,6 +696,75 @@ class MoeProjectConnectionTest {
         assertEquals(null, fixture.service.field("reconnectFuture"))
     }
 
+    private fun runningExcellence(id: String) = JsonParser.parseString("""{"requestId":"$id","role":"excellence",
+        "revision":"rev","status":"running","budget":{"maxBatches":16,"batchesUsed":5,"maxModelCalls":0}}""").asJsonObject
+
+    @Test fun `queued reply loses authority even before disconnect notification`() = withConnection(invokeLater = {}) { fixture ->
+        fixture.connect(41054)
+        lateinit var panel: ExcellencePanel
+        invokeAndWait {
+            panel = ExcellencePanel(fixture.service) { _, _, _, _ -> CompletableFuture.completedFuture(runningExcellence("old")) }
+            panel.refresh.doClick(0)
+            fixture.service.disconnect()
+        }
+        invokeAndWait { assertTrue(panel.refresh.isEnabled && !panel.stop.isEnabled); panel.dispose() }
+    }
+
+    // Use the IDE's modal stack and the same accepts() gate as NonBlockingFlushQueue.
+    // Its full event pump needs the IDE launcher's java.desktop module opens.
+    private fun modalDispatcher(): Application {
+        val locks = ThreadingSupport::class.java
+        LaterInvocator.initializeNonBlockingFlushQueue(
+            Proxy.newProxyInstance(locks.classLoader, arrayOf(locks)) { _, _, _ -> false } as ThreadingSupport)
+        val app = Application::class.java
+        return Proxy.newProxyInstance(app.classLoader, arrayOf(app)) { _, m, args ->
+            when (m.name) {
+                "getAnyModalityState" -> AnyModalityState.ANY
+                "invokeLater" -> invokeLater {
+                    val mode = args!!.getOrNull(1) as? ModalityState ?: ModalityState.nonModal()
+                    if (LaterInvocator.getCurrentModalityState().accepts(mode)) (args[0] as Runnable).run()
+                }
+                else -> if (m.returnType == Boolean::class.java) false else null
+            }
+        } as Application
+    }
+
+    @Test
+    fun `idle Excellence controls lose authority while Settings is still modal`() = withConnection(null) { fixture ->
+        val original = ApplicationManager.getApplication()
+        val dispatcher = modalDispatcher()
+        invokeAndWait { LaterInvocator.enterModal(this) }
+        try {
+            ApplicationManager.setApplication(dispatcher)
+            fixture.connect(41053)
+            lateinit var panel: ExcellencePanel
+            val running = CountDownLatch(1)
+            invokeAndWait {
+                panel = ExcellencePanel(fixture.service)
+                panel.stop.addPropertyChangeListener("enabled") { if (panel.stop.isEnabled) running.countDown() }
+                panel.refresh.doClick(0)
+            }
+            try {
+                val reply = runningExcellence(fixture.awaitExcellenceId())
+                fixture.sendFrames("""{"type":"EXCELLENCE_STATUS","payload":$reply}""")
+                assertTrue("Panel never showed running", running.await(5, TimeUnit.SECONDS))
+                invokeAndWait { assertTrue(panel.restart.isEnabled && panel.refresh.isEnabled) }
+                fixture.closeConnectionsFromServer()
+                // onClose posts its status before scheduling reconnect; drain the EDT after that post.
+                awaitUntil("Socket did not close") { fixture.service.field("reconnectFuture") != null }
+                invokeAndWait {
+                    assertFalse("Disconnect was held by the dialog", panel.stop.isEnabled || panel.restart.isEnabled)
+                    assertFalse(panel.output.text.contains("running"))
+                }
+            } finally {
+                invokeAndWait { panel.dispose() }
+            }
+        } finally {
+            ApplicationManager.setApplication(original)
+            invokeAndWait { LaterInvocator.leaveModal(this) }
+        }
+    }
+
     /** A second loopback endpoint: the daemon its supervisor restarted. */
     private class LoopbackDaemon : AutoCloseable {
         private val started = CountDownLatch(1)
@@ -708,7 +786,7 @@ class MoeProjectConnectionTest {
     }
 
     private fun withConnection(
-        invokeLater: ((() -> Unit) -> Unit) = { action -> action() },
+        invokeLater: ((() -> Unit) -> Unit)? = { action -> action() },
         test: (ConnectionFixture) -> Unit
     ) {
         MoeProjectRegistry.clearDaemonRefCountsForTest()
@@ -721,7 +799,7 @@ class MoeProjectConnectionTest {
         }
     }
 
-    private class ConnectionFixture(invokeLater: ((() -> Unit) -> Unit)) {
+    private class ConnectionFixture(invokeLater: ((() -> Unit) -> Unit)?) {
         val service = MoeProjectService(fakeProject(), invokeLater)
         val closed = CountDownLatch(1)
         /** Every frame the loopback server received, in arrival order. */
