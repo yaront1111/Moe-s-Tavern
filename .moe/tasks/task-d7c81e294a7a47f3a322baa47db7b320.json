@@ -65,14 +65,20 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look at: whether any path writes key bytes after a false result; whether an fs error or the PowerShell child can put a path or key into the error; and the scratch helper's WSL branch for a project on /mnt/<drive>, which no test covers, so run the helper once from WSL against a throwaway project there. Confirm guest-supervisor.py and CERTIFICATION_PINS are not in the diff.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T09:01:41.729Z"
+      "modifiedFiles": [
+        "scripts/local-runner/provision.mjs",
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Reviewed with no code changes after the gate other than comments/docs (moved the junction note to the module header and clarified older Moe builds). False ACL or any fs error reaches the fixed no-cause transport error before key writes; PS has no private bytes or emitted stderr. The resolved target is used throughout, wx remains, and same-user calls apply the same ACL to distinct owned names. Unshimmed WSL baseline and new helper both fail on this host's missing WSLInterop binfmt; a temp-only /init preload exercised DrvFS chmod=777 fallback and produced a verified owner-only DACL. Documented icacls workaround passed on a throwaway inherited-ACL tree. Supervisor and certification pin files are unchanged. Final checkRefs[0] rerun and quality gate both exited 0.",
+      "startedAt": "2026-12-23T09:01:41.729Z",
+      "completedAt": "2026-12-23T09:04:53.269Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -84,12 +90,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T08:48:18.789Z",
-  "updatedAt": "2026-12-23T09:01:41.729Z",
+  "updatedAt": "2026-12-23T09:06:16.252Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T08:49:09.991Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -102,7 +108,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T08:56:11.078Z",
@@ -136,11 +143,47 @@
   "planApprovedAt": "2026-12-23T08:56:11.115Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T08:49:04Z",
-    "at": "2026-12-23T08:56:40.726Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T08:56:13Z",
+    "at": "2026-12-23T09:06:16.252Z"
   },
-  "workStartedAt": "2026-12-23T08:57:03.656Z"
+  "workStartedAt": "2026-12-23T08:57:03.656Z",
+  "reviewStartedAt": "2026-12-23T09:05:12.346Z",
+  "verification": {
+    "command": "bash -c 'node --test scripts/tests/local-runner.test.mjs scripts/tests/agent-scratch.test.mjs & w=$!; wsl.exe -e bash -c \"node --test --test-name-pattern=^PK scripts/tests/local-runner.test.mjs && node --test scripts/tests/agent-scratch.test.mjs\"; l=$?; wait $w && exit $l'",
+    "exitCode": 0,
+    "outputTail": "# Subtest: PK6 OpenSSH accepts the key under a previously loose folder\r\nok 378 - PK6 OpenSSH accepts the key under a previously loose folder # SKIP requires Windows NTFS and in-box OpenSSH\r\n# Subtest: PK6 OpenSSH accepts the key under a previously loose junction target\r\nok 379 - PK6 OpenSSH accepts the key under a previously loose junction target # SKIP requires Windows NTFS and in-box OpenSSH\r\n# Subtest: PK7 an unavailable Windows ACL setter refuses provisioning before writing transport files\r\nok 380 - PK7 an unavailable Windows ACL setter refuses provisioning before writing transport files # SKIP requires Windows NTFS and in-box OpenSSH\r\n# tests 389\r\n# pass 6\r\n# fail 0\r\n# skipped 383\r\n# tests 5\r\n# pass 4\r\n# fail 0\r\n# skipped 1\r\n✔ PK6 OpenSSH accepts the key under a previously loose folder (967.3342ms)\r\n✔ PK6 OpenSSH accepts the key under a previously loose junction target (961.6923ms)\r\n✔ PK7 an unavailable Windows ACL setter refuses provisioning before writing transport files (14.7697ms)\r\nℹ tests 399\r\nℹ pass 335\r\nℹ fail 0\r\nℹ skipped 64\r\nℹ tests 399\r\nℹ suites 0\r\nℹ pass 335\r\nℹ fail 0\r\nℹ cancelled 0\r\nℹ skipped 64\r\nℹ todo 0\r\nℹ duration_ms 94232.9051\r\n",
+    "reportedAt": "2026-12-23T09:05:12.346Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/owner-only.mjs",
+    "scripts/local-runner/provision.mjs",
+    "scripts/moe-agent-scratch.mjs",
+    "scripts/tests/local-runner.test.mjs",
+    "docs/TROUBLESHOOTING.md"
+  ],
+  "completionSummary": "Windows VM provisioning resolves the guest-ssh directory, sets and reads back its inheritable current-user-only ACL, and only then writes both transport files exclusively. ACL failure returns the fixed PROVISION_TRANSPORT_FAILED with no cause or key/path, writes neither file, and preserves the owned record. The scratch launcher shares the Windows setter; Linux/macOS write behavior, guest-supervisor.py and certification pins are unchanged. Troubleshooting covers old builds and a tested inherited-grants workaround. PK6 (existing folder and junction) accepts both keys with in-box ssh-keygen and inspects key ACL SIDs; PK7 injects ACL failure. All three were RED on the old scratch archive. Fresh gate: Windows 335 passed, 64 skipped, 0 failures, PK6/PK7 executed; WSL 6 PK and 4 scratch passed. Parity + lint passed. The DrvFS scratch ACL branch verified with a scratch-only /init interop shim because this host lacked WSLInterop binfmt (baseline fails unshimmed too).",
+  "commits": [
+    {
+      "sha": "99ac5199cb11a3db8af348111d710b421a93ebb5",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T08:56:13Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/local-runner/owner-only.mjs",
+        "scripts/local-runner/provision.mjs",
+        "scripts/moe-agent-scratch.mjs",
+        "scripts/tests/local-runner.test.mjs"
+      ],
+      "recordedBy": "architect-81b5b197",
+      "recordedAt": "2026-12-23T09:06:10.183Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
