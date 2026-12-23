@@ -52,7 +52,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:18:07.285Z",
-  "updatedAt": "2026-12-23T22:07:09.095Z",
+  "updatedAt": "2026-12-23T22:07:35.342Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:55.915Z",
@@ -98,11 +98,10 @@
   "planApprovedAt": "2026-12-23T21:59:47.498Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T21:58:58Z",
-    "at": "2026-12-23T22:00:14.749Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T21:59:49Z",
+    "at": "2026-12-23T22:07:35.342Z"
   },
   "workStartedAt": "2026-12-23T21:18:06.607Z",
   "reviewStartedAt": "2026-12-23T22:07:09.094Z",
@@ -116,5 +115,22 @@
   "filesModified": [
     "scripts/tests/local-runner-guard.test.mjs"
   ],
-  "completionSummary": "Fixed both races behind the G1 flake, in scripts/tests/local-runner-guard.test.mjs only (+5/-2; scripts/local-runner untouched). The HARNESS now polls /proc/<job>/fd until [0,1,2] or the existing `deadline`, and alive() also catches ProcessLookupError.\nEvidence: gate exit 0: whole file 9/9, then G1 in 12 lanes for 150 s, 4,660 runs, 0 failures. The unfixed copy under the same gate exited 1. A scratch mutant holding a 4th descriptor (`keep = open(report)`) still fails G1 after 20 s with actual [0,1,2,3]. parity-check.sh && npm run lint exit 0."
+  "completionSummary": "Fixed both races behind the G1 flake, in scripts/tests/local-runner-guard.test.mjs only (+5/-2; scripts/local-runner untouched). The HARNESS now polls /proc/<job>/fd until [0,1,2] or the existing `deadline`, and alive() also catches ProcessLookupError.\nEvidence: gate exit 0: whole file 9/9, then G1 in 12 lanes for 150 s, 4,660 runs, 0 failures. The unfixed copy under the same gate exited 1. A scratch mutant holding a 4th descriptor (`keep = open(report)`) still fails G1 after 20 s with actual [0,1,2,3]. parity-check.sh && npm run lint exit 0.",
+  "commits": [
+    {
+      "sha": "b4c2b3a17cc07815b16ebcf32197e1820fd55bed",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T21:59:49Z",
+      "paths": [
+        "scripts/tests/local-runner-guard.test.mjs"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T22:07:35.342Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
