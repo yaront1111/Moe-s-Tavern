@@ -62,7 +62,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:23:32.254Z",
-  "updatedAt": "2026-12-23T21:38:53.405Z",
+  "updatedAt": "2026-12-23T21:39:13.501Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:00.979Z",
@@ -109,11 +109,10 @@
   "planApprovedAt": "2026-12-23T21:26:49.672Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T21:16:03Z",
-    "at": "2026-12-23T21:27:18.783Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-f7e5d48e@2026-12-23T21:27:05Z",
+    "at": "2026-12-23T21:39:13.501Z"
   },
   "workStartedAt": "2026-12-23T21:27:51.505Z",
   "reviewStartedAt": "2026-12-23T21:38:53.403Z",
@@ -127,5 +126,22 @@
   "filesModified": [
     "scripts/tests/postflight-vm-route.sh"
   ],
-  "completionSummary": "U5 and U7 of postflight-vm-route.sh no longer depend on the fake dispatcher starting within 1 s. Only that file changed (+21/-4); moe-agent.sh and the shared fake are untouched.\n- The generated stub now always starts the hang modes 1.5 s late. With only that change, U5 failed (`got  TERMs, expected one before the KILL`).\n- Fix: run_check_dispatch counts its bound in its own `sleep 1` calls, so the SGU driver defines a `sleep` whose first call in a hang mode waits (30 s at most) for the fake's check-dispatch row. The 1 s bounds, the graces and the one-TERM checks are unchanged.\n- U5's 15 s limit now counts from the fake's start. U7 also fails if the driver finished before our TERM (an `rc=` line).\nEvidence, SGU-only slice in WSL: 1.5 s delay passes in 18 s, 16 s delay in 47 s. stop_check_dispatch mutants: no TERM -> U5 0 TERMs; TERMED guard dropped -> U7 2 TERMs; pid cleared on entry -> U7 outlived its stop. Our TERM sent 12 s late -> U7 fails. The EXIT trap does not repeat the hold (5 s, against 35 s in a negative control).\nFull harness: exit 0 in 531 s, 0 SKIP lines. Project qualityGate: parity-check and lint both exit 0.\nNot covered, as the plan says: SG-timeout has a 2 s bound and by reading may have the same race."
+  "completionSummary": "U5 and U7 of postflight-vm-route.sh no longer depend on the fake dispatcher starting within 1 s. Only that file changed (+21/-4); moe-agent.sh and the shared fake are untouched.\n- The generated stub now always starts the hang modes 1.5 s late. With only that change, U5 failed (`got  TERMs, expected one before the KILL`).\n- Fix: run_check_dispatch counts its bound in its own `sleep 1` calls, so the SGU driver defines a `sleep` whose first call in a hang mode waits (30 s at most) for the fake's check-dispatch row. The 1 s bounds, the graces and the one-TERM checks are unchanged.\n- U5's 15 s limit now counts from the fake's start. U7 also fails if the driver finished before our TERM (an `rc=` line).\nEvidence, SGU-only slice in WSL: 1.5 s delay passes in 18 s, 16 s delay in 47 s. stop_check_dispatch mutants: no TERM -> U5 0 TERMs; TERMED guard dropped -> U7 2 TERMs; pid cleared on entry -> U7 outlived its stop. Our TERM sent 12 s late -> U7 fails. The EXIT trap does not repeat the hold (5 s, against 35 s in a negative control).\nFull harness: exit 0 in 531 s, 0 SKIP lines. Project qualityGate: parity-check and lint both exit 0.\nNot covered, as the plan says: SG-timeout has a 2 s bound and by reading may have the same race.",
+  "commits": [
+    {
+      "sha": "04318d8e9532d8395d2eaef81ea4514efb5eef03",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-f7e5d48e@2026-12-23T21:27:05Z",
+      "paths": [
+        "scripts/tests/postflight-vm-route.sh"
+      ],
+      "recordedBy": "worker-f7e5d48e",
+      "recordedAt": "2026-12-23T21:39:13.501Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
