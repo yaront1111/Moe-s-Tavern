@@ -31,18 +31,28 @@
     {
       "stepId": "step-2",
       "description": "PowerShell twin. In `Invoke-MoeVerifiedLocalGate` (scripts/moe-agent.ps1), every early `return` inside the `try`, and the `catch`, currently means legacy. Give them step 1's rule through a twin helper beside `Get-MoeVmRouteWorktreeMode`, with the same code, detail and clauses byte for byte. Only a well-formed `legacy` or `observe` reply returns without reading the declaration. Do the check after the try/catch, not inside it. Compare the value with `-ceq` on a `[string]`, and read the property through `PSObject.Properties` so that a JSON null counts as invalid and not as absent.\n\nTests in postflight-vm-route.ps1: rows U1-U8, UL and UO as in step 1, through `$script:VmrSetup` and `Assert-VmrRefused` / `Assert-VmrLaunched` plus the baseline comparison. Clear VmrSetup and the FAKE_CLAIM_MODE, FAKE_MENTION and FAKE_TASK_STATUS knobs in a `finally`, because A1/G1 run after them. Run U1 and U2 against the unchanged wrapper first: this side was only read, never reproduced.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/tests/postflight-vm-route.ps1"
       ],
-      "startedAt": "2026-12-23T14:21:27.256Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/postflight-vm-route.ps1",
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight.ps1",
+        "scripts/tests/postflight-worktree.cjs"
+      ],
+      "note": "On unchanged Windows PowerShell 5.1 and pwsh 7, isolated U1/U2 both exited 0 and recorded a fake host launch. Targeted pwsh 7 U1–U11/UL/UO green after the twin fix. Minor Bash fixture local-value cleanup; expanded test-only scope to preserve legacy fixtures affected by the stricter read: full postflight.ps1 now writes BOM-less fixture project JSON (5.1 Set-Content UTF8 used to add a BOM), and the worktree landing test removes project.json during the fake CLI, not before pre-flight, retaining the post-flight assertion. No full postflight run per rails.",
+      "startedAt": "2026-12-23T14:21:27.256Z",
+      "completedAt": "2026-12-23T14:26:46.597Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify, from WSL at the root of the task worktree on the Windows drive: `timeout 1200s bash scripts/tests/copilot-guards-gate.sh`. It already runs the whole vm-route harness on bash, Windows PowerShell 5.1 and pwsh 7 in parallel, plus both parity checks, ParseFile and lint, with fake CLIs only (574 s when last recorded). A pass ends with `PASS copilot-guards-gate` and `vm-route PASS=3`. Toolbox rows come first for test time on this PC, so check that none is mid-gate before starting.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:26:46.620Z"
     },
     {
       "stepId": "step-4",
@@ -78,7 +88,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T14:21:27.256Z",
+  "updatedAt": "2026-12-23T14:26:46.620Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:12:27.294Z",
@@ -88,7 +98,7 @@
     "firstClaimAt": "2026-12-23T14:12:55.112Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -99,7 +109,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:17:46.441Z",

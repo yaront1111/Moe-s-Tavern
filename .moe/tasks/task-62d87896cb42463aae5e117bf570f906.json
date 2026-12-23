@@ -8,10 +8,80 @@
     "A daemon test covers that path and fails without the fix; shared-mode release routing keeps its current behaviour unless the plan says why it must change."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first (test-driven-development) in attemptHandback.test.ts. Use the real legacy tools: A claims a one-step worktree task, reads context, starts and completes the step with a path, then disappears before complete_task. Exercise deregister_worker and, separately, reconcileRunningAttempts followed by checkReconcileWindow past expiry. Expect generation 1 closed, WORKING unassigned with the completed step intact, no verification, completion or landingRetry. Show the old REVIEW failure. Pin shared → REVIEW too, including a settings flip after claim so the attempt decides.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ],
+      "note": "Real claim/get_context/start_step/complete_step followed by deregistration or restart-window expiry in attemptHandback.test.ts. RED in a pinned 62106de2 daemon archive + test overlay: npm test -- src/state/attemptHandback.test.ts -t 'worker lost after the last step' exited 1 with both worktree cases getting REVIEW instead of WORKING, both shared controls passing after enabling worktrees mid-attempt (2 failed / 2 passed).",
+      "startedAt": "2026-12-23T14:24:12.092Z",
+      "completedAt": "2026-12-23T14:26:32.690Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Prove recovery in the same test: B claims WORKING through the normal status filter, gets generation 2 in the same worktree and get_context points to moe.complete_task. Submit fresh passing verification on the task branch. Assert REVIEW with B finalizing and the original path retained. Exercise the runner's record_commit and landed finalize_attempt handlers with a fixture SHA; QA can then claim and sees that SHA in task.landing.lastCompletion.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts"
+      ],
+      "note": "Extended the same two worktree regressions through a status-only WORKING claim, generation 2 in A's workspace, complete_task prompt, verification and finalizing, runner record_commit + landed finalize_attempt, then QA generation 3 seeing the fixture SHA. In the isolated snapshot npx tsc --noEmit passed; the focused Vitest run remains RED at the expected pre-recovery routing assertion (2 failed / 2 passed); no fix applied yet.",
+      "startedAt": "2026-12-23T14:26:32.718Z",
+      "completedAt": "2026-12-23T14:27:50.094Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "In workerLifecycle.ts let nextStatusForRelease take the released attempt's optional workspaceMode. For WORKING requeue, a worktree stays WORKING even with every step done: no completion has run. Keep park precedence, landingRetry and shared/absent mode behavior. In releaseWorkerTasks use currentAttempt for the matching owner before unassignment closes it. Update the routing comment; don't synthesize a failed landing or reset steps.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/workerLifecycle.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/workerLifecycle.ts"
+      ],
+      "note": "releaseWorkerTasks reads the owner's currentAttempt before updateTask closes it. nextStatusForRelease now keeps WORKING for a lost worktree, after park, without altering steps or adding a landing retry; absent/shared and manual routes are unchanged. Snapshot npm test -- src/state/attemptHandback.test.ts -t 'worker lost after the last step, before complete_task: deregister' passed 2/2 through QA. Running all four left only the expected expiry case red (step 4).",
+      "startedAt": "2026-12-23T14:27:50.129Z",
+      "completedAt": "2026-12-23T14:29:04.556Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "In runReconcileWindowSweep pass the expiring attempt's pinned mode to the same routing rule. Keep close-before-release and the changed-owner guard; looking up the current attempt after close loses its mode. Correct the local routing comment.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/sweeps.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/sweeps.ts"
+      ],
+      "note": "Passed the expiring attempt's workspaceMode to nextStatusForRelease after the close and changed-owner guard, retaining phase, time and owner checks and the original order. GREEN in the same snapshot: npm test -- src/state/{attemptHandback,sweeps}.test.ts exit 0, 60 passed across 2 files (including both loss paths through QA).",
+      "startedAt": "2026-12-23T14:29:04.597Z",
+      "completedAt": "2026-12-23T14:29:24.849Z"
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review: trace repeated deregistration, a reattached runner and a loss after complete_task. Check that no live successor is released and that finalizing and strict claim-time replay still use their existing paths.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:29:24.878Z"
+    },
+    {
+      "stepId": "step-6",
+      "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Use the isolated snapshot's fresh typecheck and focused Vitest results for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -23,16 +93,58 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:18:16.217Z",
-  "updatedAt": "2026-12-23T14:19:25.351Z",
+  "updatedAt": "2026-12-23T14:29:24.878Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:19:03.267Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T14:19:23.345Z"
+    "firstClaimAt": "2026-12-23T14:19:23.345Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-69e55210"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T14:23:20.713Z",
+  "executionContract": {
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); H=$(git rev-parse HEAD); D=packages/moe-daemon; git archive \"$H\" \"$D\" scripts/local-runner/guest-mcp-tools.json | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerLifecycle,sweeps,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,sweeps,taskExecutionPolicy,finalizingCloseRetry}.test.ts src/tools/{completionAuthorization,releaseTask}.test.ts src/__e2e__/defensiveBatch.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "62106de240dae9fd7d7abd0b4b1d20b3519e3a1c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T14:23:20.756Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T14:19:21Z",
+    "at": "2026-12-23T14:23:46.101Z"
+  },
+  "workStartedAt": "2026-12-23T14:24:12.092Z"
 }

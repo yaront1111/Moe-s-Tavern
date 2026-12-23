@@ -13,91 +13,55 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend task-8a8f5caf’s VM fixture in completionAuthorization.test.ts. With worktree mode on and only readiness mocked, A finishes step-1 with a note and path; release it between steps. On B’s real claim_next_task (executionRoute: vm), get_context must point to start_step for step-1, now PENDING without timestamps, with its note, modifiedFiles and declaredPaths intact. Assert stepsCompleted cleared, revision and approval unchanged, A’s evidence retained and B’s empty. Complete step-2 alone and expect complete_task to refuse the incomplete plan. Have B start step-1, verify the existing work, re-complete it with its path and reach REVIEW with fresh verification, both stamps on B and the path in filesModified. Check all four guest calls against guest-mcp-tools.json’s worker list; claims and release are host setup.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "note": "RED first, in a git-archive snapshot of fa8b2c1d outside the repo. New test 'lets the next VM seat check and complete a lost seat's step again, then complete the task' (nested describe 'no failed landing: a new strict worker attempt redoes the completed steps'). It fails at the served nextAction: expected start_step step-1, received step-2, because step-1 is still COMPLETED after worker-b's real claim (executionRoute vm). 1 failed, 56 passed. Shared fixture changes: claim() returns the served context, release() releases the seat that holds the attempt (so A and B can differ), and the guest-mcp-tools.json check is one helper, expectGuestTools, also used by the existing landing-retry test.",
-      "startedAt": "2026-12-23T13:49:47.677Z",
-      "completedAt": "2026-12-23T13:57:29.897Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Keep the prerequisite’s no-retry mixed-evidence refusal test: use the existing raw reopen() helper instead of a claim to leave step-1 COMPLETED and assert EXECUTION_EVIDENCE_INELIGIBLE names it. Keep landing-retry tests intact. Cover same-attempt adoption versus a fresh attempt with the same worker ID, unchanged legacy/observe and REVIEW claims, and a failed reset write (claim fails, no stranded new attempt, progress intact).",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "note": "Tests written before the code. The no-retry mixed-evidence refusal now uses the raw reopen() helper and still names step-1. Added: same-attempt resume keeps steps and evidence; fresh attempt for the same worker and for a worker replacing a leftover running attempt (note, modifiedFiles, amendments, IN_PROGRESS/PENDING states kept, explicit [] respected); legacy, observe and strict REVIEW claims unchanged; failed reset write for a new seat, a held seat, and a hand-back that fails too. Snapshot run of completionAuthorization.test.ts before implementation: 6 failed (all because step-1 stays COMPLETED or no reset write exists), 60 passed. The test file type-checks separately (the project tsconfig excludes tests).",
-      "startedAt": "2026-12-23T13:57:29.950Z",
-      "completedAt": "2026-12-23T14:03:33.521Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Implement governor decision comment-79222386 in claimNextTask.ts. Have openClaimAttempt distinguish actual opens (including leftover replacement) from adoption. Under the claim lock, after a fresh WORKING attempt opens with executionPolicySnapshot.profile verified-local and only without landingRetry, reset COMPLETED steps to PENDING in one state.updateTask. Clear their timestamps and stepsCompleted; retain note, modifiedFiles, amendments and all other step states. Keep their paths asserted while pending by unioning util/attributionTiers.ts’s completedStepFiles(task) into existing filesModified, respecting explicit []. Skip the write if nothing resets. Use the returned task; on reset failure use handBackUnrecordedClaim and rethrow, even for a previously held seat that opened a new attempt. Leave evidence eligibility and guest tools unchanged.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/claimNextTask.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/tools/claimNextTask.ts"
-      ],
-      "note": "openClaimAttempt now returns { attempt, opened }; the new resetCompletedSteps runs only when this claim opened the attempt, under the claim lock, in one updateTask, for a WORKING row with a verified-local attempt snapshot and no landingRetry. It keeps note, modifiedFiles, amendments and other step states, clears timestamps and stepsCompleted, and unions the steps' paths into filesModified. A failed reset hands the seat back, also for a held seat that opened a new attempt. Two choices beyond the plan's text: (1) if the hand-back write fails too, the new attempt is closed on its own, because an open one would be adopted by the seat's next claim and never reset; (2) removed the second adoption check in openClaimAttempt, unreachable since 71c7dbe8 added the same check above it. Evidence eligibility and guest tools unchanged. Snapshot: tsc clean, completionAuthorization 66/66, 15 claim/release/attempt suites 576/576, 11 of 11 one-line mutants caught.",
-      "startedAt": "2026-12-23T14:03:33.550Z",
-      "completedAt": "2026-12-23T14:07:28.230Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "In docs/MCP_SERVER.md, moe.complete_task → Strict completion, distinguish a new strict worker claim from resuming the same attempt and from landingRetry. Explain reading retained notes and paths, checking existing work and reporting its paths on re-completion with fresh evidence. Replace the ordinary lost-seat replan advice without implying the VM has request_replan.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ],
-      "modifiedFiles": [
-        "docs/MCP_SERVER.md",
-        "packages/moe-daemon/src/tools/completeTask.ts"
-      ],
-      "note": "docs/MCP_SERVER.md, moe.complete_task > Strict completion: separate bullets for Same attempt (nothing reset, evidence counts), New attempt after a lost seat (what the claim resets, keeps and does when the write fails), Redoing the reset steps (read note/modifiedFiles, check the worktree, start/complete again, report the paths again), Landing retry (no claim resets a step) and Still refused (request_replan for a host seat, report_blocked for a VM seat, which lacks request_replan). The old lost-seat replan advice is gone. One pointer line added to the moe.claim_next_task notes.\n\nScope growth, one clause: packages/moe-daemon/src/tools/completeTask.ts tool description. QA's comment-0cb8fbf2 item 3 asked for it in this change: it still described the pre-link landing-retry rule. It now reads \"on a landing retry, a step completed before the failed landing keeps its linked evidence\". checkRefs[0] does not overlay this file, so it was checked separately.\n\nChecks (git-archive snapshot of HEAD plus my files): tsc --noEmit exit 0; executionContractDocs, daemonGitDocs, leanPlanGuidance, taskTimeBudgetDocs, registry, completeTask, getCommitScope, malformedArgs, completionAuthorization = 274 tests, all pass (daemonGitDocs first failed only because the snapshot lacked the root CLAUDE.md; 4/4 once added). E2E workstreamComposition, executionContract, rolloutControls, lifecycle = 61 passed.\n\nKnown limit, documented and required by the governor's decision: with landingRetry set no claim resets, so a step redone after a failed landing by a seat that is then lost is still refused.",
-      "startedAt": "2026-12-23T14:07:28.279Z",
-      "completedAt": "2026-12-23T14:12:52.152Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace a lost claim race, an adopted attempt and a second loss during replay. Check that no rejected claim erases progress, no retry loses completedAt and no old stamp substitutes for replay.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "docs/MCP_SERVER.md",
-        "packages/moe-daemon/src/tools/claimNextTask.ts"
-      ],
-      "note": "Review of my own diff. No code defect found; two wording fixes made.\n\n- Lost claim race: the loser fails at the assignment write, before the attempt opens and before the reset. The account-wait and no-team refusals also leave before it. No progress changes.\n- Adopted attempt: `opened` is false, so nothing resets and nothing is written. An account-switch relaunch, a hot reload, a reattach and a resource-parked block all keep the attempt.\n- Second loss during replay: the next claim opens the next generation and resets again. A reset step that was not started yet keeps its note and paths, and an IN_PROGRESS step stays for the new seat to finish.\n- landingRetry set: nothing resets, so `completedAt` survives. A link is dropped when its step leaves COMPLETED, so an old stamp cannot stand in for doing the step again.\n- Reset write fails: the claim fails with the progress unchanged and the attempt is closed, also when the hand-back write fails too (tests cover both).\n- Known limit, documented under \"Still refused\": a step redone while landingRetry is set, by a seat that is then lost, is still refused. The governor's decision forbids a reset there.\n\nFixes: the MCP_SERVER.md bullet now says the reset also follows `release_task` and a seat-freeing `report_blocked`, not only a lost seat. One claimNextTask.ts comment line named an error that arm no longer sees.\n\nOut of scope, filed as task-62d87896cb42463aae5e117bf570f906: in worktree mode a seat lost after its LAST step and before `complete_task` goes to REVIEW with no completion, and QA parks the row. The daemon half was reproduced in a scratch test; the wrapper half was read only.",
-      "startedAt": "2026-12-23T14:12:52.185Z",
-      "completedAt": "2026-12-23T14:18:44.793Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Require clean TypeScript and all focused Vitest suites green; use the fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "All run after my last edit, on Windows (Git Bash, Node v24.16.0; the nvm folder the command names does not exist here, so it used the installed Node).\n\n- executionContract.checkRefs[0], verbatim: exit 0. `tsc --noEmit` clean, 22 test files, 835 tests passed, 23 s.\n- That command does not copy completeTask.ts, so I also checked a snapshot of all four changed files: `tsc --noEmit` exit 0; registry, completeTask, malformedArgs, daemonGitDocs, leanPlanGuidance, taskTimeBudgetDocs and executionContractDocs: 7 files, 136 tests passed.\n- Project quality gate `bash scripts/tests/parity-check.sh && npm run lint`: exit 0.\n- Before the last wording fixes (one comment, two docs lines): 61 tests in four e2e suites passed, and all 11 one-line mutants of the reset code were caught.\n\nNot run: the full daemon suite (the gate rail asks for the suites that cover the change).",
-      "startedAt": "2026-12-23T14:18:44.848Z",
-      "completedAt": "2026-12-23T14:20:14.378Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "DoD 3 fails: Strict completion promises a hand-back the error path does not always deliver. Two replay regressions reproduced on 62106de2 (+195/-31, net 164; candidate tree matched on moe/work-2026-10-24). DoD 1 (comment-79222386) and 2 pass; two successive losses with reloads and guest scopeRequest reached REVIEW with only generation 3 links. Readiness mocked, not a VM run. Pinned clone checkRefs[0] verbatim: tsc clean, 835/835; bash scripts/tests/parity-check.sh && npm run lint passed; 131/131 additional targeted tests passed. Independent scratch Vitest probes: 1 passed, 2 failed below. If editing completeStep.ts, check all final files together too as checkRefs[0] does not overlay it.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -136,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:22:33.194Z",
+  "updatedAt": "2026-12-23T14:29:52.989Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -149,10 +113,11 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
     "worker-66e0abfe",
     "qa-a19b17a1"
   ],
@@ -160,15 +125,14 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves.",
+      "rejectedAt": "2026-12-23T14:29:36.942Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:56:22.469Z",
   "executionContract": {
     "checkRefs": [
@@ -189,10 +153,11 @@
   "planApprovedAt": "2026-12-23T09:56:23.103Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T13:48:56Z",
-    "at": "2026-12-23T14:22:08.269Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T14:22:25Z",
+    "at": "2026-12-23T14:29:52.989Z"
   },
   "workStartedAt": "2026-12-23T13:49:47.677Z",
   "reviewStartedAt": "2026-12-23T14:21:16.965Z",
@@ -229,5 +194,61 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T14:29:36.942Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves."
+    ],
+    "issues": [
+      {
+        "type": "regression",
+        "file": "packages/moe-daemon/src/tools/claimNextTask.ts",
+        "line": 222,
+        "description": "handBackUnrecordedClaim: in completionAuthorization.test.ts:617, reload before re-claim. Both attempts closed, task unassigned, yet worker-s still CODING on task-1; heartbeat says reattachRequired/no-open-attempt and implicit get_context selects task-1. Explicit null skips taskStore.ts:573,658 worker cleanup. After successful hand-back clear the matching worker pointer and return it to IDLE (releaseTask.ts:379) without masking the reset error. Assert both pointers in that case."
+      },
+      {
+        "type": "regression",
+        "file": "packages/moe-daemon/src/tools/claimNextTask.ts",
+        "line": 206,
+        "description": "A completes a step with affectedFiles=['file.ts'], modifiedFiles=[]; release. B replays omitting modifiedFiles. MODIFIED-FILES-OMITTED claims fallback to 1 path but completeStep.ts:136–140 spreads A's [] and REVIEW filesModified is [] (other step reports []). Keep the prior list readable on reset but ensure omission on re-completion falls back to affectedFiles, unlike a fresh []. Add a replay assertion (override tools.step default with modifiedFiles: undefined)."
+      },
+      {
+        "type": "other",
+        "file": "docs/MCP_SERVER.md",
+        "line": 625,
+        "description": "DoD 3: “the daemon closes the new attempt and hands the seat back” is unconditional, yet the double-write-failure case (completionAuthorization.test.ts:618,636) expects worker-b still assigned. Describe compensation as best effort: if clearing the assignment also fails, it can remain while the daemon separately tries to close the attempt."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD 3 fails: Strict completion promises a hand-back the error path does not always deliver. Two replay regressions reproduced on 62106de2 (+195/-31, net 164; candidate tree matched on moe/work-2026-10-24). DoD 1 (comment-79222386) and 2 pass; two successive losses with reloads and guest scopeRequest reached REVIEW with only generation 3 links. Readiness mocked, not a VM run. Pinned clone checkRefs[0] verbatim: tsc clean, 835/835; bash scripts/tests/parity-check.sh && npm run lint passed; 131/131 additional targeted tests passed. Independent scratch Vitest probes: 1 passed, 2 failed below. If editing completeStep.ts, check all final files together too as checkRefs[0] does not overlay it.",
+      "rejectedAt": "2026-12-23T14:29:36.942Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "docs/MCP_SERVER.md (Strict completion) describes the route as the code behaves."
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "packages/moe-daemon/src/tools/claimNextTask.ts",
+          "line": 222,
+          "description": "handBackUnrecordedClaim: in completionAuthorization.test.ts:617, reload before re-claim. Both attempts closed, task unassigned, yet worker-s still CODING on task-1; heartbeat says reattachRequired/no-open-attempt and implicit get_context selects task-1. Explicit null skips taskStore.ts:573,658 worker cleanup. After successful hand-back clear the matching worker pointer and return it to IDLE (releaseTask.ts:379) without masking the reset error. Assert both pointers in that case."
+        },
+        {
+          "type": "regression",
+          "file": "packages/moe-daemon/src/tools/claimNextTask.ts",
+          "line": 206,
+          "description": "A completes a step with affectedFiles=['file.ts'], modifiedFiles=[]; release. B replays omitting modifiedFiles. MODIFIED-FILES-OMITTED claims fallback to 1 path but completeStep.ts:136–140 spreads A's [] and REVIEW filesModified is [] (other step reports []). Keep the prior list readable on reset but ensure omission on re-completion falls back to affectedFiles, unlike a fresh []. Add a replay assertion (override tools.step default with modifiedFiles: undefined)."
+        },
+        {
+          "type": "other",
+          "file": "docs/MCP_SERVER.md",
+          "line": 625,
+          "description": "DoD 3: “the daemon closes the new attempt and hands the seat back” is unconditional, yet the double-write-failure case (completionAuthorization.test.ts:618,636) expects worker-b still assigned. Describe compensation as best effort: if clearing the assignment also fails, it can remain while the daemon separately tries to close the attempt."
+        }
+      ]
+    }
+  ]
 }
