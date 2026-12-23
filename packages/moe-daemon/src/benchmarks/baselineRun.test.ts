@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createCodingSnapshot, digestFiles, FROZEN_STARTING_COMMIT, SOURCE_REPOSITORY,
   validateWorkload, WORKLOAD_CANDIDATE_ROOT_ENV } from './workloadSnapshot.js';
 import { buildOutcomeRecord, checkPreconditions, copyToolboxReceipts, criteriaFromTap, decideStop, readComparison, readUsageReceipts,
-  rolesFromReceipts, runAssessment, runBaselineWorkload, terminateTree, validateRecord } from './baselineRun.js';
+  receiptLost, rolesFromReceipts, runAssessment, runBaselineWorkload, terminateTree, validateRecord } from './baselineRun.js';
 import { parseToolboxManifest } from '../toolbox/manifest.js';
 
 const moeRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -232,6 +232,13 @@ it.each<[string, (file: string) => Promise<unknown>, number]>([
   expect(await readUsageReceipts(dir)).toEqual(legacy);
   expect(await readUsageReceipts(dir, true)).toEqual({ ...legacy, emptyFiles, notes: ['receipt data unavailable or over limit'] });
 });
+it('U8 a seat lost a receipt when its wrapper says so or its log was cut', () => {
+  const lost = (output: string, truncated = false) => receiptLost({ output: () => output, truncated: () => truncated });
+  expect(lost('[OK] ready\n[usage] MOE_USAGE_REPORT_UNAVAILABLE\n')).toBe(true);
+  expect(lost('[OK] ready\n', true)).toBe(true);
+  // One failed append is no loss: the final row can still arrive.
+  expect(lost('[usage-receipt] MOE_USAGE_RECEIPT_WRITE_FAILED; usage receipt unavailable.\n')).toBe(false);
+});
 it.each<[string, (store: string) => Promise<unknown>]>([
   ['an oversized receipt', async store => { await fs.writeFile(path.join(store, 'b.json'), ''); await fs.truncate(path.join(store, 'b.json'), 16 * 1024 * 1024); }],
   ['a link', store => canSymlink ? fs.symlink(path.join(store, 'a.json'), path.join(store, 'b.json')) : fs.mkdir(path.join(store, 'b.json'))],
@@ -257,14 +264,16 @@ function call(tool,args={}) {
 const context=call('get_context'); const task=context.task, taskId=task.id, mode=env.FAKE_MODE;
 const silent={hang:'worker',before:'qa',empty:'qa'}[mode]===role; // this launch never prints its result
 const usage={input_tokens:7,output_tokens:3};
-if(mode==='late'||mode==='empty') {
+if(['late','empty','unprepared','deleted'].includes(mode)) {
   Object.assign(usage,{cache_read_input_tokens:0,cache_creation_input_tokens:0});
-  if(role==='qa') {
+  const dir=path.join(env.MOE_PROJECT_PATH,'logs/moe-usage');
+  if(role==='qa'&&['late','empty'].includes(mode)) {
     // Simulate usage-session's precreated file when the best-effort pending append failed.
-    const dir=path.join(env.MOE_PROJECT_PATH,'logs/moe-usage');
     const file=fs.readdirSync(dir).map(name=>path.join(dir,name)).find(f=>JSON.parse(fs.readFileSync(f,'utf8').split('\\n')[0]).role===role);
     fs.truncateSync(file);
   }
+  // A seat that tidies its tree: git shows logs/ as untracked.
+  if(role==='worker'&&mode==='deleted') fs.rmSync(dir,{recursive:true});
 }
 const stray=()=>fs.writeFileSync(env.MOE_PROJECT_PATH+'/logs/moe-usage/stray.jsonl',JSON.stringify({version:1,role,launchId:'stray',requestedModel:model,requestedEffort:'low'})+'\\n');
 if(mode==='stray') stray();
@@ -300,9 +309,15 @@ const runnable = process.platform !== 'win32' && ['bash', 'python3', 'git'].ever
 async function fakeOptions(mode = 'fix') {
   const root = await temp(); const bin = path.join(root, 'bin'); await fs.mkdir(bin);
   await fs.writeFile(path.join(bin, 'claude'), fakeCli, { mode: 0o700 });
+  // Node for the wrappers, except that QA's usage-session.mjs gets no metadata and creates no receipt.
+  const node = path.join(bin, 'node-unprepared');
+  await fs.writeFile(node, `#!/usr/bin/env bash
+case "$MOE_WORKER_ID $1" in qa-*/usage-session.mjs) export MOE_USAGE_CONTEXT_JSON=null;; esac
+exec '${process.execPath}' "$@"
+`, { mode: 0o700 });
   return { ...options(), sourceDirty: true, parentDir: root, capMs: 60_000, pollMs: 50, killGraceMs: 500,
     seatEnv: { PATH: `${bin}:${process.env.PATH}`, FAKE_CLAUDE_LOG: path.join(root, 'launches.jsonl'),
-      FAKE_MODE: mode, FAKE_PID_DIR: root, FAKE_MOE_ROOT: moeRoot } };
+      FAKE_MODE: mode, FAKE_PID_DIR: root, FAKE_MOE_ROOT: moeRoot, ...(mode === 'unprepared' && { MOE_NODE_COMMAND: node }) } };
 }
 async function assertStopped(root: string) {
   const pids = JSON.parse(await fs.readFile(path.join(root, 'processes.json'), 'utf8')) as { daemon: number; seats: number[] };
@@ -479,26 +494,32 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(await fs.readdir(arm.receipts)).toEqual([]);
     expect(arm.usage.wholeTasks[0].diagnosticTools).toMatchObject({ status: 'observed', invocations: 0 });
   }, 120_000);
-  it('E8 a precreated QA file can receive a late result, but an empty one cannot imply a saved launch', async () => {
+  it('E8 a precreated QA file can receive a late result, but a lost receipt cannot imply a saved launch', async () => {
     const before = await runArm('before', 'late', { drainMs: 10_000 });
-    const after = await runArm('after', 'empty', { drainMs: 300 });
+    expect(before.coverage[2]).toEqual(['reported']);
+    expect(before.usage.summary.coverageComplete).toBe(true);
     const { id, category, caseDigest, corpusVersion } = before.record.workload;
     const expected = { corpusVersion, workloads: [{ id, category, caseDigest }] };
     const input = ({ record, usage }: typeof before) => ({ records: [record], usageByWorkload: { [id]: usage } });
     const { buildComparisonReport } = await import(pathToFileURL(path.join(moeRoot, 'scripts/baseline-comparison.mjs')).href);
-    const report = buildComparisonReport({ config: before.config, expected, before: input(before), after: input(after) });
-    expect(before.coverage[2]).toEqual(['reported']);
-    expect(before.usage.summary.coverageComplete).toBe(true);
-    expect(after.usage.summary).toMatchObject({ coverageComplete: false, emptyFiles: 1 });
-    expect(report).toMatchObject({ conclusive: false, reasons: ['after-incomplete-usage'] });
-    expect(report.pairs).toMatchObject([{ matched: true, before: { acceptance: 'accepted' }, after: { acceptance: 'accepted' },
-      invocationsAvoided: { reason: 'incomplete-usage', total: null, byRole: { qa: null } } }]);
-    expect(report.metrics.before.byRole.qa.usage.totalTokens.observedTokens).toBe(10);
-    expect(report.metrics.after.byRole.qa).toMatchObject({
-      launches: { observed: null }, usage: { totalTokens: { observedTokens: null, unknownRecords: 1 } },
-    });
-    expect(report.delta).toMatchObject({ tokensPerAcceptedChange: null, byRole: { qa: { launches: null } } });
-  }, 120_000);
+    // Only the first loss leaves a file. The worker of the last arm deletes the architect's receipt.
+    for (const [mode, role, summary] of [['empty', 'qa', { coverageComplete: false, emptyFiles: 1 }],
+      ['unprepared', 'qa', { coverageComplete: true, emptyFiles: 0 }], ['deleted', 'architect', { coverageComplete: true, emptyFiles: 0 }]] as const) {
+      const after = await runArm('after', mode, { drainMs: 5_000 });
+      expect(after.launched).toEqual(PINS);
+      expect(after.coverage[PINS.findIndex(pin => pin.role === role)]).toEqual([]);
+      expect(after.usage.summary).toMatchObject(summary);
+      const report = buildComparisonReport({ config: before.config, expected, before: input(before), after: input(after) });
+      expect(report, mode).toMatchObject({ conclusive: false, reasons: ['after-incomplete-usage'] });
+      expect(report.pairs).toMatchObject([{ matched: true, before: { acceptance: 'accepted' }, after: { acceptance: 'accepted' },
+        invocationsAvoided: { reason: 'incomplete-usage', total: null, byRole: { [role]: null } } }]);
+      expect(report.metrics.before.byRole[role].usage.totalTokens.observedTokens).toBe(10);
+      expect(report.metrics.after.byRole[role]).toMatchObject({
+        launches: { observed: null }, usage: { totalTokens: { observedTokens: null, unknownRecords: 1 } },
+      });
+      expect(report.delta).toMatchObject({ tokensPerAcceptedChange: null, byRole: { [role]: { launches: null } } });
+    }
+  }, 240_000);
   it('E9 a launch that requested another effort fails the run before the next seat launches', async () => {
     const { run, launched } = await runArm('after', 'stray');
     expect(run).toMatchObject({ status: 'failed', failureReason: 'architect launch requested a model or effort other than the comparison config' });

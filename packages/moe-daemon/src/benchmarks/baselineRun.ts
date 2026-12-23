@@ -96,6 +96,8 @@ function jsonLines(raw: string): { rows: unknown[]; malformedLines: number } {
   }
   return { rows, malformedLines };
 }
+/** scripts/baseline-comparison.mjs matches this text exactly, and then reports the arm's usage as incomplete. */
+const RECEIPT_LOSS = 'receipt data unavailable or over limit';
 export async function readUsageReceipts(dir: string, forComparison = false) {
   const rows: unknown[] = []; const notes: string[] = []; let malformedLines = 0; let bytes = 0;
   let emptyFiles = 0;
@@ -113,7 +115,7 @@ export async function readUsageReceipts(dir: string, forComparison = false) {
         if (forComparison && !parsed.rows.length && !parsed.malformedLines) emptyFiles++;
       } catch { unavailable = true; }
     }
-    if (unavailable || emptyFiles) notes.push('receipt data unavailable or over limit');
+    if (unavailable || emptyFiles) notes.push(RECEIPT_LOSS);
     if (malformedLines) notes.push('malformed receipt lines skipped');
   } catch { notes.push('receipt directory unavailable'); }
   return { rows, malformedLines, notes, ...(forComparison && { emptyFiles }) };
@@ -172,6 +174,8 @@ export async function terminateTree(child: ChildProcess, graceMs = 1000): Promis
   return escalated;
 }
 interface Captured { child: ChildProcess; done: Promise<number | null>; output: () => string; truncated: () => boolean }
+/** The wrapper starts the CLI even when it cannot create the usage receipt, and only its log says so. A cut log may lack that line. */
+export const receiptLost = ({ output, truncated }: Pick<Captured, 'output' | 'truncated'>) => truncated() || output().includes('MOE_USAGE_REPORT_UNAVAILABLE');
 function capture(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, limit = OUTPUT_LIMIT, logFile?: string): Captured {
   let logFd = logFile ? openSync(logFile, 'wx', 0o600) : undefined;
   let child: ChildProcess;
@@ -289,6 +293,8 @@ interface RunState {
   daemon?: Captured; daemonPid?: number; seats: Captured[]; taskId?: string; notes: string[]; stage: string;
   /** What this arm's project.json was seeded with; the daemon must still serve exactly that. */
   armSettings?: Json;
+  /** Every launch whose receipt was read so far. */
+  launchIds: Set<unknown>;
 }
 async function jsonFile(file: string): Promise<Json> { return object(JSON.parse(await readBounded(file, OUTPUT_LIMIT))); }
 const writeJson = (file: string, value: unknown) => fs.writeFile(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
@@ -415,7 +421,14 @@ async function readTask(state: RunState): Promise<Json> {
   return jsonFile(path.join(state.project, '.moe/tasks', state.taskId + '.json'));
 }
 const USAGE_LOG = 'logs/moe-usage';
-const usageReceipts = (state: RunState) => readUsageReceipts(path.join(state.project, USAGE_LOG), !!state.opts.comparison);
+/** A seat can delete receipts from its project. Only a comparison reads them while the seats run, so only it can note one as lost. */
+async function usageReceipts(state: RunState) {
+  const receipts = await readUsageReceipts(path.join(state.project, USAGE_LOG), !!state.opts.comparison);
+  const found = new Set(receipts.rows.map(row => object(row).launchId));
+  if ([...state.launchIds].some(id => !found.has(id))) receipts.notes.push(RECEIPT_LOSS);
+  state.launchIds = new Set([...state.launchIds, ...found]);
+  return receipts;
+}
 function launchMismatch(comparison: Comparison, rows: readonly unknown[]) {
   const requests = rows.map(object);
   const stray = comparison.config.roles.find(({ role, model, effort }) =>
@@ -477,6 +490,7 @@ async function observe(state: RunState) {
     qaRejections = events.filter(r => r.event === 'QA_REJECTED').length;
   } catch { state.notes.push('QA activity counters unavailable'); }
   const receipts = await usageReceipts(state);
+  if (state.opts.comparison && state.seats.some(receiptLost)) receipts.notes.push(RECEIPT_LOSS);
   const roles = rolesFromReceipts(receipts.rows, state.taskId ?? null, state.opts.command ?? 'claude');
   state.notes.push(...receipts.notes, ...roles.notes);
   const archive = path.join(state.root, 'usage', state.opts.workload.id);
@@ -507,7 +521,7 @@ export async function runBaselineWorkload(opts: RunOptions): Promise<{ runRoot: 
   await checkPreconditions(opts);
   const root = await fs.mkdtemp(path.join(opts.parentDir ?? os.tmpdir(), `moe-baseline-${opts.workload.id}-`));
   for (const dir of ['home', 'logs', 'records', 'usage', 'tmp', 'hooks']) await fs.mkdir(path.join(root, dir));
-  const state: RunState = { opts, root, project: root, env: runEnv(root, opts.seatEnv ?? {}), startedAt: Date.now(), seats: [], notes: [], stage: 'setup' };
+  const state: RunState = { opts, root, project: root, env: runEnv(root, opts.seatEnv ?? {}), startedAt: Date.now(), seats: [], notes: [], stage: 'setup', launchIds: new Set() };
   const serena = path.join(os.homedir(), '.local/bin/serena');
   try { await fs.access(serena, constants.X_OK); state.env.MOE_SERENA_PATH ??= serena; } catch { /* optional */ }
   const keys = Object.keys(opts.seatEnv ?? {}).sort().map(k => k.replace(/[^A-Za-z0-9_]/g, '?')).join(',');
