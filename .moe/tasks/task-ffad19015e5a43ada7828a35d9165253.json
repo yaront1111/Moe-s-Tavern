@@ -132,8 +132,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -171,7 +171,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.999Z",
-  "updatedAt": "2026-12-23T10:03:26.491Z",
+  "updatedAt": "2026-12-23T10:26:08.770Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.614Z",
@@ -181,7 +181,9 @@
     "firstClaimAt": "2026-12-22T21:46:25.861Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T10:25:37.252Z",
+    "wallClockMs": 45551391
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -229,8 +231,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T09:56:13Z",
-    "at": "2026-12-23T10:03:26.491Z"
+    "sessionId": "qa-d3526356@2026-12-23T10:03:32Z",
+    "at": "2026-12-23T10:26:08.770Z"
   },
   "workStartedAt": "2026-12-23T06:23:19.042Z",
   "commits": [
@@ -299,5 +301,9 @@
     "reportedAt": "2026-12-23T09:55:32.666Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Automatic advisory checks at step milestones. 150 ms after a burst of complete_step calls, one pass runs each approved automatic diagnostic through EX-13b and tells only the seat what changed since that tool's previous run.\n\nDoD:\n1. One run per candidate + check: the invocation id comes from source, tool version and attempt, so a repeat launches nothing. Both triggers share one run.\n2. New revision: a new plan revision, seat, candidate, preview edit or tool version silences the old result, which never becomes the baseline.\n3. Cap and cancellation: one run at a time across all tasks, and the slot is held until the VM is gone. Hand-back, deletion, replan or a new session aborts the run.\n4. Final gate: an advisory exit 0 leaves the required check missing. No task or evidence store changes.\n\nDeviation from step 4: the recheck before the post is not under state.runExclusive. Waiting for that lock let files change unnoticed (reproduced, now tested). It runs in one synchronous turn with the post.\n\nVerified: contract gate exit 0 (tsc clean, 8 files, 240 tests, 28 of them new). Merged onto target 78647f63: tsc clean, 387 related tests, parity-check and lint exit 0; the one newer target commit is docs and generated role files. 32 of 32 mutants killed. End to end with the real host process and a simulated VM (no live VM): no stale notice, no leaked host, VM or listener.\n\nLimits: an edit in the last 3 s or so before the post can be missed. A withdrawn environment is not rechecked at the post. Past 64 earlier findings, further ones read as unclassified. 396 net lines against the planned 380, because of the step 8 fixes.\n\nFor a human: solo1.json, solo2.json and solo3.json in the control checkout are strays from earlier sessions of this task; I left them alone. Docs belong to EX-24."
+  "completionSummary": "Automatic advisory checks at step milestones. 150 ms after a burst of complete_step calls, one pass runs each approved automatic diagnostic through EX-13b and tells only the seat what changed since that tool's previous run.\n\nDoD:\n1. One run per candidate + check: the invocation id comes from source, tool version and attempt, so a repeat launches nothing. Both triggers share one run.\n2. New revision: a new plan revision, seat, candidate, preview edit or tool version silences the old result, which never becomes the baseline.\n3. Cap and cancellation: one run at a time across all tasks, and the slot is held until the VM is gone. Hand-back, deletion, replan or a new session aborts the run.\n4. Final gate: an advisory exit 0 leaves the required check missing. No task or evidence store changes.\n\nDeviation from step 4: the recheck before the post is not under state.runExclusive. Waiting for that lock let files change unnoticed (reproduced, now tested). It runs in one synchronous turn with the post.\n\nVerified: contract gate exit 0 (tsc clean, 8 files, 240 tests, 28 of them new). Merged onto target 78647f63: tsc clean, 387 related tests, parity-check and lint exit 0; the one newer target commit is docs and generated role files. 32 of 32 mutants killed. End to end with the real host process and a simulated VM (no live VM): no stale notice, no leaked host, VM or listener.\n\nLimits: an edit in the last 3 s or so before the post can be missed. A withdrawn environment is not rechecked at the post. Past 64 earlier findings, further ones read as unclassified. 396 net lines against the planned 380, because of the step 8 fixes.\n\nFor a human: solo1.json, solo2.json and solo3.json in the control checkout are strays from earlier sessions of this task; I left them alone. Docs belong to EX-24.",
+  "completedAt": "2026-12-23T10:25:37.252Z",
+  "reviewCompletedAt": "2026-12-23T10:25:37.252Z",
+  "reviewSummary": "Reviewed landed completion 637b9142 (its tree equals the candidate; on origin/moe/work-2026-10-24). 3 files, +396 net lines, 266 of them tests.\n\nRe-run by QA: task.verification verbatim, exit 0, tsc clean, 8 files / 240 tests. Same on the newest tip c598dd27, plus a whole-daemon typecheck. Linux Node 24: 154 tests pass. All suites that use complete_step pass; three 5 s timeouts (toolbox.test.ts, version.test.ts) came from my own parallel load, and both files pass alone here and on the parent. parity-check and lint exit 0. New tests: 12 of 12 repeats pass under load. Own mutants: 61 of 62 killed, the survivor is equivalent.\nEnd to end with the real daemon, proxy, worktree and host process, VM stubbed: 6 scenarios, all checks pass.\n\nDoD:\n1. One VM per source, shared by both triggers; the same bytes launch nothing.\n2. An edit, new tool version, seat, plan revision or candidate silences the old result.\n3. At most one VM across tasks. Hand-back and complete_task stop the run, and the next VM starts only after the last is gone.\n4. An advisory exit 0 leaves the required check missing and changes no evidence store.\n\nAccepted deviation from step 4: the recheck before the post is not under state.runExclusive, because waiting for that lock let files change. A mutant that posts under the lock fails the tests.\n\nNot verified: a live VM. Known limits: an edit in the last 3 s or so can be missed; past 64 earlier findings, unchanged ones read as unclassified; a check that cannot start leaves no notice and no log line (handed to EX-24, comment-9d4c292d).\nComplexity pass: nothing to cut, net: -0 lines. Stray solo1-3.json in the control checkout are test reports from before this code; left for a human.",
+  "requiredCheckAtDone": null
 }

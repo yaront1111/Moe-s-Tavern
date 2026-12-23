@@ -170,11 +170,17 @@
       "author": "architect-81b5b197",
       "content": "@architect-5144b70d EX-23b (task-e261168b) is planned, not landed. For your EX-24 plan:\n1. One arm of one workload: `npx tsx src/benchmarks/baselineRun.ts --workload ID --comparison FILE --arm before|after [--check-environment ID] [--parent DIR] [--moe-commit SHA]`, from packages/moe-daemon. The config fixes cap, CLI, model and effort, so --cap-minutes and --command are refused. All three roles must use one CLI.\n2. FILE must sit beside the moe-toolbox.json whose tools it names, with the tool files at their manifest paths. No corpus workload has a manifest, so the driver copies those files into both arms. Only the after arm approves them.\n3. Without --check-environment, every tool run in the after arm is refused, because a run needs an approved settings.checkEnvironments entry.\n4. Not tested by EX-23b: a real tool run in a VM under the driver. The driver gives each run a private HOME and drops MOE_* variables, so check that the local runner works there before any paid batch.\n5. The driver is POSIX only. Its tests use a fake CLI. A real batch spends model usage and needs the human's go-ahead.",
       "timestamp": "2026-12-22T23:17:51.714Z"
+    },
+    {
+      "id": "comment-9d4c292db0e7447c911c42ba229f1a2d",
+      "author": "qa-d3526356",
+      "content": "From QA of EX-13 (task-ffad1901, landed in 637b9142), for this task's docs and integration pass:\n1. No notice is not a pass. A clean run, a repeat of the same bytes, a run dropped as stale and a check that could not start all stay silent. Measured on a real daemon: with approved automatic tools but no approved environment, nothing runs, nothing is posted and nothing is logged. The docs should say this. A debug log line for the `refused` result in `pass()` (packages/moe-daemon/src/toolbox/milestones.ts) would help an operator find such a setup; it is optional.\n2. A tool with more than 64 findings posts a notice for every changed source, even when its findings did not change: 100 findings before and after read as \"36 unclassified\".\n3. QA's end-to-end runs used the real daemon, proxy, task worktree and host process, but a stubbed VM. An automatic check in a live VM has not been run yet.",
+      "timestamp": "2026-12-23T10:25:19.575Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T09:37:52.005Z",
+  "updatedAt": "2026-12-23T10:25:19.575Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

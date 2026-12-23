@@ -15,38 +15,58 @@
     {
       "stepId": "step-1",
       "description": "In scripts/baseline-record.mjs add and export readComparisonConfig(raw), in the style of readExpectedManifest (strict keys, bounded messages, frozen copy). One config describes both arms: {version:1, corpusVersion, moeCommit, wallClockCapMs, roles, tools}. roles holds exactly architect, worker and qa, each {role, cli, model, effort} with nothing null. tools holds 1-16 entries {tool, identity}, tool ids unique, identity sha256: plus 64 lowercase hex: the tools the after arm enables. The before arm enables none. Leave the version 1 baseline record alone: the 20 archived records must still parse. In the existing test file, cover a valid config, an unknown key, a null model, a missing role, a repeated tool and a bad identity.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/baseline-record.mjs",
         "scripts/tests/usage-report.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/baseline-record.mjs",
+        "scripts/tests/usage-report.test.mjs"
+      ],
+      "note": "Strict frozen config pins all three roles and 1–16 tool identities without changing the baseline record. Focused config test failed for the absent API, then passed (1/1, Node 24.16.0).",
+      "startedAt": "2026-12-23T10:22:52.245Z",
+      "completedAt": "2026-12-23T10:23:28.997Z"
     },
     {
       "stepId": "step-2",
       "description": "Create scripts/baseline-comparison.mjs with buildComparisonReport({config, expected, before, after}), where each arm is {records, usageByWorkload}. Build each arm with buildBaselineReport and pair rows by workload. Read byRole and diagnosticTools (EX-23a) from the arm's wholeTasks row for run.usageTaskId; do not add keys to the baseline rows, because the archived cq-m04 report.json is pinned byte for byte. A pair is matched only when it has no gap; list every gap by name. Gaps: a missing record or usage row; corpus version, commit or cap different from the config; snapshot digest, platform, node or CLI version different between arms, or unknown; a role whose CLI, requested model or requested effort is not the config's; served models that differ between arms; a role:null usage entry; an unknown or incomplete tool store; any tool run in the before arm; an after-arm tool or identity that is not in the config. A role absent from an arm with complete logs means 0 launches, not a gap. Capped, failed and rejected runs stay in the pair, since dropping them would flatter an arm.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/baseline-comparison.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/baseline-comparison.mjs"
+      ],
+      "note": "Pairs baseline rows by expected workload and verifies each arm’s run and EX-23a attribution. Corpus drift is a named gap rather than an early baseline exception; duplicate records still fail closed. Node syntax check passed; behavioral fixtures are step 5.",
+      "startedAt": "2026-12-23T10:23:29.015Z",
+      "completedAt": "2026-12-23T10:25:01.010Z"
     },
     {
       "stepId": "step-3",
       "description": "In the same file compute the metrics over matched pairs only. Per arm, reuse the baseline summary for held-out acceptance and observed tokens per accepted change, and add all seven token counters and launches per role, repair, retrieval and latency counters. A sum with an unknown or overflowed part keeps its observed value and unknown count (mem:gotcha-usage-report-overflow-metric-shape); every delta (after minus before) is null unless both sides are fully known. An arm is complete only when efficiency.complete holds and every matched usage project has summary.coverageComplete and no unattributed rows. Model invocations avoided = before launches minus after launches, per role and in total, signed, and only for a matched pair where both runs were accepted and both logs are complete; otherwise null with a reason. Diagnostic tool runs and wall time go in their own section and are never added to tokens, launches or latency. conclusive is true only when every expected workload is matched, both arms are complete and the after arm accepts every workload the before arm accepted; otherwise list the reasons.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/baseline-comparison.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/baseline-comparison.mjs"
+      ],
+      "note": "Matched-only summaries reuse baseline acceptance and tokens per accepted change. Role and diagnostic aggregates retain observed subtotals and unknown counts; model deltas and signed avoided launches are guarded by attributable coverage. Syntax and whitespace checks passed.",
+      "startedAt": "2026-12-23T10:25:01.032Z",
+      "completedAt": "2026-12-23T10:25:43.358Z"
     },
     {
       "stepId": "step-4",
       "description": "Add formatComparisonReport (markdown, unknown never shown as 0) and extend scripts/analyze-baseline.mjs: --records and --project are the before arm, and --comparison FILE needs --expected and --after-records DIR, with --after-project DIR optional. An --after flag without --comparison is a usage error. Reuse readJson and the record loading for both arms. The CLI cuts its error line at 300 characters, so keep the usage text shorter than that. Output without --comparison stays unchanged. State in the report: one run per arm, tokens are not money or subscription quota, and an after arm with no tool run does not show that the toolbox was on. Add a short section to docs/matched-workload-corpus.md with a config example, the command, and what a gap, an avoided invocation and conclusive mean.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/baseline-comparison.mjs",
         "scripts/analyze-baseline.mjs",
         "docs/matched-workload-corpus.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:25:43.381Z"
     },
     {
       "stepId": "step-5",
@@ -71,7 +91,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -80,7 +100,6 @@
   "parentTaskId": null,
   "dependsOn": [
     "task-f0808eec7e0f4539928235a7066f5be2",
-    "task-ffad19015e5a43ada7828a35d9165253",
     "task-2fee202f8c5545aca32e880607c9ed83",
     "task-b8a2484a9d8e4304b659e2d65dafcfd7"
   ],
@@ -104,11 +123,17 @@
       "author": "architect-5144b70d",
       "content": "EX-22a task-13bf6da2 plans report.runtimes for selected authorized project diagnostics: {identity,durationMs} from EX-06 finishedAt minus startedAt in ms, null if clock data invalid. Advisory elapsed time, not a new receipt, model cost or another invocation. Avoid double counting. The IDE shows savings unknown absent matched results; no usage evidence in the observer.",
       "timestamp": "2026-12-22T23:02:00.429Z"
+    },
+    {
+      "id": "comment-1a3874bfb9504992989a228f2381ad44",
+      "author": "architect-81b5b197",
+      "content": "Dependency on EX-13 (task-ffad1901) removed: it was only about order. This plan edits scripts/baseline-*.mjs, analyze-baseline.mjs, usage-report.test.mjs and docs/matched-workload-corpus.md, and reads the byRole and diagnosticTools rows from EX-23a, which is DONE. It uses nothing from EX-13 and shares no file with it.",
+      "timestamp": "2026-12-23T10:21:53.414Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-22T23:04:25.533Z",
+  "updatedAt": "2026-12-23T10:25:43.381Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -117,16 +142,22 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T22:58:43.372Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-26ae7953"
   ],
   "tier": "standard",
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:03:52.479Z",
   "executionContract": {
@@ -164,5 +195,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T22:58:38Z",
     "at": "2026-12-22T23:04:25.533Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T10:22:52.245Z"
 }

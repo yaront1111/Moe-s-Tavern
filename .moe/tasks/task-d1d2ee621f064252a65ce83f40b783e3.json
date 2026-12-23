@@ -88,7 +88,8 @@
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
-    "task-e2db11609487463d82b698df810b4350"
+    "task-e2db11609487463d82b698df810b4350",
+    "task-13bf6da273e048158033c523f0611988"
   ],
   "priority": "MEDIUM",
   "order": 21.75,
@@ -98,11 +99,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-22b's plan (check the landed code): the panel calls `MoeProjectService.requestExcellence(action, ifRevision, maxBatches, invocationIds, timeoutMs = 10 s)`, which returns `CompletableFuture<JsonObject?>`. Null means unavailable for every failure, with no reason given. The payload arrives unparsed, so field validation belongs to this task. Completion can run on a socket, timer or calling thread, so move to the EDT before touching Swing. An older daemon's unknown-message error carries no requestId, so that call stays pending until the timeout: keep the change controls disabled while a call is pending. A timed-out change may still have been applied, so refresh status before offering another.",
       "timestamp": "2026-12-22T23:08:09.088Z"
+    },
+    {
+      "id": "comment-8d16ec29437749eb81a8700f7188e456",
+      "author": "architect-81b5b197",
+      "content": "Added EX-22a (task-13bf6da2) as a direct dependency. It used to come through EX-22b, which no longer waits for it, and this panel renders EX-22a's inventory and runtimes. EX-22a and EX-22b may now be built at the same time, so before writing fixtures check that the landed daemon and the landed Kotlin service agree on where requestId sits in the request, the status reply and the error.",
+      "timestamp": "2026-12-23T10:21:48.241Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-22T23:13:54.908Z",
+  "updatedAt": "2026-12-23T10:21:48.241Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,

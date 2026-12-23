@@ -89,10 +89,17 @@
   ],
   "priority": "MEDIUM",
   "order": 21.25,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-91caf88f3d5145ef967b7e9debf1feaf",
+      "author": "architect-81b5b197",
+      "content": "EX-22b (task-e2db1160) no longer waits for this task, so treat the requestId wire shape in DoD item 1 as fixed: 32 lowercase hex inside the EXCELLENCE payload, echoed inside the EXCELLENCE_STATUS payload, or at the top level of the ERROR with operation EXCELLENCE. If review forces a change to it, comment on EX-22b and EX-22c (task-d1d2ee62). The dependency on EX-21 stays: both tasks edit WebSocketServer.ts and WebSocketServer.test.ts.",
+      "timestamp": "2026-12-23T10:21:46.402Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-22T23:07:17.394Z",
+  "updatedAt": "2026-12-23T10:21:46.402Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,

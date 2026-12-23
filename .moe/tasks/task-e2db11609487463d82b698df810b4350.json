@@ -14,30 +14,55 @@
     {
       "stepId": "step-1",
       "description": "Read EX-22a's landed EXCELLENCE contract at PluginMessage in packages/moe-daemon/src/server/WebSocketServer.ts first; it wins over names here. In MoeProjectService add `internal fun requestExcellence(action: String, ifRevision: String? = null, maxBatches: Int? = null, invocationIds: List<String>? = null, timeoutMs: Long = EXCELLENCE_TIMEOUT_MS): CompletableFuture<JsonObject?>`. Null means unavailable, the future never fails, and the default timeout is 10 s. EX-22c calls this signature. Send through commandSender.sendMessage, without ensureConnected, so a refused call publishes no status. requestId is a UUID without dashes; omit unset keys. Refuse without sending: an unknown action, a change with no ifRevision, any extra argument on status, maxBatches or invocationIds on stop, and values outside the DoD limits.\nTests in MoeProjectConnectionTest: exact payload for each action, distinct ids across calls, limits 1/32 against 0/33, 8 against 9 ids, duplicate and uppercase ids, and each refused combination sending no frame. No EXCELLENCE frame after connect and the next 3 s GET_STATE refresh.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "Added quiet explicit EXCELLENCE sends and tested exact action keys, request ids, payload bounds/refusals and no connect/poll traffic in the loopback fixture. EX-22a is not required per the active amendment; replies use the fixed shape in step 3. Test execution is deferred to the approved single Gradle run in step 4.",
+      "startedAt": "2026-12-23T10:22:16.710Z",
+      "completedAt": "2026-12-23T10:23:55.029Z",
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "The wire shape is fixed, so this task does not wait for EX-22a (task-13bf6da2). PluginMessage in packages/moe-daemon/src/server/WebSocketServer.ts has the landed EXCELLENCE actions and keys (EX-20). EX-22a adds one request key, payload.requestId (32 lowercase hex). It echoes that id inside the EXCELLENCE_STATUS payload, or at the top level of an ERROR with operation EXCELLENCE. If EX-22a has landed when you start, check that its code agrees. The tests script every reply in the loopback fixture and need no real daemon.\nIn MoeProjectService add `internal fun requestExcellence(action: String, ifRevision: String? = null, maxBatches: Int? = null, invocationIds: List<String>? = null, timeoutMs: Long = EXCELLENCE_TIMEOUT_MS): CompletableFuture<JsonObject?>`. Null means unavailable, the future never fails, and the default timeout is 10 s. EX-22c calls this signature. Send through commandSender.sendMessage, without ensureConnected, so a refused call publishes no status. requestId is a UUID without dashes; omit unset keys. Refuse without sending: an unknown action, a change with no ifRevision, any extra argument on status, maxBatches or invocationIds on stop, and values outside the DoD limits.\nTests in MoeProjectConnectionTest: exact payload for each action, distinct ids across calls, limits 1/32 against 0/33, 8 against 9 ids, duplicate and uppercase ids, and each refused combination sending no frame. No EXCELLENCE frame after connect and the next 3 s GET_STATE refresh.",
+          "reason": "EX-22b needs only the requestId wire shape from EX-22a, and both rows already fix it. The step now states that shape instead of telling the worker to read landed EX-22a code, so the two rows can run side by side. Only the first paragraph changed.",
+          "amendedBy": "architect-81b5b197",
+          "amendedAt": "2026-12-23T10:21:36.135Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-2",
       "description": "Keep pending calls in a map from requestId to its WebSocketClient and future. Check the connection, register and send under wsLock, so a change never goes out on a socket that replaced the one checked. Complete futures outside the lock. Every completion, timeout included, removes the entry.\nFail pending calls by client, not all at once as failPendingReadiness does: onClose, onError and disconnect() clean up after releasing wsLock, when a successor may already have calls. openClient also needs it for the oldClient it swaps out, because that client's onClose is then ignored as stale. dispose() is covered by disconnect().\nTests: never connected, send refusal, client error, server close, disconnect and dispose each give null and leave the map empty. Swapping the client with fixture.startConnection while a call is pending resolves that call. A retired client's onClose, or its onMessage carrying the successor's id, leaves the successor pending until its own reply.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "Pending requests are registered and sent under wsLock and resolved after it, with cleanup scoped to the retired transport. Added loopback cases for not connected, refused send, error, close, manual disconnect, dispose and socket replacement. The replacement test's matching reply is wired in step 3; the named test run is step 4.",
+      "startedAt": "2026-12-23T10:23:55.048Z",
+      "completedAt": "2026-12-23T10:25:01.785Z"
     },
     {
       "stepId": "step-3",
       "description": "In MoeMessageDispatcher add a defaulted callback `onExcellence: (requestId: String, payload: JsonObject?) -> Unit` (five test classes construct the dispatcher). EXCELLENCE_STATUS takes the id from its object payload and passes that payload on unparsed; EX-22c owns field checks. ERROR with operation EXCELLENCE takes the top-level id and passes null. Test for it before isReadinessError, whose message match could otherwise claim it. Also consume an ERROR with no operation whose message is exactly `Unknown message type: EXCELLENCE`. Read ids with stringOrNull. Never log or publish the error text.\nDecision: a frame with no usable id, the legacy error included, completes nothing. Its call ends as unavailable at its timeout.\nTests: two concurrent calls answered in reverse order each get their own payload; a call times out, then its late reply leaves the retry pending; untagged, wrong-id, numeric-id and array-payload frames followed by the right reply on the same socket (frame order avoids a sleep); a tagged error gives null at once; the legacy error gives null after a short timeout. In the error cases onError and onDaemonError stay silent, a later STATE_SNAPSHOT still applies, a GET_STATE error still reaches listeners, and a pending readiness call is unaffected. With two fixtures, one service's reply never completes the other's call.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:25:01.805Z"
     },
     {
       "stepId": "step-4",
@@ -52,37 +77,47 @@
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
+  "planRevision": 2,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
   "reopenReason": null,
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
-  "dependsOn": [
-    "task-13bf6da273e048158033c523f0611988"
-  ],
+  "dependsOn": [],
   "priority": "MEDIUM",
   "order": 21.5,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-9eca0b22349243ccadac64236a12724a",
+      "author": "architect-81b5b197",
+      "content": "Dependency on EX-22a (task-13bf6da2) removed. The two rows share no file: this one is Kotlin, EX-22a is the daemon. This task needs only the requestId wire shape, which both rows already fix, and its tests script the daemon's replies. Step 1 now states the shape, and it replaces \"landed\" EX-22a contract in the description. No UI calls requestExcellence before EX-22c, which now waits for both rows.",
+      "timestamp": "2026-12-23T10:21:44.407Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-22T23:08:22.853Z",
+  "updatedAt": "2026-12-23T10:25:01.805Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-a1cc53b6"
   ],
   "tier": "standard",
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:07:56.869Z",
   "executionContract": {
@@ -113,5 +148,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T23:04:56Z",
     "at": "2026-12-22T23:08:22.853Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T10:22:16.710Z"
 }

@@ -14,18 +14,25 @@
     {
       "stepId": "step-1",
       "description": "Start failing tests (test-driven-development) in the existing dispatch/observe harness, real report JSON, a matching producer snapshot on openAttempt and measured protectedEntries on comparable candidates. Assert an in-plan error returns repair 1 and reopens REVIEW under the same revision. With changed trees: shifted/reordered identical errors despite different tails escalate once; changed error counts despite equal tails repair with a delta. Check same-tree and a fresh dispatch failing again on the same candidate versus a duplicate observation (no second effect).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ],
+      "note": "Extended the real dispatch/observation harness with producer snapshot, protected entries and report JSON. RED in a fresh git archive + npm ci --offline: npx vitest run src/delivery/repairActivation.test.ts, exit 1, 5 new failures and all 13 prior cases passed. Raw tail instead of delta; shifted/reordered errors repaired, changed multiplicity escalated, fresh failure on same id repaired; distinct same-tree id already escalates but lacks a safe delta.",
+      "startedAt": "2026-12-23T10:22:32.932Z",
+      "completedAt": "2026-12-23T10:24:47.479Z"
     },
     {
       "stepId": "step-2",
       "description": "Cover nonzero incomplete tool-unavailable/tool-failed, malformed, skipped/zero coverage, no error, missing prerequisite, pathless/outside/protected error and comparison identity drift: specific explanation, one escalation, no reopen. Prove a failed checker doesn't spend the next code repair. Infra/timeout with partial output must still retry to the existing limit without changing task or seat. Test a late report after supersession and a new dispatch on an old producer revision: stored, no action. Assert hostile report/tail text never reaches repair diagnostics, comments, reopen reason or posts.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:24:47.495Z"
     },
     {
       "stepId": "step-3",
@@ -67,7 +74,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-1a17a7fd",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -76,7 +83,7 @@
   "parentTaskId": null,
   "dependsOn": [
     "task-5867ee25471f4fe18483fede4ad06bcf",
-    "task-ffad19015e5a43ada7828a35d9165253"
+    "task-99903fbe668147a58ce5d165ed42461c"
   ],
   "priority": "HIGH",
   "order": 14,
@@ -86,11 +93,17 @@
       "author": "architect-81b5b197",
       "content": "From EX-09's plan (task-8b59846a), for whoever plans this task. The tsc/ESLint adapter exits 1 when the tool found errors in the code. It exits 2 when nothing was checked: the report is then incomplete, and when the tool is missing or crashed its one error finding has the rule `tool-unavailable` or `tool-failed`. The isolated runner records both exits as `code-failure`, and decideRepair sees only the outcome and exit code, so today a missing ESLint would be sent to a worker as a code repair. To route it as a tool problem, this task has to read the stored report (getCheckReport), not just the exit code. EX-08's plan also uses a nonzero exit with an incomplete report for a missing tool. Design: Serena memory decision-compiler-lint-adapter.",
       "timestamp": "2026-12-22T21:24:48.910Z"
+    },
+    {
+      "id": "comment-cae1fd0899484d89b4ffe1da2c51d17a",
+      "author": "architect-81b5b197",
+      "content": "Dependency on EX-13 (task-ffad1901) replaced with EX-04b (task-99903fbe, DONE). The plan needed EX-13 only as the route to EX-04b's stored check report, and that has landed. It uses nothing from EX-13's milestone checks, which are advisory, and the two tasks share no file (EX-13: tools/completeStep.ts, toolbox/milestones.ts and its test).",
+      "timestamp": "2026-12-23T10:21:51.734Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-22T22:05:38.599Z",
+  "updatedAt": "2026-12-23T10:24:47.496Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -99,16 +112,20 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-1a17a7fd"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:05:06.258Z",
   "executionContract": {
@@ -138,5 +155,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:59:43Z",
     "at": "2026-12-22T22:05:38.599Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T10:22:32.932Z"
 }

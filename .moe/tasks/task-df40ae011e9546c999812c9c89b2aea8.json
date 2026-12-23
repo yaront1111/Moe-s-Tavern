@@ -14,37 +14,56 @@
     {
       "stepId": "step-1",
       "description": "Test first with EX-20’s connectAndCollect and controlled report batches. One occurrence → no proposal; two distinct invocations with the same (identity, severity, fingerprint) → one. Assert the exact draft and a stable id across replay, reorder, a higher count, reconnect and restart. Split changed identities, severities and fingerprints. Include an EX-10 duplicate pattern, ties and the cap; stale, incomplete or inaccessible sources must not manufacture recurrence.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ],
+      "note": "Added /ws tests using real EX-10 duplicate fingerprints and EX-20a grouping with controlled EX-06 returns. Covers single-source duplicates, unavailable sources, exact draft/id, replay/reorder/count changes/reconnect, tuple splitting, ordering and independent truncation. RED in seat-temp HEAD archive + test overlay after npm ci --prefer-offline: npx vitest run src/server/WebSocketServer.test.ts -t EXCELLENCE → 3 new failures (missing proposals/proposalsTruncated), 15 existing passes.",
+      "startedAt": "2026-12-23T10:22:27.789Z",
+      "completedAt": "2026-12-23T10:24:39.268Z"
     },
     {
       "stepId": "step-2",
       "description": "Extend EX-20’s excellence.ts (listed new only because it hasn't landed). Derive report.proposals from EX-20a groups with invocationCount ≥2, including repeated duplicate findings as opaque signatures. Keep one per tuple, never add counts on replay. Follow the report’s count-descending then tuple order; take eight and signal omitted results without losing source truncation. Proposed tool id = exc- plus the first 60 lowercase hex of SHA-256 over JSON.stringify([project.id, identity, severity, fingerprint]); no counts, timestamps or lease ids. Use a fresh snapshot, not an append-only queue.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/server/excellence.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "note": "Extended the landed server/excellence.ts (EX-20). Snapshot uses EX-20a's existing distinct, count-ranked groups, hashing [project id, identity, severity, fingerprint] with node:crypto. Eight drafts maximum, separate proposalsTruncated and source truncated. Focused Vitest in archive: tuple/rank and unavailable tests passed; exact draft now matches id and source, still RED solely for step 3 metadata.",
+      "startedAt": "2026-12-23T10:24:39.298Z",
+      "completedAt": "2026-12-23T10:25:19.213Z"
     },
     {
       "stepId": "step-3",
       "description": "Make each draft reviewable: tool id, version 1.0.0, source tuple and count, and a concrete on-demand read-only diagnostic for flagging that exact pattern once in a scoped findings export. State expected benefit (less repeat triage), tests and rollback (disable id). Require normal human intake, independent QA, then exact owner approval. Specify EX-21a’s protected node tests/excellence/H.mjs check: H is the implemented tool identity’s 64 hex digits, NOT the proposal digest. Check pinned bytes, one hit for matching duplicates, none for unrelated input. Do not generate commands from findings, fabricate H or mark a draft qualified.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "note": "Added concrete 1.0.0 read-only diagnostic, expected benefit, positive and unrelated-negative fixture, pinned-byte, independent review, exact owner and rollback instructions. Protected check uses placeholder H defined by the implemented identity only, never a command built from a finding or a pass. Scoped npx tsc -p tt.json and EXCELLENCE Vitest in isolated snapshot exit 0: 18 passed, including the exact fixture and replay.",
+      "startedAt": "2026-12-23T10:25:19.235Z",
+      "completedAt": "2026-12-23T10:25:47.986Z"
     },
     {
       "stepId": "step-4",
       "description": "For token ranking allow only start/restart to take an optional usage projection from the JSON output of scripts/analyze-usage.mjs: {project, coverageComplete, rows:[{taskId, observedTokens, unknownRecords}]}, from summary.coverageComplete and wholeTasks[].usage.totalTokens. Treat it as operator-reported, never evidence. Validate and copy before changing lease: ≤4096-character absolute project path matching state.projectPath via isSameProjectPath (Windows/WSL/POSIX), boolean, ≤32 distinct current task IDs, safe nonnegative counters (observedTokens may be null). Reject extra keys, foreign roots, bad counts and duplicates without echo or renewal. Test these boundaries. No daemon log scan, script import or new polling.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.ts",
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:25:48.010Z"
     },
     {
       "stepId": "step-5",
@@ -80,7 +99,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -91,7 +110,6 @@
     "task-9fa8425a94484e6eaaf993f1e84de9b2",
     "task-2fee202f8c5545aca32e880607c9ed83",
     "task-5867ee25471f4fe18483fede4ad06bcf",
-    "task-56545de9119c469ca22cc90a681c95d2",
     "task-c509c7d9ce5349af87d34964207cc0de"
   ],
   "priority": "MEDIUM",
@@ -102,11 +120,17 @@
       "author": "architect-5144b70d",
       "content": "EX-20 plan: user-started, observe-only daemon service, not a Worker/TeamRole. Its single fenced batch in packages/moe-daemon/src/server/excellence.ts consumes readExcellenceReport(state, ids, signal) from EX-20a (task-c6c67e62). That result has numeric board aggregates + capped recurring severity/fingerprint groups per tool identity from at most eight selected standalone EX-06 receipts. No task-scope or provider rights. Use the current lease's authorized data, preserve the fence and separate review; don't add a worker or use the human path to submit/approve. Repeated searches, usage and repair signals beyond this report are not supplied by EX-20.",
       "timestamp": "2026-12-22T22:36:44.482Z"
+    },
+    {
+      "id": "comment-ae3efba3623248d9a0488988ca492053",
+      "author": "architect-81b5b197",
+      "content": "Dependency on EX-14 (task-56545de9) removed: it was only about order. EX-14 edits delivery/repairPolicy.ts, repairActivation.ts and its test. This task edits server/excellence.ts, WebSocketServer.ts and its test. The repair ranking in step 5 reads metrics.rejectCount and reopenCount, which exist today and which EX-14 does not redefine.",
+      "timestamp": "2026-12-23T10:21:49.925Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-22T22:51:25.100Z",
+  "updatedAt": "2026-12-23T10:25:48.011Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",
@@ -115,16 +139,23 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T22:42:29.616Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "architect-81b5b197",
+    "worker-79284a81"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:50:38.023Z",
   "executionContract": {
@@ -154,5 +185,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T22:42:27Z",
     "at": "2026-12-22T22:51:25.100Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T10:22:27.789Z"
 }
