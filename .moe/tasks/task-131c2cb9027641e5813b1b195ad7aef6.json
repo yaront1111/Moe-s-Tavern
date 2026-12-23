@@ -70,8 +70,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -97,7 +97,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-23T03:06:29.398Z",
+  "updatedAt": "2026-12-23T03:15:41.760Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
@@ -109,7 +109,9 @@
     "plannedDistinctFileCount": 5,
     "executedStepCount": 12,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T03:15:09.554Z",
+    "wallClockMs": 17375018
   },
   "contextFetchedBy": [
     "worker-a1cc53b6",
@@ -169,10 +171,11 @@
   "planApprovedAt": "2026-12-22T22:41:05.878Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T02:37:22Z",
-    "at": "2026-12-23T02:49:02.011Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T03:06:13Z",
+    "at": "2026-12-23T03:15:41.760Z"
   },
   "workStartedAt": "2026-12-23T01:39:30.494Z",
   "reviewStartedAt": "2026-12-23T02:48:38.984Z",
@@ -244,7 +247,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T02:37:17.254Z",
+  "reviewCompletedAt": "2026-12-23T03:15:09.554Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Two native fixtures demonstrate code/config drift and breaking contract"
@@ -304,5 +307,8 @@
       ]
     }
   ],
-  "effort": "max"
+  "effort": "max",
+  "completedAt": "2026-12-23T03:15:09.554Z",
+  "reviewSummary": "Reviewed ef156dc8fa3bd4b53d6509e686ac789497d690d0 vs a6a90821134202f9cfe1185bd45674130f7d06b0 (+26/-10); git show, git branch --contains and fresh fetch of moe/work-2026-10-24 confirm delivery and candidate tree 93580d43. Across db462c52, 903e42f9 and ef156dc8: +369/-8, 361 net lines, seven examples/native-starters files. Re-ran task.verification/checkRefs[0] verbatim in detached Git Bash clone (Node 24.16.0; git archive, npm ci, node --import tsx --test ../../$E/*.test.mjs): exit 0, 30 passed, 0 skipped. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Verified code/config parity, LF-normalized generated drift, mixed/invalid definitions, skipped and unavailable reports. New tests fail against previous adapter and ten isolated guard/config/comparison mutations; intact 10/10. WSL offline-built Buf 1.76.0 and oasdiff 1.46.0 with only BIN redirected: all 60 breaking, 66 lint and 218 OpenAPI corpus comparisons agreed. FILE_NO_DELETE lacks path, retains 1:1 and peer errors (8 deletion cases incl. 105 rows). Verified /orders removal and required query, unchanged source/pins, local external-ref refusal and URL/git/traversal rejection. Reviewed offline guest isolation, fixed argv and empty write scopes. Scratch pinTool refused both zero-pin project baselines. No live guest certification or project approval.",
+  "requiredCheckAtDone": null
 }

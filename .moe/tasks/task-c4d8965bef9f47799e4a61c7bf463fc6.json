@@ -14,76 +14,40 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "Test first in invocation.test.ts using EX-06's real receipt path and a deferred EX-13a host. Assert no reservation or launch for a wrong holder, phase, attempt/generation, served session, revision, candidate, policy/readiness or environment, including legacy. Cover both milestone triggers, disabled, drifted, unapproved, patch, summary-only and required-argument tools. Prove auto-only cannot run publicly, on-demand-only cannot run automatically, and public run rejects internal fields.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      "description": "The feature is landed (8e8a08a3, bf0b5b40). Only QA round 2's DoD 3 finding is open: `verify()` in runMilestoneInvocation measures the source, then awaits a slow re-pin. Read mem:gotcha-toolbox-invocation-recovery.\n\nKeep the board read first in `verify()`, then in this order:\n1. Take a synchronous stamp of the tool: lstat (bigint) ino, size, mtimeNs and ctimeNs of the manifest, the entry and each config. Export MANIFEST_FILE from tools/toolbox.ts for it.\n2. `refresh()`, the existing content re-pin.\n3. `host.measure` twice, one after the other. Both must equal the original measurement.\n4. Compare the stamp again. Nothing is awaited after this: the final check(), receipt comparison and hints stay synchronous.\n\nTwo measurements, because one reads file after file. The stamp, because the tool can change during them. Do not run pin and measure in parallel: a failed pin would return before the host child exits. The pre-save call in work() shares this function.\n\nAdd rows to the 'discards drift while waiting' test, each paused in the terminal write and expecting only {state:'refused'} after one launch:\n- QA's regression: file.ts is 'drift' at the terminal write; the first post-save trust.pinTool call changes the preview digest, then restores file.ts, then forwards to the real pin. See it fail on the landed code first.\n- The preview changes between the two post-save measurements.\n- The tool changes during the last measurement.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "startedAt": "2026-12-23T03:12:36.372Z"
     },
     {
       "stepId": "step-2",
-      "description": "Export the existing readManifest in tools/toolbox.ts. In invocation.ts add internal runMilestoneInvocation(state, binding, trigger, toolId, signal) sharing EX-06 admission. Match the captured task/worker, WORKING status, running attempt/generation, served session and positive planRevision against live state, approval and context receipt even on legacy. Keep all owner, policy, readiness and environment checks. Read the current manifest and pinTool; allow only an approved enabled diagnostic matching after-step or before-review, without patch or required arguments. Use pinned literal argv and {}. Keep automatic inputs out of MCP and the public on-demand guard intact.",
+      "description": "Bring the task back to at most 400 net lines: `git diff --numstat 537997c9` over the three files, summed. It is at exactly 400 now, and QA rejects above that. In a scratch prototype step 1 cost 13 lines, and 11 came back without losing an assertion: the held-lock and missing-signal test merged into the next test, repeated `not.toHaveBeenCalled()` lines joined in one loop, the check() that directly follows `await refresh()` in work() dropped. Find the rest the same way, only in lines this task added. Do not drop a test case or an assertion.",
       "status": "PENDING",
       "affectedFiles": [
-        "packages/moe-daemon/src/tools/toolbox.ts"
-      ],
-      "newFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts"
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
       ]
     },
     {
       "stepId": "step-3",
-      "description": "Match the binding's latest candidate (id/tree or absence) against listCandidatesForTask order. Use only this attempt's latest current candidate; never downgrade a mismatched or superseded candidate to preview. Only if this attempt has none allow a preview, requiring workspaceMode 'worktree'. Capture HEAD via capturePlanSourceBasis on the stored workspace. Call EX-13a createMilestoneExecutor(projectPath).measure with the stored job and signal outside the mutex before reservation. Test exact committed tree vs isolated preview, shared refusal, failed measurement and a candidate change during measure.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
-    },
-    {
-      "stepId": "step-4",
-      "description": "Use EX-06's atomic reservation and replay checks. Derive inv- plus 32 lowercase hex from a domain-separated SHA-256 of a fixed tuple: project/task, attempt/generation, approved revision, tagged candidate id/tree or preview commit/digest, tool identity, args digest and sorted unique approved environments. Exclude step and trigger. Store the automatic origin and source binding on the original receipt; a public id collision is not a replay. Test one launch across steps, triggers, concurrent duplicates, terminal and restart replays (including orphan pending), reordered environments, and new ids on changed source, revision, tool or environment set.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
-    },
-    {
-      "stepId": "step-5",
-      "description": "Share EX-06's launch/finalize promise. Public run still returns immediately. The winning milestone awaits EX-13a run(input, measurement, signal), host cleanup and terminal persistence; no polling or board lock across host work. Recheck authorization, candidate, live pin, environments, signal and source around awaits; remeasure after execution. Finalize only the original reservation and check currency again before returning. Test unrelated runExclusive progress, delayed cleanup/write, abort, preview edits, supersession, trust loss and write failures. No stale findings or success, early release, rebinding or retry.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
-    },
-    {
-      "stepId": "step-6",
-      "description": "Return a fresh authorized terminal receipt with transient hints, a distinct replay without findings, or a fixed refusal/failure state. Derive hints only from EX-06's validated, retained diagnostics, keyed by severity + fingerprint. Match paths exactly, first in plan order; number steps and files from 1 (affectedFiles then newFiles then modifiedFiles), with optional range.startLine. Test exact ordinals, duplicate and unmatched paths, hostile output and wrong tool: no raw text or paths returned or stored, no persisted hints. Prove owner-only result, EX-07 invocationSide compatibility and unchanged protected evidence even on clean exit.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
-    },
-    {
-      "stepId": "step-7",
-      "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and all three suites passing. Record fresh output for complete_task.",
+      "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. A pass is exit 0 with a clean typecheck and all three suites green.",
       "status": "PENDING",
       "affectedFiles": []
     },
     {
-      "stepId": "step-8",
-      "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this round's diff: an await left between the last measurement and the return, a preview or tool edit at each post-save await, an abort during the second measurement (must be cancelled, after the child exits), and a lstat failure on a deleted tool file (must be refused, with no path in the reply). State the cumulative net line count in the completion summary.",
       "status": "PENDING",
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "planRevision": 2,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-dda2780b",
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -107,10 +71,10 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T03:05:26.580Z",
+  "updatedAt": "2026-12-23T03:12:36.372Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
-    "plannedStepCount": 8,
+    "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 16,
     "rejectCount": 2,
@@ -118,53 +82,46 @@
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-dda2780b"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [],
-  "failedDodItems": [
-    {
-      "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
-      "rejectedAt": "2026-12-23T02:37:12.851Z",
-      "rejectedBy": "qa-a19b17a1"
-    },
-    {
-      "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
-      "rejectedAt": "2026-12-23T03:04:59.990Z",
-      "rejectedBy": "qa-a19b17a1"
-    }
-  ],
-  "planSubmittedAt": "2026-12-22T21:58:41.307Z",
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T03:11:23.389Z",
   "executionContract": {
+    "invariants": [
+      "'fresh' means: after the terminal save there was a moment when the preview, the tool and the authorization were all the ones the receipt names, and tool and authorization still hold at the synchronous return. An edit to a preview file that the last measurement has already read is a later edit. EX-13 rechecks before it notifies."
+    ],
     "checkRefs": [
       "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)"
     ]
   },
   "planningNotes": {
-    "codebaseInsights": "EX-06 creates both newFiles before this task runs; extend them, do not recreate them. Use the landed EX-06/06c, EX-07 and EX-13a types. EX-13 owns scheduling and notification. Reuse EX-06 fixtures and table-driven cases to stay within 400 net lines including tests."
+    "approachesConsidered": "Swapping to pin then measure only moves the gap to the tool. Pin, measure, pin, measure proves a common moment but misses a tool edit during the last measurement and reads up to 256 MiB twice. Dropping the re-pin for the stamp alone would miss a same-size edit within one timestamp tick."
   },
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "c130ef0235868c417982bfdf5c40d6003268d24c",
-    "planRevision": 1
+    "commit": "ef156dc8fa3bd4b53d6509e686ac789497d690d0",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-12-22T21:58:41.344Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-23T03:11:23.418Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T02:55:06Z",
-    "at": "2026-12-23T03:05:26.580Z"
+    "sessionId": "architect-81b5b197@2026-12-23T03:04:59Z",
+    "at": "2026-12-23T03:11:51.210Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
   "reviewStartedAt": "2026-12-23T02:47:04.622Z",
