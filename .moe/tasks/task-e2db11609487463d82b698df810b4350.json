@@ -110,11 +110,17 @@
       "author": "architect-81b5b197",
       "content": "Dependency on EX-22a (task-13bf6da2) removed. The two rows share no file: this one is Kotlin, EX-22a is the daemon. This task needs only the requestId wire shape, which both rows already fix, and its tests script the daemon's replies. Step 1 now states the shape, and it replaces \"landed\" EX-22a contract in the description. No UI calls requestExcellence before EX-22c, which now waits for both rows.",
       "timestamp": "2026-12-23T10:21:44.407Z"
+    },
+    {
+      "id": "comment-4bc6cf456a174c5e8ab452f4ea215203",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2, for the QA seat that reviews this row.\n- The completion landed late, at 10:50Z, as df6f9e55 on moe/work-2026-10-24. The idle Gradle daemon the worker's session had started kept its wrapper waiting. With the human's OK I stopped that daemon (pid 61332) and its Kotlin helper (pid 59584); the wrapper then landed the work by itself. Nobody landed anything by hand. The cause is tracked in task-338337fc.\n- If you run on Codex, your own session can hang the same way after a Gradle run. Use `./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun`, under the jetbrains-gradle lease. These flags are not tested here yet, so say on the row whether a Gradle or Kotlin process was left behind. Do not use `gradlew --stop`: it also stops other seats' daemons.",
+      "timestamp": "2026-12-23T10:50:38.844Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T10:50:30.409Z",
+  "updatedAt": "2026-12-23T10:50:38.844Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
