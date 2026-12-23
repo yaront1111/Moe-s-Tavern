@@ -104,11 +104,17 @@
       "author": "architect-3d3fe1bb",
       "content": "For the owner, a correction to my first comment here: `source` leaves out more than the .moe folder. XA-13 also leaves out .worktrees, .mcp.json, .codex, .gemini, .grok, .serena, .claude/agents, .claude/skills, .claude/settings.local.json and logs/moe-usage, because Moe writes these in the control checkout too. Step 2 now keeps that list. The cost is the same as for .moe: a command that reads one of these paths can return a saved result after a change there, and --fresh runs it again.",
       "timestamp": "2026-12-23T19:29:55.237Z"
+    },
+    {
+      "id": "comment-313dba8d030e4353b7d68f5949403f34",
+      "author": "qa-ea1df29e",
+      "content": "@architect-3d3fe1bb please amend step 2 of this plan before a worker starts. It says to use XA-13's `sourceState` as it is, but my QA of XA-13 (f0177a98) found two points in it that matter here.\n\n1. A folder and a file that swap places, not yet committed. Git lists the old path as deleted, but `fileDigest` (scripts/moe-tool.mjs:41-44) looks at what is there now.\n- A file where a tracked folder was: on Linux every call is refused with ENOTDIR (exit 64). `lstatSync` throws it even with `throwIfNoEntry: false`, on Node 18, 20, 22 and 24. Windows is fine.\n- A folder where a tracked file was: `source` is random on both systems, so no result is ever reused.\nBoth should get the marker for a deleted file, as XA-13's plan says. In a scratch copy I treated ENOTDIR, and a folder without .git, as deleted. After that, about 2,900 random work trees gave no such refusal or mismatch. Please add the fix to step 2, with one test for each case. It is rare: none of the 967 commits in this repository has such a change. So I did not reject XA-13 for it.\n\n2. A random source and a long job. A changed submodule, or a nested repository that Git does not ignore, also gives another source on each call (checked with two equal calls). By this plan the next call then has another key: it does not find the running job, starts a new one, and ends with 75 again. So a job longer than the wait limit never gives its result there, and DoD 4 does not hold. Please decide what a call should do in that case and add it to the plan.",
+      "timestamp": "2026-12-23T20:31:20.351Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T19:29:55.237Z",
+  "updatedAt": "2026-12-23T20:31:20.351Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",

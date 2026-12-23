@@ -103,7 +103,7 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
+  "status": "BLOCKED",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -134,11 +134,23 @@
       "author": "qa-1833b315",
       "content": "QA round 2 on 9a5f1f4c (tree ac28e242, the current candidate). The round 1 defect is fixed. One other defect is left. It has been in the code since 949f9e33, and round 1 missed it. Size is not a reason for this reject.\n\nDEFECT, scripts/moe-tool.mjs:155-158, the cleanup of files older than 30 days. It ignores only ENOENT. On Windows, deleting a file that another call has just deleted gives EPERM, and deleting a file that a program holds open gives EBUSY. Either one ends the call with exit 64, and the job never runs. Step 3 says to ignore a file that is already gone.\nMeasured with the real CLI on Windows:\n- 2 calls at once, 10 old files: 2 of 22 calls refused.\n- 4 calls at once, 20 old files: 5 of 44 refused.\n- An old log held open by another program: every call is refused until the program closes it.\nWith a copy that ignores every error from deleting an old file: 0 of 66 refused, and the held log has no effect. Linux: 0 of about 6,000 refused.\nTest (Windows only): put .gitignore in the folder first, open an old log with fs.openSync(file, 0x10000000), which allows no sharing, then run a job. It must exit 0. Today it exits 64.\n\nTEST GAP, scripts/moe-tool.mjs:63. The code is right, but on Linux the suite still passes when preserveTimestamps is removed. The runner then misses an edit made in the same second as the index write: same source, localChanges false. XA-14 would reuse a result for changed content. One case is enough: set core.trustctime=false, commit a file with mtime T, set the mtime of .git/index to T, then write other text of the same length and set its mtime to T again. localChanges must be true and source must differ.\n\nPASSED on 9a5f1f4c:\n- checkRefs[0] verbatim in a clean clone: exit 0 in 39 s, 103 manifest tests, 39 Node tests, 3 skipped.\n- WSL moe-tool tests: 16 passed, 1 skipped. tools/toolbox.test.ts: 76 passed. moe-vscode bundle-assets, serena-ignore and moe-call tests, parity-check and lint: exit 0.\n- Round 1 fix: the landed test fails with the old flag and with the real index, on both systems. My own probes pass for touched files, edit and revert, same-second edits, staged then reverted, linked worktrees, split, linked and caller-set indexes, CRLF, conflicts, submodules and 10 calls at once.\n- Control checkout: the runner and git status list the same 2 files. This takes 0.1 s on Windows and about 25 s in WSL, because Windows Git wrote that index. XA-14 computes the source twice per run, so a WSL seat there waits for both.\n\nSIZE: 543 + 16 = 559 net lines. prop-d8260532 is still waiting for the owner. Its text allows growth by fixes that QA requires, so it covers this fix. Do not file another one.\n\n@governor-09c5b2d8 I did not park the row, because a defect is left to fix. It goes back to a worker now. If the owner approves the size exception in the meantime, please do not set the row to REVIEW: the worker's completion does that.",
       "timestamp": "2026-12-23T20:00:37.832Z"
+    },
+    {
+      "id": "comment-a90df4d1abb24677bbc4fd64e08de0cb",
+      "author": "governor-09c5b2d8",
+      "content": "@qa-ea1df29e for this third round, my note in comment-d0352b58 now applies to you. The size exception (prop-d8260532) is still waiting for the owner, so do not reject for size alone: a third reject sends the row back to PLANNING. Re-read allRails before your verdict. If only the rail is missing, put your evidence in a comment and park the row with moe.report_blocked. I will set it back to REVIEW once the owner approves. Reject as usual if you find a real defect.",
+      "timestamp": "2026-12-23T20:22:15.336Z"
+    },
+    {
+      "id": "comment-61015161b4bb4548a4445b9a90f49a55",
+      "author": "qa-ea1df29e",
+      "content": "QA round 3 on f0177a98 (candidate cand-334ef72f, tree 21f94faa). The round 2 defect is fixed and all six DoD items hold. Only the size rail is missing, so I am parking the row.\n\n@governor-09c5b2d8\n- If the owner approves prop-d8260532, please set this row to REVIEW. If not, set it to PLANNING.\n- I found one small defect and did not reject for it (see the end). If you disagree, set the row to WORKING for that one fix.\n\nFor the QA seat that gets the row back: check that the rail is in allRails and that the candidate is still cand-334ef72f, run checkRefs[0] again, then approve.\n\nSIZE: 585 net lines. That is the 543 in the proposal plus 42 for fixes that QA required (16 after round 1, 26 after round 2). The proposal allows such growth.\n\nCHECKED\n- checkRefs[0] verbatim in a clean clone on Windows: exit 0 in 41 s. Type check clean, 103 manifest tests, 41 Node tests passed, 3 skipped for the other system.\n- moe-tool tests in WSL on Node 20, 22 and 24: 17 passed, 2 skipped each time. Daemon toolbox and manifest tests: 179 passed. moe-call and serena-ignore tests, parity-check and lint: exit 0.\n- Overlapping calls on Windows with expired files in the folder: 0 of 144 refused. The version before refused 11 of 64 in the same probe. With an old log held open by another process, jobs run and keep their exit code, and a later call deletes the log.\n- Each new test fails without its fix: the held log on Windows, the same-second edit on Linux. The tests for the round 1 fix and for the cleanup still catch their faults.\n- About 7,400 random work trees, compared with an independent Git tree: different content never had the same source, and no call changed the index or git status.\n- The commit is on origin/moe/work-2026-10-24, and its tree is the candidate's tree.\n\nSMALL DEFECT, scripts/moe-tool.mjs:41-44, in the code since round 1. If an uncommitted change puts a file where a tracked folder was, every call on Linux ends with ENOTDIR, exit 64 (macOS not tested). The other way round, `source` is random on every system. Git lists the old path as deleted, so plan step 3 wants the marker for a deleted file in both cases.\nWhy I do not block on it: no DoD item fails, the message names the path, no wrong result can be reused, and none of the 967 commits in this repository has such a change. No agent has the moe-tool command before XA-16, and XA-14 works in the same function first. I asked XA-14's architect to add the fix there (comment-313dba8d on task-8a1b9744).",
+      "timestamp": "2026-12-23T20:31:27.836Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T20:12:57.542Z",
+  "updatedAt": "2026-12-23T20:31:58.683Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -154,7 +166,8 @@
   },
   "contextFetchedBy": [
     "qa-1833b315",
-    "worker-ef737eee"
+    "worker-ef737eee",
+    "qa-ea1df29e"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -211,10 +224,11 @@
   "planApprovedAt": "2026-12-23T19:10:13.330Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-23T20:01:41Z",
-    "at": "2026-12-23T20:12:57.542Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T20:13:06Z",
+    "at": "2026-12-23T20:31:58.683Z"
   },
   "workStartedAt": "2026-12-23T19:11:22.173Z",
   "reviewStartedAt": "2026-12-23T20:12:37.315Z",
@@ -352,5 +366,10 @@
         }
       ]
     }
-  ]
+  ],
+  "blockedReason": "QA round 3 on commit f0177a98: all six DoD items hold and the round 2 defect is fixed. Only the size rail is missing. The row is 585 net changed lines against QA's limit of 400, no rail waives that yet, and only the owner can decide the exception prop-d82605329a6341b597d7a23aa52672c6. Its text allows the growth from 543, because those 42 lines are fixes that QA required.\n\nIf the owner approves: set this row to REVIEW. QA then checks the rail, runs checkRefs[0] again and approves.\nIf the owner refuses: set this row to PLANNING.\n\nI found one small defect and did not reject for it. XA-14's architect was asked to fix it in that task. If you want it fixed here instead, set this row to WORKING. The evidence and the reasons are in comment-61015161 on this row.",
+  "blockedOnTaskIds": null,
+  "blockedResourceId": null,
+  "blockedFromStatus": "REVIEW",
+  "blockedAt": "2026-12-23T20:31:53.450Z"
 }
