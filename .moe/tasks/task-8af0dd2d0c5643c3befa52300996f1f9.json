@@ -14,40 +14,59 @@
     {
       "stepId": "step-1",
       "description": "Before any edit, read every comment on this task in full (moe.get_context, sections ['task.comments'], commentsMaxChars 0). Go on only if one records the human's yes to this question: may an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The move to PLANNING, this plan and its TURBO approval are not that answer. With no answer, or a no, change nothing and call moe.report_blocked with blockedOnTaskIds [] and needsFrom 'human', quoting the question or the no.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T00:00:06.257Z"
+      "modifiedFiles": [],
+      "note": "Read all three task comments in full. Human approval in comment-d7ab23b8 permits host fetch of pinned packages before environment approval; offline installation and execution still require approval of the resulting environment ID. Step was already in progress in the claimed context.",
+      "startedAt": "2026-12-23T00:00:06.257Z",
+      "completedAt": "2026-12-23T09:28:16.148Z"
     },
     {
       "stepId": "step-2",
       "description": "Give a toolbox run the lockfile directories its pin names.\n- check-dispatch.mjs: export lockfileDirs, otherwise unchanged.\n- tool-run.mjs buildJob: derive the directories from pin.tool.configs with lockfileDirs, mapped to the job layout ('.' is `source`, `sub` is `source/sub`), and return them as the job's `dependencies` in place of runTool's constant []. No lockfile gives [], as today.\n- Same place, on the merged and scope-filtered files: refuse TOOL_SOURCE_INVALID unless each directory has package.json and a package-lock.json equal to the pinned copy under tool/. Both must be in the tool's scope; do not add them silently. Entry data is Uint8Array, which has no .equals: use Buffer.compare.\n- tool-run.mjs header, for tool authors: name the lockfile in configs and put it and its package.json in scope.read; packages land in source/<dir>/node_modules, so the pinned entry under ../tool cannot import them by bare name; the install counts toward timeoutMs; the environment id differs from a required check's for the same lockfile, because the directory is part of the digest.\nDo not touch guest-supervisor.py (certified hash), check-lifecycle.mjs or tool-host.mjs.\nTests in local-runner-check.test.mjs, reusing toolCase, buildDependencyCache, fixtureFetch and entryOf. Put them after NO_NPM is defined, or the file fails to load:\n- TR10, real npm and supervisor: a root and a nested lockfile; the tool reads both installed packages. First run with only TOOL_ENV approved: unavailable, TOOL_ENVIRONMENT_NOT_APPROVED, no session, and the id equals checkEnvironment with the tree's digest. Approve that id: completed.\n- TR11: lockfile missing, changed by the overlay or deleted by it, or package.json missing: refused with the loader never called. A pin with no lockfile never calls the dependencies step and keeps TOOL_ENV.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/tool-run.mjs",
         "scripts/local-runner/check-dispatch.mjs",
         "scripts/tests/local-runner-check.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "note": "Shared lockfileDirs drives dependency dirs from approved configs. Exact-byte matching against the merged/scoped source rejects before loading; the existing lifecycle owns cache, environment approval and offline npm. TR10/TR11 RED failed on the legacy session starting and missing source refusal; GREEN 2/2 via WSL Node 24 with real npm and supervisor in TR10 (simulated VM). Filed MCP environment-ID transport gap separately as task-9e2726a19cc144fabb8482fb2de33abb; no bridge/lifecycle/supervisor changes.",
+      "startedAt": "2026-12-23T09:28:16.175Z",
+      "completedAt": "2026-12-23T09:30:56.928Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] verbatim from the task worktree, in Git Bash on Windows or Bash on Linux. Pass = exit 0 with TR1 to TR11 all run, none skipped. It needs Node 22 or later with npm beside it under ~/.nvm in the WSL distro.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Verbatim checkRefs[0] from the task worktree via Git Bash / WSL Ubuntu-24.04 (Node 24.21.0): exit 0, 136 tests, 135 passed, 0 failed, 1 unrelated skip; TR1–TR11 all ran. Native Windows TR11: 1 passed, 0 skips. Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint: exit 0.",
+      "startedAt": "2026-12-23T09:30:56.952Z",
+      "completedAt": "2026-12-23T09:32:01.185Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that no path lets npm install from a lockfile other than the pinned bytes, that a run with no lockfile passes the same job as before, and that no refusal carries a path or lockfile text.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial self-review: validated merged files are copied before any async loader/transfer; exact lockfile equality and scoped package.json presence gate all named dirs. Existing supervisor checks install metadata and performs npm ci offline with scripts disabled, only after onReady approves the dependency-tree ID. No new shared mutable state or cleanup paths; empty configs yield the same [] and null digest, and failures expose only fixed TOOL_SOURCE_INVALID. Full diff and git diff --check reviewed; no edits after the green gates. Tests use real npm/supervisor with fake VM stages, not live VM certification.",
+      "startedAt": "2026-12-23T09:32:01.210Z",
+      "completedAt": "2026-12-23T09:32:16.150Z"
     }
   ],
   "planRevision": 1,
-  "status": "BLOCKED",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "The human answered step 1's question with a yes: comment-d7ab23b8. The host may fetch an approved tool's locked npm packages before the environment id is approved; install and run still wait for that approval.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -68,11 +87,17 @@
       "author": "architect-81b5b197",
       "content": "Architect architect-81b5b197, found while planning. After this task, a tool with a lockfile works in runTool, but an owner cannot yet approve its environment through moe.toolbox. runTool returns the unapproved environment id. Three places then drop it: scripts/local-runner/tool-host.mjs, parseReply in toolbox/host.ts, and perform in toolbox/invocation.ts (environment is null unless the run completed). A required check cannot reveal the id either: its directory is '.', the tool's is 'source', and the directory is part of the digest. It needs its own row: return the id on an unavailable result when it matches moe-local-vm-v1:<64 hex>, with tests and the docs/MCP_SERVER.md result fields. Those files are also in the plans of EX-12c (task-4333e3c6), EX-13a (task-b8ebb991) and EX-06c (task-9c08af32), so that row must be ordered with them. I have not created it. EX-24 (task-496a811f) does not depend on this task either.\n\nFor the human's decision: the host downloads the locked packages from registry.npmjs.org on the first run of an approved tool, before the environment id is approved. Nothing is installed or run until that id is approved.",
       "timestamp": "2026-12-22T23:59:19.337Z"
+    },
+    {
+      "id": "comment-d7ab23b8e36545d7b3d1f68cd9a5ea69",
+      "author": "governor-db9567c2",
+      "content": "HUMAN DECISION for step 1: YES. Recorded by governor-db9567c2, 2026-12-23.\n\nWhat I asked the human in my terminal: \"may the host download an approved tool's locked npm packages before you approve that tool's environment? Nothing would be installed or run until you approve it. I recommend yes.\"\nTheir answer, verbatim: \"yes it may\"\n\nWhat it covers: the host may fetch an approved tool's locked npm packages (those in its pinned package-lock.json) before the environment id is approved. The offline install in the VM, and the run itself, still wait for the human's approval of that environment id. It covers nothing wider: no unlocked packages, and no install or run without that approval.\n\nStep 1's condition is met, so go on to step 2. The gap in comment-f198ef94 (moe.toolbox drops the unapproved environment id, so the owner cannot approve it there) is not part of this row.",
+      "timestamp": "2026-12-23T09:27:28.009Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:24:46.370Z",
-  "updatedAt": "2026-12-23T00:00:33.187Z",
+  "updatedAt": "2026-12-23T09:33:02.455Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:42.954Z",
@@ -81,14 +106,21 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T23:54:52.815Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-a1cc53b6"
+    "worker-a1cc53b6",
+    "worker-69e55210"
   ],
   "tier": "standard",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:59:19.290Z",
   "executionContract": {
@@ -117,16 +149,49 @@
   "planApprovedAt": "2026-12-22T23:59:19.321Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-a1cc53b6@2026-12-22T23:59:26Z",
-    "at": "2026-12-23T00:00:33.187Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T09:27:39Z",
+    "at": "2026-12-23T09:33:02.455Z"
   },
   "workStartedAt": "2026-12-23T00:00:06.257Z",
-  "blockedReason": "Step 1 requires an explicit human decision recorded in the task comments: May an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The host fetch would occur before approval of the dependency-specific environment ID; no install or run would occur without that approval. Both comments were read in full and neither records a yes. The move to PLANNING and TURBO approval do not answer this question. No files were changed and no verification was run.",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-23T00:00:25.157Z"
+  "blockedFromStatus": null,
+  "blockedAt": null,
+  "priorBlockedReason": "Step 1 requires an explicit human decision recorded in the task comments: May an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The host fetch would occur before approval of the dependency-specific environment ID; no install or run would occur without that approval. Both comments were read in full and neither records a yes. The move to PLANNING and TURBO approval do not answer this question. No files were changed and no verification was run.",
+  "reviewStartedAt": "2026-12-23T09:32:36.989Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac && MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v2[2-9]*/bin 2>/dev/null | tail -1); T=scripts/tests/local-runner; O=$(env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap $T-check.test.mjs $T-dispatch.test.mjs); S=$?; grep -E \"^(not ok|ok [0-9]+ - TR|# (tests|pass|fail|skipped))\" <<<\"$O\"; [ $S = 0 ] && [ $(grep -E \"^ok [0-9]+ - TR[0-9]+ \" <<<\"$O\" | grep -vc \"# SKIP\") = 11 ]'",
+    "exitCode": 0,
+    "outputTail": "ok 43 - TR1 pinned config and scoped merged source yield advisory data, including a nonzero tool exit\nok 44 - TR2 untrusted text is one literal value, never shell or extra argv\nok 45 - TR3 invalid arguments, paths, snapshots and pin drift reject before loading the runner\nok 46 - TR4 wall timeout reaps descendants, CPU is bounded, output cap counts both streams\nok 47 - TR5 cancellation before provisioning and after both processes start\nok 48 - TR6 no host fallback, unapproved environment, failed delete and unstartable entry fail closed\nok 49 - TR7 standalone runs have unique runner seats; stored attempt ownership is captured before loading\nok 50 - TR8 standalone reservations settle on abort; failed deletion remains recoverable\nok 51 - TR9 invalid owners cannot load tooling or provision a protected check\nok 74 - TR10 pinned root and nested npm packages install before the tool runs in their approved environment\nok 75 - TR11 only in-scope, unchanged pinned lockfiles can trigger the dependency phase\n# tests 136\n# pass 135\n# fail 0\n# skipped 1",
+    "reportedAt": "2026-12-23T09:32:36.989Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/check-dispatch.mjs",
+    "scripts/local-runner/tool-run.mjs",
+    "scripts/tests/local-runner-check.test.mjs"
+  ],
+  "completionSummary": "Toolbox runs now use only approved config lockfiles that match their merged, scoped source bytes. Missing package.json or lockfile drift is refused before loading. No-lockfile runs retain the legacy environment and skip the dependency phase. The existing dependency tree digest binds environment approval; unapproved runs start neither npm installation nor the tool (the cache may be fetched and transferred).\n\nFresh verbatim checkRefs[0] via Git Bash / WSL Ubuntu-24.04 (Node 24.21.0): 136 tests, 135 passed, 0 failed, 1 unrelated skip; TR1–TR11 all ran. Native Windows TR11, parity/lint and diff whitespace checks passed. TR10 uses real npm and supervisor with simulated VM stages, not live VM certification. Follow-up task-9e2726a19cc144fabb8482fb2de33abb tracks exposing the unapproved ID over MCP.",
+  "commits": [
+    {
+      "sha": "78647f63fab2c1659ff110fcabeab524a2e623b1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T09:27:39Z",
+      "paths": [
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T09:33:02.455Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

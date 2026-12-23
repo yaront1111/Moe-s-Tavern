@@ -1,0 +1,35 @@
+{
+  "id": "task-8a8f5caf2fbb4501a9114ed20034364c",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: a verified-local task whose landing failed can never complete: the retry session's complete_task is refused EXECUTION_EVIDENCE_INELIGIBLE, and the VM seat has no request_replan",
+  "description": "Found in the Windows real-VM run for task-7d154d34 on 2026-12-23, on the plugin built at 41cf9496 (scratch project C:\\moe-scratch\\vl-e2e, scratch task-1e7f2e0d). The code read below is moe/work-2026-10-24 at 4abf5e5a.\n\nWHAT HAPPENED\n1. worker-vl1 completed both steps and complete_task was accepted (attempt-b9fcb2ef, generation 2, step evidence for step-1 and step-2 at plan revision 1).\n2. The landing failed with MOE_COMMIT_FAILED_GATE (RUNNER_ENVIRONMENT_NOT_APPROVED, expected once for a new environment). The daemon routed the task back to WORKING, unassigned, with landingRetry set. That routing is as designed.\n3. The environment was approved. worker-vl2 claimed the row (attempt-1df41bb8, generation 3). The wrapper reused the worktree and printed LANDING-RETRY: gate. The local verification passed again.\n4. complete_task was refused: EXECUTION_EVIDENCE_INELIGIBLE, \"no step evidence for step-1, step-2 on attempt attempt-1df41bb8 at plan revision 1 ... Re-execute those steps through moe.request_replan\". The session ended with nothing landed, and the row went back to WORKING.\n\nWHY IT CANNOT RECOVER BY ITSELF\n- assertCompletionEvidenceEligible (packages/moe-daemon/src/util/executionAuthorization.ts) accepts step evidence only from the current attempt. A landing retry is always a new attempt, and it has no exception for landingRetry.\n- The steps are already COMPLETED, and docs/roles/worker.reference.md (LANDING rule) tells the retry worker to make no new plan and not to reopen completed steps.\n- scripts/local-runner/guest-mcp-tools.json does not offer moe.request_replan, so the VM seat cannot follow the refusal's own advice.\nSo each new worker session should hit the same refusal. This should affect every unlanded reason (gate, conflict, remote and so on), not only this one; only gate was seen.\n\nFOR THE PLANNER TO DECIDE\nHow a landing retry becomes completable without weakening the evidence rule. For example, count the evidence of the attempt whose landing failed when landingRetry names it and the plan revision is unchanged, or let the retry attempt re-execute the steps. The strict rule must stay for every other new attempt. A retry whose bytes changed (a conflict resolution, a gate fix) still needs its own verification.\n\nRELATED, for judgement only: the VM agent sees just that the call was refused; worker-vl2 wrote that it did not know why. Check whether the guest shim passes the daemon's refusal code and text on, and file a separate row if it does not.",
+  "definitionOfDone": [
+    "A daemon test covers a verified-local task whose landing failed (landingRetry set, plan revision unchanged): a new attempt's complete_task is accepted by the planned route, using only tools the VM seat has.",
+    "Tests show the evidence rule still refuses EXECUTION_EVIDENCE_INELIGIBLE for a new attempt with no landingRetry, and for a landing retry whose plan revision changed.",
+    "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc.",
+    "scripts/local-runner/guest-supervisor.py does not change, or the plan says why it must and names the re-certification it forces."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 541.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:28:34.621Z",
+  "updatedAt": "2026-12-23T09:28:41.953Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T09:28:39.560Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

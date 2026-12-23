@@ -1,0 +1,30 @@
+{
+  "id": "task-9e2726a19cc144fabb8482fb2de33abb",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: toolbox drops the environment ID needed for approval",
+  "description": "An EX-06d tool run with a pinned lockfile and only the no-dependency environment approved is refused with its computed ID in runTool (TR10), but tool-host.mjs, toolbox/host.ts parseReply, and toolbox/invocation.ts perform discard it on the unavailable path. Preserve the validated ID through moe.toolbox and document the result so an owner can approve it without running the tool.",
+  "definitionOfDone": [
+    "The unavailable result exposes the runner's valid environment ID when it needs approval and no tool output; malformed IDs are rejected.",
+    "The no-ID unavailable path and completed responses stay compatible; end-to-end coverage and MCP result-field documentation are updated."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8af0dd2d0c5643c3befa52300996f1f9"
+  ],
+  "priority": "MEDIUM",
+  "order": 546.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T09:30:49.363Z",
+  "updatedAt": "2026-12-23T09:30:49.363Z"
+}
