@@ -86,20 +86,27 @@
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: race two scratch runs, dirty the checkout and substitute a stale report. Check that neither temporary files nor a result attributed to the wrong candidate can escape.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T04:23:31.161Z"
+      "modifiedFiles": [],
+      "note": "Read the complete diff and reviewed admission, bounds, side effects and exit paths. Extra archive-only Vitest probes passed: two simultaneous real guests (max active 2) left staged and dirty content, index, source bytes, parent stale out.json and directory entries unchanged. Superseding the candidate mid-execution, replaying its report against changed tests, and invoking its old id all failed closed. Adding positive(0) false to the falsy fixture killed >= and ArrowFunction at 3:3. Replayed real weak and strong outputs with 130 single-field corruptions/missing settings: all refused without stdout or report. Untouched controls and valid 0/100 threshold endpoints passed. Git diff --check clean. Evidence is advisory only; EX-06 still owns admission and EX-03 owns the VM deadline.",
+      "startedAt": "2026-12-23T04:23:31.161Z",
+      "completedAt": "2026-12-23T04:25:22.563Z"
     },
     {
       "stepId": "step-7",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), Node 24. Require clean typecheck and passing focused suites including the real weak/strong test. Record fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh executionContract.checkRefs[0] verbatim in Git Bash on Windows (Node v24.16.0): exit 0 in 72.1 s, clean scoped tsc and 4 files / 237 passed, none failed or skipped (28.76s). EX16_REAL=1 ran the StrykerJS 10.2.0 + Vitest 5.1.2 regression and baseline pairs. Fresh worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint exit 0; git diff --check clean. Re-read the final diff: only mutation.ts and mutation.test.ts changed; no activation or dependency changes.",
+      "startedAt": "2026-12-23T04:25:22.863Z",
+      "completedAt": "2026-12-23T04:27:06.438Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -115,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T04:23:31.161Z",
+  "updatedAt": "2026-12-23T04:28:11.792Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
@@ -125,7 +132,7 @@
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 12,
+    "executedStepCount": 14,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -142,7 +149,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [
     {
@@ -180,27 +189,25 @@
   "planApprovedAt": "2026-12-22T22:16:32.855Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T04:00:29Z",
-    "at": "2026-12-23T04:08:23.231Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T04:08:23Z",
+    "at": "2026-12-23T04:28:11.792Z"
   },
   "workStartedAt": "2026-12-23T03:40:11.455Z",
-  "reviewStartedAt": "2026-12-23T03:59:41.604Z",
+  "reviewStartedAt": "2026-12-23T04:27:43.111Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/stryker.mjs $P/src/toolbox/mutation{,.test}.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund -q && mkdir pair && npm install --prefix pair --offline --ignore-scripts --no-audit --no-fund --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 vitest@5.1.2 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/mutation.test.ts\"],\"exclude\":[]}' > tt.json && { node node_modules/typescript/bin/tsc -p tt.json & t=$!; EX16_REAL=1 NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/{mutation,diagnostics,invocation,vitestAdapter}.test.ts --testTimeout=120000; r=$?; wait $t && exit $r; } )",
     "exitCode": 0,
-    "outputTail": " Test Files  4 passed (4)\n      Tests  207 passed (207)\n   Start at  05:58:13\n   Duration  39.81s (tests 98%, transform 2%)",
-    "reportedAt": "2026-12-23T03:59:41.604Z",
+    "outputTail": " Test Files  4 passed (4)\n      Tests  237 passed (237)\n   Start at  06:26:22\n   Duration  28.76s (tests 97%, transform 3%, import 1%)",
+    "reportedAt": "2026-12-23T04:27:43.111Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "packages/moe-daemon/src/toolbox/mutation.test.ts",
-    "packages/moe-daemon/src/toolbox/mutation.ts",
-    "scripts/toolbox/stryker.mjs"
+    "packages/moe-daemon/src/toolbox/mutation.ts"
   ],
-  "completionSummary": "Implemented the opt-in runMutation callback, guest-only Stryker entry and 51 tests (3 new files, 398 lines). EX-06 owns admission and receipts; pass the same request's candidateId and return only result to EX-06. The separate report carries the verified stored ID, one-based spans, replacement digests and test references. No activation, dependency change, check or delivery writes.\n\nReal StrykerJS 10.2.0 + Vitest 5.1.2 generated five mutants on the changed line only. The >= mutant at 1:40–45 survived positive(1) (review warning, possibly equivalent) and was killed by positive(0) false at 3:3 on the second candidate. Verified checkout/index, candidate IDs, scratch cleanup, stale/invalid reports, explicit timeout and unsupported-runner (2). Additional scratch probes raced two real guests with staged and dirty edits, stale output and candidate supersession. Git and Stryker disagree on bare CR and Unicode line separators; reject these rather than mutate a different line.\n\nFresh checkRefs[0] verbatim in Git Bash on Windows, Node 24.16.0, disposable archive and offline test pair: exit 0, scoped tsc clean, 4 files / 207 passed with EX16_REAL=1. Worktree parity-check.sh && npm run lint exit 0. No live VM certification: EX-03 currently provides no dependency pair, so that environment remains unsupported until separately provisioned.",
+  "completionSummary": "EX-16 round 2: addressed all three QA findings on a3cf7173. A tested static survivor with no per-test coverage now reports the completed count, not invented locations. Both weak candidates keep the >= review warning at 1:40–45, test at 2:28, and verified candidate id. The zero boundary test kills >= at 3:3. Nonstatic empty coverage, NoCoverage and zero tests are still rejected.\n\nThe host validates both 0–100 integer thresholds, TypeScript language, boolean static and optional schema metadata. It compares all nine guest config values plus six effective runner settings (including appendPlugins, dryRunOnly and perTest coverage). Drift or malformed evidence returns no report or stdout. No guest, activation, receipt, or dependency change; this remains an opt-in advisory callback, not a live VM certification.\n\nRegression: checkRefs[0] verbatim via Git Bash on Windows, Node v24.16.0, offline archive with StrykerJS 10.2.0 + Vitest 5.1.2. Exit 0 in 72 s, scoped tsc clean and 237/237 across 4 suites with EX16_REAL=1. Mutation alone 81/81. Worktree parity-check.sh && npm run lint and git diff --check passed.\n\nAdditional scratch probes: concurrent real guests left dirty checkout, staged index and stale parent output untouched. Supersession and replay failed closed. Adding positive(0) false to the falsy fixture killed both >= and ArrowFunction at 3:3. Replayed two real outputs, rejecting all 130 one-field corruptions while accepting untouched and valid endpoint controls. Two files changed this round (+76/-75); all three task files total 399 lines.",
   "commits": [
     {
       "sha": "a3cf7173c09e857340020e75f001892e3538ce2c",
@@ -215,6 +222,21 @@
       ],
       "recordedBy": "worker-1a17a7fd",
       "recordedAt": "2026-12-23T04:00:12.727Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "7dbfff064e026a80eb5b5e97932da7edfb0f5b07",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T04:08:23Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/mutation.test.ts",
+        "packages/moe-daemon/src/toolbox/mutation.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T04:28:11.792Z",
       "status": "REVIEW",
       "pushed": true
     }
