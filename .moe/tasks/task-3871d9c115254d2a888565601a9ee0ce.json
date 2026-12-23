@@ -81,7 +81,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:13:39.406Z",
+  "updatedAt": "2026-12-23T19:14:25.223Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -138,11 +138,10 @@
   "planApprovedAt": "2026-12-23T19:04:15.164Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T18:56:15Z",
-    "at": "2026-12-23T19:04:49.398Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T19:07:38Z",
+    "at": "2026-12-23T19:14:25.223Z"
   },
   "workStartedAt": "2026-12-23T19:08:51.108Z",
   "reviewStartedAt": "2026-12-23T19:13:39.404Z",
@@ -160,5 +159,26 @@
     "packages/moe-proxy/src/toolbox.integration.test.ts",
     "packages/moe-proxy/README.md"
   ],
-  "completionSummary": "Taskless seats can now start approved project-scope VM tools. Admission checks the daemon's active assignments inside the same lock as receipt reservation, not the worker record. The check is run-only: project receipts keep their original seat-free binding, so they remain readable after the seat takes a task and by standalone callers. Project scope still rejects all four task/candidate fields; a proxy session that stamps a pinned attempt still cannot use this scope. Task and milestone execution are unchanged.\n\nAdded MCP coverage for governor and Excellence seats and updated the real-proxy integration test so a stamped seat and a standalone caller launch separate invocations and cross-read both receipts. Identity substitution remains refused. checkRefs[0] passed verbatim in a Git Bash scratch snapshot: 132 daemon tests, 4 proxy tests, clean proxy build and daemon typecheck, SECS=138 EXIT=0. The worktree parity/lint gate also exited 0. XA-11 owns central MCP docs."
+  "completionSummary": "Taskless seats can now start approved project-scope VM tools. Admission checks the daemon's active assignments inside the same lock as receipt reservation, not the worker record. The check is run-only: project receipts keep their original seat-free binding, so they remain readable after the seat takes a task and by standalone callers. Project scope still rejects all four task/candidate fields; a proxy session that stamps a pinned attempt still cannot use this scope. Task and milestone execution are unchanged.\n\nAdded MCP coverage for governor and Excellence seats and updated the real-proxy integration test so a stamped seat and a standalone caller launch separate invocations and cross-read both receipts. Identity substitution remains refused. checkRefs[0] passed verbatim in a Git Bash scratch snapshot: 132 daemon tests, 4 proxy tests, clean proxy build and daemon typecheck, SECS=138 EXIT=0. The worktree parity/lint gate also exited 0. XA-11 owns central MCP docs.",
+  "commits": [
+    {
+      "sha": "ece7de8faa9f8ed1df8ca6e34a26d6e74ec5db16",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T19:07:38Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-proxy/README.md",
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T19:14:17.210Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

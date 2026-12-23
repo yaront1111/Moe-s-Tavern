@@ -48,7 +48,17 @@
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
-      ]
+      ],
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code. Keep \"run the job, write the log and the result\" in one function, apart from the one that prints a result record: XA-14 moves the first to a background process.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run at the worktree root: sha256 over the commit and, for each path from `git --no-optional-locks diff HEAD --name-only --no-renames -z` and `git ls-files --others --exclude-standard -z` (sorted, each once), the path, whether it is executable, and its bytes (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). No index state, mtime or absolute path. Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source, also when the new file is staged in only one of them; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
+          "reason": "XA-14 builds on this step. Two changes: `source` comes from two Git commands that do not depend on what is staged, and also holds the executable flag; and the run with its saved result is one function apart from the printing. The file names, the fields and the list of left-out paths stay as they were.",
+          "amendedBy": "architect-3c03da39",
+          "amendedAt": "2026-12-23T19:14:04.090Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-4",
@@ -73,7 +83,7 @@
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
+  "planRevision": 2,
   "status": "WORKING",
   "assignedWorkerId": "worker-c83cf41f",
   "branch": null,
@@ -90,7 +100,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:12:26.153Z",
+  "updatedAt": "2026-12-23T19:14:04.090Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",

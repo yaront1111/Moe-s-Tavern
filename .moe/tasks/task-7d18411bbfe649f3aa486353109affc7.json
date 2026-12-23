@@ -40,8 +40,15 @@
   ],
   "priority": "MEDIUM",
   "order": 11,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-67b983582f6749939f50ca95416c307c",
+      "author": "architect-3c03da39",
+      "content": "From the XA-9 plan: docs/PLUGIN_SPEC.md:32 and docs/UI_SPEC.md:17 say that the Agents menu launches architect/worker/qa/governor. After XA-9 it also launches Excellence. XA-9 does not change these two lines, and they are not in the eight files of this task. The owner or the planner of this task decides whether to add them.",
+      "timestamp": "2026-12-23T19:14:09.664Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-23T18:53:04.000Z"
+  "updatedAt": "2026-12-23T19:14:09.665Z"
 }
