@@ -121,8 +121,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -151,12 +151,14 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T11:20:54.662Z",
+  "updatedAt": "2026-12-23T11:28:22.673Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T11:27:58.305Z",
+    "wallClockMs": 44630010
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -201,10 +203,11 @@
   "planApprovedAt": "2026-12-22T23:06:51.910Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T11:03:06Z",
-    "at": "2026-12-23T11:20:37.727Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T11:20:50Z",
+    "at": "2026-12-23T11:28:22.673Z"
   },
   "workStartedAt": "2026-12-23T11:03:50.822Z",
   "declaredFiles": [
@@ -244,5 +247,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T11:27:58.305Z",
+  "reviewCompletedAt": "2026-12-23T11:27:58.305Z",
+  "reviewSummary": "All five DoD items passed. git show, branch --contains, diff --check: 54da614585fcbeabfa45ee9feed5e0b8225ec729 vs e29ea5abe5d993fd4db689226581d6a300298225, tree matches candidate; on moe/work-2026-10-24 and origin. Four declared paths +327/-17 (+310 net); governor-authorized EX-20a exact expectations retained. Git Bash/Windows Node 24.16.0 pinned scratch clone, four files byte-matched. Reran checkRefs[0] verbatim: cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{server/WebSocketServer,server/WebSocketServer.test,toolbox/excellenceReport}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/toolbox/excellenceReport.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/deliveryProjection src/__acceptance__/deliveryBypass ) — exit 0, 190 s wall, scoped tsc clean, 43 files, 1572 passed / 19 skipped. bash scripts/tests/parity-check.sh && npm run lint passed. Extra scoped tsc emit and Vitest of both changed suites: 203/203 incl. 45 EXCELLENCE. Verified JetBrains correlation, fixed errors, strict actions/CAS, live bounded inventory even stopped, unqualified tools, malformed data, lease/project/disconnect races, ordered safe-or-null runtimes, cancellation, coverage, counts, proposals and redaction. Compiled ESM loopback: 32 calls with matching tag pairs across two sockets under held board lock, zero extras. Real pins/receipts with simulated executor: exact 111 ms across reload, approval changes, drift and disable; stale/incomplete excluded. No extra execution, board, trust, evidence or role changes.",
+  "requiredCheckAtDone": null
 }

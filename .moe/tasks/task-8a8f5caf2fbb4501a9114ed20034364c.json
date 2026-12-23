@@ -80,7 +80,7 @@
   ],
   "planRevision": 2,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -99,7 +99,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:18:24.042Z",
+  "updatedAt": "2026-12-23T11:28:12.643Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
@@ -110,7 +110,8 @@
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-26ae7953"
   ],
   "dependsOn": [
     "task-7d154d34faf2414490a72af1379d0472",
