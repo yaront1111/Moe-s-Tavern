@@ -15,6 +15,7 @@ export const OUTCOMES = ['completed', 'timeout', 'cpu-limit', 'output-limit', 'c
 export const TREE_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const unavailable: ToolExecutionResult = Object.freeze({ outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null });
 type PatchOperation = 'stage' | 'check';
+type Operation = PatchOperation | 'measure' | 'milestone';
 const hostError = (code = 'TOOL_RUNNER_UNAVAILABLE', message = 'Trusted toolbox host unavailable or refused the job') =>
   new MoeError(MoeErrorCode.INVALID_STATE, message, undefined, code);
 
@@ -39,7 +40,7 @@ function installation(project: string, workspace = project) {
   return { root, child, bases, stamp: `${stat.dev}:${stat.ino}:${stat.ctimeNs}:${stat.mtimeNs}` };
 }
 
-function hostEnv(bases: string[], operation?: PatchOperation) {
+function hostEnv(bases: string[], operation?: Operation) {
   const local = (dir: string) => bases.some(base => inside(base, dir));
   if (local(fs.realpathSync.native(process.execPath))) throw new Error();
   const dirs = (process.env.PATH ?? '').split(path.delimiter).flatMap(dir => {
@@ -65,7 +66,7 @@ function hostEnv(bases: string[], operation?: PatchOperation) {
   return env;
 }
 
-function parseReply(value: unknown, input: ToolExecution): ToolExecutionResult {
+function parseReply(value: unknown, input: ToolExecution, expectedTree: string | null): ToolExecutionResult {
   const raw = fields('reply', value, ['outcome', 'source', 'environment', 'stdout', 'exitCode']);
   const outcome = oneOf('outcome', raw.outcome, OUTCOMES);
   const { stdout, environment, exitCode } = raw;
@@ -73,7 +74,7 @@ function parseReply(value: unknown, input: ToolExecution): ToolExecutionResult {
   if (raw.source !== null) {
     const measured = fields('source', raw.source, ['commit', 'tree']);
     const tree = text('tree', measured.tree, TREE_ID);
-    if (measured.commit !== input.commit || (input.candidateTree !== null && tree !== input.candidateTree)) throw new Error();
+    if (measured.commit !== input.commit || (expectedTree !== null && tree !== expectedTree)) throw new Error();
     source = { commit: input.commit, tree };
   }
   if (outcome !== 'completed') {
@@ -87,8 +88,10 @@ function parseReply(value: unknown, input: ToolExecution): ToolExecutionResult {
 
 // Only a clean close commits the single reply. A null result denotes the watchdog.
 function launch<T extends object>(input: object, { root, child, bases }: ReturnType<typeof installation>,
-  parse: (message: unknown) => T, operation?: PatchOperation) {
+  parse: (message: unknown) => T, operation?: Operation, signal?: AbortSignal) {
   return new Promise<T | null>((resolve, reject) => {
+    if ((operation === 'measure' || operation === 'milestone') && !(signal instanceof AbortSignal)) throw hostError();
+    signal?.throwIfAborted();
     const host = fork(child, operation ? [operation] : [], { cwd: root, execPath: process.execPath, execArgv: [], env: hostEnv(bases, operation),
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'], serialization: 'advanced' });
     let reply: T | undefined, sent = false, settled = false;
@@ -99,18 +102,25 @@ function launch<T extends object>(input: object, { root, child, bases }: ReturnT
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      host.off('message', receive).off('close', close).off('error', refuse);
-      // On rejection don't wait for close: a parent disconnect can suppress it. The child owns cleanup.
+      host.off('message', receive).off('close', close);
+      const release = () => {
+        signal?.removeEventListener('abort', refuse);
+        host.off('error', refuse).unref();
+        if (result === undefined) reject(hostError());
+        else resolve(result);
+      };
+      // Disconnect can suppress close. Milestones hold capacity until exit, including abort and timeout cleanup.
+      const wait = signal && host.pid !== undefined && host.exitCode === null && host.signalCode === null;
+      if (wait) host.once('exit', release);
       if (host.connected) host.disconnect();
-      host.unref();
-      if (result === undefined) reject(hostError());
-      else resolve(result);
+      if (!wait) release();
     }
     function receive(message: unknown) {
       if (reply !== undefined) return refuse();
       try { reply = parse(message); } catch { refuse(); }
     }
     host.on('message', receive).on('error', refuse).once('close', close);
+    signal?.addEventListener('abort', refuse, { once: true });
     try { host.send(input, error => { if (error) refuse(); else sent = true; }); }
     catch { refuse(); }
   });
@@ -126,21 +136,62 @@ function installedHost(projectPath: string) {
   };
 }
 
-export function createToolExecutor(projectPath: string): ToolExecutor {
-  const installed = installedHost(projectPath);
-  return async input => {
-    if (input.projectPath !== projectPath) return unavailable;
-    try {
-      const job = { ...input, environments: [...input.environments] };
-      return await launch(job, installed(job.workspace), value => parseReply(value, job))
-        ?? { ...unavailable, outcome: 'timeout' };
-    } catch { return unavailable; }
-  };
+interface TaskWorkspace {
+  workspace: AttemptWorkspace; owner: NonNullable<ToolExecution['owner']>;
+}
+type Measurement = { commit: string; tree: string; digest: string };
+type MeasureJob = TaskWorkspace & { commit: string; tree?: string };
+
+async function execute(projectPath: string, installed: ReturnType<typeof installedHost>, input: ToolExecution,
+  milestone?: { measurement: Measurement; signal: AbortSignal }): Promise<ToolExecutionResult & { failure?: 'CHECK_ABORTED' }> {
+  let result: ToolExecutionResult | null;
+  try {
+    const job = { ...input };
+    if (job.projectPath !== projectPath || !Array.isArray(job.environments)) throw hostError();
+    job.environments = [...job.environments];
+    const measurement = milestone?.measurement;
+    if (milestone && (!measurement || measurement.commit !== job.commit
+      || (job.candidateTree !== null && job.candidateTree !== measurement.tree))) throw hostError();
+    const message = milestone ? { input: job, measurement } : job;
+    const tree = measurement?.tree ?? job.candidateTree;
+    result = await launch(message, installed(job.workspace), value => parseReply(value, job, tree),
+      milestone ? 'milestone' : undefined, milestone?.signal);
+  } catch { result = unavailable; }
+  if (milestone?.signal?.aborted) return { ...unavailable, outcome: 'cancelled', failure: 'CHECK_ABORTED' };
+  return result ?? { ...unavailable, outcome: 'timeout' };
 }
 
-interface PatchBasis {
-  workspace: AttemptWorkspace; owner: NonNullable<ToolExecution['owner']>; workerId: string;
-  planRevision: number; baseCommit: string; baseTree: string;
+export function createToolExecutor(projectPath: string): ToolExecutor {
+  const installed = installedHost(projectPath);
+  return input => execute(projectPath, installed, input);
+}
+
+/** Private advisory transport. The caller authorizes the current attempt and candidate, if any. */
+export function createMilestoneExecutor(projectPath: string) {
+  const installed = installedHost(projectPath);
+  async function measure(job: MeasureJob, signal: AbortSignal) {
+    let result: Measurement | null;
+    try {
+      if ('projectPath' in job) throw hostError();
+      const request = { ...job, projectPath };
+      result = await launch(request, installed(request.workspace.path), value => {
+        const raw = fields('measurement', value, ['commit', 'tree', 'digest']);
+        const commit = text('commit', raw.commit, TREE_ID), tree = text('tree', raw.tree, TREE_ID);
+        if (commit !== request.commit || tree.length !== commit.length || ('tree' in request && tree !== request.tree)) throw hostError();
+        return { commit, tree, digest: text('digest', raw.digest, /^[0-9a-f]{64}$/) };
+      }, 'measure', signal);
+    } catch { result = null; }
+    if (signal?.aborted) throw hostError('CHECK_ABORTED');
+    if (!result) throw hostError();
+    return result;
+  }
+  const run = (input: ToolExecution, measurement: Measurement, signal: AbortSignal) =>
+    execute(projectPath, installed, input, { measurement, signal });
+  return Object.freeze({ measure, run });
+}
+
+interface PatchBasis extends TaskWorkspace {
+  workerId: string; planRevision: number; baseCommit: string; baseTree: string;
 }
 type StageJob = PatchBasis & { edit: { path: string; originalSha256: string; expectedSha256: string; bytes: Uint8Array } };
 type CheckJob = PatchBasis & { candidateId: string; postCommit: string; tree: string };

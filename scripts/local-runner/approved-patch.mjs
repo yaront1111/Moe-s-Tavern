@@ -17,7 +17,7 @@ const text = value => typeof value === 'string' && value.trim() !== '' && !/[\x0
 const requireMatch = ok => { if (!ok) throw new Error('Approved patch refused.'); };
 
 // Copy only plain data; validateImport detaches the one byte array before the first await.
-function fields(value, keys) {
+export function fields(value, keys) {
   requireMatch(Object.getPrototypeOf(value) === Object.prototype && Reflect.ownKeys(value).length === keys.length);
   return Object.fromEntries(keys.map(key => {
     const field = Object.getOwnPropertyDescriptor(value, key);
@@ -30,20 +30,31 @@ function readJob(input, checking) {
   const job = fields(input, [...COMMON, ...(checking ? ['candidateId', 'postCommit', 'tree'] : ['edit'])]);
   const workspace = fields(job.workspace, ['mode', 'path', 'branch', 'target']);
   const owner = fields(job.owner, ['taskId', 'attemptId', 'generation']);
-  const { projectPath, baseCommit, baseTree } = job;
-  requireMatch(validOwner(owner) && identifier(job.workerId) && Number.isSafeInteger(job.planRevision) && job.planRevision > 0
-    && oid(baseCommit) && oid(baseTree) && baseCommit.length === baseTree.length
-    && text(projectPath) && path.isAbsolute(projectPath) && !projectPath.split(/[\\/]/).includes('..')
-    && workspace.mode === 'worktree' && workspace.path === path.join(projectPath, '.worktrees', owner.taskId)
-    && path.resolve(workspace.path) === workspace.path && workspace.branch === `moe/task/${owner.taskId}` && text(workspace.target));
+  const { baseCommit, baseTree } = job;
+  requireMatch(workspace.mode === 'worktree' && identifier(job.workerId) && Number.isSafeInteger(job.planRevision) && job.planRevision > 0
+    && oid(baseCommit) && oid(baseTree) && baseCommit.length === baseTree.length);
   if (checking) requireMatch(identifier(job.candidateId) && oid(job.postCommit) && oid(job.tree) && job.tree !== baseTree);
   else job.edit = fields(job.edit, ['path', 'originalSha256', 'expectedSha256', 'bytes']);
   return { ...job, workspace, owner };
 }
 
-async function workspaceAtBase({ projectPath, workspace, baseCommit, baseTree }, signal) {
+// Execution carries just the stored path; measurement and patch jobs also carry the workspace descriptor.
+export async function workspaceAtCommit({ projectPath, workspace, owner, commit }, signal) {
   signal?.throwIfAborted();
-  const repoDir = workspace.path;
+  requireMatch(validOwner(owner) && oid(commit) && text(projectPath) && path.isAbsolute(projectPath)
+    && !projectPath.split(/[\\/]/).includes('..'));
+  const stored = typeof workspace !== 'string';
+  const repoDir = stored ? workspace.path : workspace;
+  if (repoDir === projectPath) {
+    requireMatch(!stored || (workspace.mode === 'shared' && workspace.branch === null && workspace.target === null));
+    const git = await exportGit(projectPath);
+    const { run } = await openRepository({ git, repoDir, timeoutMs: 120_000 });
+    requireMatch((await run(['rev-parse', '--verify', 'HEAD'])).toString() === commit + '\n');
+    return { git, repoDir };
+  }
+  const branch = `moe/task/${owner.taskId}`;
+  requireMatch(repoDir === path.join(projectPath, '.worktrees', owner.taskId) && path.resolve(repoDir) === repoDir
+    && (!stored || (workspace.mode === 'worktree' && workspace.branch === branch && text(workspace.target))));
   for (const dir of [path.dirname(repoDir), repoDir]) requireMatch((await lstat(dir)).isDirectory());
   requireMatch((await lstat(path.join(repoDir, '.git'))).isFile());
   const git = await exportGit(repoDir, await exportGit(projectPath));
@@ -60,9 +71,14 @@ async function workspaceAtBase({ projectPath, workspace, baseCommit, baseTree },
   const backlink = path.join(gitdir, 'gitdir'), info = await lstat(backlink);
   requireMatch(info.isFile() && info.size <= 65536);
   requireMatch(path.resolve(gitdir, (await readFile(backlink, 'utf8')).replace(/\r?\n$/, '')) === path.join(root, '.git'));
-  await run(['check-ref-format', `refs/heads/${workspace.target}`]);
-  requireMatch(head === baseCommit && tree === baseTree
-    && (await run(['symbolic-ref', '--no-recurse', 'HEAD'])).toString() === `refs/heads/${workspace.branch}\n`);
+  if (stored) await run(['check-ref-format', `refs/heads/${workspace.target}`]);
+  requireMatch(head === commit && (await run(['symbolic-ref', '--no-recurse', 'HEAD'])).toString() === `refs/heads/${branch}\n`);
+  return { git, repoDir, run, tree, gitdir };
+}
+
+async function workspaceAtBase(job, signal) {
+  const { git, repoDir, run, tree, gitdir } = await workspaceAtCommit({ ...job, commit: job.baseCommit }, signal);
+  requireMatch(tree === job.baseTree);
   const merge = await lstat(path.join(gitdir, 'MERGE_HEAD')).catch(error => { if (error.code !== 'ENOENT') throw error; });
   requireMatch(!merge && !(await run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=dirty'])).length);
   // Porcelain can hide dirt behind assume-unchanged or skip-worktree. Only the wrapper's sparse .moe exclusion is expected.

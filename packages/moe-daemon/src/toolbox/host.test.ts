@@ -1,6 +1,6 @@
-import { execFileSync, fork } from 'node:child_process';
+import { type ChildProcess, execFileSync, fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
+import { getEventListeners, once } from 'node:events';
 import fs from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,11 +11,15 @@ import { WebSocketServer } from 'ws';
 import { authenticateRunner, ensureRunnerKey } from '../server/runnerChannel.js';
 import { MoeErrorCode } from '../util/errors.js';
 import { gitExecutable } from '../util/gitExecutable.js';
-import { createPatchExecutor, createToolExecutor } from './host.js';
+import { createMilestoneExecutor, createPatchExecutor, createToolExecutor } from './host.js';
 import type { ToolExecution } from './invocation.js';
 import { parseToolboxManifest } from './manifest.js';
 
 let root: string, install: string, project: string, modulePath: string, controller: string;
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, fork: vi.fn(actual.fork) };
+});
 vi.mock('node:url', async importOriginal => ({
   ...await importOriginal<typeof import('node:url')>(), fileURLToPath: () => modulePath,
 }));
@@ -27,7 +31,7 @@ const locate = (layout = 'daemon') => write(modulePath = join(install, layout, '
 const refusal = (codeName = 'TOOL_RUNNER_UNAVAILABLE') =>
   expect.objectContaining({ name: 'MoeError', code: MoeErrorCode.INVALID_STATE, codeName, context: undefined });
 function unsafe() {
-  for (const create of [createToolExecutor, createPatchExecutor]) expect(() => create(project)).toThrow(refusal());
+  for (const create of [createToolExecutor, createPatchExecutor, createMilestoneExecutor]) expect(() => create(project)).toThrow(refusal());
 }
 
 beforeEach(() => {
@@ -52,6 +56,9 @@ it.each(['daemon', 'packages/moe-daemon/dist'])('requires the installed child on
   const patch = createPatchExecutor(project);
   expect(Object.isFrozen(patch)).toBe(true);
   expect(Object.keys(patch).sort()).toEqual(['check', 'stage']);
+  const milestone = createMilestoneExecutor(project);
+  expect(Object.isFrozen(milestone)).toBe(true);
+  expect(Object.keys(milestone).sort()).toEqual(['measure', 'run']);
 });
 it.each(['packages/moe-daemon/src', 'node_modules/moe-daemon/dist', 'node_modules/daemon'])('rejects %s', layout => {
   locate(layout);
@@ -118,47 +125,56 @@ function input(): ToolExecution {
 }
 const state = (file: string) => join(root, 'ledger', file);
 const read = (file: string) => fs.readFileSync(state(file), 'utf8');
+const waitFile = (file: string) => vi.waitFor(() => expect(fs.existsSync(state(file))).toBe(true), { timeout: 30_000 });
+const exited = (pid: number) => vi.waitFor(() =>
+  expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' })), { timeout: 5000 });
 function installRunner() {
   fs.mkdirSync(state(''));
   vi.stubEnv('MOE_RUNNER_STATE_DIR', state(''));
   fs.cpSync(scripts, dirname(controller), { recursive: true });
 }
-function fixture() {
-  installRunner();
-  const dir = dirname(controller), adapter = join(dir, 'tool-run.mjs');
-  fs.renameSync(adapter, join(dir, 'real.mjs'));
-  write(adapter, `
+const simulatedVM = `
     import fs from 'node:fs'; import { join } from 'node:path';
     import { runTool as run } from './real.mjs';
     import { deleteOwned } from './lifecycle.mjs';
     const state = file => join(process.env.MOE_RUNNER_STATE_DIR, file);
     const log = (key, value) => fs.appendFileSync(state(key), JSON.stringify(value));
+    if (process.argv[2] === 'measure') log('loaded', true);
+    const hold = (file, signal) => fs.existsSync(state(file)) && new Promise(resolve => {
+      const timer = setTimeout(resolve, 15000);
+      signal.addEventListener('abort', () => {clearTimeout(timer); resolve();});
+    });
     const h = '1'.repeat(64);
     export const runTool = input => run(input, {
       async provision({ledger, owner}) {
         const record = await ledger.reserve(owner);
         await ledger.update(record, {phase:'owned', launchTries:1});
         log('runner', {owner, pid:process.pid});
-        if (fs.existsSync(state('hold'))) await new Promise(resolve => {
-          const timer = setTimeout(resolve, 3000);
-          input.signal.addEventListener('abort', () => {clearTimeout(timer); resolve();});
-        });
+        await hold('hold', input.signal);
         return {provisioned:true, instance:record.instance, bootstrapReady:true, failures:[], supervisorSha256:h,
           image:{source:{arch:'x64', sha256:h}, provider:{imageHash:h}}};
       },
       toolchain: () => ({sha256:h}), installToolchain() {}, verify: () => 'intact',
       materialize({snapshot}) {
         const get = path => Buffer.from(snapshot.base.entries.find(e => e.path === path).data);
+        log('files', Object.fromEntries(snapshot.base.entries.filter(e => e.path.startsWith('source/'))
+          .map(e => [e.path.slice(7), String(get(e.path))])));
         log('job', {binary:Buffer.isBuffer(input.pin.entry.data), bytes:[...get('tool/bin/tool')], src:String(get('source/src/data')),
           argv:JSON.parse(String(get('request.json'))).argv, flags:process.execArgv, cwd:process.cwd(),
           leaked:Object.keys(process.env).filter(k => /^(NODE|SECRET|GIT_|MOE_RUNNER_KEY_DIR)/i.test(k)), path:process.env.PATH});
       },
-      session({onOutput}) {
+      async session({onOutput, signal}) {
         log('session', 1);
         onOutput('stdout', Buffer.from('advice'));
+        await hold('running', signal);
         return {outcome:'passed', exitCode:0, signal:null, outputTail:'host secret'};
       },
       async remove(job) {
+        if (fs.existsSync(state('delay'))) {
+          log('cleaning', input.signal.aborted);
+          const until = Date.now() + 15000;
+          while (!fs.existsSync(state('release')) && Date.now() < until) await new Promise(r => setTimeout(r, 10));
+        }
         const result = await deleteOwned({...job, provider:{keyDir:state('keys'), run() {
           if (fs.existsSync(state('fail'))) throw new Error('host secret');
           throw {code:2, stderr:'instance "' + job.name + '" does not exist'};
@@ -166,7 +182,12 @@ function fixture() {
         log('removed', await job.ledger.read(job.name));
         return result;
       },
-    });`);
+    });`;
+function fixture() {
+  installRunner();
+  const dir = dirname(controller), adapter = join(dir, 'tool-run.mjs');
+  fs.renameSync(adapter, join(dir, 'real.mjs'));
+  write(adapter, simulatedVM);
   return createToolExecutor(project);
 }
 
@@ -247,21 +268,22 @@ it('one-hour deadline disconnects during provisioning and allows owned cleanup',
   write(state('hold'));
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const result = execute({ ...input(), owner: null, candidateTree: null });
-  const wait = (file: string) => vi.waitFor(() => expect(fs.existsSync(state(file))).toBe(true), { timeout: 30_000 });
-  await wait('runner');
+  await waitFile('runner');
   vi.advanceTimersByTime(3_600_000);
-  await wait('removed');
+  await waitFile('removed');
   const runner = JSON.parse(read('runner'));
   expect(JSON.parse(read('removed'))).toMatchObject({ phase: 'deleted', runner: expect.stringMatching('^' + runner.pid + '@') });
   expect(fs.existsSync(state('session'))).toBe(false);
   expect((await result).outcome).toBe('timeout');
 });
 
+const linked = () => ({ mode: 'worktree' as const, path: join(project, '.worktrees', owner.taskId),
+  branch: 'moe/task/' + owner.taskId, target: 'main' });
+const shared = () => ({ mode: 'shared' as const, path: project, branch: null, target: null });
 const guide = 'guide.md', recipe = '.moe/recipes.json', script = 'scripts/check.sh';
 function patchFixture() {
   installRunner();
-  const git = gitAt(project), path = join(project, '.worktrees', owner.taskId);
-  const workspace = { mode: 'worktree' as const, path, branch: 'moe/task/' + owner.taskId, target: 'main' };
+  const git = gitAt(project), workspace = linked(), { path } = workspace;
   const original = '\ufeffold π\r\n', bytes = Buffer.from('\ufeffnew π\r\n');
   const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
   const edit = { path: guide, bytes, originalSha256: sha(original), expectedSha256: sha(bytes) };
@@ -303,8 +325,7 @@ it('refuses mixed operations, caller projectPath and a second edit before a writ
   }
   const mixed = { ...basis, candidateId: 'cand-1', postCommit: commit, tree, edit };
   await expect(executor.check(mixed)).rejects.toEqual(refusal('PATCH_CHECK_REFUSED'));
-  const workspace = { mode: 'shared' as const, path: project, branch: null, target: null };
-  await expect(executor.stage({ ...basis, workspace, edit })).rejects.toEqual(refusal('PATCH_STAGE_REFUSED'));
+  await expect(executor.stage({ ...basis, workspace: shared(), edit })).rejects.toEqual(refusal('PATCH_STAGE_REFUSED'));
   expect(git('count-objects', '-v')).toBe(before);
 });
 
@@ -483,11 +504,10 @@ it.each(['attempt', 'plan', 'candidate', 'failed'])('rejects a stale or unsucces
 it.each(['disconnect', 'deadline'])('aborts a check, awaits VM removal and exits on %s', slow, async cause => {
   const { executor, job, calls } = await recordedPatch();
   write(state('hold'));
-  const ready = () => vi.waitFor(() => expect(fs.existsSync(state('ready'))).toBe(true), { timeout: 30_000 });
   if (cause === 'disconnect') {
     const child = fork(controller, ['check'], { execArgv: [], serialization: 'advanced', timeout: 60_000 });
     child.send({ ...job, projectPath: project });
-    await ready();
+    await waitFile('ready');
     child.disconnect();
   } else {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -495,15 +515,262 @@ it.each(['disconnect', 'deadline'])('aborts a check, awaits VM removal and exits
     const result = expect(executor.check(job)).rejects.toEqual(refusal());
     const delay = timer.mock.calls[0][1];
     timer.mockRestore();
-    await ready();
+    await waitFile('ready');
     vi.advanceTimersByTime(24 * 3_600_000);
     await result;
     vi.useRealTimers();
     expect(delay).toBe(24 * 3_600_000);
   }
-  const pid = Number(read('ready'));
-  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' })), { timeout: 5000 });
+  await exited(Number(read('ready')));
   expect(fs.existsSync(state('vm'))).toBe(false);
   expect(read('deleted')).toBe('1');
   expect(calls.filter(call => call.name !== contextRead).map(c => c.name)).toEqual([dispatch]);
+});
+
+const baseFiles = { 'src/data': 'base', 'src/drop': 'gone' }, edits = { 'src/data': 'edited', 'src/new': 'added' };
+function milestoneFixture() {
+  fixture();
+  const git = gitAt(project), workspace = linked(), { path } = workspace;
+  git('init', '-q', '-b', workspace.target);
+  for (const [name, data] of Object.entries(baseFiles)) write(join(project, name), data);
+  git('add', 'src'); git('commit', '-qm', 'base');
+  const [commit, tree] = git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\s+/);
+  git('worktree', 'add', '-q', '-b', workspace.branch, path);
+  write(join(project, 'src/shared'), 'private');
+  for (const [name, data] of Object.entries({ ...edits, '.moe/task': 'control', '.claude/config': 'control', outside: 'extra' }))
+    write(join(path, name), data);
+  fs.unlinkSync(join(path, 'src/drop'));
+  return { git: gitAt(path), job: { owner, workspace, commit }, tree,
+    execution: { ...input(), workspace: path, commit, candidateTree: null } };
+}
+
+function projectBytes() {
+  const entries = fs.readdirSync(project, { recursive: true, withFileTypes: true });
+  return Object.fromEntries(entries.filter(e => e.isFile()).map(e => {
+    const path = join(e.parentPath, e.name);
+    return [relative(project, path), fs.readFileSync(path)];
+  }));
+}
+function digestOf(files: Record<string, string>) {
+  return execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { validateImport } from './source-snapshot.mjs';
+    const entries = Object.entries(JSON.parse(process.argv[1])).map(([path, text]) =>
+      ({ kind:'file', path, data:Buffer.from(text), executable:false }));
+    console.log(validateImport(entries).digest);`, JSON.stringify(files)], { cwd: scripts, encoding: 'utf8' }).trim();
+}
+
+const lost = { outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null };
+async function exchange(operation: string, message: object) {
+  const child = fork(controller, operation ? [operation] : [], { execArgv: [], serialization: 'advanced', timeout: 30_000 });
+  const replies: unknown[] = [];
+  child.on('message', value => replies.push(value));
+  child.send(message);
+  expect(await once(child, 'close')).toEqual([0, null]);
+  expect(replies).toHaveLength(1);
+  return replies[0];
+}
+
+it.each(['preview', 'candidate', 'shared'])('measures the full %s and runs just the scoped bytes once', slow, async mode => {
+  const { job, tree, execution } = milestoneFixture(), before = projectBytes();
+  const { commit } = job, workspace = mode === 'shared' ? shared() : job.workspace;
+  const preview = mode === 'preview', candidateTree = preview ? null : tree;
+  const { signal } = new AbortController(), executor = createMilestoneExecutor(project);
+  const measurement = await executor.measure({ ...job, workspace, ...(preview ? {} : { tree }) }, signal);
+  expect(measurement).toEqual({ commit, tree, digest: digestOf(preview ? { ...edits, outside: 'extra' } : baseFiles) });
+  expect(fs.readdirSync(state(''))).toEqual([]);
+  expect(await executor.run({ ...execution, workspace: workspace.path, candidateTree }, measurement, signal))
+    .toEqual({ outcome: 'completed', source: { commit, tree }, environment, exitCode: 0, stdout: Buffer.from('advice') });
+  expect(JSON.parse(read('files'))).toEqual(preview ? edits : baseFiles);
+  expect(JSON.parse(read('removed'))).toMatchObject({ ...owner, phase: 'deleted' });
+  expect(read('session')).toBe('1');
+  expect(projectBytes()).toEqual(before);
+  expect(getEventListeners(signal, 'abort')).toEqual([]);
+});
+
+it('keeps all five one-shot messages disjoint', slow, async () => {
+  const { job, tree, execution } = milestoneFixture(), before = projectBytes();
+  const measure = { ...job, projectPath: project }, measurement = { commit: job.commit, tree, digest: digestOf({ ...edits, outside: 'extra' }) };
+  const basis = { workspace: job.workspace, owner, projectPath: project, baseCommit: job.commit, baseTree: tree, workerId: 'worker-1', planRevision: 1 };
+  const messages = { '': execution, measure, milestone: { input: execution, measurement },
+    stage: { ...basis, edit: {} }, check: { ...basis, candidateId: 'cand-1', postCommit: commit, tree } };
+  for (const operation of Object.keys(messages)) for (const [key, message] of Object.entries(messages)) {
+    if (operation === key) continue;
+    const refusal = operation === 'stage' || operation === 'check'
+      ? { ok: false, code: 'PATCH_' + operation.toUpperCase() + '_REFUSED' } : lost;
+    expect(await exchange(operation, message)).toEqual(refusal);
+  }
+  expect(fs.readdirSync(state(''))).toEqual([]);
+  expect(projectBytes()).toEqual(before);
+});
+
+it('refuses invalid workspaces, jobs and bindings before provisioning', slow, async () => {
+  const { job, tree, execution } = milestoneFixture(), before = projectBytes();
+  const measure = (change = {}) => exchange('measure', { ...job, projectPath: project, ...change });
+  const measurement = { commit: job.commit, tree, digest: digestOf({ ...edits, outside: 'extra' }) };
+  const refuse = async (change = {}, binding = {}) => expect(await exchange('milestone',
+    { input: { ...execution, ...change }, measurement: { ...measurement, ...binding } })).toEqual(lost);
+  for (const change of [{ owner: null }, { owner: { ...owner, taskId: 'task-b' } }, { tree: commit }, { tree: null },
+    { workspace: shared() }, { workspace: { ...job.workspace, branch: 'main' } }, { operation: 'stage' }])
+    expect(await measure(change)).toEqual(lost);
+  for (const change of [{ owner: null }, { owner: { ...owner, generation: 0 } }, { owner: { ...owner, taskId: 'task-b' } },
+    { owner: { ...owner, workerId: 'extra' } }, { args: undefined }, { environments: [] },
+    { pin: { ...execution.pin, entry: { ...entry, data: Buffer.alloc(0) } } },
+    { workspace: project }, { workspace: repo }, { candidateTree: commit }, { projectPath: repo }, { operation: 'check' }])
+    await refuse(change);
+  for (const binding of [{ commit }, { tree: commit }, { digest: 'b'.repeat(64) }, { extra: 1 }]) await refuse({}, binding);
+  expect(projectBytes()).toEqual(before);
+  expect(fs.readdirSync(state(''))).toEqual([]);
+});
+
+it('remeasures on run and rejects drift even at the same tree', slow, async () => {
+  const { git, job, tree, execution } = milestoneFixture(), executor = createMilestoneExecutor(project);
+  const { signal } = new AbortController(), preview = await executor.measure(job, signal);
+  const candidate = await executor.measure({ ...job, tree }, signal);
+  expect(await executor.run(execution, candidate, signal)).toEqual(lost);
+  expect(await executor.run({ ...execution, candidateTree: tree }, preview, signal)).toEqual(lost);
+  const refuse = async () => expect(await executor.run(execution, preview, signal)).toEqual(lost);
+  const outside = join(job.workspace.path, 'outside');
+  write(outside, 'changed');
+  await refuse(); // Even a change outside scope invalidates the measurement.
+  write(outside, 'extra');
+  git('branch', '-m', 'wrong');
+  await refuse();
+  git('branch', '-m', job.workspace.branch);
+  git('commit', '-q', '--allow-empty', '-m', 'same tree');
+  await refuse();
+  expect(await executor.run({ ...execution, candidateTree: tree }, candidate, signal)).toEqual(lost);
+  git('update-index', '--add', '--cacheinfo', '120000,' + git('rev-parse', 'HEAD:src/data').trim() + ',src/link');
+  git('commit', '-qm', 'link');
+  await refuse();
+  await expect(executor.measure({ ...job, commit: git('rev-parse', 'HEAD').trim() }, signal)).rejects.toEqual(refusal());
+  expect(fs.readdirSync(state(''))).toEqual([]);
+});
+
+it('a different repository cannot substitute the right branch, path and commit', slow, async () => {
+  const { job, tree, execution } = milestoneFixture(), executor = createMilestoneExecutor(project);
+  const { signal } = new AbortController(), measurement = await executor.measure({ ...job, tree }, signal);
+  const other = join(root, 'other'), { path, branch } = job.workspace;
+  gitAt(project)('worktree', 'move', path, join(root, 'original'));
+  gitAt(root)('clone', '-q', '--no-local', project, other);
+  gitAt(other)('worktree', 'add', '-q', '-b', branch, path);
+  const before = projectBytes();
+  await expect(executor.measure(job, signal)).rejects.toEqual(refusal());
+  expect(await executor.run({ ...execution, candidateTree: tree }, measurement, signal)).toEqual(lost);
+  expect(projectBytes()).toEqual(before);
+  expect(fs.readdirSync(state(''))).toEqual([]);
+});
+
+async function whileHeld(result: Promise<unknown>, interrupt: (child: ChildProcess) => Promise<void>) {
+  const child = vi.mocked(fork).mock.results.at(-1);
+  if (child?.type !== 'return' || !child.value.pid) throw Error('missing child');
+  let settled = false;
+  const pending = result.finally(() => { settled = true; });
+  try {
+    await interrupt(child.value);
+    expect(settled).toBe(false);
+  } finally {
+    write(state('release'));
+    try { await pending; } finally { await exited(child.value.pid); }
+  }
+}
+
+it.each(['measure abort', 'run HEAD change'])('detects %s during source export', slow, async operation => {
+  const { git, job, execution } = milestoneFixture(), executor = createMilestoneExecutor(project);
+  const abort = new AbortController(), measured = await executor.measure(job, abort.signal);
+  const source = join(dirname(controller), 'source-export.mjs');
+  fs.renameSync(source, join(dirname(controller), 'real-export.mjs'));
+  write(source, `
+    export * from './real-export.mjs';
+    import { exportSourceSnapshot as capture } from './real-export.mjs';
+    import fs from 'node:fs'; import { join } from 'node:path';
+    const state = file => join(process.env.MOE_RUNNER_STATE_DIR, file);
+    export async function exportSourceSnapshot(input) {
+      const snapshot = await capture(input), end = Date.now() + 15000;
+      process.once('disconnect', () => fs.writeFileSync(state('lost'), ''));
+      fs.writeFileSync(state('captured'), '');
+      while (!fs.existsSync(state('release')) && Date.now() < end) await new Promise(r => setTimeout(r, 10));
+      return snapshot;
+    }`);
+  const result = operation === 'measure abort' ? expect(executor.measure(job, abort.signal)).rejects.toEqual(refusal('CHECK_ABORTED'))
+    : expect(executor.run(execution, measured, abort.signal)).resolves.toEqual(lost);
+  await whileHeld(result, async () => {
+    await waitFile('captured');
+    if (operation === 'measure abort') { abort.abort(); await waitFile('lost'); }
+    else git('commit', '-q', '--allow-empty', '-m', 'moved during export');
+  });
+  expect(fs.existsSync(state('runner'))).toBe(false);
+});
+
+const cancelled = { ...lost, outcome: 'cancelled', failure: 'CHECK_ABORTED' };
+
+it('does not fork pre-aborted milestones and maps refusals to fixed results', slow, async () => {
+  const { job, execution } = milestoneFixture(), executor = createMilestoneExecutor(project);
+  const aborted = AbortSignal.abort('private'), { signal } = new AbortController();
+  const measured = { commit: job.commit, tree, digest: '0'.repeat(64) };
+  vi.mocked(fork).mockClear();
+  await expect(executor.measure(job, aborted)).rejects.toEqual(refusal('CHECK_ABORTED'));
+  expect(await executor.run(execution, measured, aborted)).toEqual(cancelled);
+  await expect(executor.measure(job, undefined!)).rejects.toEqual(refusal());
+  expect(await executor.run(execution, measured, undefined!)).toEqual(lost);
+  expect(fork).not.toHaveBeenCalled();
+  await expect(executor.measure({ ...job, tree: commit }, signal)).rejects.toEqual(refusal());
+  expect(fork).toHaveBeenCalledOnce();
+  expect(await executor.run(execution, measured, signal)).toEqual(lost);
+  expect(await executor.run({ ...execution, projectPath: repo }, measured, signal)).toEqual(lost);
+  expect(fork).toHaveBeenCalledTimes(2);
+  expect(getEventListeners(signal, 'abort')).toEqual([]);
+});
+
+it.each(['send({commit:tree})', 'send({tree:commit})', 'send({digest:"invalid"})', 'send({path:"private"})',
+  'send(); send()', 'send(); process.exitCode=1'])('refuses invalid measurements: %s', slow, async body => {
+  write(controller, `process.once('message', ({commit,tree}) => {
+    const send = extra => process.send({commit,tree,digest:'a'.repeat(64),...extra});
+    ${body};
+  });`);
+  const { signal } = new AbortController();
+  await expect(createMilestoneExecutor(project).measure({ owner, workspace: shared(), commit, tree }, signal)).rejects.toEqual(refusal());
+  expect(getEventListeners(signal, 'abort')).toEqual([]);
+});
+
+it.each(['measure', 'run', 'deadline'])('discards a pending reply and waits for exit: %s', slow, async operation => {
+  const { job, execution, tree } = milestoneFixture(), abort = new AbortController();
+  const measured = { commit: job.commit, tree, digest: 'a'.repeat(64) };
+  write(controller, `
+    import fs from 'node:fs'; import {join} from 'node:path';
+    const state = file => join(process.env.MOE_RUNNER_STATE_DIR, file);
+    process.once('message', () => {
+      const reply = process.argv[2] === 'measure' ? ${JSON.stringify(measured)} : {outcome:'completed', stdout:Buffer.alloc(0),
+        source:{commit:'${job.commit}',tree:'${tree}'},environment:'${environment}',exitCode:0};
+      process.once('disconnect', () => fs.writeFileSync(state('lost'), ''));
+      const end = Date.now()+15000;
+      const timer = setInterval(() => { if (fs.existsSync(state('release')) || Date.now()>end) clearInterval(timer); }, 10);
+      process.send(reply);
+    });`);
+  const executor = createMilestoneExecutor(project), deadline = operation === 'deadline';
+  if (deadline) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const result = operation === 'measure' ? expect(executor.measure(job, abort.signal)).rejects.toEqual(refusal('CHECK_ABORTED'))
+    : expect(executor.run(execution, measured, abort.signal)).resolves.toEqual(deadline ? { ...lost, outcome: 'timeout' } : cancelled);
+  await whileHeld(result, async child => {
+    await once(child, 'message'); // the host has parsed the success reply, but close is still pending
+    if (deadline) vi.advanceTimersByTime(3_600_000);
+    else abort.abort();
+    await waitFile('lost');
+  });
+  expect(getEventListeners(abort.signal, 'abort')).toEqual([]);
+});
+
+it.each(['runner', 'session'])('keeps the slot through %s cancellation and VM deletion', slow, async phase => {
+  const { job, execution } = milestoneFixture(), executor = createMilestoneExecutor(project);
+  const abort = new AbortController(), measurement = await executor.measure(job, abort.signal);
+  write(state(phase === 'runner' ? 'hold' : 'running'));
+  write(state('delay'));
+  const pending = expect(executor.run(execution, measurement, abort.signal)).resolves.toEqual(cancelled);
+  await whileHeld(pending, async () => {
+    await waitFile(phase);
+    abort.abort();
+    await waitFile('cleaning');
+  });
+  expect(read('cleaning')).toBe('true');
+  expect(JSON.parse(read('removed'))).toMatchObject({ ...owner, phase: 'deleted' });
+  expect(fs.existsSync(state('session'))).toBe(phase === 'session');
 });
