@@ -84,26 +84,36 @@
     {
       "stepId": "step-3",
       "description": "Verification: `node --test scripts/tests/moe-tool.test.mjs` on Windows and in WSL, because detached processes and file locks differ. Both exit 0, and no test process is left after the run. ci.yml already runs this file on both.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/moe-tool.test.mjs"
       ],
-      "startedAt": "2026-12-23T21:48:45.274Z"
+      "modifiedFiles": [],
+      "note": "Run on the final code, after the fix found by the self-review (step 4). Windows (Node 24): node --test scripts/tests/moe-tool.test.mjs exit 0, 29 tests, 25 pass, 0 fail, 4 skipped by platform, 180 s. WSL: exit 0 on Node 18, 20, 22 and 24, 27 pass, 0 fail, 2 skipped each, about 23 s. After the runs no process with moe-tool.mjs, its test file or job.cjs in its command line was left, on either system.",
+      "startedAt": "2026-12-23T21:48:45.274Z",
+      "completedAt": "2026-12-23T21:56:15.424Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look for: two callers that both see a dead job, a call between the end of the job and the rename of its .json, and any way that a result of other content is printed as a saved pass.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Found and fixed one way to print a saved pass for other content. sourceState read HEAD, then compared with HEAD again, and listed new files from the live index. A commit or a `git add` by someone else between these reads hid the change, and the call got the source of the old clean commit. Now the diff uses the commit that was read, and both lists use the same copy of the index. New test (not on Windows, it puts a `git` script in front of the real one): failed before the fix, and fails again when either half is taken out. The saved note now says that --fresh stands before the id.\nTwo callers that both see a dead job: only one can create the next .job, the other waits for it. Final code, 8 calls at a time: 0 bad rounds of 13 on Windows and 458 in WSL, new projects and dead runs. End of the job and rename of .json: a call looks at the process first and then for the .json, so a result that lands between is found.\nConsidered, no code added: a file changed and changed back during a run is not seen; files marked assume-unchanged or skip-worktree and ignored content (node_modules) are not in the source; a call that waits for another call's job while the PC sleeps over 60 s can start a second job; a result file that Windows cannot rename is reported with the reason in the log, and the next call runs the job again; a job's own exit 75 or 64 passes through, the first line then starts with `failed (exit 75`. moe-tool.mjs has 357 lines, over the 300 guide; the plan keeps it in one file.",
+      "startedAt": "2026-12-23T21:56:15.441Z",
+      "completedAt": "2026-12-23T21:56:22.203Z"
     }
   ],
   "planRevision": 5,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-fd09310e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -149,7 +159,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T21:48:45.274Z",
+  "updatedAt": "2026-12-23T21:57:10.220Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",
@@ -159,7 +169,7 @@
     "firstClaimAt": "2026-12-23T19:05:25.862Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -171,7 +181,9 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:09:40.521Z",
@@ -198,11 +210,41 @@
   "planApprovedAt": "2026-12-23T19:09:40.564Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T19:05:21Z",
-    "at": "2026-12-23T19:10:07.732Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-23T21:28:39Z",
+    "at": "2026-12-23T21:57:10.219Z"
   },
-  "workStartedAt": "2026-12-23T21:29:12.005Z"
+  "workStartedAt": "2026-12-23T21:29:12.005Z",
+  "reviewStartedAt": "2026-12-23T21:56:51.424Z",
+  "verification": {
+    "command": "node --test scripts/tests/moe-tool.test.mjs",
+    "exitCode": 0,
+    "outputTail": "✔ calls at the same time start the job once (4011.0409ms)\n✔ a job outlives the call that started it, and the next call prints its result (5713.9816ms)\n✔ starts a job again only when its process is gone (4190.6409ms)\n✔ a running job shows that its process is there (11938.7531ms)\n✔ does not reuse a result when a file changed during the run (4338.4644ms)\n✔ refuses linked log directories before purge or execution (647.2589ms)\n✔ an old log held open on Windows does not block a new job (4062.2872ms)\n✔ purges only old files directly in the results directory (4946.4261ms)\nℹ tests 29\nℹ suites 0\nℹ pass 25\nℹ fail 0\nℹ cancelled 0\nℹ skipped 4\nℹ todo 0\nℹ duration_ms 180033.9649",
+    "reportedAt": "2026-12-23T21:56:51.424Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/moe-tool.mjs",
+    "scripts/tests/moe-tool.test.mjs"
+  ],
+  "completionSummary": "moe-tool now runs a job once for the same source and gives every caller its result. The job runs in a background process; files are <id>.<key>.<n>.job/.log/.json. A saved result is printed with who made it and when. --fresh (before the id) runs it again. At the wait limit (MOE_TOOL_WAIT_SECONDS, default 540) a call exits 75 and the next call waits for the same job. A job whose process is gone is started again after 60 s.\n\nDifferent from the plan text: (1) the background process writes its own errors to the run's log, instead of stdio 'ignore'. (2) The call that started a job sees its process end at once. (3) The self-review found that a commit or `git add` by someone else during a call could hide a change, so an old pass was printed. The diff now uses the commit that was read, and both file lists use one index copy; new test.\n\nTests, final code: Windows Node 24, 29 tests: 25 pass, 0 fail, 4 platform skips. WSL Node 18, 20, 22, 24: 27 pass, 0 fail, 2 skips each. No test process left. Quality gate (parity-check and lint) exit 0. Race probe, 8 calls at once: 0 bad rounds of 13 on Windows and 458 in WSL.\nFault injection in WSL: 29 of 32 changed copies caught. The other 3: without `--` in the diff nothing changes now, because the diff names a commit (kept, the plan asks for it); without the .git check for folders the source is stable too; a claim without 'wx' needs a race too short for the test, a probe with a 400 ms wait showed it (every round bad without 'wx', none with it).\n\nKnow this: a job's own exit 75 or 64 passes through as in XA-13; the first line then starts with `failed (exit 75`. Not in the source: ignored content, files marked assume-unchanged or skip-worktree, a file changed and changed back during a run. moe-tool.mjs has 357 lines (over the 300 guide; the plan keeps one file). Lines: moe-tool.mjs +172 -63, tests +221 -26.",
+  "commits": [
+    {
+      "sha": "1f317081595f067772c346525acb9ddaaa2b94f7",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T21:28:39Z",
+      "paths": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T21:57:10.219Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

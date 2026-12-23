@@ -77,15 +77,22 @@
     {
       "stepId": "step-4",
       "description": "Verification: run checkRefs[0] from the task worktree in Git Bash on the Windows host, so that both PowerShell engines run. It exits 0. Without the new test the node part took 8 min 18 s here (418 passed, 2 skipped). `usage-launcher.test.mjs` is in the command because it also cuts the Claude launch block. Then run the new test once in WSL, where only Bash runs, and put both results in the completion summary.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:39:06.629Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "The initial gate timed out four existing usage-launcher children (20 s each); the same four passed alone. Limited this fixture to four concurrent launches to reduce contention. A separate PS test exposed a role-identity issue: ValidateSet accepts -Role Excellence verbatim but roleFromWorkerId needs lowercase. Normalized only the new role before minting the ID and changed the pwsh TUI test to verify that path (failed before fix). Older roles unchanged; filed task-67c26d783eed4cdd8d673b0923b66148. Both edits are within the approved launcher/test scope. Reran checkRefs[0] verbatim from the worktree in Windows Git Bash on Node 24: exit 0, 479 tests, 477 passed, 2 skipped, 0 failed, both parity checks passed. WSL Node 20 node --test scripts/tests/excellence-seat.test.mjs: exit 0, 5/5 passed.",
+      "startedAt": "2026-12-23T21:39:06.629Z",
+      "completedAt": "2026-12-23T21:56:49.194Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this task's diff. Look for: a changed argument, prompt or log line for one of the four older roles; a way for this seat to start its CLI twice or to call claim_next_task (`-Loop`, a CLI that fails at once); a test project that is not its own Git repository.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:56:49.212Z"
     }
   ],
   "planRevision": 1,
@@ -114,7 +121,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T21:39:06.629Z",
+  "updatedAt": "2026-12-23T21:56:49.212Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:25.340Z",
@@ -124,7 +131,7 @@
     "firstClaimAt": "2026-12-23T19:10:43.170Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -140,7 +147,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:28:01.122Z",
