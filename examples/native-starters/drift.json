@@ -1,0 +1,4 @@
+[
+  {"id":"shop-settings","left":{"path":"src/shop.js","pattern":"\\bprocess\\.env\\.([A-Z_][A-Z_0-9]*)\\b"},
+   "right":{"path":"config/settings.env","pattern":"^([A-Z_][A-Z_0-9]*)="}}
+]

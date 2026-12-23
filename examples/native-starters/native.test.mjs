@@ -22,14 +22,16 @@ class Child:
             if output is not None: xml.write_bytes(output.encode())
             argv = ['XML' if str(a) == str(xml) else a for a in argv]
             output = 'PRIVATE'
-        for flag, name, content in [('-config-file', 'empty.yaml', '{}'), ('--config', 'empty.toml', '')]:
-            if flag in argv and 'CONFIG' in command:
+        for flag, marker, name, content in [('-config-file', 'CONFIG', 'empty.yaml', '{}'),
+                ('--config', 'CONFIG', 'empty.toml', ''), ('--config', 'YAML_CONFIG', 'empty.yaml', '{}')]:
+            if flag in argv and marker in command:
                 path = Path(env['HOME'], name)
                 assert path.read_text() == content
-                argv = ['CONFIG' if str(a) == str(path) else a for a in argv]
+                argv = [marker if str(a) == str(path) else a for a in argv]
         assert argv == (command.split() if isinstance(command, str) else command), argv
         for key, value in expected_env.items():
-            assert env[key] == value.replace('PIN/', Path(sys.argv[0]).parent.as_posix()+'/'), key
+            expected = env['HOME'] if value == 'TEMP_HOME' else value.replace('PIN/', Path(sys.argv[0]).parent.as_posix()+'/')
+            assert env[key] == expected, key
         if argv[0].endswith(('/go', '/golangci-lint')): assert env['GOTOOLCHAIN'] == 'local' and env['GOPROXY'] == 'off'
         if 'pytest' in argv: assert env['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] == '1'
         if output is None: raise FileNotFoundError()
@@ -56,11 +58,13 @@ with tempfile.TemporaryDirectory() as job:
     sys.path.insert(0, str(Path(sys.argv[0]).parent))
     Path(job, 'source').mkdir()
     os.chdir(Path(job, 'source'))
-    for file in files:
+    if isinstance(files, list): files = dict.fromkeys(files, 'fixture')
+    for file, contents in files.items():
         Path(file).parent.mkdir(exist_ok=True, parents=True)
-        Path(file).write_text('fixture')
+        Path(file).write_bytes(contents.encode())
     try: runpy.run_path(sys.argv[0], run_name='__main__')
     finally:
+        assert all(Path(file).read_bytes() == contents.encode() for file, contents in files.items())
         os.chdir(Path(job).parent)
         if hasattr(Child, 'xml'): assert not Child.xml.parent.exists()
         assert not calls, calls[0][0]
