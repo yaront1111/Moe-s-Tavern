@@ -61,7 +61,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -97,7 +97,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:24:46.370Z",
-  "updatedAt": "2026-12-23T09:33:02.455Z",
+  "updatedAt": "2026-12-23T09:36:25.771Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:42.954Z",
@@ -107,12 +107,15 @@
     "firstClaimAt": "2026-12-22T23:54:52.815Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T09:36:04.699Z",
+    "wallClockMs": 34871884
   },
   "contextFetchedBy": [
     "architect-81b5b197",
     "worker-a1cc53b6",
-    "worker-69e55210"
+    "worker-69e55210",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "stepsCompleted": [
@@ -149,10 +152,11 @@
   "planApprovedAt": "2026-12-22T23:59:19.321Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T09:27:39Z",
-    "at": "2026-12-23T09:33:02.455Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T09:33:04Z",
+    "at": "2026-12-23T09:36:25.771Z"
   },
   "workStartedAt": "2026-12-23T00:00:06.257Z",
   "blockedReason": null,
@@ -193,5 +197,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T09:36:04.699Z",
+  "reviewCompletedAt": "2026-12-23T09:36:04.699Z",
+  "reviewSummary": "Reviewed landed 78647f63 on moe/work-2026-10-24 and matched candidate tree 19caa0fb (115 added, 15 removed; net +100 across 3 files; git show --check clean). Independently reran task.verification/checkRefs[0] verbatim from the pinned snapshot via Git Bash/WSL Ubuntu-24.04, Node 24.21.0: exit 0 in 44s, 135 pass, 0 fail, 1 other skip; TR1–TR11 all ran. Native Windows node --test --test-force-exit --test-reporter=tap --test-name-pattern '^TR11 ' scripts/tests/local-runner-check.test.mjs: 1/1 pass; bash scripts/tests/parity-check.sh && npm run lint: exit 0. TR10 ran real offline npm and the supervisor through simulated VM stages: root and nested pinned packages were installed and read after approval, the ID covered the dependency-tree digest, and the old ID authorized neither guest npm nor tool execution. TR11 confirmed pre-loader refusal for missing, out-of-scope, changed or deleted source lockfiles and missing package.json; no-lock runs kept the old ID and skipped dependencies. Host fetch before approval is authorized by comment-d7ab23b8. No live VM certification was run or claimed; MCP transport of the unapproved ID is explicitly out of scope and tracked by task-9e2726a19cc144fabb8482fb2de33abb.",
+  "requiredCheckAtDone": null
 }

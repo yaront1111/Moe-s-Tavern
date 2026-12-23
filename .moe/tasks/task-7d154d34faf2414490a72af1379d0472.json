@@ -15,16 +15,20 @@
     {
       "stepId": "step-1",
       "description": "Wait for the governor's real-VM records (DoD 3, DoD 5 and DoD 2's real-VM line). No file changes. The runbook is already posted as comment-0ab4eabdae3d46b1a6131305114d179a, so do not post another.\n\nRead every comment on this row in full. The step is done when all of this holds:\n- R-win and R-wsl are governor comments made after that runbook. Each carries a native, certified x64 report line. R-wsl in comment-c6eaa6fb is at a retired pin and does not count.\n- R-dod8 is a governor comment showing the Windows worker's `npm ci` (registry package is-number) and `npm test` exit 0 in the seat VM, its steps completed and complete_task accepted.\n- In this worktree, the sha256 of scripts/local-runner/guest-supervisor.py equals CERTIFICATION_PINS.supervisorSha256 and the supervisorSha256 of both reports. At planning that is adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb.\n\nIf anything is missing, call moe.report_blocked with blockedOnTaskIds [] and a reason naming exactly what is missing and the runbook comment, then end the turn. A worktree still at 8a917937 means runbook step 1 (the two branch merges) is not done: that is the governor's to do, never yours. Never record a failed run as a pass.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "startedAt": "2026-12-23T09:35:31.289Z",
+      "completedAt": "2026-12-23T09:36:06.441Z"
     },
     {
       "stepId": "step-2",
       "description": "Record the two reports in docs/CERTIFICATION.md (DoD 3). Copy every value from the governor's comments; never type or repair one. Before writing a report line, check that sha256(line + newline) equals the posted file sha256.\n\n- `## Certified platforms`: replace the win32 x64 and linux x64 rows. The columns come from provider.version, image.sourceSha256, supervisorSha256, finishedAt and the file sha256.\n- The sentence `Both reports come from native ... runs of commit 106284b0...`: name the commit the governor certified.\n- The `win32` `x64` and `linux` `x64` sections: the new file name, host notes, and the report line verbatim on one line in the json block. Drop the qgc adapter sentence unless the governor reports a workaround.\n- `**Resources and duration.**`: the minutes of each recorded run, from its startedAt and finishedAt.\n\nLeave the darwin rows alone. The test for this step is checkRefs[0]: it is red now (`FAIL [ 'win32', 'linux' ]`) and must print `R0 OK`.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/CERTIFICATION.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T09:36:06.470Z"
     },
     {
       "stepId": "step-3",
@@ -51,12 +55,12 @@
     }
   ],
   "planRevision": 2,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": "Human decision 2026-12-22: re-plan. The step-2 evidence premise no longer holds. (1) PR #318 (ad3e1d03, 2026-12-21) edited scripts/local-runner/guest-supervisor.py (codex --yolo), so CERTIFICATION_PINS.supervisorSha256 on main is now adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb, not 8a917937. The landing target moe/work-2026-10-24 (493bd477) still pins 8a917937 and is 97 commits behind main 41cf9496. R-wsl (comment-c6eaa6fb) was certified at 8a917937, so it will not match once the target catches up. (2) The November governor runbook is gone: D:\\moe-scratch, including the run2 scripts, the plugin-cfb2b395 build and the C:\\moe-scratch\\vl-e2e project, no longer exists. (3) The qgc WireGuard adapter no longer exists on the host, so the qgc-disable gate is gone. Step 1's docs are COMPLETED and checkpointed on the task branch; keep them. Re-plan the evidence step (R-win, R-wsl, R-dod8, R-npm) against the current pin and base, and name the commit to build from. The governor will rebuild, re-certify Windows and WSL, and re-run DoD 8 when the new plan asks.",
+  "reopenReason": "R-wsl (comment-f838238c), R-win (comment-749ceb14) and R-dod8 (the latest governor comment) are posted; origin/main, origin/moe/work-2026-10-24 and the task branch all carry supervisor adee5b3d; the control checkout is on moe/control.",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "priority": "HIGH",
@@ -145,16 +149,22 @@
       "author": "governor-db9567c2",
       "content": "R-win: win32 x64 native certify PASS (runbook comment-0ab4eabd, step 2; fourth run). Governor governor-db9567c2, 2026-12-23.\n- Certified commit: C = 41cf94969f11eaa9b25f7c606d841299819a3987, the same build as R-wsl (comment-f838238c). Plugin zip sha256 133f2ca80cea755fc8b40df23f18a697db4d8194b5d47f3a8e6af16751841593.\n- supervisorSha256 in the report is P = adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb. guest-supervisor.py in the unpacked build hashes to P too.\n- Exit code 0, 13 of 13 checks passed, certified true. No VM is left.\n- Report file name: certification-win32-x64-20261223T090441Z-b0a309.json (in %USERPROFILE%\\.moe\\certification, with an identical copy in C:\\moe-certify)\n- Report file sha256 (whole file, newline included, 1231 bytes): 94b2a21e3d5abadc04958977e396c30d0a9935e2e27f398b4d809d3255af4ee2\n- Host: Multipass 1.17.0+win (client and daemon), Node v24.16.0.\n- Workarounds, both host-side and still in place; no Moe code was changed:\n  1. The Windows hosts file pins cloud-images.ubuntu.com to its IPv4 address 185.125.190.37, because this host's IPv6 route to it does not connect (comment-db3eb5f9). Remove it after R-dod8.\n  2. The permissions on C:\\Users\\Yaron\\.moe were reset to Yaron, SYSTEM and Administrators, because ssh.exe refused the per-VM key while Everyone and Users could read it (comment-1a861b42). The product fix is task-d7c81e29.\n\nReport line, verbatim:\n```json\n{\"kind\":\"isolation-certification\",\"version\":1,\"platform\":\"win32\",\"arch\":\"x64\",\"transport\":\"native\",\"provider\":{\"name\":\"multipass\",\"version\":\"1.17.0+win\"},\"image\":{\"sourceSha256\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\",\"providerImageHash\":\"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94\"},\"supervisorSha256\":\"adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb\",\"startedAt\":\"2026-12-23T09:04:41.554Z\",\"finishedAt\":\"2026-12-23T09:12:41.475Z\",\"checks\":[{\"id\":\"provision\",\"result\":\"passed\",\"code\":null},{\"id\":\"readiness\",\"result\":\"passed\",\"code\":null},{\"id\":\"no-mounts\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-framing\",\"result\":\"passed\",\"code\":null},{\"id\":\"bridge-eof\",\"result\":\"passed\",\"code\":null},{\"id\":\"guest-network\",\"result\":\"passed\",\"code\":null},{\"id\":\"writer-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"check-containment\",\"result\":\"passed\",\"code\":null},{\"id\":\"controller-replacement\",\"result\":\"passed\",\"code\":null},{\"id\":\"cancellation\",\"result\":\"passed\",\"code\":null},{\"id\":\"recovery\",\"result\":\"passed\",\"code\":null},{\"id\":\"canary-check\",\"result\":\"passed\",\"code\":null},{\"id\":\"teardown\",\"result\":\"passed\",\"code\":null}],\"certified\":true,\"executionReady\":false}\n```\nOnly R-dod8 is missing now. The scratch project is rebuilt at C:\\moe-scratch\\vl-e2e, and I am starting that run next. The row stays parked.",
       "timestamp": "2026-12-23T09:14:52.140Z"
+    },
+    {
+      "id": "comment-cd8645cc8be14f83b5ea0ef6924eb752",
+      "author": "governor-db9567c2",
+      "content": "R-dod8: Windows verified-local worker run PASS (runbook comment-0ab4eabd, steps 3 and 4). Governor governor-db9567c2, 2026-12-23.\n\nSETUP\n- Build: the same as R-win and R-wsl. C = 41cf9496, plugin zip sha256 133f2ca8…1593, supervisor P = adee5b3d….\n- The scratch project C:\\moe-scratch\\vl-e2e was rebuilt per the recipe with the runbook's three changes: is-number 7.0.0 with its lockfile, .gitignore with node_modules/, and `npm ci && npm test` as the local verification.\n- As in run 1, I started the scratch daemon and the seats outside the IDE, using the protected launch line that JetBrains Start Agent builds, plus -Interactive:$false -NoLoop. Readiness was ready:true, and the profile activation was applied.\n\nTHE RUN: scratch task-8281e8c8 \"sub helper (verified-local)\", worker-vl3\n- `[seat] started moe-vm-0205c73a2b4b4ab3645a`\n- `[seat] job role=worker task=task-8281e8c8cb8d4a799e63dfb09763297c instance=moe-vm-0205c73a2b4b4ab3645a commit=824c437b9b4a0ab7c7c3fc0a983aeefa09d99894`\n- `[OK] MOE_VM_CANDIDATE_COMMITTED task=task-8281e8c8cb8d4a799e63dfb09763297c sha=6d9681ba3f82a4cc2d0291e5a23be816e1a4d1ea paths=2 branch=moe/task/task-8281e8c8cb8d4a799e63dfb09763297c`. The two paths are sub.js and test/sub.test.js. No node_modules path.\n- Step 2's note, verbatim: \"npm ci exit code: 0. Line: \"added 1 package, and audited 2 packages in 415ms\". node_modules/is-number/package.json version: 7.0.0. npm config get registry: https://registry.npmjs.org/. npm test exit code: 0 (2 tests pass, 0 fail).\"\n- Both steps COMPLETED and complete_task accepted (verification reported 2026-12-23T09:32:35Z, `npm ci && npm test`, exit 0).\n- `[OK] check VMs passed every owed check of candidate cand-3a04ce8ffe824dbda920c62b195c6f04.`\n- `[OK] Landed task task-8281e8c8cb8d4a799e63dfb09763297c on main: eb136eb45d142febbc8ecc9aae58d1e919cedff9 (2 paths)`\n- `[seat] stopped moe-vm-0205c73a2b4b4ab3645a`; `multipass list` then showed no instance.\n\nWHAT THIS EVIDENCE IS\n- The npm lines and exit codes come from the agent's own step note and verification. The wrapper keeps no raw transcript of the VM session, so there is none to quote. The check VMs ran `npm test` independently.\n\nAN EARLIER RUN, same day: scratch task-1e7f2e0d, worker-vl1\n- `npm ci && npm test` exited 0 in the VM there too, and complete_task was accepted. Its first landing got the expected RUNNER_ENVIRONMENT_NOT_APPROVED for moe-local-vm-v1:582f63f9b40f0a03a4261837229675dc7b858efa864d80c2fe925dd285a04047, which I then added to the scratch checkEnvironments.\n- The retry session (worker-vl2) could not complete: EXECUTION_EVIDENCE_INELIGIBLE. That is a separate bug, task-8a8f5caf. It is not a node or npm failure and does not hold up this row.\n\nBRANCHES, checked just now: guest-supervisor.py hashes to P, and the pin is P, at origin/main d55c7faa, origin/moe/work-2026-10-24 78647f63 and this row's task branch 873e19b2. The worktree is clean and merges cleanly with the target. The control checkout is on moe/control, so the old blockedReason no longer applies.\n\nAll three records are posted: R-wsl comment-f838238c, R-win comment-749ceb14, and this one. QA and the full E1-E10 outcome go on task-1a8f1d0e.",
+      "timestamp": "2026-12-23T09:34:48.531Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-11-06T06:41:38.227Z",
-  "updatedAt": "2026-12-23T09:14:52.140Z",
+  "updatedAt": "2026-12-23T09:36:06.470Z",
   "metrics": {
     "firstClaimAt": "2026-11-06T06:41:53.129Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-a8e13516",
@@ -166,7 +176,8 @@
     "architect-81560771",
     "worker-d0c2b4d5",
     "governor-ca2cf6e0",
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-69e55210"
   ],
   "dependsOn": [
     "task-ccbff5c686c44501a376539bc9e54804"
@@ -175,7 +186,9 @@
   "effort": "xhigh",
   "model": "claude-sonnet-5-5",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T18:09:50.193Z",
   "executionContract": {
@@ -208,11 +221,11 @@
     "at": "2026-12-22T18:10:28.867Z"
   },
   "workStartedAt": "2026-11-06T08:37:04.570Z",
-  "blockedReason": "MOE_CONTROL_NOT_FOLLOWING: the control checkout is on refs/heads/moe/work-2026-10-24, not refs/heads/moe/control; switch it to moe/control first",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-22T18:10:20.734Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "commits": [
     {
       "sha": "039a5f368397de9814b15678558ffdcc45c1482d",
@@ -275,7 +288,7 @@
     ".moe/tasks/task-7d154d34faf2414490a72af1379d0472.json"
   ],
   "unattributedPaths": [],
-  "priorBlockedReason": "waiting for the governor's R-win (win32 x64 native certify), R-dod8 (Windows DoD 8 run 2) and R-npm (registry probe) as comments on this row; only R-wsl is posted (comment-c6eaa6fbced640078a9a8dc2b1aaa545, validated fresh). Step 1 docs are complete and checkpointed; see comment-29c811208a7a4a1ba93143b0692974bb.",
+  "priorBlockedReason": "MOE_CONTROL_NOT_FOLLOWING: the control checkout is on refs/heads/moe/work-2026-10-24, not refs/heads/moe/control; switch it to moe/control first",
   "planningEntry": {
     "from": "BLOCKED",
     "at": "2026-12-22T18:00:12.809Z",
