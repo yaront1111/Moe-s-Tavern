@@ -11,10 +11,63 @@
     "The new test is named in a ci.yml node --test step, and the verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Create `scripts/tests/moe-tool-shell.test.mjs`: the real launchers with a fake CLI, built like the fixtures in agent-git-guard.test.mjs and protected-agent-command.test.mjs. Engines: bash outside Windows; Windows PowerShell 5.1 and PowerShell 7 on Windows.\n\nFixture: a Git repository with a committed moe-toolbox.json whose command runs a script that prints its arguments and cwd and exits 3, plus a second worktree. The fake CLI records its PATH. Then, in the control folder and in the worktree, it runs `moe-tool <id> 'a b' 'foo|bar'` in each shell of that system: sh, or on Windows Git Bash, powershell.exe and pwsh.exe. Find Git Bash from `git --exec-path`, because the first `where git` can be mingw64.\n\nRows per engine:\n- architect, worker, QA and governor: arguments unchanged, exit code 3. The worker row uses FAKE_CLAIM_WORKSPACE, so its CLI starts in a real task worktree.\n- The CLI's PATH is exactly the PATH that the fake proxy saw just before the launch, then one more folder. Proxy calls after the CLI ends see the old PATH.\n- MOE_RUNTIME_PROTECTED=1 with MOE_REPO_SCRATCH=1, which puts the seat's temp inside the project: the command works and the real path of no PATH entry is in the project.\n- After each run, also when the CLI fails, no `moe-tool` folder is left in temp, .scratch or `<home>/.moe`.\n- Windows: one `codex exec` seat, which starts through the CLI exit guard.\nAlso check that both launchers hold the same warning line (step 2).",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In `scripts/moe-agent.sh`, add `prepare_moe_tool_shell`, called right after `prepare_agent_git_guard`. It makes a private folder `moe-tool.XXXXXX` with one executable file, `moe-tool`:\n```\n#!/bin/sh\nexec \"$MOE_TOOL_NODE\" \"$MOE_TOOL_SCRIPT\" \"$@\"\n```\n`agent_git_exec` exports PATH with the folder at the end and the two variables: the absolute node, and moe-tool.mjs in $SCRIPT_DIR. Paths stay out of the file, so they need no quoting. The wrapper's own PATH does not change, so a hot reload cannot add the folder twice.\n\nFolder: under $SECURE_TEMP_DIR. In protected mode only if `protected_trusted_dir` accepts that place, else under $HOME/.moe after the same check.\n\nIf no place works or moe-tool.mjs is missing, print `[WARN] MOE_TOOL_SHELL_UNAVAILABLE: <reason>; this CLI starts without the moe-tool command` and launch anyway.\n\nRemove the folder after the guard's own cleanup line that follows the CLI, and in `cleanup_temp`. Set the variable that names it to empty beside `SECURE_TEMP_DIR=\"\"`: an inherited value must never reach `rm -rf`.\n\nLeave the launch lines as they are. Three test files cut `agent_git_exec` and the launch blocks out and run them without your new variables (mem:gotcha-launcher-test-extracts-codex-exec-blocks).",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/moe-agent.sh"
+      ],
+      "newFiles": [
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "The same in `scripts/moe-agent.ps1`: `Initialize-MoeToolShell` after `Initialize-MoeAgentGitGuard`, and `Invoke-MoeGuardedCommand` sets PATH and the two variables through `Set-MoeGitEnv`, so its `finally` restores them.\n\nTwo files: the same `moe-tool` for Git Bash (LF, no BOM, executable outside Windows) and `moe-tool.ps1`:\n```\n& $env:MOE_TOOL_NODE $env:MOE_TOOL_SCRIPT @args\nexit $LASTEXITCODE\n```\nDo not write a `.cmd`: cmd.exe turns the argument `foo|bar` into a pipe (measured, mem:decision-moe-tool-start-files).\n\nFolder: under the temp folder, with the same protected rule and the same fallback, `.moe` in $moeScratchProfile. For the check, give `Find-MoeProtectedFile` an optional search path that defaults to $env:PATH, and ask it about that one folder; with an empty name it returns the trusted entries.\n\nRemove the folder after both `Remove-MoeAgentGitGuard` calls. A removal that fails must not stop the seat. Same warning line as in Bash.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/moe-agent.ps1"
+      ],
+      "newFiles": [
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "In ci.yml, add a step `Test moe-tool in the agent shells` with `if: runner.os != 'macOS'` and the one-line command `node --test scripts/tests/moe-tool-shell.test.mjs`. Do not add the file to the Git-guard step: ci-workflows.test.mjs pins that command, and it runs per push on Linux only.\n\nIn `scripts/CLAUDE.md`, under Wrapper behaviour, describe the command: which files, where the folder is, that it is last on the CLI's PATH and never in the project in protected mode, the warning, when it is removed, and that VM seats do not get it.",
+      "status": "PENDING",
+      "affectedFiles": [
+        ".github/workflows/ci.yml",
+        "scripts/CLAUDE.md"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verification: run executionContract.checkRefs[0] from the root of the task worktree in WSL. Start WSL from PowerShell, not from Git Bash, whose PATH gives false failures in agent-git-guard.test.mjs. It covers bash on Linux and both PowerShell engines on Windows, and ends with `EXIT=0`. Without the new test it took 716 s on this host. Keep --test-concurrency=2: with all files at once, the protected rows on Windows passed their 20-second cap and failed. In the new test, no bash row may be skipped on Linux and no PowerShell row on Windows.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review of this task's diff. Look for: a way that a folder inside the project gets on PATH in protected mode (a link, an 8.3 name, a project that is the home folder), a removal that can delete a folder this launch did not make, and a failure in the new code that stops a seat.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -43,16 +96,55 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T19:13:21.805Z",
+  "updatedAt": "2026-12-23T19:43:35.941Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T19:06:14.477Z"
+    "firstClaimAt": "2026-12-23T19:06:14.477Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-1e17afb8"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T19:43:07.414Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/moe-agent.sh agent_git_exec and scripts/moe-agent.ps1 Invoke-MoeGuardedCommand start every agent CLI on the host, for each role and each CLI.",
+      "scripts/moe-agent.ps1 MoeCliExitGuard starts codex with CreateProcess and a null environment, so codex inherits the environment that Invoke-MoeGuardedCommand sets.",
+      "scripts/moe-tool.mjs (XA-13) needs MOE_PROJECT_PATH, reads MOE_WORKER_ID and must run inside the project's Git work tree; both launchers export the two variables."
+    ],
+    "checkRefs": [
+      "timeout 1200 bash -o pipefail -c 'unset ${!MOE_*} ${!CLAUDE*} ${!FAKE_*}; export PATH=$HOME/.nvm/versions/node/v24.21.0/bin:$PATH; w(){ /init \"$(command -v \"$1.exe\")\" \"$@\"; }; cd scripts/tests||exit 1; r=0; n=\"--test --test-concurrency=2 moe-tool-shell.test.mjs agent-git-guard.test.mjs protected-agent-command.test.mjs prompt-cache-launcher.test.mjs usage-launcher.test.mjs\"; (t=$(mktemp -d ${PWD:0:6}/moe-scratch/mtool.XXXXXX) && TEMP=$t TMP=$t WSLENV=TEMP/p:TMP/p w node $n) & b=$!; node $n taskless-handoff.test.mjs ci-workflows.test.mjs || r=1; bash -n ../moe-agent.sh && bash parity-check.sh && npm run lint || r=1; for e in powershell pwsh; do w $e -nop -ep Bypass -c \"\\$x=\\$null;[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path ../moe-agent.ps1),[ref]\\$null,[ref]\\$x);if(\\$x){throw \\$x};./parity-check.ps1\" || r=1; done; wait $b || r=1; echo SECS=$SECONDS EXIT=$r; exit $r'"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "41a202f661106fd4dcc8bee5b72757c715a9129a",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T19:43:07.448Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T19:06:06Z",
+    "at": "2026-12-23T19:43:35.941Z"
+  }
 }
