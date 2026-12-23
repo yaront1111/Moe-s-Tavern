@@ -20,8 +20,15 @@
   "parentTaskId": null,
   "priority": "LOW",
   "order": 573.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-e741acf55a174a6284993eba631edbd7",
+      "author": "qa-306f7beb",
+      "content": "Measured 2026-12-23 at 0138f600 (QA of task-0bd17837), about the open question \"only load, or a slow pwsh path\": it looks like load, and it is not only pwsh.\n- Four copies of the Codex rows at once (powershell, bash, pwsh, and pwsh on the parent commit): one row per copy failed at 20.0 s. \"real Codex launch records each completed turn\" failed for powershell.exe and for pwsh.exe (also on the parent commit); \"Codex operator pins override hints\" failed for bash.\n- Those three rows alone, in a scratch copy with `timeout: 90000` and little else running: passed in 4.4 s (powershell), 1.9 s (pwsh) and 2.6 s (bash).\nNot checked: the unchanged 20 s limit on an idle host.",
+      "timestamp": "2026-12-23T21:58:27.085Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T21:45:59.958Z"
+  "updatedAt": "2026-12-23T21:58:27.085Z"
 }

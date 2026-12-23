@@ -90,14 +90,17 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this task's diff. Look for: a changed argument, prompt or log line for one of the four older roles; a way for this seat to start its CLI twice or to call claim_next_task (`-Loop`, a CLI that fails at once); a test project that is not its own Git repository.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:56:49.212Z"
+      "modifiedFiles": [],
+      "note": "Reviewed all seven paths. Compared the preexisting-role conditions, launch output substitutions, model arguments and prompt paths; the added branches are specific to Excellence. Forced no-loop beats caller loop switches, Copilot effort recovery is bypassed for this role only, and account rotation is untouched. Each test uses a fresh git init, fake proxy, home and call log, with cleanup. Named verification 477 passed, 2 skipped, WSL 5/5; additional Windows node --test --test-name-pattern=\"three fast non-zero|usage-limit run whose\" scripts/tests/usage-limit-resume.test.mjs passed 6/6. git diff --check, Bash syntax and qualityGate (bash scripts/tests/parity-check.sh && npm run lint) passed. No real provider account or provider sign-in used.",
+      "startedAt": "2026-12-23T21:56:49.212Z",
+      "completedAt": "2026-12-23T21:57:36.273Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -121,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T21:56:49.212Z",
+  "updatedAt": "2026-12-23T21:58:40.451Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:25.340Z",
@@ -131,7 +134,7 @@
     "firstClaimAt": "2026-12-23T19:10:43.170Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -148,7 +151,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:28:01.122Z",
@@ -179,11 +183,51 @@
   "planApprovedAt": "2026-12-23T19:28:01.158Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T19:10:40Z",
-    "at": "2026-12-23T19:28:38.571Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T21:28:37Z",
+    "at": "2026-12-23T21:58:40.451Z"
   },
-  "workStartedAt": "2026-12-23T21:30:07.567Z"
+  "workStartedAt": "2026-12-23T21:30:07.567Z",
+  "reviewStartedAt": "2026-12-23T21:58:14.841Z",
+  "verification": {
+    "command": "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/taskless-handoff.test.mjs scripts/tests/taskless-binding-notice.test.mjs scripts/tests/seat-registration.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs scripts/tests/ci-workflows.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 479\nℹ suites 1\nℹ pass 477\nℹ fail 0\nℹ cancelled 0\nℹ skipped 2\nℹ todo 0\nℹ duration_ms 429917.3915\nPASS parity-check.sh\nPASS parity-check.ps1",
+    "reportedAt": "2026-12-23T21:58:14.841Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/moe-agent.ps1",
+    "scripts/moe-agent.sh",
+    ".github/workflows/ci.yml",
+    "scripts/tests/excellence-seat.test.mjs",
+    "scripts/tests/parity-check.sh",
+    "scripts/tests/parity-check.ps1",
+    "scripts/CLAUDE.md"
+  ],
+  "completionSummary": "Implemented the owner-started Excellence seat in Bash and PowerShell. It joins team Excellence by default, skips claim/chat preflight even with loop requested, uses the architect mode defaults and sends the same seven-day reporting directive. Claude disallows the three built-in and twelve Serena editing tools without consuming the prompt. Failed launches, including a rejected Copilot effort, do not retry; account rotation is unchanged. PowerShell normalizes this role before generating IDs because the daemon matches lowercase prefixes. Older-role casing is separate backlog task-67c26d783eed4cdd8d673b0923b66148.\nAdded isolated fake CLI/proxy tests, Linux/Windows CI registration, five-role model parity and scripts/CLAUDE.md guidance. No real CLI account or daemon used.\nFresh checkRefs[0] in Windows Git Bash on Node 24: exit 0, 477 passed, 2 skipped, 0 failed (including 12 new tests); both parity checks passed. Four usage-launcher children had timed out on the first run. They passed alone, and the full command passed after bounding new-test concurrency to four without altering timeouts. WSL Node 20 node --test scripts/tests/excellence-seat.test.mjs: 5/5 passed. Additional usage-limit-resume checks 6/6, git diff --check and quality gate (bash scripts/tests/parity-check.sh && npm run lint) passed. Both parity scripts rejected mismatched and missing model mutations in scratch copies.",
+  "commits": [
+    {
+      "sha": "1e0b7e7b1b05b55b8a72bfaf21a642d38f89c3fa",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T21:28:37Z",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "scripts/CLAUDE.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/parity-check.ps1",
+        "scripts/tests/parity-check.sh"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T21:58:40.451Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

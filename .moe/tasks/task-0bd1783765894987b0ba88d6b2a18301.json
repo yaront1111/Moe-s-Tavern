@@ -63,8 +63,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -79,7 +79,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:50:03.758Z",
+  "updatedAt": "2026-12-23T21:58:24.518Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -89,7 +89,9 @@
     "firstClaimAt": "2026-12-23T21:28:00.858Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T21:58:24.516Z",
+    "wallClockMs": 1823658
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -165,5 +167,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:58:24.516Z",
+  "reviewCompletedAt": "2026-12-23T21:58:24.516Z",
+  "reviewSummary": "Reviewed completion 0138f600 (4 files, +41/-48), on origin/moe/work-2026-10-24. Scope matches the plan.\n\nDoD 1 (met): the plan's verification command, re-run verbatim on Windows, exit 0: node 8/8 with the new codex.cmd hang test run and not skipped (11.1 s), tsc clean, vitest 54/54. The new test against the parent's codex-account.mjs fails at its 30 s limit (ETIMEDOUT), so it pins the fix. Direct helper runs, all exit 0 with no process left: hung codex.cmd with a grandchild 9.0 s, hung codex.js with a grandchild 9.2 s, a codex.cmd and a codex.js that answer but never exit (sample stored, about 2 s), one that answers and exits, and a missing codex (unknown).\n\nDoD 2 (met): the daemon's tree kill, its constant, `script` parameter, export and test are gone, and nothing refers to them. The deleted test was planned; the helper test covers the behavior. That test was also the only one running the default spawnAccountsCli, so I ran it on a build of this commit: startAccountWatch stored the answering account's new reading (100% to 3%), logged the hung one as not measured, and both fakes were gone after 9.0 s. `accounts refresh` with a hung codex.cmd returned in 9.5 s, stored usage unchanged, nothing left. The 90 s limit stays above the CLI's 60 s.\n\nAlso green: rest of moe-account-lease.test.mjs (71 passed, 2 skipped), account-trust-docs 6/6, parity-check.sh, npm run lint.\n\nRed, not from this change: usage-launcher.test.mjs Codex rows, one per engine, hit the test's own 20 s limit while I ran four copies at once; the pwsh row failed the same way on the parent commit. Rerun with a 90 s limit and less load, all three passed in 2 to 5 s. Tracked in task-c43a0764.\n\nBehavior note, no action: a codex.cmd that has answered is now ended at once instead of being left to exit; .exe and .js launches already worked that way.\n\nNot verified: macOS/Linux at runtime (child.kill() there is unchanged), a real signed-in Codex, a full launcher run against a hung codex.cmd.",
+  "requiredCheckAtDone": null
 }
