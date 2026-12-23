@@ -55,15 +55,19 @@
     {
       "stepId": "step-3",
       "description": "Verify once: run checkRefs[0] exactly as stored, from this worktree, in bash (Git Bash on Windows). It tests a scratch clone holding this worktree's tracked docs/ and packages/ changes and took about 35 s at planning. A pass is exit 0 with 12 test files passed (319 tests at planning, plus the new ones). `FAIL scripts/ changed` means guest-supervisor.py or another script moved, which this row must not do. `FAIL initFiles.ts stale` means step 2's regeneration is missing or used the wrong base.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:07:27.837Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim (text pulled from the daemon into a file) in Git Bash on Windows, Node 24.16.0: exit 0, 12 files / 325 tests passed, 78 s with other checks running beside it. Target moved to 594ff1e8 since the base, so I also built the merge in a scratch clone: clean, only this row's 8 files differ from the target, parity-check + role lint pass, tsc clean, 90 tests pass (completionAuthorization, completeStep, milestones).",
+      "startedAt": "2026-12-23T10:07:27.837Z",
+      "completedAt": "2026-12-23T10:09:33.190Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: evidence counted for a step that was reset and redone after the failed landing; a row without landingRetry, or with a malformed `landingRetry.at`, getting past the gate; prior attempts read when there is no landing retry, so that one malformed old record would block an ordinary completion.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:09:33.220Z"
     }
   ],
   "planRevision": 1,
@@ -80,12 +84,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:07:27.837Z",
+  "updatedAt": "2026-12-23T10:09:33.220Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -100,7 +104,8 @@
   ],
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:38:43.402Z",

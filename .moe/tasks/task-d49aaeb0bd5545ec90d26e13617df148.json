@@ -93,8 +93,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -106,12 +106,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T10:08:40.444Z",
+  "updatedAt": "2026-12-23T10:13:28.978Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:42:07.543Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-23T10:12:57.191Z",
+    "wallClockMs": 1849648
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -151,10 +153,11 @@
   "planApprovedAt": "2026-12-23T09:46:43.253Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T09:46:46Z",
-    "at": "2026-12-23T10:02:05.394Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T10:08:15Z",
+    "at": "2026-12-23T10:13:28.978Z"
   },
   "workStartedAt": "2026-12-23T09:47:58.720Z",
   "reviewStartedAt": "2026-12-23T10:01:01.464Z",
@@ -193,5 +196,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T10:12:57.191Z",
+  "reviewCompletedAt": "2026-12-23T10:12:57.191Z",
+  "reviewSummary": "Reviewed git show 594ff1e89f28e5b8061ab36f20f9d114fe10ae5b, git branch --contains (moe/work-2026-10-24) and git diff --check 94306d978b6795472bb205c4f38d0dc1aef00dac 594ff1e89f28e5b8061ab36f20f9d114fe10ae5b: clean, candidate tree 08f57af3e93327fa3a4e67f38c1b699418aec34c, 5 planned files +140/-33 (net 107). Pinned archive, daemon built there for TY1 (lock/generated hashes unchanged), WSL non-root Node 24.21.0 / Python 3.12.3: node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs exited 0 in 28.30s, 132 passed, 0 failed, 3 existing skips (AB12/S21/LA5). AE1 real supervisor/shim + fake CLIs and scripted daemon verified -32004 message and data.code EXECUTION_EVIDENCE_INELIGIBLE. Checked McpAdapter wire shape; H10/H11, SH5, SF2/SF4 confirm strict 1–64 character code, no reflected text/path/args/key, fixed transport fallbacks and late/wrong-id handling. Supervisor SHA256 adee5b3d… matches unchanged pin; no protocol change or VM certification claim. Parent with new tests: AE1/SH5/H10 failed as expected. Windows Node 24.16 focused H4/H9/H10/H11/SF1–4 passed 8/8. bash scripts/tests/parity-check.sh && npm run lint passed.",
+  "requiredCheckAtDone": null
 }
