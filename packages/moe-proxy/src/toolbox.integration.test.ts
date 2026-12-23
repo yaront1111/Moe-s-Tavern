@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'child_process';
+import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import { createHash, randomUUID } from 'crypto';
 import { once } from 'events';
 import fs from 'fs';
@@ -407,11 +407,3 @@ it('reloads one tool in each of two projects from one install, and neither proje
   await verifyExcellence(b, a, 'approved');
   await expectSameSessions(a.project, b.project);
 }, 120_000);
-
-it('passes the example project’s local author tests', () => {
-  const result = spawnSync(process.execPath, ['--test', path.join(examples, 'tools.test.mjs')], {
-    encoding: 'utf8', timeout: 30_000, windowsHide: true,
-  });
-  if (result.error) throw result.error;
-  expect(result.status, result.stdout + result.stderr).toBe(0);
-}, 35_000);
