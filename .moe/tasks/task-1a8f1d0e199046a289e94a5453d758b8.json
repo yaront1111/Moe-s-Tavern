@@ -78,8 +78,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -354,7 +354,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T16:32:35.965Z",
+  "updatedAt": "2026-12-23T16:58:28.863Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -376,7 +376,8 @@
     "governor-f24f6a2b",
     "worker-a2195d10",
     "worker-79284a81",
-    "worker-69e55210"
+    "worker-69e55210",
+    "worker-26ae7953"
   ],
   "commits": [
     {
@@ -466,13 +467,11 @@
     "sessionId": "worker-69e55210@2026-12-23T13:48:54Z",
     "at": "2026-12-23T14:19:49.234Z"
   },
-  "blockedReason": "Reproduced M07 no-host-fallback invariant violation at fa8b2c1d: verified-local project + failed readiness RPC + refused claim + routed human mention launches the host fake agent CLI. Blocking bug task-56d6620a has isolated repro/control evidence; do not certify final activation until it lands. Step3 decision/docs are implemented and final focused141 tests pass; step4 full gate is red with separately recorded diagnostics, Windows gate unrun; step5 map preliminary only. All test processes finished and Gradle queue released. Resume remaining verification/audit after the safety fix; this block is not for unrelated test failures.",
-  "blockedOnTaskIds": [
-    "task-56d6620a33fa45de84f7c16f2647dd1f"
-  ],
+  "blockedReason": null,
+  "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-23T14:19:30.329Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-5",

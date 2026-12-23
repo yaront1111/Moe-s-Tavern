@@ -71,8 +71,8 @@
     }
   ],
   "planRevision": 3,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -115,7 +115,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T16:34:41.556Z",
+  "updatedAt": "2026-12-23T16:58:37.651Z",
   "planningEntry": {
     "from": "BLOCKED",
     "at": "2026-12-23T15:01:23.382Z",
@@ -125,7 +125,9 @@
     "firstClaimAt": "2026-12-23T14:12:55.112Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T16:58:23.369Z",
+    "wallClockMs": 9928257
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -165,10 +167,11 @@
   "planApprovedAt": "2026-12-23T15:04:18.465Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T16:07:53Z",
-    "at": "2026-12-23T16:33:52.634Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T16:34:27Z",
+    "at": "2026-12-23T16:58:37.651Z"
   },
   "workStartedAt": "2026-12-23T14:18:40.612Z",
   "blockedReason": null,
@@ -244,5 +247,9 @@
     "reportedAt": "2026-12-23T16:33:07.301Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Worker/QA now refuse before claim or host CLI on unusable readiness when verified-local is declared or cannot be ruled out. Absent profile in readable project JSON, legacy and observe retain the host route. Kept the seven files of 8e095043. Self-review caught and fixed two issues: PowerShell now uses ordinal profile equality (both 5.1 and 7 accepted NUL near-matches); the new here-string no longer collides with the guard test’s unique marker.\nFinal checkRefs[0] passed in 598s (9m58s). Bash 37/37, Windows PowerShell 5.1 45/45 and pwsh 7 45/45, including U1–U11, UL and UO once per engine. Parity 3/3, ParseFile 2/2, lint and separate worktree qualityGate passed. Exact-profile probes on both Windows engines and the targeted agent-git-guard.test.mjs embed test went red → green. Sliced gates also refused disabled auto-claim and a later read failure with a simulated held VM (6/6, identical exit 1 messages). Fake providers/CLIs only; no Multipass. CQ-M07 evidence: comment-534726d7.\nQA: run the checkRef from WSL on a Windows-drive archive of the merged landing, not this older task branch. Worker combined 8e095043 with only task-b86c2209 completion a5d7b023 via git merge-tree (clean), archived scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts, then applied the final two PowerShell diffs to scratch with zero fuzz. Nightly covers full postflight including fixture-only compatibility edits."
+  "completionSummary": "Worker/QA now refuse before claim or host CLI on unusable readiness when verified-local is declared or cannot be ruled out. Absent profile in readable project JSON, legacy and observe retain the host route. Kept the seven files of 8e095043. Self-review caught and fixed two issues: PowerShell now uses ordinal profile equality (both 5.1 and 7 accepted NUL near-matches); the new here-string no longer collides with the guard test’s unique marker.\nFinal checkRefs[0] passed in 598s (9m58s). Bash 37/37, Windows PowerShell 5.1 45/45 and pwsh 7 45/45, including U1–U11, UL and UO once per engine. Parity 3/3, ParseFile 2/2, lint and separate worktree qualityGate passed. Exact-profile probes on both Windows engines and the targeted agent-git-guard.test.mjs embed test went red → green. Sliced gates also refused disabled auto-claim and a later read failure with a simulated held VM (6/6, identical exit 1 messages). Fake providers/CLIs only; no Multipass. CQ-M07 evidence: comment-534726d7.\nQA: run the checkRef from WSL on a Windows-drive archive of the merged landing, not this older task branch. Worker combined 8e095043 with only task-b86c2209 completion a5d7b023 via git merge-tree (clean), archived scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts, then applied the final two PowerShell diffs to scratch with zero fuzz. Nightly covers full postflight including fixture-only compatibility edits.",
+  "completedAt": "2026-12-23T16:58:23.369Z",
+  "reviewCompletedAt": "2026-12-23T16:58:23.369Z",
+  "reviewSummary": "Reviewed landed completion 2457897e on moe/work-2026-10-24 (tree c248c0af = the current candidate; also on origin). 7 planned files, +225/-37, net 188.\n\nGATE: re-ran checkRefs[0] from WSL on a git archive of 2457897e: `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness` -> exit 0, wall 967s (within 20 min, with my other tests running beside it). Bash T=11, refusals=11; Windows PowerShell 5.1 and pwsh 7 each T=16, refusals=14; all three ran U1-U11, UL, UO, A1, G1. vm-route 3/3, parity 3/3, ParseFile 2/2, legs 3/3, lint OK.\n\nDoD 1: both gates run each iteration before any claim or chat read, for worker and QA. Without a usable reply, a declared verified-local, an invalid value or an unreadable project.json exits 1 with MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE; U rows cover failed, refused, unknown-method, missing and malformed replies, a routed mention and held WORKING/REVIEW tasks. My own probes of the sliced gates (13-14 settings shapes, 6-8 replies, plus Node stderr noise on both PowerShell engines) gave the same verdicts in Bash, 5.1 and 7. The pre-fix Bash gate launched the host in every one of those cases.\nDoD 2: absent, legacy and observe still launch; UL/UO match the legacy launch. Fake providers/CLIs only, no Multipass.\nDoD 3: evidence is on CQ-M07 in comment-3b65d521 and comment-534726d7.\n\nNeighbour tests on the snapshot, all pass: postflight-worktree wt-settings (sh, 5.1, 7), mention-provenance (sh, 5.1, 7), and the agent-git-guard one-guard-program test. First Windows attempts failed for my own setup: wt-settings hit my 400s limit under load, and mention-provenance (pwsh 7) hit MOE_AGENT_GIT_GUARD_FAILED with TEMP inside the control repo. Both passed with TEMP outside it.\n\nNot run: the full postflight suites, so the postflight.ps1 BOM-fixture edits are read-only reviewed and left to the nightly, as the plan says.\nComplexity pass: Lean already. net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
