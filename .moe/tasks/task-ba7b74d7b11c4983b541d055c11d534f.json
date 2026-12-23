@@ -65,8 +65,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -78,7 +78,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:02:00.921Z",
-  "updatedAt": "2026-12-23T04:13:19.027Z",
+  "updatedAt": "2026-12-23T04:14:06.102Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T04:02:15.929Z",
     "plannedStepCount": 4,
@@ -125,11 +125,45 @@
   "planApprovedAt": "2026-12-23T04:07:38.495Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T04:02:07Z",
-    "at": "2026-12-23T04:08:05.941Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T04:07:41Z",
+    "at": "2026-12-23T04:14:06.101Z"
   },
-  "workStartedAt": "2026-12-23T04:08:10.449Z"
+  "workStartedAt": "2026-12-23T04:08:10.449Z",
+  "reviewStartedAt": "2026-12-23T04:13:43.789Z",
+  "verification": {
+    "command": "(cd packages/moe-daemon && npx vitest run src/state/FileWatcher) && mkdir -p /mnt/d/projexts/moes/.scratch/wsl-watch && (cd packages/moe-proxy && npm run build && TMPDIR=/mnt/d/projexts/moes/.scratch/wsl-watch npx vitest run src/toolbox.integration.test.ts)",
+    "exitCode": 0,
+    "outputTail": "Test Files  3 passed (3)\n     Tests  36 passed (36)\n  Duration  10.89s\nmoe-proxy build: tsc -p tsconfig.build.json && tsc --noEmit (TypeScript 7.0.2)\n✓ src/toolbox.integration.test.ts (3 tests) 42066ms\n  ✓ open sessions in two projects reach approved, upgraded and disabled tools with the same daemons and proxies\n  ✓ runs project-authored tools through approved reloads in one open MCP session\n  ✓ passes the example project’s local author tests\nTest Files  1 passed (1)\n     Tests  3 passed (3)\n  Duration  42.20s\nintegration TMPDIR: v9fs",
+    "reportedAt": "2026-12-23T04:13:43.789Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/state/FileWatcher.ts",
+    "packages/moe-daemon/src/state/FileWatcher.paths.test.ts",
+    "packages/moe-daemon/src/state/FileWatcher.test.ts",
+    "docs/DEVELOPMENT.md"
+  ],
+  "completionSummary": "The daemon polls only .moe/project.json on Linux v9fs mounts, so external toolbox approval changes reload without restarting. Native watch options are unchanged. Tests cover backend selection, in-place/replacement/recreated-file edits, self-write suppression and stop. Documented the WSL behavior. Exact gate passed on Ubuntu 24.04/Node 24.21.0 with v9fs TMPDIR and Chokidar overrides unset; unmodified toolbox integration 3/3 and watchers 36/36. Windows Node 24.16.0 watchers also 36/36. Landing quality gate passed (wrapper parity and role-doc lint). Verified a Linux filesystem git archive of b18c776c plus the four byte-matched task changes; wrapper owns the commit, so QA can use its landed SHA.",
+  "commits": [
+    {
+      "sha": "91e321aa74d7507efcf73e3165002e63729606a4",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T04:07:41Z",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "packages/moe-daemon/src/state/FileWatcher.paths.test.ts",
+        "packages/moe-daemon/src/state/FileWatcher.test.ts",
+        "packages/moe-daemon/src/state/FileWatcher.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T04:14:06.101Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
