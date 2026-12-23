@@ -164,7 +164,7 @@ function record({ log }) {
   return JSON.parse(read(log.replace(/\.log$/, '.json')));
 }
 
-test('a nested project shares results across checkouts without changing either Git status', t => {
+test('a nested project shares results across checkouts and ignores mtimes without refreshing the index', t => {
   const f = fixture(t, 'project/');
   const work = path.join(f.base, 'work');
   f.git('worktree', 'add', '-q', '--detach', work);
@@ -172,7 +172,8 @@ test('a nested project shares results across checkouts without changing either G
   fs.mkdirSync(path.join(f.control, '.moe/workers'));
   put(path.join(f.control, '.moe/workers/worker-test.json'), { currentTaskId: 'task-example' });
   const status = () => [f.repo, work].map(dir => f.git('-C', dir, 'status', '--porcelain', '-uall'));
-  const before = status();
+  const index = () => fs.readFileSync(path.join(f.repo, '.git/index'));
+  const before = { status: status(), index: index() };
   const start = Date.now();
   const { log } = output(f.run(['job', 'arg'], f.repo));
   const first = record({ log });
@@ -190,10 +191,12 @@ test('a nested project shares results across checkouts without changing either G
   assert.equal(path.dirname(second.log), f.logs);
   assert.equal(second.source, first.source);
   assert.equal(second.taskId, first.taskId);
-  assert.deepEqual(status(), before);
+  fs.utimesSync(f.job, 1, 1);
+  const touched = record(output(f.run(['job', 'arg'], f.repo)));
+  assert.deepEqual([touched.source, touched.localChanges, index()], [first.source, first.localChanges, before.index]);
+  assert.deepEqual(status(), before.status);
   assert.equal(read(path.join(f.logs, '.gitignore')).trim(), '*');
-  assert.equal(fs.readdirSync(f.logs).length, 5);
-
+  assert.equal(fs.readdirSync(f.logs).length, 7);
   const file = 'new file';
   for (const root of [work, f.repo]) fs.writeFileSync(path.join(root, file), 'new');
   f.git('add', file);

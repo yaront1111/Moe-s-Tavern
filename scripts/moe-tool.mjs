@@ -9,9 +9,9 @@ import path from 'node:path';
 const windows = process.platform === 'win32';
 const control = process.env.MOE_PROJECT_PATH && path.resolve(process.env.MOE_PROJECT_PATH);
 
-function git(cwd, ...args) {
+function git(cwd, args, env) {
   const r = spawnSync('git', ['--no-optional-locks', ...args], {
-    cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+    cwd, env, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024,
   });
   if (r.status !== 0) throw new Error('git ' + args.join(' ') + ' failed: ' + (r.error?.message ?? r.stderr.trim()));
   return r.stdout.replace(/\r?\n$/, '');
@@ -53,11 +53,24 @@ function fileDigest(file, buffer) {
   return (stat.mode & 0o111 ? 'executable:' : 'file:') + hash.digest('hex');
 }
 
+// Without refresh, diff lists touched but unchanged files. Even with
+// --no-optional-locks it can write the refreshed index, so give it a copy.
+function changedFiles(top) {
+  const index = git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-tool-'));
+  try {
+    const copy = path.join(dir, 'index');
+    fs.cpSync(index, copy, { dereference: true, preserveTimestamps: true });
+    return git(top, ['-c', 'diff.autoRefreshIndex=true', 'diff', 'HEAD', '--name-only', '--no-renames', '-z'],
+      { ...process.env, GIT_INDEX_FILE: copy });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function sourceState(top, prefix, commit) {
-  // Fingerprint worktree content, not how much of it is staged. Disable
-  // diff's index refresh as well as optional locks in the shared checkout.
-  const diff = git(top, '-c', 'diff.autoRefreshIndex=false', 'diff', 'HEAD', '--name-only', '--no-renames', '-z');
-  const added = git(top, 'ls-files', '--others', '--exclude-standard', '-z');
+  const diff = changedFiles(top);
+  const added = git(top, ['ls-files', '--others', '--exclude-standard', '-z']);
   const paths = new Set((diff + added).split('\0').filter(file => {
     const relative = file.startsWith(prefix) ? file.slice(prefix.length) : file;
     return file && !moePaths.some(name => relative === name || relative.startsWith(name + '/'));
@@ -212,10 +225,10 @@ function print({ result, rows }) {
 
 function main([id, ...args]) {
   if (!control) throw new Error('MOE_PROJECT_PATH is required');
-  const top = git(process.cwd(), 'rev-parse', '--show-toplevel');
-  const prefix = git(control, 'rev-parse', '--show-prefix');
+  const top = git(process.cwd(), ['rev-parse', '--show-toplevel']);
+  const prefix = git(control, ['rev-parse', '--show-prefix']);
   const root = path.join(top, prefix);
-  const commit = git(top, 'rev-parse', '--verify', 'HEAD');
+  const commit = git(top, ['rev-parse', '--verify', 'HEAD']);
   const { run, lines } = command(root, id);
   const line = expand(run, args);
   const state = sourceState(top, prefix, commit);
