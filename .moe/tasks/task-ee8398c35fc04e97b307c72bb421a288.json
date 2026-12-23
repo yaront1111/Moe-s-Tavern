@@ -1,0 +1,27 @@
+{
+  "id": "task-ee8398c35fc04e97b307c72bb421a288",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: the PowerShell 7 wrapper postflight failed in the 2026-12-23 nightly at postflight.ps1:2415 (Assert-ScopeRun), and the log does not say which scenario",
+  "description": "Found while naming the CI run for task-1a8f1d0e. Cause not known.\n\nNightly run 51303478473, job Build (windows-latest), step \"Test PowerShell 7 worktree landing and wrapper postflight (nightly)\", tested sha d55c7faa. worktree-landing.ps1 passed 18/18, then `node scripts/tests/postflight-safe.mjs pwsh` ended with {\"engine\":\"pwsh\",\"exit\":1,\"lastScenario\":\"Z\",\"failureClass\":\"HARNESS_FAILURE\",\"failureLine\":2415}. At that sha line 2415 is the throw in Assert-ScopeRun: \"SCENARIO <name> FAILED: wrapper exited with <code>\". The scenario name and the exit code are not in the CI log.\n\nIn the same run the Windows PowerShell 5.1 and Bash postflights passed on the same bytes. The pwsh postflight passed in runs 50681670516 (acf49b2b), 50781045810 and 51030679338 (both 41cf9496). So it is either new between 41cf9496 and d55c7faa or intermittent. Not reproduced locally: the full postflight suites are outside a task gate.\n\nStart with the next nightly: if pwsh passes there, treat it as intermittent.",
+  "definitionOfDone": [
+    "The failing scenario and the wrapper's exit code are known, and the cause is fixed or shown to be intermittent with the runs that prove it.",
+    "When a postflight scenario fails in CI, the postflight-safe.mjs result names that scenario."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 565.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:17:55.820Z",
+  "updatedAt": "2026-12-23T18:17:55.820Z"
+}

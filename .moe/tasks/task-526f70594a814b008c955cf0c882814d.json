@@ -1,0 +1,29 @@
+{
+  "id": "task-526f70594a814b008c955cf0c882814d",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: local-runner-guard G1 fails about 1 run in 80 under load, because its harness samples the job's open files and process stats once, in the middle of a race",
+  "description": "scripts/tests/local-runner-guard.test.mjs G1 turned one EX-24 gate run red (task-496a811f, 2026-12-23 18:01Z, 877 of 892 script tests passed, 1 failed): \"the job inherits no life, start or status pipe\", actual [0,1,2,3], expected [0,1,2]. No pipe leaks. The test has two races:\n1. HARNESS lists /proc/<job>/fd once (`r['fds'] = …`) while JOB is still polling its own report file every 20 ms (`while len(open(report).readlines()) < 5`). Descriptor 3 is that report file, open for a moment.\n2. `alive()` catches FileNotFoundError only. A process that ends between open and read of /proc/<pid>/stat raises ProcessLookupError, and the harness exits 1.\nMeasured in WSL Ubuntu-24.04, Node 24, G1 alone, 12 at a time, plain /tmp, the file unchanged except for printing the link targets: 69 of 5280 runs failed (45 showed descriptor 3 as the report file, 23 found it closed again before readlink, 1 ProcessLookupError).\nSuggested fix, test file only (0 of 5124 runs failed with it, and a job that keeps a fourth descriptor open still fails the row):\n- `while (fds := sorted(map(int, os.listdir('/proc/%s/fd' % reports()['job'][0])))) != [0, 1, 2] and time.monotonic() < deadline: time.sleep(0.02)`, then `r['fds'] = fds`\n- `except (FileNotFoundError, ProcessLookupError): return False` in `alive()`",
+  "definitionOfDone": [
+    "G1 waits for the job's own short-lived report handle to close before it compares descriptors, and a job that keeps a fourth descriptor open still fails the row",
+    "alive() treats a process that ends while its stat is being read as gone",
+    "G1 alone, 12 at a time for 150 s in WSL, has 0 failures; the whole file passes once",
+    "Test file only: no change to scripts/local-runner"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 550.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:18:07.285Z",
+  "updatedAt": "2026-12-23T18:18:07.285Z"
+}

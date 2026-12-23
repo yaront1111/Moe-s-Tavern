@@ -12,46 +12,72 @@
     {
       "stepId": "step-1",
       "description": "Add a focused -SguOnly test run through Invoke-SgSections and Invoke-SguRows, with normal setup, cleanup and exit codes. Print 'PASS SGU U1-U9' only on success. Preserve default and -ReadinessOnly coverage; reject combined selectors. In the generated $sguStub delay hang/hang-hard by 1500 ms before loading SGU_FAKE; route U9 through that same stub and assert its entry. Show the injected delay for U5/U8/U9. Before fixing the race, capture U5 failing with the delay (stopAtStart=true or killed before logging).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "note": "Reopen was for missing completion, not a QA rejection. The wrapper recovered the prior worker’s diff in task-branch checkpoint e70407a0 (only scripts/tests/postflight-vm-route.ps1; W clean). Verified focused selector, normal setup/finally, unchanged default/readiness paths, 1500 ms hang-only stub and U9 entry. Fresh TEMP RED: ran -SguOnly with the c8a1111b SGU logic plus the new selector/delay and U9 stub entry, before readiness synchronization. Windows PowerShell 5.1.26100.10248 and pwsh 7.7.1 both exited 1 at U5 with stopAtStart:true, no PASS, no leftover fixtures. Combined selectors exited 2 on both.",
+      "startedAt": "2026-12-23T18:14:37.517Z",
+      "completedAt": "2026-12-23T18:15:48.526Z"
     },
     {
       "stepId": "step-2",
       "description": "For U5/U8 and the separate U9 runspace only, share a test-local Start-Process function that forwards the real arguments to Microsoft.PowerShell.Management\\Start-Process and returns only the real Process after the fresh check-dispatch row appears. Reuse bounded Wait-SguDispatch; supply its helpers and evidence path in the runspace. On startup failure fail the row and clean up via the held process, not a logged PID. This puts readiness before the wrapper starts its 1 s clock without editing either launcher or rewriting the extracted functions.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "note": "Reviewed the recovered Start-SguDispatch: scoped Start-Process shadows only in hang U5/U8 and U9’s runspace; real cmdlet arguments/Process forwarded, Wait-SguDispatch uses the reset log, no extracted wrapper changes. U9 receives helper definitions and its project log path. Failure probe on TEMP copies where the hanging child never writes its row: both engines failed U5 in 36 s, NO_REPORT / “the dispatch never started”, exit 1, no PASS. Observed HasExited=True on the held Process in both failure paths, no fixture/stop paths left. U7/SG-interrupt use unshadowed Start-Process.",
+      "startedAt": "2026-12-23T18:15:48.554Z",
+      "completedAt": "2026-12-23T18:17:06.058Z"
     },
     {
       "stepId": "step-3",
       "description": "Measure U5/U8's existing 15 s limits from readiness, not spawn. In U9 bound the wait for check-dispatch-stop after startup and require that event while the runspace is still running before Stop(). Keep the 1/30/5 s graces, timeout verdicts, strict stopAtStart=false, single matching stop, no TERM, file cleanup, dead child and record=False checks. Leave SG-timeout alone.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "note": "Verified U5/U8 keep their original 15 s comparisons but time from readiness, and U9 starts its bounded stop-row wait after startup and checks Running before Stop(). Separate TEMP probe injected 16 s starts: U5/U8 passed despite 16.1–16.5 s launch on 5.1 and 7, then a deliberately late U9 Stop was rejected on both (exit 1: “1 stop rows and a Completed runspace”), with no leftover fixtures. Compared against 054690b4: 8 extracted launcher and 10 harness functions including stop/TERM/cleanup assertions and Invoke-SgRows (SG-timeout) unchanged. Recovered graces 1/30/5 s unchanged; both engines also rejected combined selectors in W (exit 2).",
+      "startedAt": "2026-12-23T18:17:06.090Z",
+      "completedAt": "2026-12-23T18:18:35.453Z"
     },
     {
       "stepId": "step-4",
       "description": "Run executionContract.checkRefs[0] once from the worktree root in Windows pwsh 7. Use fresh output showing delayed U5/U8/U9 and PASS on both Windows PowerShell 5.1 and pwsh 7 as complete_task evidence.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim once from W root under Windows pwsh 7.7.1. Exit 0; 2/2 engines printed PASS SGU U1-U9. U5/U8/U9 measured startup = 1842/1660/1658 ms on Windows PowerShell 5.1 and 1773/1984/2069 ms on pwsh 7. No retry. No tracked changes since checkpoint.",
+      "startedAt": "2026-12-23T18:18:35.501Z",
+      "completedAt": "2026-12-23T18:19:20.844Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: in separate fresh TEMP copies only, make Stop-MoeCheckDispatch no-op at grace 1, wait all 30 s at grace 30, or retain CheckDispatchProcess at grace 5. Record the respective U5, U8 and U9 assertion failures, not harness faults; check cleanup.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Re-read the checkpoint diff (+36/-12, harness only). Independent fresh TEMP archives: 6/6 deliberate Stop-MoeCheckDispatch regressions exited 1 at the right assertion, not harness exit 2. Both engines: grace 1 no-op → U5 stop rows '', 0 TERMs, stopAtStart:false; sleep 30 at grace 30 → U8 31s, expected under 15s; retain record at grace 5 → U9 record=True, expected record=False. No surviving U5 child; U8/U9 passed their dead checks. The two deliberately broken U5 copies left three locked redirect .tmp files each until teardown; removed those six scratch files and verified zero runtime leftovers in all copies. Unmodified gate had no leftovers. Separate GUID fixtures and scope-local shadows, reset logs, bounded waits. Both SGU engines and qualityGate `bash scripts/tests/parity-check.sh && npm run lint` green. git diff --check clean.",
+      "startedAt": "2026-12-23T18:19:20.868Z",
+      "completedAt": "2026-12-23T18:21:39.756Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -74,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:07:34.589Z",
-  "updatedAt": "2026-12-23T17:59:28.299Z",
+  "updatedAt": "2026-12-23T18:22:39.573Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T16:31:26.330Z",
@@ -84,16 +110,24 @@
     "firstClaimAt": "2026-12-23T16:31:28.686Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 5,
+    "executedStepCount": 10,
     "reopenCount": 1
   },
-  "contextFetchedBy": [],
+  "contextFetchedBy": [
+    "worker-0208be19"
+  ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T16:35:55.258Z",
   "executionContract": {
@@ -115,11 +149,10 @@
   "planApprovedAt": "2026-12-23T16:35:55.419Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T16:31:19Z",
-    "at": "2026-12-23T16:36:32.181Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T18:13:25Z",
+    "at": "2026-12-23T18:22:39.573Z"
   },
   "workStartedAt": "2026-12-23T16:59:00.895Z",
   "blockedReason": null,
@@ -128,5 +161,49 @@
   "blockedFromStatus": null,
   "blockedAt": null,
   "priorBlockedReason": "MOE_CONTROL_CHECKOUT_BEHIND: task task-060e3001ba5341a692fb1773921f50a5: no recorded completion commit (get_context task.landing.lastCompletion.sha is missing or not 40 lowercase hex); QA reviews landed bytes only",
-  "reopenedAt": "2026-12-23T17:59:21.673Z"
+  "reviewStartedAt": "2026-12-23T18:22:18.229Z",
+  "reopenedAt": "2026-12-23T17:59:21.673Z",
+  "commits": [
+    {
+      "sha": "e70407a0430b2073b9a262886ed82596201f1bac",
+      "ref": "refs/heads/moe/task/task-060e3001ba5341a692fb1773921f50a5",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:13:25Z",
+      "paths": [
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T18:13:34.138Z",
+      "treeId": "4e2a544bcfb8094ec7ab43f39b5123de943b8256",
+      "status": "WORKING",
+      "pushed": true
+    },
+    {
+      "sha": "192179b62cfbabb32e25ec2d933766237f0124f7",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:13:25Z",
+      "paths": [
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T18:22:39.573Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "filesModified": [
+    "scripts/tests/postflight-vm-route.ps1"
+  ],
+  "unattributedPaths": [],
+  "verification": {
+    "command": "$ok = 'powershell.exe','pwsh.exe' | ForEach-Object -Parallel { $e = $_; $log = & $e -NoProfile -ExecutionPolicy Bypass -File ./scripts/tests/postflight-vm-route.ps1 -SguOnly 2>&1; $rc = $LASTEXITCODE; Write-Host \"$e exit=$rc\" ($log -join [Environment]::NewLine); if ($rc -eq 0 -and $log -ccontains 'PASS SGU U1-U9') { $e } }; if (@($ok).Count -ne 2) { exit 1 }",
+    "exitCode": 0,
+    "outputTail": "powershell.exe exit=0 [strong gate] SGU: Invoke-MoeCheckDispatch in process: the bundled CLI, the override, the bound, the stop, the project top\r\n[strong gate] U5: the fake dispatcher started 1842 ms after its launch; the 1 s bound starts now\r\n[strong gate] U8: the fake dispatcher started 1660 ms after its launch; the 1 s bound starts now\r\n[strong gate] U9: the fake dispatcher started 1658 ms after its launch; the 1 s bound starts now\r\nPASS SGU U1-U9\r\npwsh.exe exit=0 [strong gate] SGU: Invoke-MoeCheckDispatch in process: the bundled CLI, the override, the bound, the stop, the project top\r\n[strong gate] U5: the fake dispatcher started 1773 ms after its launch; the 1 s bound starts now\r\n[strong gate] U8: the fake dispatcher started 1984 ms after its launch; the 1 s bound starts now\r\n[strong gate] U9: the fake dispatcher started 2069 ms after its launch; the 1 s bound starts now\r\nPASS SGU U1-U9",
+    "reportedAt": "2026-12-23T18:22:18.229Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "Reviewed and retained the wrapper-recovered checkpoint e70407a0 (+36/-12 only scripts/tests/postflight-vm-route.ps1). The reopen was for missed completion, not a QA rejection. -SguOnly runs the in-process rows with normal setup/cleanup. U5/U8/U9 inject a 1500 ms fake startup delay and hand the real process to the wrapper after a fresh dispatch row. The 1 s timeout and 1/30/5 s graces are unchanged. U5/U8 time from readiness; U9 requires a stop event in a still-running pipeline before Stop(). No launcher, direct fake, SG-timeout or readiness changes.\nFresh checkRefs[0] once from worktree root under Windows pwsh 7: 2/2 PASS SGU U1-U9, launch times 1658–2069 ms. Parity and lint passed, git diff --check clean. No full postflight (nightly).\nFresh TEMP tests on 5.1 and 7: old timing + delay failed U5 stopAtStart:true; missing log failed with NO_REPORT and held child exited. With 16 s starts U5/U8 passed and a deliberately late U9 Stop was rejected. Conflicting selectors exited 2. Six separate Stop-MoeCheckDispatch mutants hit the intended assertions (exit 1): grace-1 no-op → U5 missing stop; sleep 30 → U8 31 s; retain process at grace 5 → U9 record=True. No surviving fakes. Only the no-op mutants left redirect files; removed those six TEMP files and verified cleanup. Gate left none."
 }
