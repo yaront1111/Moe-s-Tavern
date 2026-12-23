@@ -14,7 +14,7 @@ import { releaseTaskTool } from './releaseTask.js';
 import { submitPlanTool } from './submitPlan.js';
 import { ToolTestHarness } from './toolTestHarness.js';
 import * as readiness from '../delivery/readinessHolder.js';
-import { getAttempt, openAttempt, setAttemptPhase } from '../state/attemptStore.js';
+import { getAttempt, listAttempts, openAttempt, setAttemptPhase } from '../state/attemptStore.js';
 import { MoeErrorCode, type MoeError } from '../util/errors.js';
 import { resetPlanStepsToPending } from '../util/reopen.js';
 import type { ExecutionAttempt, ExecutionProfile, ImplementationStep, Task } from '../types/schema.js';
@@ -278,15 +278,20 @@ describe('completion authorization (CQ-F08)', () => {
     }
 
     /** What the VM seat's runner and its one context read do before the CLI works: claim in a worktree, serve. */
-    async function claim(workerId = 'worker-s'): Promise<void> {
+    async function claim(workerId = 'worker-s', status: Task['status'] = 'WORKING') {
       h.state.project!.settings.worktreeMode = 'on';
       const claimed = await claimNextTaskTool(h.state).handler(
-        { taskId: 'task-1', workerId, statuses: ['WORKING'], executionRoute: 'vm' }, h.state) as { attemptId: string };
+        { taskId: 'task-1', workerId, statuses: [status], executionRoute: 'vm' }, h.state) as { attemptId: string };
       attempt = getAttempt(h.state, claimed.attemptId)!;
-      await serve();
+      return await serve() as { task: Task & { declaredPaths: string[] }; nextAction: { tool: string; args: Over } };
+    }
+    /** Fails unless a VM worker seat has every one of these tools. */
+    function expectGuestTools(...names: string[]): void {
+      const guest = JSON.parse(fs.readFileSync(new URL('../../../../scripts/local-runner/guest-mcp-tools.json', import.meta.url), 'utf8'));
+      expect(Object.keys(guest.worker)).toEqual(expect.arrayContaining(names));
     }
     const work = async (stepId: string) => { await tools.start({ stepId }); await tools.step({ stepId }); };
-    const release = () => releaseTaskTool(h.state).handler({ taskId: 'task-1', workerId: 'worker-s' }, h.state);
+    const release = () => releaseTaskTool(h.state).handler({ taskId: 'task-1', workerId: attempt.workerId }, h.state);
     const finalize = (outcome: Over) => finalizeAttemptTool(h.state).handler(
       { taskId: 'task-1', workerId: attempt.workerId, attemptId: attempt.id, generation: attempt.generation, ...outcome }, h.state);
     /** The runner reports that nothing of this completion reached the target. */
@@ -332,8 +337,7 @@ describe('completion authorization (CQ-F08)', () => {
     });
 
     it('accepts a new attempt that only reads its context and completes, again after a second failed landing', async () => {
-      const guest = JSON.parse(fs.readFileSync(new URL('../../../../scripts/local-runner/guest-mcp-tools.json', import.meta.url), 'utf8'));
-      expect(Object.keys(guest.worker)).toEqual(expect.arrayContaining(['moe.get_context', 'moe.complete_task']));
+      expectGuestTools('moe.get_context', 'moe.complete_task');
       await failLanding();
       for (const generation of [2, 3]) {
         await h.state.load();
@@ -349,8 +353,7 @@ describe('completion authorization (CQ-F08)', () => {
     it('refuses a step an earlier attempt completed when no landing failed', async () => {
       await claim();
       await work('step-1');
-      await release();
-      await claim();
+      await reopen(); // Not a claim: that would reset step-1.
       await work('step-2');
       const err = await refused('task', {}, 'EXECUTION_EVIDENCE_INELIGIBLE');
       expect(err.context).toEqual({ taskId: 'task-1', attemptId: attempt.id, generation: 2, planRevision: 3, steps: ['step-1'] });
@@ -509,6 +512,134 @@ describe('completion authorization (CQ-F08)', () => {
         { taskId: 'task-1', attemptId: attempt.id, generation: 3, planRevision: 1, steps: ['step-1'] });
       expect(task().status).toBe('WORKING');
       expect(getAttempt(h.state, attempt.id)?.phase).toBe('running');
+    });
+
+    describe('no failed landing: a new strict worker attempt redoes the completed steps', () => {
+      it('lets the next VM seat check and complete a lost seat\'s step again, then complete the task', async () => {
+        expectGuestTools('moe.get_context', 'moe.start_step', 'moe.complete_step', 'moe.complete_task');
+        await claim('worker-a');
+        await tools.start();
+        await tools.step({ note: 'parser added' });
+        const lost = attempt.id;
+        const lostEvidence = evidence();
+        expect(lostEvidence).toHaveLength(1);
+        await release();
+
+        const served = await claim('worker-b');
+        expect(served.nextAction).toMatchObject({ tool: 'moe.start_step', args: { stepId: 'step-1' } });
+        expect(served.task.implementationPlan).toEqual(
+          [{ ...step('step-1'), note: 'parser added', modifiedFiles: ['a.ts'] }, step('step-2')]);
+        expect(served.task.declaredPaths).toEqual(['a.ts']);
+        expect(task()).toMatchObject({ stepsCompleted: [], planRevision: 3, approvedPlanRevision: 3 });
+        expect([evidence(lost), evidence()]).toEqual([lostEvidence, undefined]);
+
+        await tools.start({ stepId: 'step-2' });
+        await tools.step({ stepId: 'step-2', modifiedFiles: ['b.ts'] });
+        expect((await refused('task', {}, 'NOT_ALLOWED')).context).toMatchObject({ remaining: 1, totalSteps: 2 });
+
+        await tools.start();
+        await tools.step({ modifiedFiles: served.task.implementationPlan[0].modifiedFiles });
+        await expect(tools.task()).resolves.toMatchObject({ status: 'REVIEW', attemptId: attempt.id });
+        expect(evidence()?.map((e) => e.stepId)).toEqual(['step-2', 'step-1']);
+        expect(task().stepCompletionSources?.map((s) => [s.stepId, s.attemptId]))
+          .toEqual([['step-2', attempt.id], ['step-1', attempt.id]]);
+        expect(task()).toMatchObject({ filesModified: ['a.ts', 'b.ts'], verification: { command: 'npm test', exitCode: 0 } });
+      });
+
+      it('keeps completed steps and their evidence when the same seat resumes its running attempt', async () => {
+        await claim();
+        await work('step-1');
+        const { id } = attempt;
+        const { implementationPlan } = task();
+        await claim();
+        expect(attempt.id).toBe(id);
+        expect(task()).toMatchObject({ implementationPlan, stepsCompleted: ['step-1'] });
+        await work('step-2');
+        await expect(tools.task()).resolves.toMatchObject({ status: 'REVIEW', attemptId: id });
+      });
+
+      it.each([
+        ['the same worker, once its own attempt was closed', 'worker-s', () => setAttemptPhase(h.state, attempt.id, 'closed')],
+        ['a worker that replaces a leftover running attempt', 'worker-b', () => rawEdit('tasks', 'task-1', { assignedWorkerId: null })],
+      ])('resets only the completed steps, and only what completing them set, for %s', async (_n, next, lose) => {
+        const amended = { activeAmendmentId: 'amend-1', amendments: [{
+          amendmentId: 'amend-1', description: 'also cover tabs', reason: 'scope', amendedBy: 'architect-t', amendedAt: '2026-10-26T00:00:00Z' }] };
+        await rawEdit('tasks', 'task-1', {
+          implementationPlan: [{ ...step('step-1'), ...amended }, step('step-2'), step('step-3'), { ...step('step-4'), affectedFiles: ['planned.ts'] }],
+          filesModified: ['earlier.ts'],
+        });
+        await claim();
+        await tools.start();
+        await tools.step({ note: 'parser added' });
+        await tools.start({ stepId: 'step-4' });
+        await tools.step({ stepId: 'step-4', modifiedFiles: [] });
+        await tools.start({ stepId: 'step-2' });
+        const lost = attempt.id;
+        const [first, active, untouched, last] = task().implementationPlan;
+        await lose();
+
+        const served = await claim(next);
+        expect(attempt.generation).toBe(2);
+        expect(getAttempt(h.state, lost)?.phase).toBe('closed');
+        const reset = { status: 'PENDING', startedAt: undefined, completedAt: undefined };
+        expect(task().implementationPlan).toEqual([{ ...first, ...reset }, active, untouched, { ...last, ...reset }]);
+        expect(first).toMatchObject({ ...amended, note: 'parser added', modifiedFiles: ['a.ts'] });
+        expect(task().stepsCompleted).toEqual([]);
+        expect(served.task.declaredPaths).toEqual(['earlier.ts', 'a.ts']); // step-4 reported [], so not planned.ts
+      });
+
+      it.each([
+        ['legacy', LEGACY],
+        ['observe', { ...STRICT, profile: 'observe' }],
+      ] as const)('leaves the completed steps of %s work alone', async (profile, snapshot) => {
+        await rawEdit('tasks', 'task-1', { executionPolicySnapshot: snapshot });
+        await setProfile(profile);
+        await claim('worker-a');
+        await work('step-1');
+        const { implementationPlan } = task();
+        await release();
+        await claim('worker-b');
+        expect(attempt).toMatchObject({ generation: 2, executionPolicySnapshot: { profile } });
+        expect(task()).toMatchObject({ implementationPlan, stepsCompleted: ['step-1'] });
+      });
+
+      it('leaves the completed steps alone when QA claims the finished task', async () => {
+        await completeAll();
+        await finalize({ outcome: 'landed', landedRevision: 'c'.repeat(40) });
+        const { implementationPlan } = task();
+        await claim('qa-1', 'REVIEW');
+        expect(attempt).toMatchObject({ generation: 2, workerId: 'qa-1', executionPolicySnapshot: { profile: 'verified-local' } });
+        expect(task()).toMatchObject({ status: 'REVIEW', implementationPlan, stepsCompleted: ['step-1', 'step-2'] });
+      });
+
+      it.each([
+        ['a new seat', 'worker-b', 1, null],
+        ['a seat that already held the task', 'worker-s', 1, null],
+        ['a new seat whose hand-back fails too', 'worker-b', Infinity, 'worker-b'],
+      ])('fails the claim of %s when the reset is not written: no progress lost, no attempt left open', async (_n, next, failures, holder) => {
+        await claim();
+        await work('step-1');
+        await (next === attempt.workerId ? setAttemptPhase(h.state, attempt.id, 'closed') : release());
+        const { implementationPlan, stepsCompleted, filesModified } = task();
+        const write = h.state.writeEntity.bind(h.state);
+        let [opened, left] = [false, failures];
+        const spy = vi.spyOn(h.state, 'writeEntity').mockImplementation(async (kind, id, entity) => {
+          if (kind === 'tasks' && opened && left-- > 0) throw new Error('reset not written');
+          await write(kind, id, entity);
+          opened ||= kind === 'attempts';
+        });
+        await expect(claim(next)).rejects.toThrow('reset not written');
+        spy.mockRestore();
+
+        await h.state.load(); // what the disk holds, not only what memory says
+        expect(listAttempts(h.state, 'task-1').map((a) => a.phase)).toEqual(['closed', 'closed']);
+        expect(task()).toMatchObject({ assignedWorkerId: holder, implementationPlan, stepsCompleted });
+        expect(task().filesModified).toEqual(filesModified);
+
+        await claim(next);
+        expect(attempt.generation).toBe(3);
+        expect(task().implementationPlan[0].status).toBe('PENDING');
+      });
     });
   });
 

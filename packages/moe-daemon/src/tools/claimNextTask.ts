@@ -4,7 +4,7 @@ import type { StateManager } from '../state/StateManager.js';
 import type { ExecutionAttempt, ExecutionPolicySnapshot, ExecutionWorkspaceMode, Task, TaskPriority } from '../types/schema.js';
 import { MoeError, missingRequired, notAllowed, invalidState, notFound, invalidInput } from '../util/errors.js';
 import { WORKER_TYPE_SCHEMA, normalizeWorkerType, refreshWorkerType } from './joinTeam.js';
-import { closeOpenAttempts, currentAttempt, listAttempts, openAttempt } from '../state/attemptStore.js';
+import { closeHandedBackAttempts, closeOpenAttempts, currentAttempt, listAttempts, openAttempt } from '../state/attemptStore.js';
 import { endReloadHold } from '../state/workerLifecycle.js';
 import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchReply, accountPoolSpent, idleSwitchFor } from '../state/accountStore.js';
 import { planSubmissionSnapshot } from '../state/taskStore.js';
@@ -33,6 +33,7 @@ import {
   attemptReconcilingRefusal,
   dependencyEvidenceRefusal
 } from '../util/claimGuards.js';
+import { PathSet, completedStepFiles } from '../util/attributionTiers.js';
 import { recommendSkillFor } from '../util/recommendSkill.js';
 import { resolveWorkerRole } from '../util/workerRole.js';
 import { computeFileCollisions, DEFAULT_APPEND_ONLY_FILES, type FileCollision } from '../util/affectedFiles.js';
@@ -119,9 +120,10 @@ export function deriveAttemptPolicySnapshot(state: StateManager, task: Task): Ex
 
 /**
  * Open the attempt for a claim whose assignment write has ALREADY succeeded,
- * or adopt the one still open on a genuine resume. Three arms:
+ * or adopt the one still open on a genuine resume; `opened` is false only for
+ * an adoption, which must keep its completed steps. Three arms:
  *  1. Nothing open: open a fresh attempt (generation = max over prior + 1).
- *  2. ATTEMPT_ALREADY_OPEN on a resume — this worker held the seat before this
+ *  2. One already open on a resume — this worker held the seat before this
  *     claim and the open attempt is its own: adopt it. A respawned CLI coming
  *     back to its task is the same execution, not a second one, so the attempt
  *     keeps the identity its opening claim recorded; a resume never rewrites it.
@@ -151,9 +153,9 @@ async function openClaimAttempt(
   workerId: string,
   resumingOwnSeat: boolean,
   identity: ProcessIdentity | null
-): Promise<ExecutionAttempt> {
+): Promise<{ attempt: ExecutionAttempt; opened: boolean }> {
   const resumed = currentAttempt(state, taskId);
-  if (resumed && resumingOwnSeat && resumed.workerId === workerId) return resumed;
+  if (resumed && resumingOwnSeat && resumed.workerId === workerId) return { attempt: resumed, opened: false };
   const task = state.getTask(taskId);
   if (!task) throw notFound('Task', taskId);
   const workspaceMode: ExecutionWorkspaceMode = task.status === 'WORKING'
@@ -176,32 +178,53 @@ async function openClaimAttempt(
     executionPolicySnapshot: deriveAttemptPolicySnapshot(state, task),
   };
   try {
-    return await openAttempt(state, params);
+    return { attempt: await openAttempt(state, params), opened: true };
   } catch (err: unknown) {
     if (!(err instanceof MoeError && err.codeName === 'ATTEMPT_ALREADY_OPEN')) throw err;
   }
-  const open = currentAttempt(state, taskId);
-  if (open && resumingOwnSeat && open.workerId === workerId) return open;
   const landing = foreignFinalizingAttempt(finalizingAttemptsByTask(state), taskId, workerId);
   if (landing) throw foreignFinalizingRefusal(landing);
   await closeOpenAttempts(state, taskId);
-  return openAttempt(state, params);
+  return { attempt: await openAttempt(state, params), opened: true };
 }
 
 /**
- * Best-effort compensation for a claim that could not record its attempt: hand
- * back the assignment the claim just wrote, so the task is not left held by an
- * execution the daemon has no record of. Its own try/catch, because a failed
+ * A new verified-local worker attempt does the completed steps again (governor
+ * decision on task-9f3f19bc): complete_task counts an earlier attempt's evidence
+ * only while landingRetry is set, and a VM seat has no moe.request_replan. Only
+ * the completion is undone. The note, modifiedFiles and amendments stay for the
+ * new seat to check, and filesModified keeps the paths ASSERTED meanwhile.
+ * Writes nothing when no step resets; returns the current row either way.
+ */
+async function resetCompletedSteps(state: StateManager, task: Task, attempt: ExecutionAttempt): Promise<Task> {
+  const plan = task.implementationPlan ?? [];
+  if (task.status !== 'WORKING' || task.landingRetry
+    || attempt.executionPolicySnapshot?.profile !== 'verified-local'
+    || !plan.some((s) => s.status === 'COMPLETED')) return task;
+  return state.updateTask(task.id, {
+    implementationPlan: plan.map((s) => s.status === 'COMPLETED'
+      ? { ...s, status: 'PENDING' as const, startedAt: undefined, completedAt: undefined } : s),
+    stepsCompleted: [],
+    filesModified: new PathSet().addAll(task.filesModified).addAll(completedStepFiles(task)).values(),
+  }, undefined, attempt.workerId);
+}
+
+/**
+ * Best-effort compensation for a claim that failed after its assignment write:
+ * its attempt did not open, or the step reset that follows was not written.
+ * Handing back the assignment also closes the attempt. If that write fails too,
+ * the attempt is closed on its own: left open, this seat's next claim would
+ * adopt it and never reset the steps. Its own try/catch, because a failed
  * compensation must never mask the error that made it necessary.
  */
 async function handBackUnrecordedClaim(state: StateManager, taskId: string, workerId: string): Promise<void> {
   try {
     await state.updateTask(taskId, { assignedWorkerId: null }, undefined, workerId);
   } catch (err: unknown) {
-    logger.error(
-      { taskId, workerId, error: err },
-      'claim_next_task: could not hand back the assignment after its attempt failed to open'
-    );
+    logger.error({ taskId, workerId, error: err }, 'claim_next_task: could not hand back the assignment of a failed claim');
+    await closeHandedBackAttempts(state, taskId).catch((error: unknown) => {
+      logger.error({ taskId, workerId, error }, 'claim_next_task: could not close the attempt of a failed claim');
+    });
   }
 }
 
@@ -811,11 +834,16 @@ export function claimNextTaskTool(_state: StateManager): ToolDefinition {
           // that cannot record its attempt fails outright, because handing out
           // an execution the daemon has no record of is the silent state attempts
           // exist to remove; first it hands back the seat it just took (a resume
-          // took nothing new, so there is nothing to hand back).
+          // that opened nothing took nothing new, so there is nothing to hand
+          // back). The step reset comes last, so a claim that failed before it
+          // has erased no progress.
+          let opened = false;
           try {
-            claimedAttempt = await openClaimAttempt(state, candidate.id, params.workerId, resumingOwnSeat, identity);
+            ({ attempt: claimedAttempt, opened } =
+              await openClaimAttempt(state, candidate.id, params.workerId, resumingOwnSeat, identity));
+            if (opened) task = await resetCompletedSteps(state, task, claimedAttempt);
           } catch (err: unknown) {
-            if (!resumingOwnSeat) await handBackUnrecordedClaim(state, candidate.id, params.workerId);
+            if (opened || !resumingOwnSeat) await handBackUnrecordedClaim(state, candidate.id, params.workerId);
             throw err;
           }
 
