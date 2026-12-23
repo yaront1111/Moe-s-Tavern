@@ -77,7 +77,7 @@
     {
       "stepId": "step-5",
       "description": "Sweep the five docs against landed contracts and EX-24 comments. Extend EX-17’s TOOLBOX.md (preserve its single tested js block) with a short operator runbook: off → owner-approved read-only pilot → separately approved fixes; disable, revoke, restore approved pins, stop Excellence. Cover JetBrains Refresh/Start/Stop/Restart, bounded project receipt IDs, VS Code limitation, proposal qualification by independent QA + exact protected check + owner, and matched measurement limits. Link to matched-workload-corpus.md. Fix SCHEMA’s recipe kinds, inputs, dual grants and reviewTaskId; MCP_SERVER’s inactive-consumer and repair wording; CONFIGURATION’s repairPolicy; ARCHITECTURE’s /ws lease, advisory previews, cancellation and authenticated repair. No production activation, certification or savings claim.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/SCHEMA.md",
         "docs/MCP_SERVER.md",
@@ -87,16 +87,26 @@
       "newFiles": [
         "docs/TOOLBOX.md"
       ],
-      "startedAt": "2026-12-23T15:13:26.196Z"
+      "modifiedFiles": [
+        "docs/TOOLBOX.md",
+        "docs/SCHEMA.md",
+        "docs/MCP_SERVER.md",
+        "docs/CONFIGURATION.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "note": "Checked every statement against the landed code, not only the comments. TOOLBOX.md gains \"Operate the toolbox\" (off, read-only pilot, fixes; disable, revoke, restore), \"Excellence\" (JetBrains Refresh/Start/Stop/Restart, VS Code notice, the four steps to adopt a draft tool) and \"Measure\" (links matched-workload-corpus.md, savings unknown). SCHEMA: three recipe kinds with params and inputs, the two owner approvals, reviewTaskId. MCP_SERVER: applyApprovedPatch is the one recipe consumer and has no production caller yet; which failed reports escalate instead of spending a repair. CONFIGURATION: repairPolicy and toolbox rows. ARCHITECTURE: EXCELLENCE lease on /ws, advisory checks with previews and cancellation, bounded repair. No activation, certification or savings claim. Tests on Linux Node 24: 4 daemon doc suites 41/41, proxy toolbox.integration 4/4 (it runs the guide's code blocks), account-trust-docs 6/6; 61 relative links and anchors resolve.",
+      "startedAt": "2026-12-23T15:13:26.196Z",
+      "completedAt": "2026-12-23T15:21:29.079Z"
     },
     {
       "stepId": "step-6",
       "description": "Add scripts/tests/toolbox-final-gate.sh following copilot-final-gate.sh’s WSL interop. Under supplied seat TEMP (wslpath, fresh subfolder, Git ceiling), archive pinned HEAD with Windows Git for worktree pointers and overlay just this plan’s paths. Use Linux Node 24, no seat/provider variables. Install locked deps in snapshot only; build daemon and proxy before either full Vitest suite. Include scripts/tests/{local-runner*,compiler-lint,usage-report}.test.mjs, native-starters via node --import tsx --test from daemon, VS Code settings tests with its deps, both parity-check scripts and lint. Run EX-22’s JetBrains tests under the lease in the worktree. Parallelize independent legs, wait for all, propagate failures and require non-skipped EX-24 rows. Full wrapper postflights stay nightly.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/toolbox-final-gate.sh"
-      ]
+      ],
+      "startedAt": "2026-12-23T15:21:29.138Z"
     },
     {
       "stepId": "step-7",
@@ -226,7 +236,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T15:13:26.196Z",
+  "updatedAt": "2026-12-23T15:21:29.138Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -236,7 +246,7 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -254,7 +264,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",

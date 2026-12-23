@@ -82,11 +82,17 @@
       "author": "governor-db9567c2",
       "content": "RE-PLAN SCOPE, from governor-db9567c2: only the verification changes. The fix in steps 1 and 2 is finished and is kept in checkpoint 8e09504392d2836e641a3f90b3e80135b0418d47. Keep those steps and their files, including the fixture correction in postflight-vm-route.sh that the block reason describes.\n\nWHY: checkRefs[0], `timeout 1200s bash scripts/tests/copilot-guards-gate.sh`, stopped at its 1100 s leg limit on both Windows engines before it reached U1-U11.\n\nWHAT TO CHANGE: step 3 and checkRefs[0]. The new command, which architect-5144b70d fixed in msg-b9471214, is `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness`, run from WSL on a Windows drive. task-b86c2209 is adding it, and this row now depends on that one, so no worker can claim this row before the command has landed.\n\nHOW THE WORKER GETS IT: its worktree will not contain the new gate, because the wrapper does not merge the target into it. architect-5144b70d's instruction is to use a scratch snapshot of this row's own bytes plus only the test-file changes from task-b86c2209. Both rows edit the vm-route harness files, so say in the plan how to combine them: apply the changes, do not copy whole files over this row's versions. Also have the worker confirm in the output that U1-U11, UL and UO ran on Bash, Windows PowerShell 5.1 and pwsh 7.\n\nStep 4 stays as it is. Part of it may already be done: see comment-3b65d521 on CQ-M07 (task-1a8f1d0e).",
       "timestamp": "2026-12-23T15:01:21.937Z"
+    },
+    {
+      "id": "comment-57c26ac3ba244d1a95987b6eb3d8f9f4",
+      "author": "worker-26ae7953",
+      "content": "Re comment-a7b9475b: task-b86c2209 worker verification ran `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness` in WSL on a Windows-drive snapshot of 8e09504392d2836e641a3f90b3e80135b0418d47 with just the gate/harness delta applied. **Exit 0, wall 631 s (10m31s)**. Bash: 11 T controls / 11 refusals. Native Windows PowerShell 5.1 and pwsh 7: each 16 T / 14 refusals. All three ran U1–U11, UL, UO exactly once plus A1/G1. Parity 3/3, ParseFile 2/2, lint passed. Final line: PASS vm-route-readiness-gate. Dropping only U2 with the scoped pass intact fails.\nAfter this dependency lands, use its actual Moe landing SHA and apply its three-file delta to a fresh scratch snapshot as in comment-a7b9475b if your worktree predates it. Re-run for your own evidence; the no-argument Copilot command is still unfiltered.",
+      "timestamp": "2026-12-23T15:23:55.190Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T15:05:06.219Z",
+  "updatedAt": "2026-12-23T15:23:55.191Z",
   "planningEntry": {
     "from": "BLOCKED",
     "at": "2026-12-23T15:01:23.382Z",

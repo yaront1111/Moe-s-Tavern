@@ -42,20 +42,27 @@
     {
       "stepId": "step-3",
       "description": "From the task root in Windows Git Bash, run executionContract.checkRefs[0] verbatim. Require exit 0, three engines with U1–U11/UL/UO, parity ×3, ParseFile ×2, lint and <1200 s wall; record fresh output. Fake CLIs only.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T15:10:26.544Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim from the Windows Git Bash task root on archive 8e095043 + this three-file gate change. Exit 0, 631 s (10m31s), inside 1200s. Bash 37 rows and native Windows PowerShell 5.1 / pwsh 7 each 45 rows, fake CLIs only. Root lint passed (40/35/39 lines). Separate worktree qualityGate `bash scripts/tests/parity-check.sh && npm run lint` exit 0.\nREADINESS bash: T=11, refusals=11, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS powershell: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS pwsh: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=631s\nPASS vm-route-readiness-gate",
+      "startedAt": "2026-12-23T15:10:26.544Z",
+      "completedAt": "2026-12-23T15:21:18.919Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial review: prove one log missing U2 fails despite a success banner; check unfiltered nightly calls, Copilot defaults and cleanup. Post the command and timing on task-56d6620a33fa45de84f7c16f2647dd1f (comment-a7b9475b).",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Replayed captured Bash evidence through the gate's own validator: passed as recorded, then returned 1 with '-READINESS_ROW U2' on removal of only U2, even with PASS, parity and LEG_OK retained. A three-log fixture with only PowerShell missing U2 also failed despite all counts/banners. Verified nightly.yml → ci.yml full and both parent postflight calls still pass no filter. A no-argument scratch dispatch probe (stub vm-route bodies enforcing no args; real parity, parse, lint and 16 mutants) passed in 90s, 4/4 legs and PASS copilot-guards-gate. Both gate scratch roots removed on success, trap/finally and failure-log retention unchanged. Full nightly suites left to CI per rail. Reviewed argument checks, isolated scratch and exit aggregation, no further edits. Command and 631s actual result posted as comment-57c26ac3 on task-56d6620a. The strict evidence list must track any future readiness row changes.",
+      "startedAt": "2026-12-23T15:21:18.986Z",
+      "completedAt": "2026-12-23T15:24:25.897Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -80,12 +87,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:54:45.008Z",
-  "updatedAt": "2026-12-23T15:10:26.544Z",
+  "updatedAt": "2026-12-23T15:25:59.534Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T14:54:56.412Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -98,7 +105,9 @@
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:03:13.459Z",
@@ -124,11 +133,43 @@
   "planApprovedAt": "2026-12-23T15:03:13.527Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T14:54:53Z",
-    "at": "2026-12-23T15:03:41.401Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T15:03:15Z",
+    "at": "2026-12-23T15:25:59.534Z"
   },
-  "workStartedAt": "2026-12-23T15:04:12.205Z"
+  "workStartedAt": "2026-12-23T15:04:12.205Z",
+  "reviewStartedAt": "2026-12-23T15:24:56.520Z",
+  "verification": {
+    "command": "(set -eo pipefail; q=8e09504392d2836e641a3f90b3e80135b0418d47; t=scripts/tests; s=$(mktemp -d \"${TMPDIR:?}/ready.XXXXXXXX\"); git archive \"$q\" scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts | tar -xf - -C \"$s\"; cp \"$t/copilot-guards-gate.sh\" \"$s/$t/\"; git diff --no-ext-diff --no-color -U1 \"$q^\" -- \"$t\"/postflight-vm-route.{sh,ps1} | (cd \"$s\" && patch --batch --forward --fuzz=0 -p1); cd \"$s\"; wsl.exe --exec bash -lc 'timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness')",
+    "exitCode": 0,
+    "outputTail": "patching file scripts/tests/postflight-vm-route.ps1\nHunk #4 succeeded at 1899 (offset 46 lines).\npatching file scripts/tests/postflight-vm-route.sh\nHunk #5 succeeded at 503 (offset 45 lines).\n=== bash: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.CMFMgn/bash.log)\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\nLEG_OK bash\n=== powershell: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.CMFMgn/powershell.log)\nPASS vm-route readiness\nPARSE_OK\nPASS parity-check.ps1\nLEG_OK powershell\n=== pwsh: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.CMFMgn/pwsh.log)\nPASS vm-route readiness\nPARSE_OK\nPASS parity-check.ps1\nLEG_OK pwsh\nREADINESS bash: T=11, refusals=11, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS powershell: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS pwsh: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=631s\nPASS vm-route-readiness-gate",
+    "reportedAt": "2026-12-23T15:24:56.520Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/postflight-vm-route.sh",
+    "scripts/tests/postflight-vm-route.ps1",
+    "scripts/tests/copilot-guards-gate.sh"
+  ],
+  "completionSummary": "Added opt-in --readiness to the WSL Copilot gate and Bash vm-route harness, with -ReadinessOnly on PowerShell. Reuses the existing assertions, isolates Windows fixture TEMP/TMP and validates each engine's own row IDs and success markers. No launcher or CI changes. No-arg paths remain unfiltered.\ncheckRefs[0] passed in 631 s (10m31s): Bash 37 rows, Windows PowerShell 5.1 and pwsh 7 each 45, including U1–U11, UL and UO once per engine. Parity 3/3, ParseFile 2/2, lint, 3/3 legs and worktree qualityGate passed. Dropping U2 with PASS retained failed. No-argument dispatch probe with stub harness bodies verified 4/4 legs and all 16 real Copilot mutant checks. Full nightly suites left to CI.\nQA: use the exact checkRef in Windows Git Bash. It overlays this three-file change on the 8e095043 checkpoint in scratch; only task-56d6620a supplies U rows, so the gate intentionally rejects a run against this branch alone until that task lands. Handoff on task-56d6620a: comment-57c26ac3.",
+  "commits": [
+    {
+      "sha": "a5d7b023a8add6948cdcf79cc3b4cd7bd36f8763",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T15:03:15Z",
+      "paths": [
+        "scripts/tests/copilot-guards-gate.sh",
+        "scripts/tests/postflight-vm-route.ps1",
+        "scripts/tests/postflight-vm-route.sh"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T15:25:59.534Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
