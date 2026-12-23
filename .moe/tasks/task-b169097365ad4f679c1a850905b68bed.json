@@ -8,9 +8,18 @@
     "The focused benchmark suite still asserts fail, pass and no held-out tests in the coding snapshot; verify under native Windows."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "After EX-23b, give only “U3 assesses a separate held-out snapshot…” a 10_000 ms Vitest timeout as the third it argument (two 3 s runs plus 4 s fixture overhead). Review the one-line diff: keep both 3000 ms budgets, fail/1 then pass/0, both value.mjs-only directory checks and the separate POSIX timeout test unchanged. Run checkRefs[0] in native Windows Git Bash from a fresh full-repo archive with the candidate file overlaid; record the named U3 pass and suite totals.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -23,10 +32,54 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T11:52:39.228Z",
-  "updatedAt": "2026-12-23T12:09:22.390Z",
+  "updatedAt": "2026-12-23T12:20:46.551Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T12:09:22.390Z",
     "seq": 1
+  },
+  "dependsOn": [
+    "task-e261168bf65b44f3877d9bf3ae22c8f3"
+  ],
+  "metrics": {
+    "firstClaimAt": "2026-12-23T12:19:18.719Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T12:20:29.297Z",
+  "executionContract": {
+    "checkRefs": [
+      "node -e \"console.log(process.platform, process.version); require('node:assert').strictEqual(process.platform, 'win32')\" && cd packages/moe-daemon && npm ci --no-audit --no-fund && npx vitest run src/benchmarks/baselineRun.test.ts --reporter=verbose"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "659835d8ddd0395f3e0adcdaa57edf4fcf282e65",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T12:20:29.351Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T12:19:13Z",
+    "at": "2026-12-23T12:20:46.551Z"
   }
 }

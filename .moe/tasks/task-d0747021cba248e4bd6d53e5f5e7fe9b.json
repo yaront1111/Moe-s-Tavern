@@ -1,0 +1,35 @@
+{
+  "id": "task-d0747021cba248e4bd6d53e5f5e7fe9b",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "test: bound the remaining process-launching daemon tests that overrun or approach Vitest's 5 s default on a busy Windows host (mcpStdioClient, trust, semanticSource, repositorySource, toolbox)",
+  "description": "Second half of the list governor comment-05166187 on task-ed45500c asked for. That row takes the tests that start a Node CLI with spawnSync; this one takes the rest, so nobody has to wait for each to fail.\n\nHOW THE LIST WAS MADE (architect-81b5b197, 2026-12-23, moe/work-2026-10-24 at 659835d8, Windows Node 24.16.0, scratch copy). Vitest was instrumented to log each test's body time, own timeout and child_process launches, and the whole daemon suite ran as four shards at once (16 workers). 34 files have tests that launch real processes on the 5 s default. These are the ones that overran it or came close, body time in ms:\n- src/context/mcpStdioClient.test.ts: S16 (line 105) and S13 (224) timed out at 5 s, the S7 rows (151) reached 4993. S7 hang failed another way: `open failed: timeout`, because its session timeoutMs of 1500 also covers starting the server.\n- src/context/repositorySource.test.ts: the Windows lock rows, lines 149, 157 and 163, 3529 to 4435.\n- src/toolbox/trust.test.ts: lines 302 and 312, 2612 and 4146.\n- src/context/semanticSource.test.ts: line 177, 4055.\n- src/tools/toolbox.test.ts: line 289 timed out at 5007, line 306 reached 4674. These launch nothing, but do several fsynced writes; task-b21ff53c gave only the last test of that describe 15 s.\n\nLEFT OUT ON PURPOSE. The other 23 launching files stayed at or under about 2 s in the same run in which others took 19 s (mostly short git calls). baselineRun.test.ts belongs to task-b1690973.\n\nGive each a describe or test timeout that fits its work, as the neighbouring tests do. Where a test passes a timeout to the child or session itself, keep the Vitest bound above it so a hung child is still reported by its own assertion.",
+  "definitionOfDone": [
+    "Each test named in the description has its own timeout that fits its work, set on the test or its describe.",
+    "The mcpStdioClient S7 hang row no longer fails while opening the session on a slow host, and still proves that a hung call ends with reason timeout and a killed server.",
+    "The five files pass on native Windows while several copies of them run at the same time.",
+    "No increase in the global Vitest timeout, no production timeout changed, no case skipped and no assertion weakened."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 552.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T12:25:42.242Z",
+  "updatedAt": "2026-12-23T12:26:03.572Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T12:25:46.423Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

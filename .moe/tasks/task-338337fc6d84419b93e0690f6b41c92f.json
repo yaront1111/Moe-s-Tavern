@@ -84,20 +84,27 @@
     {
       "stepId": "step-6",
       "description": "Update “Codex exec session ends long after codex exits” with the verified hold, 10s grace, both warnings and the surviving writer. Replace blanket advice to end leftovers with safe guidance for shared Gradle/Kotlin daemons; retain guard-off and POSIX distinctions.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/TROUBLESHOOTING.md"
       ],
-      "startedAt": "2026-12-23T12:06:09.934Z"
+      "modifiedFiles": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/CLAUDE.md"
+      ],
+      "note": "docs/TROUBLESHOOTING.md, \"Codex exec session ends long after codex exits\": covers the 2026-12-23 Gradle/Kotlin hold, the real cause (every process codex starts inherits its stdout), the 10 s grace, both warnings quoted as the seat prints them, and what each one means. The blanket \"end the processes the exited codex left behind\" is gone. New advice: leave a surviving Gradle/Kotlin daemon running; to free its memory use `gradlew --status` and end only an IDLE PID; `gradlew --stop` ends every daemon of that Gradle version (checked against the Gradle 9.9.4 manual; `--status` run here shows PID and state). Guard-off, old-wrapper and POSIX notes are kept, plus the limit of a Microsoft Store PowerShell 7 with npm's codex.ps1.\n\nScope: also scripts/CLAUDE.md, which the plan does not list. Its guard sentences described the replaced code (\"stdout pipe PowerShell reads to EOF\", \"ends the rest of the tree\"), and agents read that file as fact. Only those sentences changed.",
+      "startedAt": "2026-12-23T12:06:09.934Z",
+      "completedAt": "2026-12-23T12:10:28.054Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: challenge a quiet live CLI, fast exit, split UTF-8, continuous post-exit writes, failed guard setup and two concurrent seats. Check no lost tail, double launch, leaked handles or cross-seat termination.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T12:10:28.070Z"
     },
     {
       "stepId": "step-8",
@@ -129,12 +136,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T12:06:09.934Z",
+  "updatedAt": "2026-12-23T12:10:28.070Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -149,7 +156,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",

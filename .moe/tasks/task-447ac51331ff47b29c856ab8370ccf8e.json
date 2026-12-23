@@ -10,10 +10,65 @@
     "No listener that runs during a modal dialog changes the project model, PSI, VFS or documents; the plan or a code comment says how this was checked."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Use test-driven-development. Read the landed EX-22c retry first and reuse its modal fixture where possible. In ModalDialogDispatchTest run MoeProjectService(project) with its own messageDispatcher, never invokeLaterForTests. Use real headless dialogs on the EDT as LaterInvocator.enterModal entities; the headless peer alone creates no modality. Prove a nonModal sentinel waits until leaveModal while an any sentinel runs. See the handoff for the isolated SDK setup. Bound waits, propagate failures, and restore the application, leave modality, drain and dispose even on failure.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Exercise Plan Review’s actual Approve action with a cached AWAITING_APPROVAL task and recording socket as in PlanApprovalContractTest. From off EDT, in separate pending cases, feed a same-revision WORKING snapshot (closes OK), a matching APPROVE_TASK ERROR with context.taskId (refusal shown, stays open), or service.disconnect() (connection-lost notice, stays open). Assert before releasing modality, not after disposal. Likewise check a changed step renders in Task Detail and a newly added epic is selected in Create Task with pendingNewEpicSelection set. Show the modal regression red on the unfixed dispatch.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Record callbacks through that same service both with and without modality. Hold the EDT briefly while a background producer queues two distinct STATE_SNAPSHOT frames separated by ERROR, then disconnect. After draining, require exactly state A → onError → onDaemonError → state B → disconnected, all on EDT, no later duplicates after leaving. This exposes a second state enqueue even without a dialog.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Generalize the landed status fix into one asynchronous Application.invokeLater(action, ModalityState.any()) path in MoeProjectService for all dispatcher work. Fold away any separate status scheduling rather than adding a second route. Keep the test override, disposal checks and socket-bound reply handling. Document the no-IDE-writes constraint at the scheduler; recheck EX-22c against the listener audit in planningNotes.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Deliver publishState directly inside the existing applyMessageOnEdt turn, after the cache/version updates. All its callers already run there; posting again lets later errors and statuses overtake state. Preserve task notifications and legacy-before-correlated error delivery. Don’t inline arbitrary EDT-originated posts or add another queue.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+      ]
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review: check for status-only bypasses, stale callbacks after close, and reentrant delivery. Confirm the tests distinguish default modality from any and catch restoring the second state hop.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-7",
+      "description": "Under the jetbrains-gradle lease (release in finally), run from the task root in Bash/Git Bash with JDK 21: `cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test'`. Record fresh exit code and test counts including the new class for complete_task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -35,11 +90,49 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T12:06:55.132Z",
+  "updatedAt": "2026-12-23T12:18:38.904Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T12:06:11.935Z"
+    "firstClaimAt": "2026-12-23T12:06:11.935Z",
+    "plannedStepCount": 7,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T12:17:44.557Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test'"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "Traced all 11 production MoeStateListener registrations and their callbacks: three dialogs, seven toolwindow panels and the status widget. They update Swing/plugin state, notify, request data or open the account terminal, not IntelliJ models, PSI, VFS or editor documents. Chat file navigation is click-only; WorktreeExclusion’s write is a separate nonModal project-open listener. On 46d6cad1 every publishState is already inside applyMessageOnEdt, unlike direct error/status posts.",
+    "risks": "EX-22c was retrying at plan time; the declared dependency serializes edits. Check the accepted retry before coding. SDK probe and module opens: mem:decision-jetbrains-modal-dispatch-tests."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "659835d8ddd0395f3e0adcdaa57edf4fcf282e65",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T12:17:44.611Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T12:06:08Z",
+    "at": "2026-12-23T12:18:38.904Z"
+  }
 }
