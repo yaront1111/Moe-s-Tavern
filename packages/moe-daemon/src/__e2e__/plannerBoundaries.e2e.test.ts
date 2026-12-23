@@ -131,15 +131,36 @@ describe('C08/C09 recipes (DoD2, DoD3)', () => {
     expect(await plannerCalls()).toMatchObject({ calls: 1 });
   });
   it('B1 CONTROL keeps a recipe plan awaiting a human; SPEED approves it only after the delay', async () => {
-    settings({ approvalMode: 'CONTROL' });
-    expect(await instantiate()).toMatchObject({ instantiated: true, status: 'AWAITING_APPROVAL' });
-    await new Promise(resolve => setTimeout(resolve, 60));
-    expect([row().status, row().approvedPlanRevision, (await claim('worker-1', 'WORKING')).hasNext, (await plannerCalls()).calls]).toEqual(['AWAITING_APPROVAL', undefined, false, 0]);
-    await h.state.updateTask('task-1', { status: 'PLANNING' }); settings({ approvalMode: 'SPEED', speedModeDelayMs: 300 });
-    expect(await instantiate()).toMatchObject({ instantiated: true, status: 'AWAITING_APPROVAL' });
-    await new Promise(resolve => setTimeout(resolve, 50));
-    expect([row().status, row().approvedPlanRevision, (await claim('worker-1', 'WORKING')).hasNext]).toEqual(['AWAITING_APPROVAL', undefined, false]);
-    await vi.waitFor(() => expect([row().status, row().approvedPlanRevision]).toEqual(['WORKING', row().planRevision]));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const advanceAndDrain = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      // The timer queues its approval under the state lock and writes to real disk.
+      await h.state.runExclusive(async () => {});
+    };
+    try {
+      settings({ approvalMode: 'CONTROL' });
+      expect(await instantiate()).toMatchObject({ instantiated: true, status: 'AWAITING_APPROVAL' });
+      await advanceAndDrain(60);
+      expect([row().status, row().approvedPlanRevision, row().planApprovedAt]).toEqual(['AWAITING_APPROVAL', undefined, undefined]);
+      expect((await claim('worker-1', 'WORKING')).hasNext).toBe(false);
+      expect((await plannerCalls()).calls).toBe(0);
+
+      await h.state.updateTask('task-1', { status: 'PLANNING' });
+      settings({ approvalMode: 'SPEED', speedModeDelayMs: 300 });
+      const submitted = await instantiate();
+      if (!submitted.instantiated) throw new Error(`SPEED recipe fell back: ${submitted.reason}`);
+      expect(submitted.status).toBe('AWAITING_APPROVAL');
+      await advanceAndDrain(299);
+      expect([row().status, row().approvedPlanRevision, row().planApprovedAt]).toEqual(['AWAITING_APPROVAL', undefined, undefined]);
+      expect((await claim('worker-1', 'WORKING')).hasNext).toBe(false);
+
+      await advanceAndDrain(1);
+      expect(row()).toMatchObject({ status: 'WORKING', approvedPlanRevision: submitted.planRevision });
+    } finally {
+      clearAllSpeedModeTimeouts();
+      vi.useRealTimers();
+      await h.state.flushActivityLog();
+    }
   });
   it('B2 the recipe identity and its binding cannot be forged from the wire', async () => {
     await expect(submitPlanTool(h.state).handler({ taskId: 'task-1', workerId: RECIPE_ACTOR,

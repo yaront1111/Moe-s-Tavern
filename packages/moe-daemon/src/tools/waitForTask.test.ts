@@ -135,6 +135,25 @@ describe('wait_for_task eligibility mirrors claim_next_task (hot-loop regression
     fs.writeFileSync(path.join(moePath, 'workers', id + '.json'), JSON.stringify(worker, null, 2));
   }
 
+  async function parkWaiter(workerId: string) {
+    let onWaiterRegistered!: (registeredWorkerId: string) => void;
+    const registered = new Promise<string>((resolve) => { onWaiterRegistered = resolve; });
+    const pending = waitForTaskTool(state).handler(
+      { statuses: ['WORKING'], workerId, timeoutMs: 5000 },
+      state,
+      { onWaiterRegistered },
+    ) as Promise<Record<string, unknown>>;
+    const registeredWorkerId = await Promise.race([
+      registered,
+      pending.then((result) => {
+        throw new Error(`Waiter ${workerId} answered before registration: ${JSON.stringify(result)}`);
+      }),
+    ]);
+    expect(registeredWorkerId).toBe(workerId);
+    expect(activeWaiters.has(workerId)).toBe(true);
+    return { pending };
+  }
+
   beforeEach(() => {
     testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-wait-for-task-'));
     moePath = path.join(testDir, '.moe');
@@ -303,13 +322,7 @@ describe('wait_for_task eligibility mirrors claim_next_task (hot-loop regression
     writeWorker('worker-w', { currentTaskId: 'task-held', status: 'BLOCKED' });
     await state.load();
 
-    const pending = waitForTaskTool(state).handler(
-      { statuses: ['WORKING'], workerId: 'worker-w', timeoutMs: 5000 },
-      state
-    ) as Promise<Record<string, unknown>>;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    // It parked rather than answering — and it was not handed task-free.
-    expect(activeWaiters.has('worker-w')).toBe(true);
+    const { pending } = await parkWaiter('worker-w');
 
     await state.updateTask('task-held', { status: 'WORKING', blockedResourceId: null });
     const result = await pending;
@@ -326,9 +339,8 @@ describe('wait_for_task eligibility mirrors claim_next_task (hot-loop regression
     writeWorker('worker-dep');
     await state.load();
 
-    const tool = waitForTaskTool(state);
     // Immediate path: the gated task must not be offered.
-    const refused = await tool.handler(
+    const refused = await waitForTaskTool(state).handler(
       { statuses: ['WORKING'], workerId: 'worker-dep', timeoutMs: 1000 },
       state
     ) as Record<string, unknown>;
@@ -337,12 +349,7 @@ describe('wait_for_task eligibility mirrors claim_next_task (hot-loop regression
 
     // Wake path: park, then flip the prerequisite DONE — the TASK_UPDATED
     // event re-runs the matcher and the gate lifts. No new event plumbing.
-    const pending = tool.handler(
-      { statuses: ['WORKING'], workerId: 'worker-dep', timeoutMs: 5000 },
-      state
-    ) as Promise<Record<string, unknown>>;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(activeWaiters.has('worker-dep')).toBe(true);
+    const { pending } = await parkWaiter('worker-dep');
 
     await state.updateTask('task-prereq', { status: 'DONE' });
     const woken = await pending;
