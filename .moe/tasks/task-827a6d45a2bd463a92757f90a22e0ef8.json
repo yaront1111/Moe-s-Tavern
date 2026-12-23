@@ -77,8 +77,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -93,12 +93,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:40:34.687Z",
-  "updatedAt": "2026-12-23T01:35:18.727Z",
+  "updatedAt": "2026-12-23T01:39:10.085Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:42:02.781Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T01:38:45.186Z",
+    "wallClockMs": 10602405
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -148,10 +150,11 @@
   "planApprovedAt": "2026-12-22T22:54:22.392Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T01:26:24Z",
-    "at": "2026-12-23T01:35:00.069Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T01:35:14Z",
+    "at": "2026-12-23T01:39:10.085Z"
   },
   "workStartedAt": "2026-12-23T01:27:04.647Z",
   "reviewStartedAt": "2026-12-23T01:34:36.081Z",
@@ -188,5 +191,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T01:38:45.186Z",
+  "reviewCompletedAt": "2026-12-23T01:38:45.186Z",
+  "reviewSummary": "Reviewed landed 49e4b029583ef464f10a9144d3b87ed23c39d634 (candidate tree 99d9c7b8), contained in moe/work-2026-10-24 and origin’s tracking ref. git show/branch --contains/diff --check confirmed four paths only under examples/native-starters (+321/-10, 311 net). Re-ran task.verification = checkRefs[0] verbatim in Git Bash on the pinned scratch snapshot: exit 0, 20 passed, 0 skipped. The daemon parser accepted clean/finding/corrupt replay outcomes and the manifest; shipped hashes, version/availability failures, coverage, exact read-only argv and configuration isolation checked. All four flag-removal mutants failed; restored build-pack groups passed 6/6. Real ShellCheck 0.9.0 under WSL confirmed .shellcheckrc isolation, dash-leading input and SC1071 skip. OSV is npm-only and offline; the daemon and runner reject missing/drifted DB pins before dispatch, and the adapter reports missing staged DB/failing scan incomplete. Owner must replace the zero placeholder with approved DB bytes and pin. No live guest certification.",
+  "requiredCheckAtDone": null
 }
