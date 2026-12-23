@@ -26,7 +26,9 @@ import path from 'path';
 import type { StateManager } from './StateManager.js';
 import type { ActivityEventType, Task, TaskStatus, Worker } from '../types/schema.js';
 import { logger } from '../util/logger.js';
-import { closeOwnFinalizingAttempts, nextStatusForRelease, isWorkerAlive, LIVENESS_TIMEOUT_MS } from './workerLifecycle.js';
+import {
+  assignedWorkspaceMode, closeOwnFinalizingAttempts, isWorkerAlive, LIVENESS_TIMEOUT_MS, nextStatusForRelease,
+} from './workerLifecycle.js';
 import { closeHandedBackAttempts, listAttempts } from './attemptStore.js';
 import { withEvictionTombstones } from '../util/teamMembershipHeal.js';
 import { removeEntityFile } from './persistence.js';
@@ -258,20 +260,15 @@ export async function deleteWorker(state: StateManager, workerId: string): Promi
     // restores the record, its stale status and currentTaskId with it.
     removeEntityFile(state, path.join(state.moePath, 'workers', `${workerId}.json`));
 
-    // Clear assignedWorkerId on tasks referencing this worker, routing status
-    // via nextStatusForRelease (same as purgeAllWorkers): WORKING stays
-    // WORKING-unassigned (exactly what workers claim — the launcher status
-    // maps are worker→WORKING, architect→PLANNING, qa→REVIEW), or → REVIEW
-    // when every step is done so finished work goes to QA, not back to a
-    // worker. Route through updateTask (not a hand-rolled write) so
-    // TASK_UPDATED is emitted — boards refresh and parked wait_for_task
-    // waiters wake for the newly claimable task.
+    // Read the assignee's mode before clearing the seat. A WORKING worktree
+    // still needs a worker to complete and land it even if every step is done.
+    // updateTask emits TASK_UPDATED so boards refresh and parked waiters wake.
     for (const task of Array.from(state.tasks.values())) {
       if (task.assignedWorkerId !== workerId) continue;
       try {
         await state.updateTask(task.id, {
           assignedWorkerId: null,
-          status: nextStatusForRelease(task),
+          status: nextStatusForRelease(task, 'requeue', assignedWorkspaceMode(state, task)),
         }, 'WORKER_RELEASED');
       } catch (error) {
         logger.error({ error, taskId: task.id }, 'Failed to update task after worker deletion');
@@ -431,17 +428,12 @@ export async function purgeAllWorkers(state: StateManager): Promise<void> {
     for (const task of state.tasks.values()) {
       if (task.assignedWorkerId && state.isTaskAssignedToMissingWorker(task)) {
         const previousWorkerId = task.assignedWorkerId;
-        // Route the status too via nextStatusForRelease: WORKING stays
-        // WORKING-unassigned — that IS the claimable state for workers
-        // (their claim filter is statuses:["WORKING"]) — or → REVIEW when
-        // every step is done, handing finished work to QA. After a daemon
-        // restart the relaunched fleet re-claims these tasks and resumes
-        // from the plan's step statuses (a crash release records no
-        // handoff note) instead of stalling in a human-gated column.
+        // The worker record is gone, but its attempt still tells us whether
+        // an all-done plan needs a worker to finish a worktree landing.
         const updated = {
           ...task,
           assignedWorkerId: null,
-          status: nextStatusForRelease(task),
+          status: nextStatusForRelease(task, 'requeue', assignedWorkspaceMode(state, task)),
           updatedAt: new Date().toISOString(),
         };
         state.tasks.set(task.id, updated);

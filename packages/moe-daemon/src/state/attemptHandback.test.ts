@@ -209,8 +209,10 @@ describe('attempt close on hand-back', () => {
     expect(phases('task-W')).toEqual([[1, 'running']]);
   });
 
+  const cleanups = ['DEAD worker deletion', 'startup orphan purge'];
   describe.each([
     'deregister', 'reconcile expiry', 'deregister after a failed REVIEW write', 'reload hold expiry after a failed REVIEW write',
+    ...cleanups,
   ])('worker lost after the last step, before complete_task: %s', (loss) => {
     const first = { taskId: 'task-W', workerId: 'worker-1' };
     const modifiedFiles = ['reported.ts']; // Different from affectedFiles: no fallback can recover this path.
@@ -228,16 +230,20 @@ describe('attempt close on hand-back', () => {
       return claimed.workspace;
     }
 
-    /** complete_task marks the attempt finalizing, then fails to write REVIEW: the worker still holds the row. */
-    async function failReviewWrite() {
+    function rejectTaskWrite() {
       const realWrite = h.state.writeEntity.bind(h.state);
-      vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args: Parameters<StateManager['writeEntity']>) => {
-        if (args[0] === 'tasks') throw new Error('EPERM: task record is unwritable');
+      return vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args: Parameters<StateManager['writeEntity']>) => {
+        if (args[0] === 'tasks' && args[1] === first.taskId) throw new Error('EPERM: task record is unwritable');
         return realWrite(...args);
       });
+    }
+
+    /** complete_task marks the attempt finalizing, then fails to write REVIEW: the worker still holds the row. */
+    async function failReviewWrite() {
+      const write = rejectTaskWrite();
       const verification = { command: 'npm test', exitCode: 0 };
       await expect(call(completeTaskTool(h.state), { ...first, currentBranch: 'moe/task/task-W', verification })).rejects.toThrow('EPERM');
-      vi.restoreAllMocks();
+      write.mockRestore();
       expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'WORKING', assignedWorkerId: first.workerId });
       expect(phases(first.taskId)).toEqual([[1, 'finalizing']]);
     }
@@ -250,9 +256,28 @@ describe('attempt close on hand-back', () => {
         const held = await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'wrapper_restart' });
         expect(held).toMatchObject({ heldTaskIds: [first.taskId] });
         await checkReloadHolds(h.state, Date.parse(held.holdUntil as string) + 1);
+      } else if (loss === 'DEAD worker deletion') {
+        const write = rejectTaskWrite();
+        await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'terminal_closed' });
+        write.mockRestore();
+        expect(h.state.getWorker(first.workerId)?.status).toBe('DEAD');
+        expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'WORKING', assignedWorkerId: first.workerId });
+        expect(phases(first.taskId)).toEqual([[1, 'running']]);
+        await h.state.deleteWorker(first.workerId);
+      } else if (loss === 'startup orphan purge') {
+        fs.unlinkSync(path.join(h.moePath, 'workers', `${first.workerId}.json`));
+        await h.state.load();
+        expect(h.state.getWorker(first.workerId)).toBeNull();
+        await reconcileRunningAttempts(h.state);
+        expect(phases(first.taskId)).toEqual([[1, 'reconciling']]);
+        await h.state.purgeAllWorkers();
       } else {
         const [held] = await reconcileRunningAttempts(h.state);
         await h.state.checkReconcileWindow(Date.parse(held.lastPhaseAt) + h.state.reconcileWindowMs + 1);
+      }
+      if (cleanups.includes(loss)) {
+        await h.state.load();
+        expect(h.state.getWorker(first.workerId)).toBeNull();
       }
       expect(phases(first.taskId)).toEqual([[1, 'closed']]);
     }
@@ -311,6 +336,19 @@ describe('attempt close on hand-back', () => {
       await loseSeat();
       expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'REVIEW', assignedWorkerId: null });
     });
+
+    if (cleanups.includes(loss)) {
+      it('still sends a completed plan to REVIEW when the attempt has no workspace mode', async () => {
+        h.createTask({ id: first.taskId, status: 'WORKING', assignedWorkerId: first.workerId, implementationPlan: DONE_PLAN });
+        h.createWorker({ id: first.workerId, status: 'CODING', currentTaskId: first.taskId });
+        await h.state.load();
+        await h.state.updateSettings({ worktreeMode: 'on' });
+        const attempt = await openAttempt(h.state, { ...first, runnerId: first.workerId, workspace: h.testDir });
+        expect(attempt.workspaceMode).toBeUndefined();
+        await loseSeat();
+        expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'REVIEW', assignedWorkerId: null });
+      });
+    }
   });
 
   it('ignores a stale worktree attempt belonging to another worker on deregistration', async () => {
