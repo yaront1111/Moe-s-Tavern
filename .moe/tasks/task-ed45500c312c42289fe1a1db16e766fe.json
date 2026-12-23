@@ -1,0 +1,32 @@
+{
+  "id": "task-ed45500c312c42289fe1a1db16e766fe",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: Windows CLI subprocess tests for account sign-in and check-architecture intermittently exceed Vitest’s 5 s default",
+  "description": "On Windows Node 24.16.0, scratch full daemon run (1de77c87 + task-8a8f5caf; accounts and commands unchanged), src/accounts/cli.test.ts:323 and src/commands/checkArchitecture.cli.test.ts:63 (production) passed once then timed out at 9756/5351 ms. The account case also timed out alone at 6480 ms.\nThese CLI fixtures launch child processes. Preserve the outcome assertions, real CLI execution and the global timeout. Related Windows worker bound: task-2eb19654.",
+  "definitionOfDone": [
+    "Verify both fixtures on Windows under concurrent process launches without weakening the tested behavior, changing production timeouts or skipping cases.",
+    "No increase in the global Vitest timeout."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 550.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T12:06:44.913Z",
+  "updatedAt": "2026-12-23T12:09:21.504Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T12:09:21.504Z",
+    "seq": 1
+  }
+}

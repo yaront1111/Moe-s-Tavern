@@ -16,11 +16,12 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development in ExcellencePanelTest. Drive real Swing controls on the EDT with a recording request lambda and deferred futures. Assert no initial traffic, exact Refresh/Start/Stop/Restart calls and latest ifRevision, no double send, no optimistic success on an unchanged reply, and explicit Restart after exhaustion. Cover default 16, 1/32 vs 0/33, blank, 8 vs 9 ids, duplicates, wrong case and malformed input. Invalid inputs must not block Stop.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T12:06:50.039Z"
     },
     {
       "stepId": "step-2",
@@ -115,7 +116,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T12:06:09.356Z",
+  "updatedAt": "2026-12-23T12:06:50.039Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,

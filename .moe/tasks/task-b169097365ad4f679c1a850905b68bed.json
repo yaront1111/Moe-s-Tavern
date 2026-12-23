@@ -10,7 +10,7 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -19,9 +19,14 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "MEDIUM",
-  "order": 548.7,
+  "order": 551.7,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T11:52:39.228Z",
-  "updatedAt": "2026-12-23T11:52:39.228Z"
+  "updatedAt": "2026-12-23T12:09:22.390Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T12:09:22.390Z",
+    "seq": 1
+  }
 }

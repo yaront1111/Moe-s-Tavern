@@ -16,143 +16,101 @@
     {
       "stepId": "step-1",
       "description": "Load and check the comparison. In baselineRun.ts export `readComparison(file, arm, { environment, moeRoot })`; its result is a new RunOptions field `comparison`.\n- Validate FILE with readComparisonConfig from moeRoot's scripts/baseline-record.mjs, imported the way validateRecord imports its contract. Refuse roles that name more than one cli: a record holds one cliVersion.\n- The tools sit in FILE's own folder. Parse its moe-toolbox.json with parseToolboxManifest, then call pinTool (toolbox/trust.ts) for each config tool, in both arms, passing a project whose settings.toolbox approves exactly the config's identities. That already refuses an unknown tool, a different identity and changed file bytes. Report the tool id and the code name only: pinTool's message tells the reader to edit project.json.\n- Keep the manifest text and pinned bytes for step 2; never read them again.\nrunBaselineWorkload refuses a corpusVersion or moeCommit other than the config's before it creates anything, and takes capMs and command from the config.\nmain: `--comparison FILE --arm before|after [--check-environment ID]`. The last two need --comparison, which needs --arm and excludes --cap-minutes and --command. Read it before main's git calls and print its refusal reason, which the catch hides today.\nUnit tests, on every OS, using a temp copy of examples/toolbox: a valid config; an invalid config; mixed clis; an unknown tool; a different identity; an edited tool file; a different commit.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.ts",
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ],
-      "modifiedFiles": [],
-      "note": "Reopen: the landed comparison reader, file pins, preflight checks and CLI validation are intact. In a native Linux snapshot of fdb7e5c9 (WSL, Node 24.21.0, both builds) npx vitest run src/benchmarks/baselineRun.test.ts -t 'U7|E10' passed 11 selected tests. No change needed here. Verified QA's DoD 4 finding against usage-session.mjs:44, usage-start || true, the reader, drain, archive and EX-23 consumer.",
-      "startedAt": "2026-12-23T11:41:15.667Z",
-      "completedAt": "2026-12-23T11:43:23.560Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Run an arm. All of this applies only with a comparison.\n- setupProject: in both arms write the manifest and pinned files into the project before the initial commit, with flag `wx` so a clash with a workload file fails the run. An entry without a runtime is executable. The arms then differ only in approval.\n- Before startDaemon write .moe/project.json: a driver-made `proj-` id and settings approvalMode TURBO, routing {enabled:false}, checkEnvironments [ID] when given, and in the after arm only toolbox.approvals. I checked that the daemon starts from such a file and that UPDATE_SETTINGS keeps these keys. Do not edit it under a running daemon: the watcher can ignore project.json for 500 ms after the daemon's own write.\n- configureDaemon also requires routing off and the exact settings.toolbox (absent in the before arm). Its note names the arm instead of saying that plan routing applies.\n- startSeats: `--model` per role, and the role's effort as MOE_CLAUDE_DEFAULT_EFFORT and MOE_CODEX_REASONING_EFFORT, set after seatEnv. The claude default applies only because routing is off.\n- poll: before decideStop, compare the usage rows of each role with the config. A different or null requestedModel or requestedEffort returns failed with the reason `<role> launch requested a model or effort other than the comparison config`. Stopping there also saves the rest of a paid run.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/benchmarks/baselineRun.ts",
-        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ],
-      "note": "Rechecked identical files, after-only approvals, seeded routing/environments, and seat pins. A missing pending write also makes the first request observation possible only after DONE. Reused the same mismatch check on the final archive input as in poll, preserving the measured wall clock. Pulled its fake-CLI regression forward from step 4 for TDD: E9 late mismatch was completed/null on fdb7e5c9, now failed with the named QA reason. Scoped WSL Vitest -t 'E9|E11': 4 selected passed; fake CLI only.",
-      "startedAt": "2026-12-23T11:43:23.586Z",
-      "completedAt": "2026-12-23T11:46:01.619Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Keep the evidence, again only with a comparison.\n- After a completed run, replace the fixed killGraceMs delay with a wait until no launchId has only `pending` usage rows, for at most `drainMs` (new RunOptions field, default 300000), ending early on abort. Do not call remaining() there: it throws past the cap. wallClockMs stays what decideStop returned. A launch that never finishes keeps its pending row, so its usage reads as unknown.\n- observe: copy .moe/receipts/toolbox/*.json unchanged to usage/<id>/.moe/receipts/toolbox. EX-23a checks each file's name and sha256, and reads an empty store as 0 runs but a missing store as unknown. So a source directory that does not exist gives an empty directory, while any link, oversized or unreadable entry gives no directory and a note. Read every file before creating the directory.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/benchmarks/baselineRun.ts",
-        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ],
-      "note": "Comparison reads count empty and whitespace-only launch files and flag unreadable/non-file entries using EX-23's receipt-loss note. Empty files keep the existing bounded drain open; if still empty, their count survives flattening via zero-byte .jsonl files without copying untrusted names. No-comparison reader and archive remain unchanged. Pulled the paired fake-CLI archive-to-report regression and two U8 boundaries forward from step 4 for TDD. Red: late result dropped, emptyFiles=0, coverageComplete and conclusive true. Green: WSL npx tsc --noEmit and scoped Vitest -t 'U1|U8|precreated QA' exit 0, 8 passed; both arms accepted, after QA usage and savings null.",
-      "startedAt": "2026-12-23T11:46:01.635Z",
-      "completedAt": "2026-12-23T11:51:35.589Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "End-to-end tests beside E1-E6, with the fake CLI extended by FAKE_MODE and a different model and effort for each role. Leave the existing rows unchanged: they prove that a run without the flags behaves as today.\n- After arm: each launch got its role's exact model and effort; `toolbox` search returns exactly the config's tools; effective-settings.json holds exactly those approvals. The worker writes one fixture receipt file, which is copied byte for byte. QA prints its result 2 s after qa_approve, longer than killGraceMs, and observed.jsonl still has a final row for every launch, with that wait outside wallClockMs.\n- Before arm: the same tool files are in the initial commit, search returns 0, and settings.toolbox is absent. QA never prints a result and drainMs is short: the run is still completed, that launch has only its pending row, and the toolbox receipt directory exists and is empty.\n- Wrong launch: the fake architect appends a usage row with another effort. The run fails with the named reason and no worker starts.\n- An oversized receipt leaves no archive directory; test the copy helper directly.\nKeep the whole diff, docs included, under 400 net lines, because QA rejects more.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ],
-      "note": "Finished and reviewed the paired E8 regression with readable assertions on the actual archived usage and EX-23 report. Both QA launch files start empty at approval; the before result arrives 2 s later and contributes 10 tokens, the after receipt stays empty. Both runs match and are accepted, yet QA counters, avoided invocations and the rate delta are unknown. Existing E1–E6 unchanged. Strict tsc --noEmit including baselineRun.test.ts and scoped Vitest -t 'precreated QA|U8': 5 passed. Cumulative diff so far 354 net lines including docs.",
-      "startedAt": "2026-12-23T11:51:35.609Z",
-      "completedAt": "2026-12-23T11:53:11.199Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "In docs/matched-workload-corpus.md extend the comparison section EX-23 adds: the command for one arm; FILE sits beside the moe-toolbox.json whose tools it names; both arms get the same tool files and only the after arm approves them; plan routing is off so model and effort stay fixed; without --check-environment every tool run is refused; what usage/<id> holds, and that a missing toolbox directory means unknown. Say that the driver is POSIX only and that a real run spends model usage and needs the human's go-ahead.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "docs/matched-workload-corpus.md"
-      ],
-      "modifiedFiles": [
-        "docs/matched-workload-corpus.md"
-      ],
-      "note": "The comparison guide now explains the bounded wait for even an empty file and why to keep zero-byte JSONL files in the archive. Checked the one-arm command, pin/approval and environment rules, POSIX/paid-run constraints and distinction from an empty toolbox directory. git diff --check and npm run lint passed.",
-      "startedAt": "2026-12-23T11:53:11.217Z",
-      "completedAt": "2026-12-23T11:53:31.814Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Verification: run executionContract checkRefs[0] exactly, once, on Linux (WSL on this host) with Node 24 (nvm has v24.21.0; the default there is v20) and MOE_* unset, from a fresh full-tree snapshot on the Linux filesystem. A pass is exit 0 with 0 skipped tests in the file: the end-to-end rows skip silently on Windows or when either dist is missing. E2 has failed under heavy host load; if it is the only red, rerun the file alone.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Ran checkRefs[0] verbatim once in a fresh full WSL-native archive of target 46d6cad1 plus all three byte-compared overlays. Node v24.21.0, MOE_* unset. Both npm ci and builds passed; baselineRun.test.ts 42/42 passed (14 end-to-end), 0 failed or skipped; Vitest 246.97 s, gate 251 s, exit 0. Archive lacks git history as expected. Project gate bash scripts/tests/parity-check.sh && npm run lint passed there. Fake CLI only.",
-      "startedAt": "2026-12-23T11:53:31.835Z",
-      "completedAt": "2026-12-23T11:58:03.852Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-7",
       "description": "Self-review this diff with adversarial-self-review. Look for: any path without --comparison that now behaves differently; an arm that can start a seat with an unchecked tool, model or effort; and any missing or unreadable receipt that ends up counted as zero.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Adversarial review: checked the diff, caller order, malformed/blank/non-regular files, concurrent runs (fresh roots, exclusive writes), launch pins before start and on late rows, bounds, abort and teardown. Standalone replay through the previous and gated compiled readers, observe, record builder and EX-23: [after coverage, conclusive, saved QA, rate delta] changed from [true,true,1,-10] to [false,false,null,null]. Eight legacy archive/record comparisons matched after normalizing only each temporary project path; six all-empty/mixed file counts, an 80 ms timeout and pre-abort passed. Complete 42/42 verification and parity/lint remain current: all three files byte-match the gated overlay. No synthetic counters; as before there is no proof of launches that leave no file at all. 354 net lines including the first completion. git diff --check clean.",
-      "startedAt": "2026-12-23T11:58:03.881Z",
-      "completedAt": "2026-12-23T11:59:37.774Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "DoD 4 fails: a launch with a precreated but empty usage receipt is silently dropped, and EX-23 reports missing usage as a saved launch. Synthetic replay through the pinned driver's receipt reader, record builder and EX-23 report: both arms accepted; all 3 before launches reported, after architect and worker reported, and the after QA file was empty. Raw after coverage=false, archived coverage=true, notes=[], and the report was conclusive with 1 QA invocation avoided and -10 tokens per accepted change. Independently audited completion d5a8d0f7 on moe/work-2026-10-24 (candidate tree matches; 288 net LOC). Re-ran task.verification verbatim in a fresh native WSL archive on Node 24.21.0: both builds and all 38 tests passed, 0 skipped (173.84s Vitest); parity-check.sh and npm run lint passed. No paid model ran.",
+  "reopenCount": 2,
+  "reopenReason": "DoD 4 fails when the wrapper explicitly reports that it could not initialize a usage receipt. The empty-file fix works, but a failure BEFORE file creation still turns unknown usage into savings. Reproduced twice on 659835d8 with a real daemon/wrapper and fake Claude: both arms launched all 3 roles, recorded one QA approval, completed and passed held-out assessment. Only after QA had a usage-session preparation failure. Its logs/qa.log contains “[usage] MOE_USAGE_REPORT_UNAVAILABLE” and the launch, but the archive has only architect and worker, with no loss note. The shipped node scripts/analyze-baseline.mjs --comparison … --json reported conclusive:true, 1 QA invocation avoided and -10 tokens per accepted change. Marking the loss on a copy of the record gave after-incomplete-usage and null savings. This violates the epic’s missing-usage rail. Reviewed d5a8d0f7 + 659835d8 on moe/work-2026-10-24, candidate tree matches, +66 net this round, +354 cumulative. Re-ran task.verification verbatim in a fresh pinned native WSL archive, Node v24.21.0, MOE_* unset: both builds, 42 passed, 0 skipped, exit 0 in 291 s. Strict standalone test tsc, parity-check.sh, npm run lint and git diff --check passed. No paid model ran.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
     "task-0deaf1807f204741b34863c81b95fc98",
     "task-9c08af32cb594b95a23884588559544e"
   ],
-  "priority": "HIGH",
+  "priority": "CRITICAL",
   "order": 23.5,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-23T12:01:23.074Z",
+  "updatedAt": "2026-12-23T12:09:36.574Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:12:19.391Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 14,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "qa-a19b17a1",
-    "worker-69e55210"
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [
     {
       "item": "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown",
       "rejectedAt": "2026-12-23T11:40:02.228Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown",
+      "rejectedAt": "2026-12-23T12:09:24.090Z",
       "rejectedBy": "qa-a19b17a1"
     }
   ],
@@ -184,10 +142,11 @@
   "planApprovedAt": "2026-12-22T23:17:44.755Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T11:40:11Z",
-    "at": "2026-12-23T12:01:08.549Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T12:01:09Z",
+    "at": "2026-12-23T12:09:36.574Z"
   },
   "workStartedAt": "2026-12-23T11:16:40.325Z",
   "reviewStartedAt": "2026-12-23T12:00:27.059Z",
@@ -239,7 +198,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T11:40:02.228Z",
+  "reviewCompletedAt": "2026-12-23T12:09:24.090Z",
   "rejectionDetails": {
     "failedDodItems": [
       "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown"
@@ -248,18 +207,40 @@
       {
         "type": "missing_feature",
         "file": "packages/moe-daemon/src/benchmarks/baselineRun.ts",
-        "line": 435,
-        "description": "usage-session.mjs:44 creates the launch file before the best-effort pending append. readUsageReceipts() ignores empty files, so drainUsage() can return after DONE while the launch has not reported. Treat an empty launch file as unresolved for the existing bounded comparison drain."
+        "line": 479,
+        "description": "observe() only accounts for files. scripts/moe-agent.sh:892,898 logs MOE_USAGE_REPORT_UNAVAILABLE on preparation failure and still launches the CLI. For comparisons, preserve that explicit loss from captured seat output in evidence EX-23 honors (the existing “receipt data unavailable or over limit” note sufficed in my control). Do not infer a launch from an absent role or change legacy runs."
       },
       {
         "type": "regression",
-        "file": "packages/moe-daemon/src/benchmarks/baselineRun.ts",
-        "line": 475,
-        "description": "Flattening to observed.jsonl drops the empty file and its incomplete coverage, letting EX-23 interpret the absent role as zero launches. Preserve incomplete coverage in a form the comparison consumer honors. Add one archive-to-report regression asserting the QA usage and savings remain unknown; E8 only covers an existing pending row. Leave no-comparison behavior unchanged."
+        "file": "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
+        "line": 482,
+        "description": "E8 covers an empty file but not failed creation. Add one archive-to-report case with complete fake counters; make only after QA’s usage-session.mjs return no metadata (my seatEnv.MOE_NODE_COMMAND fixture passed MOE_USAGE_CONTEXT_JSON=null for that call, per scripts/tests/usage-session.test.mjs). Assert the accepted pair is inconclusive with unknown QA usage, avoided launches and token-rate delta."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 4 fails when the wrapper explicitly reports that it could not initialize a usage receipt. The empty-file fix works, but a failure BEFORE file creation still turns unknown usage into savings. Reproduced twice on 659835d8 with a real daemon/wrapper and fake Claude: both arms launched all 3 roles, recorded one QA approval, completed and passed held-out assessment. Only after QA had a usage-session preparation failure. Its logs/qa.log contains “[usage] MOE_USAGE_REPORT_UNAVAILABLE” and the launch, but the archive has only architect and worker, with no loss note. The shipped node scripts/analyze-baseline.mjs --comparison … --json reported conclusive:true, 1 QA invocation avoided and -10 tokens per accepted change. Marking the loss on a copy of the record gave after-incomplete-usage and null savings. This violates the epic’s missing-usage rail. Reviewed d5a8d0f7 + 659835d8 on moe/work-2026-10-24, candidate tree matches, +66 net this round, +354 cumulative. Re-ran task.verification verbatim in a fresh pinned native WSL archive, Node v24.21.0, MOE_* unset: both builds, 42 passed, 0 skipped, exit 0 in 291 s. Strict standalone test tsc, parity-check.sh, npm run lint and git diff --check passed. No paid model ran.",
+      "rejectedAt": "2026-12-23T12:09:24.090Z",
+      "reopenCount": 2,
+      "failedDodItems": [
+        "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown"
+      ],
+      "issues": [
+        {
+          "type": "missing_feature",
+          "file": "packages/moe-daemon/src/benchmarks/baselineRun.ts",
+          "line": 479,
+          "description": "observe() only accounts for files. scripts/moe-agent.sh:892,898 logs MOE_USAGE_REPORT_UNAVAILABLE on preparation failure and still launches the CLI. For comparisons, preserve that explicit loss from captured seat output in evidence EX-23 honors (the existing “receipt data unavailable or over limit” note sufficed in my control). Do not infer a launch from an absent role or change legacy runs."
+        },
+        {
+          "type": "regression",
+          "file": "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
+          "line": 482,
+          "description": "E8 covers an empty file but not failed creation. Add one archive-to-report case with complete fake counters; make only after QA’s usage-session.mjs return no metadata (my seatEnv.MOE_NODE_COMMAND fixture passed MOE_USAGE_CONTEXT_JSON=null for that call, per scripts/tests/usage-session.test.mjs). Assert the accepted pair is inconclusive with unknown QA usage, avoided launches and token-rate delta."
+        }
+      ]
+    },
     {
       "reason": "DoD 4 fails: a launch with a precreated but empty usage receipt is silently dropped, and EX-23 reports missing usage as a saved launch. Synthetic replay through the pinned driver's receipt reader, record builder and EX-23 report: both arms accepted; all 3 before launches reported, after architect and worker reported, and the after QA file was empty. Raw after coverage=false, archived coverage=true, notes=[], and the report was conclusive with 1 QA invocation avoided and -10 tokens per accepted change. Independently audited completion d5a8d0f7 on moe/work-2026-10-24 (candidate tree matches; 288 net LOC). Re-ran task.verification verbatim in a fresh native WSL archive on Node 24.21.0: both builds and all 38 tests passed, 0 skipped (173.84s Vitest); parity-check.sh and npm run lint passed. No paid model ran.",
       "rejectedAt": "2026-12-23T11:40:02.228Z",
@@ -282,5 +263,10 @@
         }
       ]
     }
-  ]
+  ],
+  "planningEntry": {
+    "from": "REVIEW",
+    "at": "2026-12-23T12:09:24.092Z",
+    "seq": 1
+  }
 }

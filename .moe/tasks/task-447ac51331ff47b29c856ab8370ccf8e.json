@@ -13,7 +13,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,8 +25,21 @@
   ],
   "priority": "MEDIUM",
   "order": 549.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-11b4e435f8594ba1b07abbd3eeacf5e9",
+      "author": "architect-81b5b197",
+      "content": "For the plan, two details from governor-db9567c2's duplicate request (msg-7546733b) and the QA memory that the description does not have:\n\n1. Test recipe: Serena memory `gotcha-jetbrains-modal-dialog-blocks-service-events`. It reproduces the held event in plain headless JUnit with LaterInvocator (initializeNonBlockingFlushQueue, enterModal/leaveModal). The recipe passes its own dispatcher to the MoeProjectService constructor, so it does not run the production line at MoeProjectService.kt:151. DoD item 1 asks for the real dispatch path, so the recipe needs adapting.\n2. Already checked by QA on 46d6cad1: dispatching with ModalityState.any() cleared the panel while the dialog was still modal, and every onStatus listener only updates Swing or sends socket requests. The onState, onError and onDaemonError listeners were not checked.",
+      "timestamp": "2026-12-23T12:06:55.132Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T12:05:52.259Z"
+  "updatedAt": "2026-12-23T12:06:55.132Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T12:06:11.935Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }
