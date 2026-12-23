@@ -39,6 +39,25 @@ const isRecord = value => value !== null && typeof value === 'object'
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const refusal = (id, code) => encodeFrame({ kind: 'response', id, ok: false, error: { code } });
 
+// Match the supervisor and shim's code-only error frame. Never coerce a daemon value into a code.
+export const isBridgeCode = value => typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(value);
+
+// Only the seat transport's typed rejection may carry a daemon code. The private field lets both catches
+// recognize it without reading properties (or invoking getters) on arbitrary thrown values.
+export class SeatForwardError extends Error {
+  #codeName;
+
+  constructor(codeName) {
+    super('Seat forward failed.');
+    this.code = 'SEAT_FORWARD_FAILED';
+    if (isBridgeCode(codeName)) this.#codeName = codeName;
+  }
+
+  static codeNameOf(error) {
+    return error !== null && typeof error === 'object' && #codeName in error ? error.#codeName : undefined;
+  }
+}
+
 /**
  * Resolves {observation, executionReady: false} only after a clean stdout EOF, provider close code 0 and exactly one
  * exit observation; a nonzero job exit inside that observation is data, not a session failure. That finish abandons
@@ -241,7 +260,7 @@ async function pump(session) {
   }
 }
 
-// Exactly one reply frame per request, under its own id: a fixed refusal code or the scoped call's result. No retry.
+// Exactly one reply frame per request, under its own id: a refusal code or the scoped call's result. No retry.
 async function reply(session, request) {
   const { binding, sessionId, daemonInfoPath, forward } = session.options;
   let scoped;
@@ -258,7 +277,7 @@ async function reply(session, request) {
     result = await bounded(session, forward(scoped.tool, args, { signal: session.controller.signal }));
   } catch (error) {
     if (error === TIMEOUT) throw error;
-    return refusal(request.id, 'BRIDGE_UPSTREAM_FAILED'); // the error itself is never echoed
+    return refusal(request.id, SeatForwardError.codeNameOf(error) ?? 'BRIDGE_UPSTREAM_FAILED');
   }
   let clean;
   try { clean = JSON.parse(JSON.stringify(result)); } catch { clean = undefined; }

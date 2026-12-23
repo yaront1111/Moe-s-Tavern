@@ -23,7 +23,8 @@
 // call carries the authenticated runner identity (McpAdapter options.runner), which record_check_dispatch trusts as runner-attested
 // evidence, and a guest's calls must never carry it. The bridge's TOOLS allowlist and STAMPED identity already scope every guest
 // request, and runAgentJob's acquire/release_resource go through the same forward, so the job lease stays task-keyed. It needs
-// Node 22+'s global WebSocket (no headers, no Origin); without one every call refuses. Every refusal is SEAT_FORWARD_FAILED.
+// Node 22+'s global WebSocket (no headers, no Origin); without one every call refuses. The seat always sees SEAT_FORWARD_FAILED
+// on failure; the bridge can also report a valid daemon refusal code to the guest.
 // runSeatJob (CQ-M07j) runs ONE worker or QA job on the seat's VM: endAgentJobs' verified sweep, resetWorkspace (CQ-M07f), an
 // exportSourceSnapshot of `commit` whose overlay is replaced by an empty one (a shared checkout's dirty bytes are peers'),
 // materializeSnapshot, runAgentJob over seatForward, importCandidate, then admitCandidate for a worker; a QA candidate must be empty.
@@ -49,7 +50,7 @@ import { runAgentJob } from './agent-lifecycle.mjs';
 import { platformFor } from './cli.mjs';
 import { IMAGE_ARCHES } from './guest-bootstrap.mjs';
 import { jobFrame, scopeRequest } from './guest-bridge.mjs';
-import { endAgentJobs } from './guest-session.mjs';
+import { endAgentJobs, isBridgeCode, SeatForwardError } from './guest-session.mjs';
 import { createLedger, deleteOwned, isOwnedInstanceName, isSeatRecord, validSeatOwner } from './lifecycle.mjs';
 import { provisionGuest } from './provision.mjs';
 import { admitSeatVm, countSeatVms, hostAgentVmCap, seatAdmissionFor } from './seat-capacity.mjs';
@@ -60,7 +61,6 @@ import { validateImport } from './source-snapshot.mjs';
 import { fetchNodeToolchain } from './toolchain-cache.mjs';
 import { imageCacheDir, ownedLedgerDir, readDaemonInfo, runnerProbe } from './vm-control.mjs';
 
-const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const CONTROL = /[\x00-\x1f\x7f]/;
 const SWEPT = new Set(['reserved', 'launching', 'owned', 'absent', 'failed']);
 const WAIT = new Set(['SEAT_CAPACITY_FULL', 'SEAT_CAPACITY_LOCK_BUSY']);
@@ -70,7 +70,10 @@ const DEFAULTS = Object.freeze({ provision: provisionGuest, toolchain: fetchNode
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const seatError = code => Object.assign(new Error(`Seat VM refused: ${code}.`), { code });
 // Only a fixed code survives (native-smoke's stableCode): never message text, a path or a key.
-const codeOf = (error, fallback) => (typeof error?.code === 'string' && CODE.test(error.code) ? error.code : fallback);
+const codeOf = (error, fallback) => {
+  const code = error?.code;
+  return isBridgeCode(code) ? code : fallback;
+};
 const failed = (code, vm = 'none') => Object.freeze({ ok: false, code, vm });
 const ownerOf = ({ workerId, runner, host }) => Object.freeze({ workerId, runner, host });
 
@@ -174,8 +177,13 @@ export async function stopSeat(input, steps = {}) {
   }
 }
 
-// One fixed message and code for every refusal: never the daemon's text or codeName, a path, the args or a key.
-const forwardFailed = () => Object.assign(new Error('Seat forward failed.'), { code: 'SEAT_FORWARD_FAILED' });
+// Only a matching JSON-RPC error can contribute a codeName. Never carry its text, a path, the args or a key.
+const forwardFailed = reply => {
+  const error = reply?.error;
+  const refused = reply?.jsonrpc === '2.0' && !Object.hasOwn(reply, 'result') && isRecord(error)
+    && Number.isInteger(error.code) && typeof error.message === 'string';
+  return new SeatForwardError(refused ? error.data?.codeName : undefined);
+};
 
 /** forward(tool, args, { signal }) for runAgentJob and the guest bridge: ONE socket and ONE tools/call per call to this project's
  * proven loopback daemon, resolving the daemon's RAW result object ({ content: [...] }), never the parsed inner text. The socket,
@@ -201,14 +209,16 @@ export function seatForward(projectPath, { WebSocketImpl = globalThis.WebSocket,
           try {
             const reply = JSON.parse(event?.data);
             if (!isRecord(reply) || reply.id !== id) return; // another call's (or no) reply: ignored
-            if (Object.hasOwn(reply, 'error') || !isRecord(reply.result)) reject(forwardFailed());
+            if (Object.hasOwn(reply, 'error') || !isRecord(reply.result)) reject(forwardFailed(reply));
             else resolve(reply.result);
           } catch { reject(forwardFailed()); }
         });
         socket.addEventListener('close', () => reject(forwardFailed()));
         socket.addEventListener('error', () => reject(forwardFailed()));
       });
-    } catch { throw forwardFailed(); } finally {
+    } catch (error) {
+      throw SeatForwardError.codeNameOf(error) ? error : forwardFailed();
+    } finally {
       clearTimeout(timer);
       if (onAbort) signal?.removeEventListener('abort', onAbort);
       try { socket?.close(); } catch { /* already closed */ }

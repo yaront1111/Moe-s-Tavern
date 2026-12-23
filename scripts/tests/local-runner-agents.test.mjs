@@ -27,7 +27,8 @@ spec.loader.exec_module(m)
 const ERRORS = {
   PARSE: [-32700, 'Parse error.'], INVALID_REQUEST: [-32600, 'Invalid request.'], TOO_LARGE: [-32600, 'Request too large.'], METHOD: [-32601, 'Method not found.'],
   INVALID_PARAMS: [-32602, 'Invalid params.'], TOOL_DENIED: [-32602, 'Tool not available to this role.'], ARGUMENT_DENIED: [-32602, 'Argument not allowed for this tool.'],
-  BUSY: [-32001, 'Too many tool calls in flight.'], TIMEOUT: [-32002, 'The tool call timed out.'], UNAVAILABLE: [-32003, 'The Moe bridge is unavailable.'], REFUSED: [-32004, 'Moe refused the tool call.'],
+  BUSY: [-32001, 'Too many tool calls in flight.'], TIMEOUT: [-32002, 'The tool call timed out.'], UNAVAILABLE: [-32003, 'The Moe bridge is unavailable.'],
+  REFUSED: [-32004, 'Moe refused the tool call: BRIDGE_UPSTREAM_FAILED.'],
 };
 const fail = (name, id = null, data) => ({ jsonrpc: '2.0', id, error: { code: ERRORS[name][0], message: ERRORS[name][1], ...(data && { data }) } });
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });

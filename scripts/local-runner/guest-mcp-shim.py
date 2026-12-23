@@ -31,13 +31,13 @@ TOOL = re.compile(r'moe\.[a-z][a-z_]{0,63}')  # guest-supervisor.py
 CODE = re.compile(r'[A-Z][A-Z0-9_]{0,63}')  # guest-supervisor.py
 KEY = re.compile(r'[A-Za-z][A-Za-z0-9_]{0,63}')
 CHUNK_BYTES = 65536
-# The only source of error text: no message includes input. Only REFUSED carries data, the host's CODE.
+# Only REFUSED includes a variable in its message and data: the host code validated by take_frames.
 ERRORS = {
     'PARSE': (-32700, 'Parse error.'), 'INVALID_REQUEST': (-32600, 'Invalid request.'), 'TOO_LARGE': (-32600, 'Request too large.'),
     'METHOD': (-32601, 'Method not found.'), 'INVALID_PARAMS': (-32602, 'Invalid params.'),
     'TOOL_DENIED': (-32602, 'Tool not available to this role.'), 'ARGUMENT_DENIED': (-32602, 'Argument not allowed for this tool.'),
     'BUSY': (-32001, 'Too many tool calls in flight.'), 'TIMEOUT': (-32002, 'The tool call timed out.'),
-    'UNAVAILABLE': (-32003, 'The Moe bridge is unavailable.'), 'REFUSED': (-32004, 'Moe refused the tool call.'),
+    'UNAVAILABLE': (-32003, 'The Moe bridge is unavailable.'), 'REFUSED': (-32004, 'Moe refused the tool call: {code}.'),
 }
 
 
@@ -100,7 +100,10 @@ def load_tools(path):
 def _reply(request_id, answer, data=None):  # answer is a result object or an ERRORS name
     if type(answer) is not str:
         return {'jsonrpc': '2.0', 'id': request_id, 'result': answer}
-    error = {'code': ERRORS[answer][0], 'message': ERRORS[answer][1]}
+    code, message = ERRORS[answer]
+    if answer == 'REFUSED':
+        message = message.format(code=data['code'])
+    error = {'code': code, 'message': message}
     return {'jsonrpc': '2.0', 'id': request_id, 'error': {**error, 'data': data} if data else error}
 
 

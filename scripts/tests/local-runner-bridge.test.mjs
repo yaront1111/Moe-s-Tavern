@@ -21,6 +21,7 @@ import {
 } from '../local-runner/guest-session.mjs';
 import { isOwnedInstanceName, ownedInstanceName, QUERY_TIMEOUT_MS } from '../local-runner/lifecycle.mjs';
 import { AGENT_CLIS } from '../local-runner/agent-cache.mjs';
+import { seatForward } from '../local-runner/agent-seat.mjs';
 import {
   AUTHORIZED_COMMAND, SUPERVISOR_MODES, authorizedKeyLine, createTransportKeys, defaultKeyDir, guestAddress, knownHostsLine, sshExecutable,
   sshStreamArgv, transportError, transportFiles,
@@ -682,7 +683,7 @@ const daemonFile = (name, info = {}) => {
   writeFileSync(join(DAEMON_DIR, name), typeof info === 'string' ? info : JSON.stringify({ port: HEALTH_PORT, pid: 1, projectPath: '/p', ...info }));
   return join(DAEMON_DIR, name);
 };
-const DAEMON = daemonFile('daemon.json');
+const DAEMON = daemonFile('daemon.json', { projectPath: PROJECT });
 // A surfaced error is a fixed code whose message carries no path and no upstream text.
 const rejectsWith = (promise, code, label) => assert.rejects(promise, error => error?.code === code && !/[\\/]|secret/.test(error.message), label);
 const nest = depth => Array.from({ length: depth }).reduce(value => [value], 0);
@@ -691,6 +692,19 @@ const refused = (id, code) => ({ kind: 'response', id, ok: false, error: { code 
 // CQ-R10c: every session carries a job, whose frame the fake provider keeps apart as proc.job.
 const KEY = 'sk-secret-R10c!~';
 const HOST_JOB = Object.freeze({ cli: 'claude', credential: Object.freeze({ name: 'ANTHROPIC_API_KEY', value: KEY }) });
+const UPSTREAM = 'upstream-marker-R10d-7f3a';
+const daemonError = codeName => ({ code: -32002, message: `${UPSTREAM} ${PROJECT} ${KEY}`, data: { tool: 'moe.complete_task', codeName } });
+
+// Only the daemon socket is scripted: seatForward still checks the loopback project and matches each JSON-RPC id.
+const scriptedSocket = onSend => class extends EventTarget {
+  constructor() { super(); queueMicrotask(() => this.dispatchEvent(new Event('open'))); }
+  send(text) {
+    const frame = JSON.parse(text);
+    const reply = body => this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ jsonrpc: '2.0', id: frame.id, ...body }) }));
+    onSend(frame, reply, this);
+  }
+  close() { this.dispatchEvent(new Event('close')); }
+};
 
 function fakeProvider({ hung = false, first = (chunk, done) => done(), write = (chunk, done) => done() } = {}) {
   const proc = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), calls: [], kills: [], written: [], job: null });
@@ -843,6 +857,51 @@ test('H3 each role tool is forwarded with only the host-bound identity, and refu
   assert.deepEqual(qaProc.replies(), qaDenied.map(([code], index) => refused(index + 1, code)));
 });
 
+test('H10 only a well-formed daemon refusal can supply the bridge error code', { timeout: 30_000 }, async () => {
+  const longest = `A_${'9'.repeat(62)}`;
+  const error = daemonError('INVALID_INPUT');
+  const cases = [
+    [{ error: daemonError('A') }, 'A'],
+    ...[undefined, 42, ['ARRAY'], '', '_BAD', 'lower', 'BAD\n', '/host/path', `${longest}A`].map(codeName => [{ error: daemonError(codeName) }]),
+    [{ error, result: { text: UPSTREAM } }], [{ error, result: null }], [{ error, jsonrpc: '1.0' }],
+    [{ error: { ...error, code: 1.5 } }], [{ error: { ...error, message: null } }],
+    [{ error: daemonError(longest) }, longest],
+  ];
+  const WebSocketImpl = scriptedSocket(({ id }, reply) => reply(cases[id - 1][0]));
+  const proc = fakeProvider();
+  const run = openSession(proc, { answer: seatForward(PROJECT, { WebSocketImpl }), timeoutMs: 5_000 });
+  const summary = 'private-argument-marker';
+  const frames = cases.map((_, index) => ({ kind: 'request', id: index + 1, tool: 'moe.complete_task', args: { summary } }));
+  await exchange(proc, run, frames, frames.length);
+  assert.deepEqual(proc.replies(), cases.map(([, code = 'BRIDGE_UPSTREAM_FAILED'], index) => refused(index + 1, code)));
+  const bytes = Buffer.concat(proc.written);
+  for (const marker of [UPSTREAM, summary, PROJECT, KEY]) assert.equal(bytes.includes(JSON.stringify(marker).slice(1, -1)), false, marker);
+});
+
+test('H11 wrong-id and late refusals cannot relabel a closed socket, seat timeout or ordinary throw', { timeout: 30_000 }, async () => {
+  const closed = scriptedSocket(({ id }, reply, socket) => {
+    reply({ id: id + 1, error: daemonError('WRONG_ID') });
+    socket.close();
+  });
+  let late;
+  const silent = scriptedSocket((_, reply) => { late = reply; });
+  const calls = [
+    seatForward(PROJECT, { WebSocketImpl: closed }),
+    seatForward(PROJECT, { WebSocketImpl: silent, timeoutMs: 20 }),
+    () => {
+      late({ error: daemonError('LATE') });
+      throw Object.assign(new Error(UPSTREAM), { code: 'SEAT_FORWARD_FAILED', codeName: 'NOT_FOUND', data: { codeName: 'NOT_FOUND' } });
+    },
+  ];
+  const proc = fakeProvider();
+  let next = 0;
+  const run = openSession(proc, { answer: (...args) => calls[next++](...args), timeoutMs: 5_000 });
+  const frames = calls.map((_, index) => ({ ...REQUEST, id: index + 1 }));
+  await exchange(proc, run, frames, frames.length);
+  assert.equal(typeof late, 'function');
+  assert.deepEqual(proc.replies(), frames.map(({ id }) => refused(id, 'BRIDGE_UPSTREAM_FAILED')));
+});
+
 test('H4replies, bounds and failures each answer once or end the session with a fixed code', { timeout: 30_000 }, async () => {
   assert.deepEqual([MAX_DAEMON_INFO_BYTES, MAX_PENDING_REQUESTS, MAX_ARGUMENT_DEPTH, MAX_RESPONSE_BYTES], [16_384, 64, 64, 1_048_576]);
   // Guest argument depth is checked iteratively before forward, even at 100k levels.
@@ -853,7 +912,7 @@ test('H4replies, bounds and failures each answer once or end the session with a 
   await exchange(depth, nested, [comment(1, nest(MAX_ARGUMENT_DEPTH - 1)), comment(2, nest(MAX_ARGUMENT_DEPTH)), deep], 3);
   assert.deepEqual(nested.forwarded, [['moe.add_comment', { content: nest(MAX_ARGUMENT_DEPTH - 1), taskId: 'task-abc', workerId: 'worker-1' }]]);
   assert.deepEqual(depth.replies(), [answered(1, 'moe.add_comment'), refused(2, 'BRIDGE_ARGUMENT_TOO_DEEP'), refused(3, 'BRIDGE_ARGUMENT_TOO_DEEP')]);
-  // A failed or isError forward is BRIDGE_UPSTREAM_FAILED; a result that is not a JSON object, is too deep or exceeds
+  // A generic throw or isError forward is BRIDGE_UPSTREAM_FAILED; a result that is not a JSON object, is too deep or exceeds
   // MAX_RESPONSE_BYTES is BRIDGE_RESPONSE_INVALID. Neither echoes it.
   const sized = (id, extra) => ({ text: 'x'.repeat(MAX_RESPONSE_BYTES + extra
     - JSON.stringify({ kind: 'response', id, ok: true, result: { text: '' } }).length) });
@@ -2128,7 +2187,6 @@ const SHIM_FILE = fileURLToPath(new URL('../local-runner/guest-mcp-shim.py', imp
 const TOOLS_FILE = fileURLToPath(new URL('../local-runner/guest-mcp-tools.json', import.meta.url));
 const NO_TOMLLIB = NO_GUEST || (spawnSync('python3', ['-I', '-c', 'import tomllib']).status !== 0
   && 'the fake codex reads config.toml with tomllib (python3 >= 3.11)');
-const UPSTREAM = 'upstream-marker-R10d-7f3a';
 const TABLE = JSON.parse(readFileSync(TOOLS_FILE, 'utf8'));
 // The fake knows only what a real CLI knows: its argv, its session config and the shim command that config names. It
 // sends one request and reads its reply before the next, because the shim drops pending calls at stdin EOF.
@@ -2167,6 +2225,8 @@ try:
         tool(4, other, {})
         tool(5, 'moe.add_comment', {'content': 'e2e', 'workerId': 'someone-else'})
         tool(6, 'moe.add_comment', {'content': 'e2e'})
+        if os.environ['MOE_ROLE'] == 'worker':
+            tool(7, 'moe.complete_task', {'verification': {'command': 'npm test', 'exitCode': 0}})
         shim.stdin.close()
         record['shim'] = shim.wait()
 finally:
@@ -2215,10 +2275,38 @@ sys.exit(m.main(['bridge'], geteuid=lambda: 0, workspace=os.path.join(base, 'ws'
 const outputText = (run, stream) => Buffer.concat(run.outputs.filter(([name]) => name === stream).map(([, data]) => data));
 const pythonPath = () => spawnSync('python3', ['-I', '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
 
+function assertAgentCalls(report, run, binding, label) {
+  const tools = Object.entries(TABLE[binding.role]).map(([name, properties]) => ({ name, inputSchema: { type: 'object', properties, additionalProperties: false } }));
+  assert.deepEqual(tools.map(tool => tool.name), Object.keys(TOOLS[binding.role]), label);
+  const rpc = (id, body) => ({ jsonrpc: '2.0', id, ...body });
+  const refusedCall = (id, code) => rpc(id, { error: { code: -32004, message: `Moe refused the tool call: ${code}.`, data: { code } } });
+  const replies = [rpc(2, { result: { tools } }),
+    rpc(3, { result: { content: [{ type: 'text', text: 'moe.get_context' }] } }),
+    rpc(4, { error: { code: -32602, message: 'Tool not available to this role.' } }),
+    rpc(5, { error: { code: -32602, message: 'Argument not allowed for this tool.' } }),
+    refusedCall(6, 'BRIDGE_UPSTREAM_FAILED')];
+  // Only the allowed calls reached the host, each stamped with the binding.
+  const forwarded = [['moe.get_context', { taskId: 'task-abc', workerId: binding.workerId, sessionId: SESSION_ID }],
+    ['moe.add_comment', { content: 'e2e', taskId: 'task-abc', workerId: binding.workerId }]];
+  if (binding.role === 'worker') {
+    replies.push(refusedCall(7, 'EXECUTION_EVIDENCE_INELIGIBLE'));
+    forwarded.push(['moe.complete_task', { verification: { command: 'npm test', exitCode: 0 }, taskId: 'task-abc', workerId: binding.workerId,
+      attemptId: binding.attemptId, generation: binding.generation, sessionId: SESSION_ID }]);
+  }
+  assert.deepEqual([report.replies[0].id, report.replies[0].result.protocolVersion], [1, '2025-06-18'], label);
+  assert.deepEqual(report.replies.slice(1), replies, label);
+  assert.deepEqual(run.forwarded, forwarded, label);
+}
+
 test('AE1 end to end, each installed CLI starts headless from its session config and reaches Moe only through the shim and the agent socket',
   { skip: NO_TOMLLIB, timeout: 60_000 }, async t => {
     const python = pythonPath();
     const fake = Buffer.from(`#!${python} -I\n${FAKE_CLI}`);
+    const WebSocketImpl = scriptedSocket(({ params: { name } }, reply) => {
+      if (name === 'moe.add_comment') throw new Error(UPSTREAM);
+      if (name === 'moe.complete_task') return reply({ error: daemonError('EXECUTION_EVIDENCE_INELIGIBLE') });
+      reply({ result: { content: [{ type: 'text', text: name }] } });
+    });
     for (const [binding, job] of [[BINDING, HOST_JOB], [QA, HOST_JOB], [BINDING, QA_HOST_JOB], [QA, QA_HOST_JOB]]) {
       const label = `${job.cli}/${binding.role}`;
       const base = mkdtempSync(join(tmpdir(), 'moe-r10d-'));
@@ -2232,10 +2320,7 @@ test('AE1 end to end, each installed CLI starts headless from its session config
       }
       standIn(base, python);
       const host = agentMain(base);
-      const run = openSession(host, { binding, job, timeoutMs: 10_000, answer: tool => {
-        if (tool === 'moe.add_comment') throw new Error(UPSTREAM);
-        return { content: [{ type: 'text', text: tool }] };
-      } });
+      const run = openSession(host, { binding, job, timeoutMs: 10_000, answer: seatForward(PROJECT, { WebSocketImpl }) });
       assert.deepEqual(await run.promise, { observation: EXIT, executionReady: false }, `${label} ${outputText(run, 'stderr')}`);
       assert.deepEqual([host.launches, host.proc.exitCode], [[SPAWNED], 0], label);
       const report = JSON.parse(outputText(run, 'stdout'));
@@ -2243,18 +2328,7 @@ test('AE1 end to end, each installed CLI starts headless from its session config
         : { mcp_servers: { moe: { command: GUEST_LAYOUT.shim, env_vars: ['MOE_ROLE'], default_tools_approval_mode: 'approve' } } };
       assert.deepEqual([report.argv, report.cwd, report.config, report.shim],
         [launchArgv(job.cli, binding.role, report.home, join(base, 'agents', job.cli)), realpathSync(join(base, 'ws')), config, 0], label);
-      const tools = Object.entries(TABLE[binding.role]).map(([name, properties]) => ({ name, inputSchema: { type: 'object', properties, additionalProperties: false } }));
-      assert.deepEqual(tools.map(tool => tool.name), Object.keys(TOOLS[binding.role]), label);
-      const rpc = (id, body) => ({ jsonrpc: '2.0', id, ...body });
-      assert.deepEqual([report.replies[0].id, report.replies[0].result.protocolVersion], [1, '2025-06-18'], label);
-      assert.deepEqual(report.replies.slice(1), [rpc(2, { result: { tools } }),
-        rpc(3, { result: { content: [{ type: 'text', text: 'moe.get_context' }] } }),
-        rpc(4, { error: { code: -32602, message: 'Tool not available to this role.' } }),
-        rpc(5, { error: { code: -32602, message: 'Argument not allowed for this tool.' } }),
-        rpc(6, { error: { code: -32004, message: 'Moe refused the tool call.', data: { code: 'BRIDGE_UPSTREAM_FAILED' } } })], label);
-      // Only the allowed calls reached the host, each stamped with the binding.
-      assert.deepEqual(run.forwarded, [['moe.get_context', { taskId: 'task-abc', workerId: binding.workerId, sessionId: SESSION_ID }],
-        ['moe.add_comment', { content: 'e2e', taskId: 'task-abc', workerId: binding.workerId }]], label);
+      assertAgentCalls(report, run, binding, label);
       // The stand-in wrote exactly one stderr line: pin names, because PEP 538 adds LC_CTYPE to a python child without LANG.
       const stderr = outputText(run, 'stderr').toString();
       assert.ok(stderr.endsWith('\n') && !stderr.slice(0, -1).includes('\n'), `${label} ${stderr}`);
