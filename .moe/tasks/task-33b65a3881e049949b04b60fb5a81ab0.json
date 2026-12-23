@@ -14,31 +14,49 @@
     {
       "stepId": "step-1",
       "description": "Add the role `excellence` to the IDE launch.\n- `TerminalAgentLauncher.kt`: tab name \"Moe Excellence\" in `roleTabNames`. `shouldLaunchClaudeInteractive` is also true for `excellence`; add the reason to its KDoc list (the owner asks questions after the report). Move the local `roles` list of `startAgents` to `internal val ALL_AGENTS_ROLES`, with the same four roles in the same order, and use it there.\n- `MoeToolWindowPanel.kt`: after the Governor entry, `buildProviderMenu(MoeBundle.message(\"moe.panel.agentsMenu.excellence\"), \"excellence\")`. `MoeBundle.properties`: that key, with the text `Excellence`.\n- `MoeProjectInitializer.kt`: `excellence` in `ROLE_NAMES`. A unit test cannot reach this fallback, so it gets none.\n\nTeam Mode passes the project's team name for this role as for the others. Without Team Mode the launcher picks the team Excellence (XA-8), so the IDE passes no team.\n\nTests in `TerminalAgentLauncherTest.kt`:\n- On each of `AGENT_ROUTES`, `copilotWords(\"excellence\", kind, wsl, codexExec = false, agentCommand = \"claude\")` holds the role flag followed by `excellence`, and `-Interactive` or `--interactive`. With `codexExec = true` it holds the role but not the interactive flag.\n- `ALL_AGENTS_ROLES` equals architect, worker, qa, governor.\n- The bundle has the text `Excellence` for the new key.\nLeave `PINNED_LEGACY` and its count of 16 as they are: those rows are captured commands of the four older roles.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/util/TerminalAgentLauncher.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeToolWindowPanel.kt",
         "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
         "moe-jetbrains/src/main/kotlin/com/moe/util/MoeProjectInitializer.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/util/TerminalAgentLauncherTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/util/TerminalAgentLauncher.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeToolWindowPanel.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/main/kotlin/com/moe/util/MoeProjectInitializer.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/util/TerminalAgentLauncherTest.kt"
+      ],
+      "note": "Excellence: tab name, Claude interactive, menu entry after Governor, bundle key, ROLE_NAMES fallback. All Agents roles are now ALL_AGENTS_ROLES (same four). RED first: both new tests failed (launcher:463 not interactive, :473 no bundle key). GREEN: 92 tests, 0 failures, 1 skipped.",
+      "startedAt": "2026-12-23T22:15:49.554Z",
+      "completedAt": "2026-12-23T22:18:00.846Z"
     },
     {
       "stepId": "step-2",
       "description": "Verification, under the `jetbrains-gradle` lease, from the task worktree: `cd moe-jetbrains && ./gradlew test --tests \"com.moe.util.TerminalAgentLauncherTest\" --tests \"com.moe.util.MoeProjectInitializerTest\" --rerun`. It exits 0 and `:test` is not UP-TO-DATE. It needs JDK 21; from WSL use the Windows wrapper (mem:convention-jetbrains-gradle-lease).",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Gate under jetbrains-gradle lease (JDK 21), --rerun: exit 0, :test executed, TerminalAgentLauncherTest 70 (1 skipped), MoeProjectInitializerTest 22, 0 failures. Lease released.",
+      "startedAt": "2026-12-23T22:18:00.864Z",
+      "completedAt": "2026-12-23T22:18:18.793Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this task's diff. Look for: All Agents starting a fifth seat, a changed command for one of the four older roles, and a menu key that differs from the bundle key.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the diff, no defects. All Agents still starts 4 seats; older roles' commands unchanged (PINNED_LEGACY passes); menu, bundle and test use the same key; excellence takes the host route (isVmSeat is worker/qa only). The Agents popup entry itself has no unit test and was not clicked in a running IDE.",
+      "startedAt": "2026-12-23T22:18:18.808Z",
+      "completedAt": "2026-12-23T22:18:28.320Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -54,7 +72,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:18.451Z",
-  "updatedAt": "2026-12-23T22:15:36.195Z",
+  "updatedAt": "2026-12-23T22:19:42.475Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:27.346Z",
@@ -63,7 +81,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:11:34.267Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -73,7 +92,11 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:13:48.467Z",
   "executionContract": {
@@ -96,10 +119,47 @@
   "planApprovedAt": "2026-12-23T19:13:48.503Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3c03da39@2026-12-23T19:11:24Z",
-    "at": "2026-12-23T19:14:30.717Z"
-  }
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T22:15:31Z",
+    "at": "2026-12-23T22:19:42.475Z"
+  },
+  "workStartedAt": "2026-12-23T22:15:49.554Z",
+  "reviewStartedAt": "2026-12-23T22:19:18.890Z",
+  "verification": {
+    "command": "cd moe-jetbrains && ./gradlew test --tests \"com.moe.util.TerminalAgentLauncherTest\" --tests \"com.moe.util.MoeProjectInitializerTest\" --rerun",
+    "exitCode": 0,
+    "outputTail": "> Task :test\nBUILD SUCCESSFUL in 12s\n11 actionable tasks: 2 executed, 9 up-to-date\ncom.moe.util.MoeProjectInitializerTest tests=22 skipped=0 failures=0 errors=0\ncom.moe.util.TerminalAgentLauncherTest tests=70 skipped=1 failures=0 errors=0",
+    "reportedAt": "2026-12-23T22:19:18.890Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/main/kotlin/com/moe/util/TerminalAgentLauncher.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeToolWindowPanel.kt",
+    "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+    "moe-jetbrains/src/main/kotlin/com/moe/util/MoeProjectInitializer.kt",
+    "moe-jetbrains/src/test/kotlin/com/moe/util/TerminalAgentLauncherTest.kt"
+  ],
+  "completionSummary": "Excellence is in the JetBrains Agents menu (5 files in moe-jetbrains): entry after Governor, built by buildProviderMenu, calls startAgent \"excellence\"; bundle key moe.panel.agentsMenu.excellence; tab \"Moe Excellence\"; Claude is interactive for it unless headless; \"excellence\" in the ROLE_NAMES fallback. The All Agents roles are now TerminalAgentLauncher.ALL_AGENTS_ROLES (still architect, worker, qa, governor).\n\nTests: two new ones in TerminalAgentLauncherTest (command words on PowerShell, Bash and both WSL routes; four All Agents roles and the bundle label). Both failed before the change (not interactive; no bundle key). Gate, fresh, under the jetbrains-gradle lease, JDK 21: exit 0, TerminalAgentLauncherTest 70 (1 skipped), MoeProjectInitializerTest 22, 0 failures. Quality gate (parity-check.sh, npm run lint): exit 0.\n\nNot covered: the popup entry itself has no unit test (read the diff for DoD 1) and was not clicked in a running IDE; the ROLE_NAMES fallback cannot be reached from a unit test, as the plan says. Team Mode passes the project team name as for other roles; without it XA-8's launcher picks Excellence.",
+  "commits": [
+    {
+      "sha": "9560661c4625acd35a11fc53e64c19d253f7f8dc",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T22:15:31Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeToolWindowPanel.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/util/MoeProjectInitializer.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/util/TerminalAgentLauncher.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/test/kotlin/com/moe/util/TerminalAgentLauncherTest.kt"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T22:19:42.475Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

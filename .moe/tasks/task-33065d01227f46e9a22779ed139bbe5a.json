@@ -15,22 +15,29 @@
     {
       "stepId": "step-1",
       "description": "Create `scripts/tests/moe-tool-shell.test.mjs`: the real launchers with a fake CLI, built like the fixtures in agent-git-guard.test.mjs and protected-agent-command.test.mjs. Engines: bash outside Windows; Windows PowerShell 5.1 and PowerShell 7 on Windows.\n\nFixture: a Git repository with a committed moe-toolbox.json whose command runs a script that prints its arguments and cwd and exits 3, plus a second worktree. The fake CLI records its PATH. Then, in the control folder and in the worktree, it runs `moe-tool <id> 'a b' 'foo|bar'` in each shell of that system: sh, or on Windows Git Bash, powershell.exe and pwsh.exe. Find Git Bash from `git --exec-path`, because the first `where git` can be mingw64.\n\nRows per engine:\n- architect, worker, QA and governor: arguments unchanged, exit code 3. The worker row uses FAKE_CLAIM_WORKSPACE, so its CLI starts in a real task worktree.\n- The CLI's PATH is exactly the PATH that the fake proxy saw just before the launch, then one more folder. Proxy calls after the CLI ends see the old PATH.\n- MOE_RUNTIME_PROTECTED=1 with MOE_REPO_SCRATCH=1, which puts the seat's temp inside the project: the command works and the real path of no PATH entry is in the project.\n- After each run, also when the CLI fails, no `moe-tool` folder is left in temp, .scratch or `<home>/.moe`.\n- Windows: one `codex exec` seat, which starts through the CLI exit guard.\nAlso check that both launchers hold the same warning line (step 2).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "note": "Added launcher-level fake CLI and proxy tests for role/worktree coverage, shell argv and exit status, protected fallback, PATH restoration and cleanup, plus Codex exec on Windows. WSL RED verified missing moe-tool on all five launch rows and the missing warning; Windows rows will be checked once the PS launcher is wired.",
+      "startedAt": "2026-12-23T22:16:24.730Z",
+      "completedAt": "2026-12-23T22:19:20.073Z"
     },
     {
       "stepId": "step-2",
       "description": "In `scripts/moe-agent.sh`, add `prepare_moe_tool_shell`, called right after `prepare_agent_git_guard`. It makes a private folder `moe-tool.XXXXXX` with one executable file, `moe-tool`:\n```\n#!/bin/sh\nexec \"$MOE_TOOL_NODE\" \"$MOE_TOOL_SCRIPT\" \"$@\"\n```\n`agent_git_exec` exports PATH with the folder at the end and the two variables: the absolute node, and moe-tool.mjs in $SCRIPT_DIR. Paths stay out of the file, so they need no quoting. The wrapper's own PATH does not change, so a hot reload cannot add the folder twice.\n\nFolder: under $SECURE_TEMP_DIR. In protected mode only if `protected_trusted_dir` accepts that place, else under $HOME/.moe after the same check.\n\nIf no place works or moe-tool.mjs is missing, print `[WARN] MOE_TOOL_SHELL_UNAVAILABLE: <reason>; this CLI starts without the moe-tool command` and launch anyway.\n\nRemove the folder after the guard's own cleanup line that follows the CLI, and in `cleanup_temp`. Set the variable that names it to empty beside `SECURE_TEMP_DIR=\"\"`: an inherited value must never reach `rm -rf`.\n\nLeave the launch lines as they are. Three test files cut `agent_git_exec` and the launch blocks out and run them without your new variables (mem:gotcha-launcher-test-extracts-codex-exec-blocks).",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.sh"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T22:19:20.091Z"
     },
     {
       "stepId": "step-3",
@@ -67,7 +74,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-c83cf41f",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -96,7 +103,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T19:43:35.941Z",
+  "updatedAt": "2026-12-23T22:19:20.091Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -105,16 +112,20 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:06:14.477Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-1e17afb8"
+    "architect-1e17afb8",
+    "worker-c83cf41f"
   ],
   "tier": "standard",
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:43:07.414Z",
   "executionContract": {
@@ -146,5 +157,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-1e17afb8@2026-12-23T19:06:06Z",
     "at": "2026-12-23T19:43:35.941Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T22:16:24.730Z"
 }

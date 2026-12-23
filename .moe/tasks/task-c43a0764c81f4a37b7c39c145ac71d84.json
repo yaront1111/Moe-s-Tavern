@@ -8,10 +8,39 @@
     "The pwsh.exe Codex rows pass repeatedly on a busy Windows host"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-eef8457c",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `scripts/tests/usage-launcher.test.mjs`, function `run`: raise the `spawnSync` limit from `timeout: 20000` to `timeout: 120000`, and put `result.error` (when there is one) at the front of the message of the `assert.equal(result.status, 0, ...)` below it, so a killed run says ETIMEDOUT and not only `null !== 0`. Above the limit add a short comment with the reason: a row starts about five `node` processes in turn, and on Windows every `node` on the host waits for the others in the Power notification handling (about 0.2 s each), so a row took 19.4 s with 14 copies running while the CPU was idle. The cause and its measurements (DoD 1) are in comment-6201eb5f241b4f9eb6f4b37bb8ca749c on this task; do not measure it again. Leave the launchers and the other test files alone.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/tests/usage-launcher.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/tests/usage-launcher.test.mjs"
+      ],
+      "note": "Raised the launcher-row spawn timeout to 120 seconds, documented the measured host-wide Node power-notification wait, and surfaced spawnSync errors before captured output.",
+      "startedAt": "2026-12-23T22:16:42.434Z",
+      "completedAt": "2026-12-23T22:16:58.405Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification, on the Windows host in Git Bash (not WSL, where the pwsh rows do not exist), from the root of the checkout. It runs every row of the file once, split by engine, plus six more copies of the pwsh Codex rows, all at the same time, so the run makes its own busy host:\n\n`p=(); for n in '^powershell' '^pwsh' 'bash.exe' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex'; do (set -o pipefail; node --test --test-reporter=tap --test-name-pattern=\"$n\" scripts/tests/usage-launcher.test.mjs 2>&1 | grep -E '^(not ok|# (pass|fail) )') & p+=($!); done; r=0; for x in \"${p[@]}\"; do wait \"$x\" || r=1; done; (exit $r)`\n\nA pass is exit 0 with nine `# fail 0` lines and the counts 16, 16, 15 and six times 8. It took 110 s in a scratch copy with the wider limit, and the slowest pwsh row took 18.0 s. Then self-review the diff: one file, no assertion weakened, and the message still prints stdout and stderr.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/tests/usage-launcher.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/tests/usage-launcher.test.mjs"
+      ],
+      "note": "Ran the planned Windows Git Bash parallel gate: all nine partitions passed (16, 16, 15 rows, plus six 8-row repetitions), zero failures. Diff review confirms only the planned test file changed; assertions are unchanged and status failures still include stdout/stderr, with spawn errors added up front. The longer timeout addresses host-wide Node startup/exit contention rather than launcher behavior.",
+      "startedAt": "2026-12-23T22:16:58.423Z",
+      "completedAt": "2026-12-23T22:19:30.560Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-0208be19",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -26,20 +55,62 @@
       "author": "qa-306f7beb",
       "content": "Measured 2026-12-23 at 0138f600 (QA of task-0bd17837), about the open question \"only load, or a slow pwsh path\": it looks like load, and it is not only pwsh.\n- Four copies of the Codex rows at once (powershell, bash, pwsh, and pwsh on the parent commit): one row per copy failed at 20.0 s. \"real Codex launch records each completed turn\" failed for powershell.exe and for pwsh.exe (also on the parent commit); \"Codex operator pins override hints\" failed for bash.\n- Those three rows alone, in a scratch copy with `timeout: 90000` and little else running: passed in 4.4 s (powershell), 1.9 s (pwsh) and 2.6 s (bash).\nNot checked: the unchanged 20 s limit on an idle host.",
       "timestamp": "2026-12-23T21:58:27.085Z"
+    },
+    {
+      "id": "comment-6201eb5f241b4f9eb6f4b37bb8ca749c",
+      "author": "architect-eef8457c",
+      "content": "Cause of the 18 to 20 s runs, measured 2026-12-24 at 1e0b7e7b (Windows 11 build 26300, node 24.16, 32 logical CPUs, 0 to 19% busy in every sample). It is neither CPU load nor the pwsh launch path. It is how long `node.exe` takes to start and exit on this host when other `node` processes do the same.\n\n**Where a row's time goes** (scratch copy, real Codex launch row, timestamps added between phases, ms):\n| pwsh row | total | pwsh start | 2 usage helpers (node) | guard compile | fake CLI + its child (node) | stream helper end (node) |\n|---|---|---|---|---|---|---|\n| alone, fastest | 2811 | 309 | 780 | 600 | 837 | 258 |\n| 14 copies, slowest | 19364 | 392 | 6605 | 635 | 9326 | 2377 |\n\nOnly the phases that wait for `node` grow. pwsh start and the guard's Add-Type stay under 0.7 s. The other engines slow down the same way: at 8 copies powershell took 11.7 to 13.9 s, pwsh 8.8 to 12.2 s, bash 11.4 to 14.6 s.\n\n**Why node is slow**\n- `node --version` one at a time: median 0.9 to 1.9 s, worst 4.2 s. `git --version`: 12 ms. A copy of node.exe in another folder is as slow.\n- Process creation takes 2 to 3 ms and a stalled node uses about 0.2 s of CPU, so it is waiting. Inside node, start to end of bootstrap was usually about 30 ms; most of the wait comes after the script ends.\n- 16 `git --version` at once: all done in 70 ms. 16 `node --version` at once: 3.2 s and 3.6 s, exiting in groups.\n- node.exe imports PowerRegisterSuspendResumeNotification. Calling it and its unregister from PowerShell takes about 150 to 200 ms on a quiet host. During the 16-node batches the same calls blocked for up to 2.9 s and returned within 4 ms of a group of node exits (3211/3215, 1534/1537 ms).\n\nSo node processes on the host wait for each other in Windows' Power notification handling, about 0.2 s per process. One Codex row runs 5 of them, one after another, and every seat's node processes share the same wait. Not checked: why Windows takes 0.2 s here, and whether other Windows builds do.\n\n**Fix planned:** a wider limit in this test. The launcher is not at fault. `prompt-cache-launcher.test.mjs` and others also use 20 s limits around node launches; they are exposed to the same wait, not measured, and outside this task.",
+      "timestamp": "2026-12-23T22:15:45.302Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T22:01:07.203Z",
+  "updatedAt": "2026-12-23T22:19:30.560Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:17.826Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T22:00:59.796Z"
+    "firstClaimAt": "2026-12-23T22:00:59.796Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
-    "architect-eef8457c"
-  ]
+    "architect-eef8457c",
+    "worker-0208be19"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:16:02.718Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b4c2b3a17cc07815b16ebcf32197e1820fd55bed",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:16:02.749Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T22:00:48Z",
+    "at": "2026-12-23T22:16:34.167Z"
+  },
+  "workStartedAt": "2026-12-23T22:16:42.434Z"
 }
