@@ -14,12 +14,13 @@
     {
       "stepId": "step-1",
       "description": "Child half. EX-06b, EX-12b and EX-12c create these files; extend them, and their landed names win. Read mem:decision-toolbox-milestones and mem:decision-toolbox-patch-executor.\n- tool-host.mjs: two more constant fork arguments, 'measure' and 'milestone', with exact keys each. measure takes { owner, workspace, commit, tree? } (tree = the candidate's); milestone takes { input: EX-06's execute input, measurement: { commit, tree, digest } }.\n- One function builds the source for both: exportGit, exportSourceSnapshot at commit, workspaceEntries(snapshot).digest. With a candidate tree, snapshot.tree must equal it and the overlay becomes validateImport([]), even in a dirty checkout. Without one it is a preview, and only for a worktree workspace.\n- Preview and worktree candidate: check the workspace with EX-12b's guard in approved-patch.mjs. Export its identity part (registered .worktrees/<taskId>, same repository, branch moe/task/<taskId>, HEAD at commit) apart from its clean-checkout part; EX-12b's callers keep both. A shared candidate needs the project root with HEAD at commit. Check before and after the export.\n- milestone rebuilds, compares commit, tree and digest with the measurement, then hands that same snapshot to runTool once. measure never loads runTool.\n- For a preview, tree is the commit's own tree, so say in a comment that only digest names the previewed bytes.\n- Refuse a null owner.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-host.mjs",
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:16:19.020Z"
     },
     {
       "stepId": "step-2",
@@ -70,7 +71,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:15:06.144Z",
+  "updatedAt": "2026-12-23T01:16:19.020Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
@@ -117,5 +118,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T21:54:11Z",
     "at": "2026-12-22T22:00:14.790Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:16:19.020Z"
 }

@@ -115,14 +115,17 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: can a version probe trigger a download, concurrent runs share a stale report, or an empty, partial or conflicting native result look clean?",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:15:06.084Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the diff, callers and guest assumptions. Direct owner-provided binaries, GOTOOLCHAIN=local, offline/frozen Cargo, unique HOME/target and no installer remain intact. Separate snapshot replay passed 32 additional Cargo streams (including missing, malformed, oversized-path-like, duplicate, wrong-root, partial and conflicting evidence) + 2 probe refusals. Eight concurrent adapter processes with stubbed pytest used eight distinct cleaned homes; fresh 4/4 clean, missing 4/4 incomplete, stale XML untouched. Template intentionally scoped to a single default lib target, not a general workspace. Post-review checkRefs[0] verbatim exit 0: 14/14 passed, no skips. Parity + npm run lint and git diff --check clean. Net 400 across the three files.",
+      "startedAt": "2026-12-23T01:15:06.084Z",
+      "completedAt": "2026-12-23T01:17:13.454Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-a19b17a1",
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -146,7 +149,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T01:15:06.084Z",
+  "updatedAt": "2026-12-23T01:18:18.431Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -156,7 +159,7 @@
     "firstClaimAt": "2026-12-22T22:17:40.336Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 15,
+    "executedStepCount": 16,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -175,7 +178,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [
     {
@@ -204,19 +208,18 @@
   "planApprovedAt": "2026-12-22T22:25:39.959Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T00:54:09Z",
-    "at": "2026-12-23T01:03:02.176Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T01:02:53Z",
+    "at": "2026-12-23T01:18:18.431Z"
   },
   "workStartedAt": "2026-12-23T00:29:05.971Z",
-  "reviewStartedAt": "2026-12-23T00:53:44.038Z",
+  "reviewStartedAt": "2026-12-23T01:17:44.208Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD \"$D\" | tar -x -C \"$S\" && cp --parents examples/native-starters/{native.py,native.test.mjs,moe-toolbox.json} \"$S\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && node --import tsx --test ../../examples/native-starters/native.test.mjs )",
     "exitCode": 0,
-    "outputTail": "\nadded 75 packages in 3s\n✔ go-test: pins, clean, finding, corrupt (252.332ms)\n✔ go-vet: pins, clean, finding, corrupt (245.8016ms)\n✔ golangci-lint: pins, clean, finding, corrupt (227.4676ms)\n✔ pytest: pins, clean, finding, corrupt (199.9123ms)\n✔ ruff: pins, clean, finding, corrupt (188.7916ms)\n✔ cargo-check: pins, clean, finding, corrupt (298.6647ms)\n✔ clippy: pins, clean, finding, corrupt (236.2344ms)\n✔ rustfmt: pins, clean, finding, corrupt (196.2639ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (207.8516ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (545.9104ms)\n✔ Go requires closed package and test results, not just exit 0 (606.5664ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (705.0145ms)\n✔ Cargo needs a consistent final event and evidence of a checked library (567.4687ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7568.2114\n",
-    "reportedAt": "2026-12-23T00:53:44.038Z",
+    "outputTail": "\nadded 75 packages in 1s\n✔ go-test: pins, clean, finding, corrupt (290.5285ms)\n✔ go-vet: pins, clean, finding, corrupt (159.8279ms)\n✔ golangci-lint: pins, clean, finding, corrupt (147.024ms)\n✔ pytest: pins, clean, finding, corrupt (149.2705ms)\n✔ ruff: pins, clean, finding, corrupt (148.7568ms)\n✔ cargo-check: pins, clean, finding, corrupt (153.6972ms)\n✔ clippy: pins, clean, finding, corrupt (149.3324ms)\n✔ rustfmt: pins, clean, finding, corrupt (166.377ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (283.0885ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (850.2528ms)\n✔ Go requires closed package and test results, not just exit 0 (461.6582ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (441.1671ms)\n✔ cargo-check: library evidence, final status and diagnostic spans (780.4723ms)\n✔ clippy: library evidence, final status and diagnostic spans (820.3333ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 6509.0669\n",
+    "reportedAt": "2026-12-23T01:17:44.208Z",
     "source": "agent-reported"
   },
   "filesModified": [
@@ -224,7 +227,7 @@
     "examples/native-starters/native.py",
     "examples/native-starters/moe-toolbox.json"
   ],
-  "completionSummary": "EX-18: eight opt-in on-demand diagnostic templates in examples/native-starters (Go test/vet/golangci-lint, pytest/Ruff, Cargo check/Clippy/rustfmt). No default registration, dependency, provisioner or core change. The linux-x64 owner supplies direct binaries at approved paths. The script verifies fixed version tuples, runs bounded literal commands, and emits one EX-04 report without raw logs or fixes. Exit 0 clean, 1 findings, 2 unavailable, 3 failed/incomplete. The header covers copying selected entries, scoping, pinning and owner approval. Module-level helpers and exported replay support EX-19a/19.\n\nValidated manifest and report contracts with the actual daemon parsers and reduced captures at the native process boundary. Review fixed a golangci statistics suffix, ignore/config filtering in Ruff and pytest, and multi-primary Rust spans. Private JUnit location and cleanup verified with eight concurrent real WSL pytest runs beside stale XML. Also spot-checked the pinned Go, golangci-lint, Ruff and Rust CLI behavior offline in Windows scratch; 24 extra fixture unavailability cases and real pipe overflow checks passed. Advisory only, not live VM certification.\n\nFinal checkRefs[0] verbatim, Git Bash from the worktree, fresh seat-temp archive (Node 24.16.0, Python 3.14.5): exit 0, 13/13 tests passed, all eight fixture groups, no skips. bash scripts/tests/parity-check.sh && npm run lint passed; diff check clean. Three new files, +400 lines.",
+  "completionSummary": "EX-18 QA rework: fixed both Rust adapter issues in the shared Cargo check / Clippy parser. Success now requires an artifact with kind [\"lib\"] and the exact absolute project src/lib.rs; missing, null, bin or foreign targets fail incomplete (3). A real compiler error carrying explicit code:null now yields rustc-uncoded (1) with primary path and positions intact, including src/lib.rs:1:35. Missing or malformed codes are rejected. Only a null-code, empty-span failure-note following an error is ignored. This remains the single default library template, not a workspace adapter.\n\nBoth defects reproduced before the fixes. Expanded process-boundary fixtures for both tools. Re-pinned native.py in all eight example entries (SHA-256 d9513cc525e5d96266025952e5b7776f05b56ddc1dba33b5a461eedbf861f11f); parsed manifest comparison found no other field changes. Shared probe/run/report and replay interfaces unchanged. No installation or registration. Three planned paths, +60/-60 for the rework, 400 net lines total.\n\nFresh checkRefs[0] verbatim after review, Git Bash in worktree, fresh seat-temp archive: exit 0, 14/14 passed, 0 skipped, all eight groups. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Six real offline Windows Cargo/rustc 1.96.0 + Clippy 0.1.96 captures normalized after POSIX path conversion. Extra checks passed: 34 Cargo stream replays, 2 probe refusals and 8 concurrent stubbed pytest processes beside stale XML. Not a live VM certification.",
   "commits": [
     {
       "sha": "7b849c89fa5ef88382bbd100f7496e7ee5786050",
@@ -239,6 +242,22 @@
       ],
       "recordedBy": "worker-1a17a7fd",
       "recordedAt": "2026-12-23T00:54:10.309Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "b3f0cb7646c4a88b0f76e5112adbac702a9536c1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T01:02:53Z",
+      "paths": [
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T01:18:15.179Z",
       "status": "REVIEW",
       "pushed": true
     }

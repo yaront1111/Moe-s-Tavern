@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Test first with ToolTestHarness, instantiateRecipe and a temporary linked worktree on moe/task/<id>. Exercise EX-12a’s docs replacement and EX-12b’s real stage through the EX-12c executor seam. Simulate the VM, not the candidate or check stores. Prove one exact BOM/CRLF + Unicode edit, protected entries and two authenticated check passes. Compare refs, index, worktree bytes and worktree list before/after success and refusal.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:16:22.554Z"
     },
     {
       "stepId": "step-2",
@@ -117,7 +118,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-23T01:15:04.130Z",
+  "updatedAt": "2026-12-23T01:16:22.554Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
@@ -171,5 +172,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:27:54Z",
     "at": "2026-12-22T21:37:22.527Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:16:22.554Z"
 }
