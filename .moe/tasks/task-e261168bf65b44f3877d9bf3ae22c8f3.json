@@ -80,12 +80,12 @@
     "task-0deaf1807f204741b34863c81b95fc98",
     "task-9c08af32cb594b95a23884588559544e"
   ],
-  "priority": "MEDIUM",
+  "priority": "HIGH",
   "order": 23.5,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-22T23:18:17.416Z",
+  "updatedAt": "2026-12-23T10:34:22.459Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:12:19.391Z",
     "plannedStepCount": 7,

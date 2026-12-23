@@ -114,7 +114,7 @@
     "task-e261168bf65b44f3877d9bf3ae22c8f3",
     "task-8a8f5caf2fbb4501a9114ed20034364c"
   ],
-  "priority": "MEDIUM",
+  "priority": "CRITICAL",
   "order": 24,
   "comments": [
     {
@@ -180,7 +180,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T10:25:19.575Z",
+  "updatedAt": "2026-12-23T10:34:22.344Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

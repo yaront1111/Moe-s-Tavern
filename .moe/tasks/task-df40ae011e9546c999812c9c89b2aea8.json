@@ -91,19 +91,26 @@
     {
       "stepId": "step-6",
       "description": "Publish only with the current successful report; test replacement, failure, stop and overlapping late reads with two projects. Reject approval, activation, pass claims and proposal injection through EXCELLENCE even under TURBO. Assert no board, trust, runner, recipe or review writes. Use a generated id with an ordinary owner approval to prove it still hits EX-21a’s refusal; EX-21b owns the live positive and unrelated-fixture cases. Keep this diff under 400 net lines.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.ts",
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
       ],
-      "startedAt": "2026-12-23T10:30:48.181Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "note": "Added concurrent same-project-id/different-root coverage: late read dropped, fresh smaller snapshot, stale source removes the old draft, batch failure/stop clear everything. Verified exact eight and changed project identity. TURBO refuses activation/approval, pass and nested telemetry injection without board/trust/recipe/review writes or tool invocation. A manifest using a real generated id with an exact owner grant hits EX-21a TOOL_NOT_APPROVED; draft explicitly distinguishes H. Isolated scoped tsc and all 26 EXCELLENCE tests passed. git diff --check clean, 3 files +353 net.",
+      "startedAt": "2026-12-23T10:30:48.181Z",
+      "completedAt": "2026-12-23T10:33:47.216Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify once: run executionContract.checkRefs[0] verbatim from the task worktree in Bash (Git Bash on Windows), Node 24. Require exit 0 with new cases and both qualification suites passing; record fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:33:47.393Z"
     },
     {
       "stepId": "step-8",
@@ -127,7 +134,7 @@
     "task-5867ee25471f4fe18483fede4ad06bcf",
     "task-c509c7d9ce5349af87d34964207cc0de"
   ],
-  "priority": "MEDIUM",
+  "priority": "CRITICAL",
   "order": 21,
   "comments": [
     {
@@ -145,7 +152,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-23T10:30:48.181Z",
+  "updatedAt": "2026-12-23T10:34:22.079Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",
@@ -155,7 +162,7 @@
     "firstClaimAt": "2026-12-22T22:42:29.616Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -171,7 +178,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:50:38.023Z",

@@ -15,112 +15,67 @@
     {
       "stepId": "step-1",
       "description": "In scripts/baseline-record.mjs add and export readComparisonConfig(raw), in the style of readExpectedManifest (strict keys, bounded messages, frozen copy). One config describes both arms: {version:1, corpusVersion, moeCommit, wallClockCapMs, roles, tools}. roles holds exactly architect, worker and qa, each {role, cli, model, effort} with nothing null. tools holds 1-16 entries {tool, identity}, tool ids unique, identity sha256: plus 64 lowercase hex: the tools the after arm enables. The before arm enables none. Leave the version 1 baseline record alone: the 20 archived records must still parse. In the existing test file, cover a valid config, an unknown key, a null model, a missing role, a repeated tool and a bad identity.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/baseline-record.mjs",
         "scripts/tests/usage-report.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/baseline-record.mjs",
-        "scripts/tests/usage-report.test.mjs"
-      ],
-      "note": "Strict frozen config pins all three roles and 1–16 tool identities without changing the baseline record. Focused config test failed for the absent API, then passed (1/1, Node 24.16.0).",
-      "startedAt": "2026-12-23T10:22:52.245Z",
-      "completedAt": "2026-12-23T10:23:28.997Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Create scripts/baseline-comparison.mjs with buildComparisonReport({config, expected, before, after}), where each arm is {records, usageByWorkload}. Build each arm with buildBaselineReport and pair rows by workload. Read byRole and diagnosticTools (EX-23a) from the arm's wholeTasks row for run.usageTaskId; do not add keys to the baseline rows, because the archived cq-m04 report.json is pinned byte for byte. A pair is matched only when it has no gap; list every gap by name. Gaps: a missing record or usage row; corpus version, commit or cap different from the config; snapshot digest, platform, node or CLI version different between arms, or unknown; a role whose CLI, requested model or requested effort is not the config's; served models that differ between arms; a role:null usage entry; an unknown or incomplete tool store; any tool run in the before arm; an after-arm tool or identity that is not in the config. A role absent from an arm with complete logs means 0 launches, not a gap. Capped, failed and rejected runs stay in the pair, since dropping them would flatter an arm.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/baseline-comparison.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/baseline-comparison.mjs"
-      ],
-      "note": "Pairs baseline rows by expected workload and verifies each arm’s run and EX-23a attribution. Corpus drift is a named gap rather than an early baseline exception; duplicate records still fail closed. Node syntax check passed; behavioral fixtures are step 5.",
-      "startedAt": "2026-12-23T10:23:29.015Z",
-      "completedAt": "2026-12-23T10:25:01.010Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "In the same file compute the metrics over matched pairs only. Per arm, reuse the baseline summary for held-out acceptance and observed tokens per accepted change, and add all seven token counters and launches per role, repair, retrieval and latency counters. A sum with an unknown or overflowed part keeps its observed value and unknown count (mem:gotcha-usage-report-overflow-metric-shape); every delta (after minus before) is null unless both sides are fully known. An arm is complete only when efficiency.complete holds and every matched usage project has summary.coverageComplete and no unattributed rows. Model invocations avoided = before launches minus after launches, per role and in total, signed, and only for a matched pair where both runs were accepted and both logs are complete; otherwise null with a reason. Diagnostic tool runs and wall time go in their own section and are never added to tokens, launches or latency. conclusive is true only when every expected workload is matched, both arms are complete and the after arm accepts every workload the before arm accepted; otherwise list the reasons.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/baseline-comparison.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/baseline-comparison.mjs"
-      ],
-      "note": "Matched-only summaries reuse baseline acceptance and tokens per accepted change. Role and diagnostic aggregates retain observed subtotals and unknown counts; model deltas and signed avoided launches are guarded by attributable coverage. Syntax and whitespace checks passed.",
-      "startedAt": "2026-12-23T10:25:01.032Z",
-      "completedAt": "2026-12-23T10:25:43.358Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Add formatComparisonReport (markdown, unknown never shown as 0) and extend scripts/analyze-baseline.mjs: --records and --project are the before arm, and --comparison FILE needs --expected and --after-records DIR, with --after-project DIR optional. An --after flag without --comparison is a usage error. Reuse readJson and the record loading for both arms. The CLI cuts its error line at 300 characters, so keep the usage text shorter than that. Output without --comparison stays unchanged. State in the report: one run per arm, tokens are not money or subscription quota, and an after arm with no tool run does not show that the toolbox was on. Add a short section to docs/matched-workload-corpus.md with a config example, the command, and what a gap, an avoided invocation and conclusive mean.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/baseline-comparison.mjs",
         "scripts/analyze-baseline.mjs",
         "docs/matched-workload-corpus.md"
-      ],
-      "modifiedFiles": [
-        "scripts/baseline-comparison.mjs",
-        "scripts/analyze-baseline.mjs",
-        "docs/matched-workload-corpus.md"
-      ],
-      "note": "Added opt-in Markdown/JSON comparison CLI with paired flag validation and reused bounded readers. Documented pins, matched/avoided/conclusive criteria and the limitations on inference. Syntax and diff checks passed; CLI and legacy archive behavior are verified in steps 5–6.",
-      "startedAt": "2026-12-23T10:25:43.381Z",
-      "completedAt": "2026-12-23T10:26:45.187Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Test in usage-report.test.mjs with its outcome and writeUsage helpers and literal expected numbers: a matched pair where the after arm has no architect or worker launch (avoided 1, 1, 0) and tool time appears only in its own section; each gap on its own makes the pair unmatched; one launch with unknown counters keeps the observed total but nulls the delta and the avoided count; a resumed session in the after arm is counted once; fewer tokens with a newly rejected workload is not conclusive; a rejected run's tokens stay in tokens per accepted change; no dollar amount, price or savings field in the JSON or the markdown; the CLI writes nothing and refuses incomplete flag sets. Merge cases that share a fixture: the whole diff, tests and docs included, must stay under 400 net lines.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/tests/usage-report.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/usage-report.test.mjs",
-        "scripts/baseline-comparison.mjs"
-      ],
-      "note": "Six focused tests passed. They cover named gaps, resumed QA deduplication, absent versus unknown roles, diagnostic isolation, held-out regression, and CLI flag enforcement. The integration fixture distinguishes requested and served model names: baselineRun records the latter, so pin checks now use usage receipts for requested models. Also fenced legacy driver archive-loss notes; the diff is 399 net lines.",
-      "startedAt": "2026-12-23T10:26:45.248Z",
-      "completedAt": "2026-12-23T10:28:47.014Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the task worktree on Node 24: node --test scripts/tests/usage-report.test.mjs. It takes about 30 seconds and needs no build. A pass is exit 0 with fail 0 and the archived cq-m04 byte-for-byte test still green.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "`node --test scripts/tests/usage-report.test.mjs` on Node v24.16.0 exited 0: 52 passed, 0 failed/skipped, including exact archived CQ-M04 JSON and Markdown. The worktree quality gate (`bash scripts/tests/parity-check.sh && npm run lint`) exited 0.",
-      "startedAt": "2026-12-23T10:28:47.063Z",
-      "completedAt": "2026-12-23T10:29:12.744Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review of this diff: look for any path where an unknown counter, a missing log or a missing tool store reads as 0 or as an avoided launch, where an unmatched or worse arm can still be conclusive, and where tool time enters a token or latency figure.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "scripts/baseline-comparison.mjs",
-        "scripts/tests/usage-report.test.mjs"
-      ],
-      "note": "Reviewed the input, attribution, overflow and no-write paths. Incomplete/missing usage cannot earn avoided launches; unmatched reports and lost acceptance are inconclusive. Diagnostics stay separate. Fixed the Markdown acceptance delta to show its known value and froze shared caveats. Fresh checkRefs[0] exit 0 (52 passed, 0 failed/skipped, archive byte-identical); parity, lint and diff checks clean (399 net lines).",
-      "startedAt": "2026-12-23T10:29:12.761Z",
-      "completedAt": "2026-12-23T10:30:19.485Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "One defect, reviewed at bfe04092: a held-out assessment that never produced a verdict is counted as \"not accepted\", so the comparison reports a conclusive saving that does not exist.\n\nFailed DoD: \"Known and unknown counters distinct\" and \"matched before/after report calculates accepted-change metrics\". Also breaks the epic rail \"do not claim savings without matched acceptance results\" and the task's \"held-out acceptance and no unknown-as-zero\".\n\nRepro on a git archive of bfe04092: 2 workloads, both arms with identical, complete usage (3600 tokens each), all pins matching. Set only before.records[0].assessment to {ran:true, exitCode:null, all criteria \"not-run\", reason:\"assessment timed out\"}, which is what baselineRun.ts runAssessment writes on its timeout. Result: conclusive true, reasons [], delta.acceptedChanges +1, delta.tokensPerAcceptedChange -3600 (7200 to 3600). ran:false (\"assessment unavailable\") gives the same. With nothing assessed in either arm the report is still \"Conclusive: yes\".\n\nThe plan's step 3 definition of conclusive only looks at workloads the before arm accepted, so the code follows it literally; the rail and DoD win here. The pair should stay matched and its tokens should stay counted, as the plan requires.\n\nEverything else checked out: checkRefs[0] re-run on Node 24.16.0 gave 52 passed, 0 failed, 0 skipped with the cq-m04 archive byte-identical; parity-check and lint exit 0; the CLI matched 10 of 10 real archived workloads against themselves and kept their unknown QA usage unknown; resume dedup, tool time separation and the no-currency rule hold.\n\nSize: this landed at 399 net lines. Keep the sum of both completions at or under 400 by editing the named lines in place and folding the new cases into the existing \"newly rejected workload\" test.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -128,7 +83,7 @@
     "task-2fee202f8c5545aca32e880607c9ed83",
     "task-b8a2484a9d8e4304b659e2d65dafcfd7"
   ],
-  "priority": "MEDIUM",
+  "priority": "HIGH",
   "order": 23,
   "comments": [
     {
@@ -158,7 +113,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-23T10:30:56.373Z",
+  "updatedAt": "2026-12-23T10:34:27.415Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -168,26 +123,31 @@
     "firstClaimAt": "2026-12-22T22:58:43.372Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "worker-26ae7953"
+    "worker-69e55210",
+    "qa-d3526356"
   ],
-  "tier": "standard",
-  "effort": "xhigh",
+  "tier": "heavy",
+  "effort": "max",
   "model": "claude-opus-5-6",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7"
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Known and unknown counters distinct",
+      "rejectedAt": "2026-12-23T10:34:05.876Z",
+      "rejectedBy": "qa-d3526356"
+    },
+    {
+      "item": "matched before/after report calculates accepted-change metrics",
+      "rejectedAt": "2026-12-23T10:34:05.876Z",
+      "rejectedBy": "qa-d3526356"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:03:52.479Z",
   "executionContract": {
     "compatibility": [
@@ -219,10 +179,11 @@
   "planApprovedAt": "2026-12-22T23:03:52.522Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T10:21:53Z",
-    "at": "2026-12-23T10:30:56.373Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T10:31:01Z",
+    "at": "2026-12-23T10:34:27.415Z"
   },
   "workStartedAt": "2026-12-23T10:22:52.245Z",
   "reviewStartedAt": "2026-12-23T10:30:36.799Z",
@@ -261,5 +222,75 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T10:34:05.876Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Known and unknown counters distinct",
+      "matched before/after report calculates accepted-change metrics"
+    ],
+    "issues": [
+      {
+        "type": "regression",
+        "file": "scripts/baseline-comparison.mjs",
+        "line": 150,
+        "description": "reasons/conclusive ignore acceptance 'not-assessed'. A matched pair whose before run was not assessed, or where neither run was, still yields conclusive:true with no reason. Any matched pair with a not-assessed side must make the report inconclusive with its own named reason (for example before-not-assessed / after-not-assessed). Keep the pair matched and its tokens counted."
+      },
+      {
+        "type": "regression",
+        "file": "scripts/baseline-comparison.mjs",
+        "line": 103,
+        "description": "metricDelta computes acceptedChanges and tokensPerAcceptedChange (line 104) from acceptance.accepted alone, so an unknown verdict reads as 0 accepted: identical runs give +1 and -3600. Both deltas must be null (shown as unknown) when either arm has acceptance.notAssessed > 0. The per-arm observed values can stay as they are."
+      },
+      {
+        "type": "missing_feature",
+        "file": "scripts/tests/usage-report.test.mjs",
+        "line": 1054,
+        "description": "No comparison test covers a not-assessed run. Add cases that fail on bfe04092: the before run not assessed while the after run is accepted, and neither run assessed. Assert conclusive false, the named reason, both acceptance deltas null, and the pair still matched."
+      },
+      {
+        "type": "other",
+        "file": "docs/matched-workload-corpus.md",
+        "line": 148,
+        "description": "The conclusive definition says only that the after arm loses no held-out acceptance. State in the same sentence that both runs of every pair must also have been assessed."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "One defect, reviewed at bfe04092: a held-out assessment that never produced a verdict is counted as \"not accepted\", so the comparison reports a conclusive saving that does not exist.\n\nFailed DoD: \"Known and unknown counters distinct\" and \"matched before/after report calculates accepted-change metrics\". Also breaks the epic rail \"do not claim savings without matched acceptance results\" and the task's \"held-out acceptance and no unknown-as-zero\".\n\nRepro on a git archive of bfe04092: 2 workloads, both arms with identical, complete usage (3600 tokens each), all pins matching. Set only before.records[0].assessment to {ran:true, exitCode:null, all criteria \"not-run\", reason:\"assessment timed out\"}, which is what baselineRun.ts runAssessment writes on its timeout. Result: conclusive true, reasons [], delta.acceptedChanges +1, delta.tokensPerAcceptedChange -3600 (7200 to 3600). ran:false (\"assessment unavailable\") gives the same. With nothing assessed in either arm the report is still \"Conclusive: yes\".\n\nThe plan's step 3 definition of conclusive only looks at workloads the before arm accepted, so the code follows it literally; the rail and DoD win here. The pair should stay matched and its tokens should stay counted, as the plan requires.\n\nEverything else checked out: checkRefs[0] re-run on Node 24.16.0 gave 52 passed, 0 failed, 0 skipped with the cq-m04 archive byte-identical; parity-check and lint exit 0; the CLI matched 10 of 10 real archived workloads against themselves and kept their unknown QA usage unknown; resume dedup, tool time separation and the no-currency rule hold.\n\nSize: this landed at 399 net lines. Keep the sum of both completions at or under 400 by editing the named lines in place and folding the new cases into the existing \"newly rejected workload\" test.",
+      "rejectedAt": "2026-12-23T10:34:05.876Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Known and unknown counters distinct",
+        "matched before/after report calculates accepted-change metrics"
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "scripts/baseline-comparison.mjs",
+          "line": 150,
+          "description": "reasons/conclusive ignore acceptance 'not-assessed'. A matched pair whose before run was not assessed, or where neither run was, still yields conclusive:true with no reason. Any matched pair with a not-assessed side must make the report inconclusive with its own named reason (for example before-not-assessed / after-not-assessed). Keep the pair matched and its tokens counted."
+        },
+        {
+          "type": "regression",
+          "file": "scripts/baseline-comparison.mjs",
+          "line": 103,
+          "description": "metricDelta computes acceptedChanges and tokensPerAcceptedChange (line 104) from acceptance.accepted alone, so an unknown verdict reads as 0 accepted: identical runs give +1 and -3600. Both deltas must be null (shown as unknown) when either arm has acceptance.notAssessed > 0. The per-arm observed values can stay as they are."
+        },
+        {
+          "type": "missing_feature",
+          "file": "scripts/tests/usage-report.test.mjs",
+          "line": 1054,
+          "description": "No comparison test covers a not-assessed run. Add cases that fail on bfe04092: the before run not assessed while the after run is accepted, and neither run assessed. Assert conclusive false, the named reason, both acceptance deltas null, and the pair still matched."
+        },
+        {
+          "type": "other",
+          "file": "docs/matched-workload-corpus.md",
+          "line": 148,
+          "description": "The conclusive definition says only that the after arm loses no held-out acceptance. State in the same sentence that both runs of every pair must also have been assessed."
+        }
+      ]
+    }
+  ]
 }

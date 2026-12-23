@@ -91,7 +91,7 @@
     "task-e2db11609487463d82b698df810b4350",
     "task-13bf6da273e048158033c523f0611988"
   ],
-  "priority": "MEDIUM",
+  "priority": "CRITICAL",
   "order": 21.75,
   "comments": [
     {
@@ -109,7 +109,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T10:21:48.241Z",
+  "updatedAt": "2026-12-23T10:34:22.237Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,

@@ -58,25 +58,37 @@
     {
       "stepId": "step-4",
       "description": "In decideRepair preserve the existing actions, budgets and no-report classification. Escalate unmet prerequisites before repair or retry. Runner infra-failure/timeout alone use retry-infra, even with partial reports. For reported code-failure require complete, positive, unskipped coverage with errors. Escalate checker failures (EX-08/09), unusable reports and ambiguous scope via non-repairable-outcome with distinct fixed explanations. Every error must map exactly to an approved affectedFiles/newFiles entry, case-sensitive even on Windows, outside protectedPaths roots. Never infer from exit 2 alone, change the recorded outcome or use an advisory receipt.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
       ],
-      "startedAt": "2026-12-23T10:30:31.540Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "Kept outcome classification independent of exit 2. Unmet prerequisites stop both retries and repairs; only infra-failure/timeout use the runner's allowance. Added fixed reasons for checker, report, coverage, no-error and exact approved-scope failures; no raw report output used. Archive tsc clean; npx vitest run src/delivery/repair -t 'escalates once without reopening|downgraded pass|retries interrupted|stale reports|CQ-V05b|decideRepair|resolveRepairPolicy' passed 76. Full repair suites 76 pass, remaining 7 EX-14 comparison/delta tests RED as expected.",
+      "startedAt": "2026-12-23T10:30:31.540Z",
+      "completedAt": "2026-12-23T10:31:49.140Z"
     },
     {
       "stepId": "step-5",
       "description": "For reported code errors, a fresh failure on an already failed candidate or the same tree as the previous failure escalates unchanged-candidate. Replace exit/tail equality for reported pairs with EX-07 compareReports: gap-free equal error multisets (no new/resolved errors) escalate unchanged-failure; a real change uses the existing code budget. No prior failure means unknown baseline, not new; an incomparable pair escalates as ambiguous, never unchanged. For every reported decision with diagnostics replace the raw excerpt with a bounded reason and error delta (new/unchanged/resolved/unknown counts, up to three current fingerprints with numeric step/file/line hints, new first). Keep logRefs; never echo tool strings or outputTail.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "Used EX-07 compareReports for error-only multiset changes, including unknown first baseline, identity gaps, repeated dispatch, unchanged tree and separate code budget. Report excerpts now contain only fixed reasons, counts and up to three computed fingerprints with numeric locations, new first. Archive GREEN: npx tsc -p tt.json clean and npx vitest run src/delivery/repair 83/83 passed in 2 files.",
+      "startedAt": "2026-12-23T10:31:49.167Z",
+      "completedAt": "2026-12-23T10:33:43.798Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from the task worktree with executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows, Node 24). Require exit 0, clean typecheck and all seven test files passing; use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:33:43.828Z"
     },
     {
       "stepId": "step-7",
@@ -116,7 +128,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T10:30:31.540Z",
+  "updatedAt": "2026-12-23T10:33:43.828Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -126,7 +138,7 @@
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -139,7 +151,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:05:06.258Z",
