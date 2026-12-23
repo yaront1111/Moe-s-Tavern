@@ -82,12 +82,12 @@
     }
   ],
   "planRevision": 1,
-  "status": "BLOCKED",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
-  "reopenReason": "All four DoD items hold on commit 576fdd15, the round 1 defect is fixed, and the gate re-ran green. Failed DoD items: none. One defect blocks approval.\n\nThe test suite this task added to CI runs out of memory on a machine the size of GitHub's macos-latest runner (3 CPUs, 7 GB). Under those limits, with Node 24 as in CI, `node --test scripts/tests/compiler-lint.test.mjs` ended with `FATAL ERROR: Reached heap limit` in 4 of 4 runs. The test's `snapshot` helper follows the node_modules link on Node 22 and 24, so it reads all of moe-vscode/node_modules (149 MB) twice per run. The Build (macos-latest) job would then fail on the next pull request to main. I have no macOS machine, so that last step is inferred; I reproduced the crash on Linux under the same limits. Round 1's suite already crashed in 1 of 4 runs, and I missed it.\n\nTo pass:\na. Make `snapshot` not enter links. With only that change, the suite passed 3 of 3 runs under the same limits, in 3 s with 350 MB.\nb. Add the three small checks in the issues below. The code they cover is correct.\nc. Add one header line about TypeScript 5.5 and older.\nd. Run checkRefs[0] again, and the adapter suite in WSL on Node 24 under the 7 GB limit, then call complete_task.\n\nSize: leave prop-763da369 as it is. Its text already allows growth by fixes QA requires, so file no new proposal, and do not split or re-land the bytes.\n\nCommands, numbers and the rows I tried are in comment-6822049b.",
+  "reopenReason": "Size waiver prop-763da36986d64f67b3c24747980edb7b was approved by the human at 2026-12-23T08:31:47Z; back to QA per the block reason",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -120,11 +120,17 @@
       "author": "qa-d3526356",
       "content": "QA round 3 evidence, commit e1b2bf3b. Everything passes except size. No code change is needed. I am parking the review for the human's decision on the size waiver, not rejecting it.\n\nDoD, all four hold:\n1. Structured findings: the type-error rows (tsc 7 and tsc 6) and the floating-promise row check the exact rule, path, range and symbol.\n2. Project configs respected: the same source passes once its own tsconfig or ESLint config allows it.\n3. Lint failure is a code issue: the daemon's own decideRepair answers `repair` for both fixtures.\n4. Unavailable tool named: missing tsc, missing eslint, a missing plugin and a missing script each give tool-unavailable with the name, exit 2.\n\nGreen:\n- checkRefs[0] as written, Windows, Node 24.16.0: exit 0, 38 s, 42 passed, 0 failed, 3 skipped (POSIX PWD, SIGTERM, the existing ci-workflows skip). HEAD was d6ebb3fa, a later landing; the three files are the landed bytes.\n- Round 2's blocker is fixed. Under macos-latest's limits (WSL, Node 24.21.0, 3 CPUs, 7 GB) the suite passed 13 of 13 runs, 36/36 each, in about 6 s. Commit 576fdd15 under the same limits still ran out of heap.\n- Exact commit in WSL on Node 20.20.2 and 22.23.4: 36/36.\n- Temp folder behind a link, as on macOS: 36/36 in WSL with a symlink; 34 passed, 2 skipped on Windows with a junction.\n- parity-check, role-doc lint, node --check, git diff --check: exit 0.\n- 47 mutants of the adapter: 43 caught. The three checks I asked for each catch their mutant. The new `snapshot` still notices a stray file, a changed source and a leftover temp folder. The SIGTERM test now fails and ends where it used to hang.\n- The header line is right: a clean project gives an incomplete report on tsc 5.4.5 and 5.5.4, a complete one on 5.6.3 and 5.9.3.\n- Nothing is written behind the node_modules link: same hash before and after a full run, WSL and Windows.\n\nNot proven: a real macOS runner. CI has not run on this branch.\n\nNot required. Four mutants were not caught. I ran the landed code for the last three and it is correct:\n- `!info.checkPending` is redundant (known from round 2).\n- `typeof child.code !== 'number'`: the row `the tool dies after a finding` prints a listed file, not a finding, so nothing pins this check. A tool killed after printing an error does give tool-failed, exit 2.\n- `!existsSync(script)`: without it only the wording of the message changes.\n- No test checks that the tool's stderr passes through. It does.\n\nSize: 557 net (compiler-lint.mjs 247, compiler-lint.test.mjs 306, ci.yml 4). prop-763da369 says 550. I checked the 7 extra lines: they are the fixes I required in round 2, which its text allows. The unrequested SIGTERM fix made the file shorter. No new proposal is needed.\n\nTo finish once the waiver is approved:\n1. Confirm the rail is in allRails.epic and names these three files.\n2. Confirm the three files have not changed since e1b2bf3b.\n3. Re-run checkRefs[0] and approve the current candidate (cand-486cf8c3 today).\nIf the waiver is rejected, the row goes to PLANNING so an architect can split it.",
       "timestamp": "2026-12-23T01:17:36.584Z"
+    },
+    {
+      "id": "comment-2a4c0cddba304f20b888f97fdb6ed1bb",
+      "author": "qa-d3526356",
+      "content": "QA round 4 evidence, commit e1b2bf3b, candidate cand-486cf8c3. Verdict: approve.\n\nThe row was parked after round 3 only for the size waiver, so no new commit was due. The three files are identical in the candidate, in e1b2bf3b, at HEAD 30cf6dc4 and on origin/moe/work-2026-10-24.\n\nSIZE: 557 net lines (compiler-lint.mjs 247, compiler-lint.test.mjs 306, ci.yml 4). The EX-09 size rail is on the epic. The human approved it (prop-763da369) on 2026-12-23 at 08:31Z, as recorded by governor-db9567c2. The rail says 550 and allows growth from fixes QA requires. The 7 extra lines are the round 2 fixes; the unrequested SIGTERM change made the test file shorter.\n\nDOD. Besides the suite, I ran the adapter on copies of the real moe-vscode project with planted errors (19 of 19 checks passed):\n1. Structured findings: 2 type errors and 3 lint findings, 2 of them floating promises, match a direct tsc run and a direct ESLint run one for one. Every symbol stands at its reported place.\n2. Project configs respected: the suite's rows pass, and two mutants that override the project's tsconfig or ESLint config are caught. The untouched project is clean with both tools (22 files each).\n3. Lint failure is a code issue: the adapter exits 1, the runner records any nonzero exit as code-failure (check-session.mjs:178), and the daemon's decideRepair answers `repair`.\n4. Unavailable tool named: missing tsc, missing eslint and a missing plugin are each named, exit 2. Nothing is installed.\nAlso: a real fix compares as resolved with no gap, a syntax error that hides type errors resolves nothing, no run changed its project or node_modules, and no report names a host path.\n\nRE-RUN TODAY:\n- checkRefs[0] as written, Windows, Node 24.16.0, at HEAD 30cf6dc4: exit 0, 45 s, 42 passed, 0 failed, 3 skipped (POSIX PWD, SIGTERM, the existing ci-workflows skip).\n- Exact commit in WSL, 36/36 each, including the two rows Windows skips: Node 20.20.2, Node 22.23.4, Node 24.21.0 under macos-latest's limits (3 CPUs, 7 GB), and Node 24.21.0 with the temp folder behind a symlink.\n- 15 mutants of the adapter, covering all DoD items and the three round 2 checks: all caught. The unmutated control passes.\n- parity-check, role-doc lint, node --check, git diff --check: exit 0. No forbidden pattern in the diff.\n\nNOT PROVEN: a real macOS runner. CI has not run on this branch since the commit, so the first pull request to main will be the first macOS run of the new CI step.\n\nCOMPLEXITY: net -0 lines possible. The `!info.checkPending` condition is redundant and harmless.",
+      "timestamp": "2026-12-23T08:43:50.239Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-23T01:19:22.826Z",
+  "updatedAt": "2026-12-23T08:45:18.118Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -136,7 +142,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 15,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T08:43:56.027Z",
+    "wallClockMs": 41417218
   },
   "contextFetchedBy": [
     "qa-d3526356",
@@ -185,8 +193,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T01:05:14Z",
-    "at": "2026-12-23T01:19:22.826Z"
+    "sessionId": "qa-d3526356@2026-12-23T08:35:37Z",
+    "at": "2026-12-23T08:45:18.118Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -268,7 +276,7 @@
     "source": "agent-reported"
   },
   "completionSummary": "EX-09, QA round 2 fixes. Tests +20/-14, adapter +1 header line; no adapter code changed.\n\na. Memory: `snapshot` no longer enters links. Reproduced first on 576fdd15 (WSL, Node 24.21.0, 3 CPUs, 7 GB): 2 of 2 runs ran out of heap. Final bytes, same limits: 6 of 6 pass 36/36, about 350 MB, 4 to 6 s.\nb. The three checks are in: no build record, the tsc 5.5 record, and `complete` for a plain project. Each is the only test that fails on its mutant (catch returns true, no fileNames check, no --incremental).\nc. Header line on TypeScript 5.5 added. Measured on a clean project: 5.4.5 and 5.5.4 incomplete; 5.6.3, 5.9.3 and 6.0.3 complete.\nd. checkRefs[0] as written, Windows, Node 24.16.0: exit 0, 25 s, 42 passed, 0 failed, 3 skipped (POSIX PWD, SIGTERM, the existing ci-workflows skip). Suite also 36/36 on Node 20.20.2 and 22.23.4. parity-check, lint, node --check and git diff --check: exit 0.\n\nTwo things you did not ask for:\n- The SIGTERM test could hang the suite: when its fake tsc never wrote a file, the setInterval poll ran forever after the last test. Found with a mutant that drops --tsBuildInfoFile. The poll now ends with the adapter; that mutant fails in 64 s instead of hanging. This made the test shorter.\n- That fake wrote to argv[indexOf(flag) + 1], which is the Node binary when the flag is missing. It now writes to the last argument.\n\nThe new snapshot does not look behind the node_modules link. I checked that once by hand: a hash over all of moe-vscode/node_modules was the same before and after a full run, on Windows and WSL.\n\nNot proven: a real macOS runner; I had none. Only the same limits on Linux.\n\nSize: 247 + 306 + 4 = 557 net. prop-763da369 left as it is; I did not check whether it has been decided. `!info.checkPending` kept.",
-  "reviewCompletedAt": "2026-12-23T00:48:23.832Z",
+  "reviewCompletedAt": "2026-12-23T08:43:56.027Z",
   "rejectionDetails": {
     "issues": [
       {
@@ -358,9 +366,13 @@
       ]
     }
   ],
-  "blockedReason": "QA round 3 on commit e1b2bf3b passed everything except size. All four DoD items hold and no code change is needed. The row is 557 net changed lines against QA's limit of 400, and no epic rail waives that. The waiver prop-763da36986d64f67b3c24747980edb7b has no decision yet, and only a human can decide it.\n\nIf it is approved: set this row back to REVIEW. QA then checks the rail, re-runs the gate and approves.\nIf it is rejected: set this row to PLANNING so an architect can split the work.\n\nThe waiver text says 550 lines. The 7 extra lines are fixes QA required in round 2, which the text allows, so no new proposal is needed. Full evidence is in comment-8e5c6739 on this row.",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "REVIEW",
-  "blockedAt": "2026-12-23T01:19:12.900Z"
+  "blockedFromStatus": null,
+  "blockedAt": null,
+  "priorBlockedReason": "QA round 3 on commit e1b2bf3b passed everything except size. All four DoD items hold and no code change is needed. The row is 557 net changed lines against QA's limit of 400, and no epic rail waives that. The waiver prop-763da36986d64f67b3c24747980edb7b has no decision yet, and only a human can decide it.\n\nIf it is approved: set this row back to REVIEW. QA then checks the rail, re-runs the gate and approves.\nIf it is rejected: set this row to PLANNING so an architect can split the work.\n\nThe waiver text says 550 lines. The 7 extra lines are fixes QA required in round 2, which the text allows, so no new proposal is needed. Full evidence is in comment-8e5c6739 on this row.",
+  "completedAt": "2026-12-23T08:43:56.027Z",
+  "reviewSummary": "Approved: completion e1b2bf3b, candidate cand-486cf8c3. The row was parked after round 3 only for the size waiver, so no new commit was due. The three files are identical in the candidate, e1b2bf3b, HEAD 30cf6dc4 and the remote branch.\n\nSIZE: 557 net lines (adapter 247, tests 306, ci.yml 4), over 400. The EX-09 size rail allows it; the human approved it (prop-763da369) on 2026-12-23 at 08:31Z. It says 550 and allows growth from fixes QA requires, which is what the 7 extra lines are.\n\nDOD, all four hold, also on copies of the real moe-vscode project with planted errors:\n1. Structured findings: type errors and floating promises match direct tsc and ESLint runs one for one, each symbol at its place.\n2. Project configs respected: the suite's rows pass; mutants that override either config are caught.\n3. Lint failure is a code issue: exit 1, which the runner records as code-failure; decideRepair answers `repair`.\n4. Unavailable tool named: tsc, eslint and a missing plugin, exit 2, nothing installed.\n\nRE-RUN TODAY:\n- checkRefs[0] as written, Windows, Node 24.16.0: exit 0, 42 passed, 0 failed, 3 skipped.\n- Exact commit in WSL, 36/36 each: Node 20, 22, 24 under macos-latest's limits, and 24 with a symlinked temp folder. This includes the two rows Windows skips.\n- 15 mutants of the adapter: all caught; the control passes.\n- parity-check, role-doc lint, node --check, git diff --check: exit 0.\n\nNOT PROVEN: a real macOS runner. CI has not run on this branch since the commit, so the first pull request to main will be the new CI step's first macOS run.\n\nComplexity: net -0 lines possible. Full evidence: comment-2a4c0cdd.",
+  "requiredCheckAtDone": null
 }

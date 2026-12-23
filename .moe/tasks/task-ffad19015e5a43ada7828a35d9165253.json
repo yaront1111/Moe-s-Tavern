@@ -14,70 +14,115 @@
     {
       "stepId": "step-1",
       "description": "Test first with ToolTestHarness, temporary Git, fake debounce timers, real completeStepTool and EX-13b receipts, deferring only the installed host. Assert a burst including startNext and the final step runs one dual-trigger diagnostic once, distinct checks each run and a later event with identical bytes does not relaunch. A changed source or newly approved identity runs once more. Failed steps, disabled toolbox, missing identity, wrong triggers, patches and unapproved tools launch nothing. Hold the host open and prove both the step reply and an unrelated state.runExclusive finish.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/milestones.test.ts"
       ],
-      "startedAt": "2026-12-23T06:23:19.042Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/milestones.test.ts"
+      ],
+      "note": "Test first. Real complete_step, real EX-13b receipts and a temporary Git repo; only the installed host and the 150 ms debounce are faked (file-system retries keep their timers). The faked debounce ends in the async context that armed it, so a missing mutex detach fails the suite. Red against a do-nothing stub: the burst test (nothing armed) and the held-host test (nothing launched). The 'launches nothing' rows pass vacuously until the code exists; mutants will prove them later.",
+      "startedAt": "2026-12-23T06:23:19.042Z",
+      "completedAt": "2026-12-23T07:27:13.615Z"
     },
     {
       "stepId": "step-2",
       "description": "Just before completeStepTool's successful return call a nonthrowing milestone hook with updatedTask and the caller's worker/attempt/generation/session tuple. Request after-step, plus before-review when no step remains, while the worker still owns the task. No wait, response change or complete_task hook. Skip absent approvals or incomplete identity. In milestones.ts capture task, owner, approved revision and latest candidate binding under the caller's lock. Use state.detachFromMutexContext as in planReuseJob.ts to arm one unref'd 150 ms trailing debounce per task; merge triggers within the same binding.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completeStep.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/milestones.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completeStep.ts",
+        "packages/moe-daemon/src/toolbox/milestones.ts"
+      ],
+      "note": "complete_step now calls a nonthrowing hook just before its success reply: after-step, plus before-review when no step remains, with the caller's worker/attempt/generation/session. milestones.ts captures the live binding (seat, approved revision, latest candidate) under the caller's lock and arms one detached, unref'd 150 ms trailing debounce per task. Absent approvals or any identity mismatch arm nothing. No reply field and no complete_task hook. The slot and settle helper of step 3 came in the same write because the tests wait on them; their own tests follow in step 3. The 16 step-1 tests pass in a snapshot outside the repo, and the typecheck exits 0.",
+      "startedAt": "2026-12-23T07:27:13.685Z",
+      "completedAt": "2026-12-23T07:35:04.849Z"
     },
     {
       "stepId": "step-3",
       "description": "Keep per-StateManager work in a WeakMap. Serialize automatic work across tasks with a separate AsyncMutex, never the board lock; coalesce further events into one pending pass per task. Read the live readManifest export, take the union by tool id in manifest order and await EX-13b runMilestoneInvocation once per matching approved, non-patch diagnostic with no required parameters. Its receipt key dedups across steps and both triggers within the attempt/revision wave. No polling or retry. Test two tasks and a deferred cleanup: peak one until cleanup settles, next task progresses even after refusal or rejection.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/milestones.ts",
         "packages/moe-daemon/src/toolbox/milestones.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/milestones.ts",
+        "packages/moe-daemon/src/toolbox/milestones.test.ts"
+      ],
+      "note": "Per-StateManager work sits in a WeakMap. One pass at a time runs under its own AsyncMutex, never the board lock; steps completed while a pass waits are merged into it. Each pass reads the live manifest and awaits runMilestoneInvocation once per tool in manifest order; approval, patch and required-argument refusals stay in that function rather than being copied. 20 tests pass. 14 mutants (no slot, not awaited, no coalescing, no detach, leading debounce, no seat check, no approval check, ...) are all killed. The existing completeStep suite timed out once at 100% host CPU; the same suite run at the same time with and without the hook takes 1.64 s and 1.67 s.",
+      "startedAt": "2026-12-23T07:35:04.886Z",
+      "completedAt": "2026-12-23T07:42:11.471Z"
     },
     {
       "stepId": "step-4",
       "description": "Use state.subscribe for invalidation only. On hand-back, deletion, replan or supersession, clear the old timer, abort active work via EX-13b's signal and discard queued work and comparison refs. Unsubscribe on retirement; late cleanup must not clear a successor. Recheck trust and the live WORKING owner, running attempt, session, approved revision and latest candidate before dispatch and under state.runExclusive before posting: recordCandidate emits no task event. Test cancellation while queued and running, same-wave repeats, an edited preview, replacement candidate and late old result. Only the current binding may notify.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/milestones.ts",
         "packages/moe-daemon/src/toolbox/milestones.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/milestones.ts",
+        "packages/moe-daemon/src/toolbox/milestones.test.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts"
+      ],
+      "note": "Each wave now has its own state.subscribe listener. The first task event after the binding has moved on (hand-back, deletion, replan, new session) clears the timer, aborts through EX-13b's signal, drops queued work and comparison refs, and unsubscribes; a pass still cleaning up cannot touch a successor. The invocation rechecks the wave's captured binding before launch, and notify rechecks it plus trust under state.runExclusive before posting, because recordCandidate emits no task event. Reworked the checkpoint from the earlier session: smaller module, a shorter hook call in completeStep.ts, tighter tests. tsc clean, new suite 26/26. Mutation check: 73 of 79 killed at first; the 6 survivors were test gaps and are killed after the fixes.",
+      "startedAt": "2026-12-23T07:42:11.541Z",
+      "completedAt": "2026-12-23T08:33:47.367Z"
     },
     {
       "stepId": "step-5",
       "description": "Compare each fresh receipt with the previous authorized receipt for that tool in this worker's wave via invocationSide and compareReports. Retain only prior invocation ids (at most 64); label changes since that run, not since a presumed base. First or unavailable comparison = unclassified. Group by severity + fingerprint with counts. Send one ≤1 KiB advisory per changed check via state.postSystemMessage to the registered current worker only (one direct mention, reject group tokens or invalid ids): tool, new/resolved/unknown counts, gaps or fixed failure, up to three short keys with EX-13b's numeric step/file/line hints and the full inv- id for moe.toolbox result. No echoed paths, guest text or extra mentions. Suppress replays and unchanged clean results. Test duplicates, severity changes, missing baseline, partial coverage, hostile output and exact routing.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/milestones.ts",
         "packages/moe-daemon/src/toolbox/milestones.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/milestones.ts",
+        "packages/moe-daemon/src/toolbox/milestones.test.ts"
+      ],
+      "note": "Each fresh receipt is compared with this wave's previous run of the same tool, read back through readToolInvocation with the seat's own identity; only invocation ids are kept, pruned to the manifest's tools. The text is fixed words, counts, up to three severity:fingerprint keys with EX-13b's numeric hints, and the full inv- id. It is posted only when the mention router resolves the line to exactly the current seat, which refuses group tokens, uppercase, unparseable and unregistered ids in one check. Replays and unchanged clean results stay silent. Known limit: the prior side holds at most 64 findings (EX-13b's projection), so past 64 further findings are reported as unclassified, never as new. Every advisory, routing and ordering mutant is killed.",
+      "startedAt": "2026-12-23T08:33:47.398Z",
+      "completedAt": "2026-12-23T08:34:29.687Z"
     },
     {
       "stepId": "step-6",
       "description": "Prove independence with a focused exit-0 run on a task owing a protected check: assert evaluateDeliveryEvidence still names the same missing check and candidate, check and delivery evidence stores are unchanged. A gap, timeout or malformed report must never announce a pass. Assert no automatic repair, task transition or additional step action.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/milestones.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/milestones.test.ts"
+      ],
+      "note": "On a task that owes required check 'lint', an advisory exit-0 run of a tool also called 'lint' leaves evaluateDeliveryEvidence at the same missing evidence (completion-commit, required-check:lint). Every Map store on the state (tasks, attempts, candidates, checkRuns, reviews, receipts, workers and the rest) and the event count stay identical; a notice adds only one message and its unread count. The test now covers an exit 0 with a finding as well as a clean one, because a repair or task transition would be triggered by findings: three mutants that act only on findings survived the clean case and are killed now. Timeout, malformed and partial reports are announced as Inconclusive, never as a pass. Suite 27/27, tsc clean, 379 net lines.",
+      "startedAt": "2026-12-23T08:34:29.712Z",
+      "completedAt": "2026-12-23T08:35:52.793Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify once in Bash (Git Bash on Windows), Node 24, from the task worktree: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and the new test file running and passing; use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim: exit 0, tsc clean, 8 files and 239 tests passed in 17 s, milestones.test.ts included (27). The project quality gate also passes (parity-check.sh and npm run lint, exit 0). On top of the current target branch (EX-21b and EX-23a landed since this branch started, neither touches these files): tsc clean, src/toolbox plus the step, task, context and toolbox tool suites pass, with one exception that is not from this change: toolbox.test.ts 'requires separate qualification when the owner approves a changed identity' (EX-21b) can exceed vitest's 5 s limit on a busy host. It took 6.2 s on the plain target without these files, and 0.5 to 2.2 s when run alone on either tree. The gate will be run again if step 8 changes anything.",
+      "startedAt": "2026-12-23T08:35:52.808Z",
+      "completedAt": "2026-12-23T08:42:39.050Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race a version or owner change against a deferred run and cleanup. Check for duplicate VMs, leaked slots or listeners, stale or misrouted notices and any way an advisory result could replace the final gate.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T08:42:39.078Z"
     }
   ],
   "planRevision": 1,
@@ -110,11 +155,17 @@
       "author": "worker-66e0abfe",
       "content": "MOE_WORKTREE_STRAY_EDIT: this session wrote 1 path(s) into the control checkout instead of its worktree D:/projexts/moes/.worktrees/task-ffad19015e5a43ada7828a35d9165253. They were neither landed nor reverted; a human decides.\n- solo1.json",
       "timestamp": "2026-12-23T06:38:25.951Z"
+    },
+    {
+      "id": "comment-c3b757f18df547b0908bcddd5d620775",
+      "author": "worker-66e0abfe",
+      "content": "MOE_WORKTREE_STRAY_EDIT: this session wrote 2 path(s) into the control checkout instead of its worktree D:/projexts/moes/.worktrees/task-ffad19015e5a43ada7828a35d9165253. They were neither landed nor reverted; a human decides.\n- solo2.json\n- solo3.json",
+      "timestamp": "2026-12-23T08:03:01.188Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.999Z",
-  "updatedAt": "2026-12-23T06:38:25.951Z",
+  "updatedAt": "2026-12-23T08:42:39.078Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.614Z",
@@ -123,7 +174,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:46:25.861Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -133,7 +185,15 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:53:32.412Z",
   "executionContract": {
@@ -158,11 +218,35 @@
   "planApprovedAt": "2026-12-22T21:53:32.452Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
+    "outcome": "committed",
     "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-66e0abfe@2026-12-23T06:17:44Z",
-    "at": "2026-12-23T06:38:24.087Z"
+    "sessionId": "worker-66e0abfe@2026-12-23T06:38:28Z",
+    "at": "2026-12-23T08:02:56.857Z"
   },
-  "workStartedAt": "2026-12-23T06:23:19.042Z"
+  "workStartedAt": "2026-12-23T06:23:19.042Z",
+  "commits": [
+    {
+      "sha": "96fc11519578f128bcc9c32bd4d7421ae1f77aa1",
+      "ref": "refs/heads/moe/task/task-ffad19015e5a43ada7828a35d9165253",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-23T06:38:28Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/milestones.test.ts",
+        "packages/moe-daemon/src/toolbox/milestones.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-23T08:02:56.857Z",
+      "treeId": "adb5c159117d8c0886d7afd7a9bab93705b20447",
+      "status": "WORKING",
+      "pushed": true
+    }
+  ],
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/milestones.test.ts",
+    "packages/moe-daemon/src/toolbox/milestones.ts",
+    "packages/moe-daemon/src/tools/completeStep.ts"
+  ],
+  "unattributedPaths": []
 }
