@@ -33,9 +33,9 @@ function readJob(input, checking) {
   const { projectPath, baseCommit, baseTree } = job;
   requireMatch(validOwner(owner) && identifier(job.workerId) && Number.isSafeInteger(job.planRevision) && job.planRevision > 0
     && oid(baseCommit) && oid(baseTree) && baseCommit.length === baseTree.length
-    && text(projectPath) && path.isAbsolute(projectPath) && path.resolve(projectPath) === projectPath
+    && text(projectPath) && path.isAbsolute(projectPath) && !projectPath.split(/[\\/]/).includes('..')
     && workspace.mode === 'worktree' && workspace.path === path.join(projectPath, '.worktrees', owner.taskId)
-    && workspace.branch === `moe/task/${owner.taskId}` && text(workspace.target));
+    && path.resolve(workspace.path) === workspace.path && workspace.branch === `moe/task/${owner.taskId}` && text(workspace.target));
   if (checking) requireMatch(identifier(job.candidateId) && oid(job.postCommit) && oid(job.tree) && job.tree !== baseTree);
   else job.edit = fields(job.edit, ['path', 'originalSha256', 'expectedSha256', 'bytes']);
   return { ...job, workspace, owner };
@@ -128,31 +128,27 @@ async function verifyRecipe(job, recipeOid, signal) {
 async function checkRecorded(job, snapshot, channel, isolated, signal) {
   const { taskId } = job.owner;
   let approval;
-  async function current() {
-    if (approval) await verifyRecipe(job, approval.recipeOid, signal);
+  async function guardedCall(tool, args) {
+    signal?.throwIfAborted();
     const context = await channel.call('moe.get_context', { taskId });
+    if (approval) await verifyRecipe(job, approval.recipeOid, signal); // Git state can change during the context read.
     const now = approvalFor(job, context);
     if (approval) requireMatch(same(now, approval));
     else approval = structuredClone(now);
     signal?.throwIfAborted();
-    return context;
-  }
-  // Guard dispatch's own read and each write (after provisioning and after VM removal), including retries.
-  const call = async (tool, args) => {
-    const context = await current();
     return tool === 'moe.get_context' ? context : channel.call(tool, args);
-  };
+  }
   const runCheck = async input => {
-    await current();
+    await guardedCall('moe.get_context');
     const pins = input.check.protected.filter(pin => pin.path !== RECIPE || pin.oid !== approval.recipeOid);
     requireMatch(pins.length === input.check.protected.length - 1);
     const result = await isolated({ ...input, check: Object.freeze({ ...input.check, protected: pins }) });
     requireMatch(result.outcome !== 'passed' || result.vm === 'deleted');
     return result;
   };
-  const report = await dispatchFocusedChecks({ taskId, snapshot, call, runCheck, signal });
+  const report = await dispatchFocusedChecks({ taskId, snapshot, call: guardedCall, runCheck, signal });
   requireMatch(allPassed(report) && report.results.every(result => result.vm === 'deleted'));
-  await current();
+  await guardedCall('moe.get_context');
 }
 
 export async function checkApprovedPatch(input, { signal, open = openRunnerChannel, loadRunCheck = landedRunCheck } = {}) {

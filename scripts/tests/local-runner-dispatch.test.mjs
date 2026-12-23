@@ -46,7 +46,7 @@ function harness(ctx, { tools = {}, runs = [], environment = ENV, ready = true }
   const [events, inputs] = [[], []];
   const call = async (tool, args) => {
     events.push(['call', tool, structuredClone(args)]);
-    if (tool === 'moe.get_context') return ctx;
+    if (tool === 'moe.get_context') return typeof ctx === 'function' ? ctx() : ctx;
     const next = typeof tools[tool]?.[0] === 'function' ? tools[tool].shift()(args) : tools[tool]?.shift();
     if (next instanceof Error) throw next;
     return { success: true, checkRun: { outcome: args.outcome }, ...await next }; // the daemon records the claimed outcome unless scripted
@@ -764,7 +764,8 @@ test('AP1 concurrent stages detach inputs, leaving only the approved objects and
   const { root, job, git } = patchRepo(t);
   git('config', 'commit.gpgSign', 'true');
   const before = patchState(root), bytes = Buffer.from(job.edit.bytes);
-  const pending = [stageApprovedPatch(job), stageApprovedPatch(structuredClone(job))];
+  const projectPath = process.platform === 'win32' ? job.projectPath.replaceAll('\\', '/') : job.projectPath + '/';
+  const pending = [stageApprovedPatch(job), stageApprovedPatch(structuredClone({ ...job, projectPath }))];
   job.edit.bytes.fill(0);
   job.owner.taskId = 'task-other';
   const [first, second] = await Promise.all(pending);
@@ -785,11 +786,11 @@ async function stageRefused({ root, job }, changes, deps) {
 }
 
 test('AP2 one fresh replacement on an exact host job; cleanup even on admission failure', async t => {
-  const f = patchRepo(t), { workspace, edit, baseTree } = f.job;
+  const f = patchRepo(t), { workspace, edit, baseTree } = f.job, stale = f.git('commit-tree', baseTree, '-m', 'same tree').trim();
   for (const change of [{ mode: 'shared' }, { path: f.job.projectPath }, { branch: 'wrong' }, { target: 'bad..branch' }])
     await stageRefused(f, { workspace: { ...workspace, ...change } });
   for (const change of [{ planRevision: 0 }, { workerId: '' }, { owner: { ...OWNER, generation: 0 } }, { signal: null }, { edits: [edit] },
-    { baseCommit: f.git('commit-tree', baseTree, '-m', 'same tree').trim() }, { baseTree: TREE }]) await stageRefused(f, change);
+    { projectPath: `${f.job.projectPath}/../project` }, { baseCommit: stale }, { baseTree: TREE }]) await stageRefused(f, change);
   for (const change of [{ path: 'missing' }, { path: RECIPE, originalSha256: sha('{}') }, { executable: true }, { bytes: Buffer.from('tampered') },
     { originalSha256: sha('stale') }, { expectedSha256: sha('wrong') }, { bytes: Buffer.from('old'), expectedSha256: sha('old') }])
     await stageRefused(f, { edit: { ...edit, ...change } });
@@ -841,8 +842,9 @@ async function recordedPatch(t) {
 }
 
 const REFUSED = { ok: false, code: 'PATCH_CHECK_REFUSED' };
-async function checkPatch(t, { job, ctx }, { steps, tools, signal, runCheck } = {}) {
-  const log = [], h = harness(ctx, { tools }), count = name => log.filter(x => x === name).length;
+async function checkPatch(t, { job, ctx }, { steps, tools, signal, runCheck, onRead } = {}) {
+  const log = [], count = name => log.filter(x => x === name).length;
+  const h = harness(() => { onRead?.(count('removed'), h.of('moe.record_check_observation').length); return ctx; }, { tools });
   const open = t.mock.fn(() => ({ call: h.call, close: () => log.push('close') }));
   const result = await checkApprovedPatch(job, { open, loadRunCheck: () => runCheck ?? landedSeam(t, log, steps), signal });
   assert.deepEqual([count('close'), count('removed')], [open.mock.callCount(), count('create')]);
@@ -903,13 +905,15 @@ test('AP6 no VM without a fresh binding, approved revision, full matching pins a
   }
 });
 
-test('AP7 drift during the session prevents a passed observation', async t => {
-  const f = await recordedPatch(t), oid = f.oid(`${f.job.tree}:.moe`);
-  for (const change of [c => c.currentCandidate.id = 'cand-new', c => c.servedContext.planRevision++,
-    () => f.wt('switch', '--detach'), () => unlinkSync(path.join(f.job.projectPath, '.git/objects', oid.slice(0, 2), oid.slice(2)))]) {
+test('AP7 drift during a session or a late context read prevents a passed observation or final success', async t => {
+  const f = await recordedPatch(t), oid = f.oid(`${f.job.tree}:.moe`), detach = () => f.wt('switch', '--detach');
+  for (const [change, after] of [[c => c.currentCandidate.id = 'cand-new'], [c => c.servedContext.planRevision++], [detach], [detach, 2],
+    [detach, 0], [() => unlinkSync(path.join(f.job.projectPath, '.git/objects', oid.slice(0, 2), oid.slice(2)))]]) {
     const ctx = structuredClone(f.ctx);
-    const { result, count, observed } = await checkPatch(t, { ...f, ctx }, { steps: { session: async () => { change(ctx); return PASS; } } });
-    assert.deepEqual([result, count('session'), observed.some(o => o.outcome === 'passed')], [REFUSED, 1, false], String(change));
+    const options = after === undefined ? { steps: { session: () => { change(ctx); return PASS; } } }
+      : { onRead: (removed, recorded) => { if (removed && recorded === after) change(ctx); } };
+    const { result, count, observed } = await checkPatch(t, { ...f, ctx }, options);
+    assert.deepEqual([result, count('session'), observed.map(o => o.outcome)], [REFUSED, after || 1, Array(after ?? 0).fill('passed')], String(change));
     f.wt('symbolic-ref', 'HEAD', `refs/heads/${f.job.workspace.branch}`);
   }
 });
