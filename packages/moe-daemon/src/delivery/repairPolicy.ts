@@ -7,7 +7,9 @@
 // budget, escalate (never loop) on a repeated unchanged failure. No IO, no state;
 // acting on a decision (re-dispatching the check, routing the task) is CQ-V12's.
 
-import type { CheckOutcome, CheckRun } from '../types/schema.js';
+import type { CheckOutcome, CheckRun, DiagnosticReportStatus } from '../types/schema.js';
+import { compareReports, type ComparisonSide } from '../toolbox/comparison.js';
+import type { DiagnosticReport } from '../toolbox/diagnostics.js';
 import { invalidInput } from '../util/errors.js';
 
 export interface RepairPolicy {
@@ -53,7 +55,10 @@ export function resolveRepairPolicy(settings: { repairPolicy?: unknown } | null 
   return Object.freeze({ maxCodeRepairs: budget('maxCodeRepairs'), maxInfraRetries: budget('maxInfraRetries') });
 }
 
-export type RepairRun = Pick<CheckRun, 'id' | 'candidateId' | 'command' | 'exitCode' | 'outcome' | 'outputTail' | 'planRevision' | 'createdAt'>;
+export type RepairRun = Pick<CheckRun, 'id' | 'candidateId' | 'command' | 'exitCode' | 'outcome' | 'outputTail' | 'planRevision' | 'createdAt'>
+  & { readonly reportStatus?: DiagnosticReportStatus };
+type Finding = DiagnosticReport['findings'][number];
+type ReportSide = ComparisonSide<Finding>;
 
 export interface RepairInput {
   readonly planRevision: number;
@@ -64,6 +69,12 @@ export interface RepairInput {
   /** The runs of ONE required check; the caller decides which count (for example authenticated only). */
   readonly runs: readonly RepairRun[];
   readonly policy: RepairPolicy;
+  readonly unmetPrerequisite?: boolean;
+  readonly reports?: {
+    current: ReportSide;
+    previous?: ReportSide;
+    positions: ReadonlyMap<string, { step: number; file: number }>;
+  };
 }
 
 /** The latest run of the current candidate, for a human who has not opened the log. */
@@ -73,7 +84,7 @@ export interface RepairDiagnostics {
   readonly command: string;
   readonly outcome: CheckOutcome;
   readonly exitCode: number;
-  /** The last 20 lines of the output tail, at most 2000 characters. */
+  /** Fixed diagnostic text for reports; otherwise the last 20 lines of output, at most 2000 characters. */
   readonly excerpt: string;
   /** Non-passing run ids of this check, newest first, at most 5. */
   readonly logRefs: readonly string[];
@@ -122,20 +133,73 @@ function keptRuns({ planRevision, candidates, runs }: RepairInput): RepairRun[] 
     .filter((r) => !seen.has(r.id) && Boolean(seen.add(r.id)));
 }
 
+/** Select the pair before activation reads any report files. Candidate order, not log order, chooses the baseline. */
+export function repairHistory(input: RepairInput) {
+  const kept = keptRuns(input);
+  const current = input.candidates.at(-1);
+  const last = kept.filter(r => r.candidateId === current?.id).at(-1);
+  // Unreported checks use only the latest run per candidate. Once a code
+  // failure has a report, interruption or loss of reporting cannot refund it.
+  const reported = kept.some(r => r.reportStatus === 'complete' && classify(r) === 'code-failure');
+  const failures = new Map<string, RepairRun>();
+  for (const r of kept) {
+    if (r === last || (r.reportStatus !== undefined && r.reportStatus !== 'complete')) continue;
+    if (classify(r) === 'code-failure') failures.set(r.candidateId, r);
+    else if (!reported) failures.delete(r.candidateId);
+  }
+  if (current && !reported) failures.delete(current.id);
+  const prev = input.candidates.filter(c => failures.has(c.id)).at(-1);
+  return { kept, current, last, prev, prevRun: prev && failures.get(prev.id), used: failures.size, reported };
+}
+
 function excerptOf(tail: string): string {
   const text = tail.trimEnd().split('\n').slice(-EXCERPT_LINES).join('\n').slice(-EXCERPT_CHARS);
   const first = text.charCodeAt(0);
   return first >= 0xdc00 && first <= 0xdfff ? text.slice(1) : text; // never begin on half a surrogate pair
 }
 
-function diagnose(run: RepairRun, kept: readonly RepairRun[]): RepairDiagnostics {
+type Reports = NonNullable<RepairInput['reports']>;
+const isError = (finding: Finding) => finding.severity === 'error';
+
+/** A nonzero exit may mean the checker itself could not run. Never quote its text. */
+function reportProblem({ current: { report }, positions }: Reports): string | undefined {
+  if (!report || report.status === 'malformed') return 'Malformed report.';
+  const errors = report.findings.filter(isError);
+  if (errors.some(f => f.rule === 'tool-unavailable')) return 'Checker unavailable.';
+  if (errors.some(f => f.rule === 'tool-failed')) return 'Checker failed.';
+  if (report.status !== 'complete') return 'Incomplete report.';
+  if (!report.coverage?.checked) return 'Nothing checked.';
+  if (report.coverage.skipped) return 'Skipped items.';
+  if (!errors.length) return 'No error findings.';
+  if (errors.some(f => !f.path || !positions.has(f.path))) return 'Ambiguous scope: error outside approved repair files.';
+}
+
+/** Without a prior run the baseline is unknown, not a clean run. Only daemon fingerprints and numeric hints leave here. */
+function errorDelta({ current, previous, positions }: Reports) {
+  const delta = compareReports(previous ?? { identity: null, report: null, exitCode: null }, current);
+  const added = delta.new.filter(isError);
+  const unchanged = delta.unchanged.map(pair => pair.candidate).filter(isError);
+  const resolved = delta.resolved.filter(isError).length;
+  const unknown = delta.unknown.candidate.filter(isError);
+  const unknownBase = delta.unknown.base.filter(isError).length;
+  const counts = `Errors: new=${added.length} unchanged=${unchanged.length} resolved=${resolved} unknown=${unknown.length}` +
+    (unknownBase ? ` baseline-unknown=${unknownBase}` : '');
+  const hints = [...added, ...unknown, ...unchanged].slice(0, 3).map(({ fingerprint, path, range }) => {
+    const at = path && positions.get(path);
+    const file = at ? ` step=${at.step} file=${at.file}` : '';
+    return fingerprint + file + (range ? ` line=${range.startLine}` : '');
+  });
+  return { gaps: delta.gaps.length > 0, changed: added.length > 0 || resolved > 0, text: [counts, ...hints].join('\n') };
+}
+
+function diagnose(run: RepairRun, kept: readonly RepairRun[], excerpt = excerptOf(run.outputTail)): RepairDiagnostics {
   return {
     checkRunId: run.id,
     candidateId: run.candidateId,
     command: run.command,
     outcome: run.outcome ?? (run.exitCode === 0 ? 'passed' : 'code-failure'),
     exitCode: run.exitCode,
-    excerpt: excerptOf(run.outputTail),
+    excerpt,
     logRefs: kept.filter((r) => classify(r) !== 'passed').map((r) => r.id).reverse().slice(0, MAX_LOG_REFS),
   };
 }
@@ -148,35 +212,40 @@ function diagnose(run: RepairRun, kept: readonly RepairRun[]): RepairDiagnostics
  * on the current candidate alone. A repeated failure or unchanged tree escalates
  * at once, as does any outcome that is neither a pass nor repairable. Pure.
  */
-export function decideRepair(input: RepairInput): RepairDecision {
-  const { candidates, policy } = input;
+export function decideRepair(input: RepairInput, history?: ReturnType<typeof repairHistory>): RepairDecision {
+  const { policy, reports } = input;
   if (input.approvedPlanRevision !== input.planRevision) return { action: 'replan', reason: 'plan-revision-unapproved' };
-  const kept = keptRuns(input);
-  const latest = new Map<string, RepairRun>();
-  for (const run of kept) latest.set(run.candidateId, run);
-  const current = candidates[candidates.length - 1];
-  const last = current ? latest.get(current.id) : undefined;
+  const { kept, current, last, prev, prevRun, used } = history ?? repairHistory(input);
   if (!current || !last) return { action: 'none', reason: 'awaiting-evidence' };
 
-  const diagnostics = diagnose(last, kept);
-  const escalate = (reason: EscalationReason): RepairDecision => ({ action: 'escalate', reason, diagnostics });
-  const spend = (action: 'repair' | 'retry-infra', used: number, max: number, exhausted: EscalationReason): RepairDecision =>
-    used >= max ? escalate(exhausted) : { action, attempt: used + 1, remaining: max - used - 1, diagnostics };
+  const kind = classify(last);
+  if (kind === 'passed') return { action: 'none', reason: 'passed' };
+  const delta = reports && errorDelta(reports);
+  const diagnostics = (why: string) => {
+    if (delta) return diagnose(last, kept, `${why}\n${delta.text}`.slice(0, EXCERPT_CHARS));
+    return diagnose(last, kept, input.unmetPrerequisite || last.reportStatus ? why : undefined);
+  };
+  const escalate = (reason: EscalationReason, why: string = reason): RepairDecision =>
+    ({ action: 'escalate', reason, diagnostics: diagnostics(why) });
+  const spend = (action: 'repair' | 'retry-infra', spent: number, max: number, exhausted: EscalationReason): RepairDecision => {
+    if (spent >= max) return escalate(exhausted);
+    const why = action === 'repair' ? 'Code errors in approved files.' : 'Runner interrupted.';
+    return { action, attempt: spent + 1, remaining: max - spent - 1, diagnostics: diagnostics(why) };
+  };
 
-  switch (classify(last)) {
-    case 'passed': return { action: 'none', reason: 'passed' };
-    case 'other': return escalate('non-repairable-outcome');
-    case 'infra': {
-      const infraRuns = kept.filter((r) => r.candidateId === current.id && classify(r) === 'infra').length;
-      return spend('retry-infra', infraRuns - 1, policy.maxInfraRetries, 'infra-retry-budget-exhausted');
-    }
-    case 'code-failure': {
-      const failed = candidates.filter((c) => { const run = latest.get(c.id); return run !== undefined && classify(run) === 'code-failure'; });
-      const prev = failed[failed.length - 2];
-      const prevRun = prev ? latest.get(prev.id) : undefined;
-      if (prev && prev.treeSha === current.treeSha) return escalate('unchanged-candidate');
-      if (prevRun && prevRun.exitCode === last.exitCode && prevRun.outputTail === last.outputTail) return escalate('unchanged-failure');
-      return spend('repair', failed.length - 1, policy.maxCodeRepairs, 'code-repair-budget-exhausted');
-    }
+  if (input.unmetPrerequisite) return escalate('non-repairable-outcome', 'Unmet prerequisite.');
+  if (kind === 'other') return escalate('non-repairable-outcome');
+  if (kind === 'infra') {
+    const infraRuns = kept.filter(r => r.candidateId === current.id && classify(r) === 'infra').length;
+    return spend('retry-infra', infraRuns - 1, policy.maxInfraRetries, 'infra-retry-budget-exhausted');
   }
+  const problem = reports?.current.report ? reportProblem(reports) : last.reportStatus && 'Missing report.';
+  if (problem) return escalate('non-repairable-outcome', problem);
+  if (prev && prev.treeSha === current.treeSha) return escalate('unchanged-candidate');
+  if (prevRun) {
+    if (delta?.gaps) return escalate('non-repairable-outcome', 'Incomparable reports.');
+    const repeated = delta ? !delta.changed : prevRun.exitCode === last.exitCode && prevRun.outputTail === last.outputTail;
+    if (repeated) return escalate('unchanged-failure');
+  }
+  return spend('repair', used, policy.maxCodeRepairs, 'code-repair-budget-exhausted');
 }

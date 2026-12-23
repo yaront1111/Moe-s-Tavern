@@ -12,22 +12,63 @@
 // unavailable, so only a hand-edited strict snapshot reaches this today.
 
 import type { StateManager } from '../state/StateManager.js';
-import type { CheckRun, Task } from '../types/schema.js';
-import { getCheckDispatch, isAuthenticatedCheckRun } from '../state/checkObservationStore.js';
+import type { Candidate, CheckDispatch, CheckRun, Task } from '../types/schema.js';
+import { getCheckDispatch, getCheckObservation, isAuthenticatedCheckRun } from '../state/checkObservationStore.js';
 import { listCandidatesForTask } from '../state/candidateStore.js';
-import { listCheckRunsForCandidate } from '../state/checkRunStore.js';
+import { getCheckRun, listCheckRunsForCandidate } from '../state/checkRunStore.js';
+import { unmetBlockedOnTaskIds, unmetDependsOn } from '../state/dependencyUnblock.js';
 import { decodeStoredPlanRevision } from '../state/taskStore.js';
+import { sanitizeImplementationPlan, validateExecutionContract } from '../state/validators.js';
+import { checkRunSide } from '../toolbox/comparison.js';
+import { pathKey } from '../util/affectedFiles.js';
+import { MoeError } from '../util/errors.js';
 import { resetPlanStepsToPending } from '../util/reopen.js';
 import { generateId } from '../util/ids.js';
 import { logger } from '../util/logger.js';
 import { isVerifiedLocal } from './policy.js';
-import { decideRepair, resolveRepairPolicy, type RepairDecision, type RepairDiagnostics } from './repairPolicy.js';
+import { decideRepair, repairHistory, resolveRepairPolicy, type RepairDecision, type RepairDiagnostics, type RepairRun } from './repairPolicy.js';
+import { protectedPaths } from './requiredChecks.js';
+import { assertReviewedCandidateCurrent } from './reviewBinding.js';
+
+/** Exact plan paths only. Host aliases may exclude a protected path, never authorize a reported one. */
+function repairPositions(task: Task) {
+  const roots = protectedPaths(validateExecutionContract(task.executionContract)?.requiredChecks ?? []).map(r => pathKey(r.path));
+  const positions = new Map<string, { step: number; file: number }>();
+  sanitizeImplementationPlan(task.implementationPlan).forEach((step, i) => {
+    const files = [...step.affectedFiles, ...(step.newFiles ?? [])];
+    files.forEach((file, j) => {
+      const key = pathKey(file);
+      if (positions.has(file) || roots.some(root => key === root || key.startsWith(root + '/'))) return;
+      positions.set(file, { step: i + 1, file: j + 1 });
+    });
+  });
+  return positions;
+}
+
+/** Dispatch admission pins the task revision, not the producer's. Fence historical runs too. */
+function boundRuns(state: StateManager, task: Task, candidate: Candidate, check: CheckDispatch): RepairRun[] {
+  const runs = listCheckRunsForCandidate(state, candidate.id).flatMap(r => {
+    if (r.treeSha !== candidate.treeSha || r.planRevision !== check.planRevision || !r.dispatchId) return [];
+    const d = getCheckDispatch(state, r.dispatchId);
+    if (d?.taskId !== task.id || d.command !== check.command || d.checkId !== check.checkId || !isAuthenticatedCheckRun(state, r)) return [];
+    return [{ ...r, reportStatus: getCheckObservation(state, r.dispatchId)?.report?.status }];
+  });
+  if (!runs.length) return [];
+  try {
+    assertReviewedCandidateCurrent(state, task, candidate.id, check.planRevision);
+  } catch (error) {
+    if (error instanceof MoeError && error.codeName === 'CANDIDATE_REVISION_STALE') return [];
+    throw error;
+  }
+  return runs;
+}
 
 /**
  * CQ-V05's decision for `run`, from the authenticated runs of the same check (the
  * dispatch's command and checkId) across the task's candidates. Null when the run
  * has no recorded dispatch or task, is not authenticated, belongs to a task that
  * is not verified-local, or is on a candidate that is not the task's latest.
+ * An approved revision also requires a matching run, tree and producer revision.
  * On the latest candidate, a decision carrying diagnostics is returned only for
  * the run it names (diagnostics.checkRunId), so a late run never re-targets a
  * repair. A decision without diagnostics (none or replan) is returned even for a
@@ -43,19 +84,28 @@ export function decideCheckRepair(state: StateManager, run: CheckRun): { task: T
   const task = dispatch ? state.getTask(dispatch.taskId) : null;
   if (!dispatch || !task || !isAuthenticatedCheckRun(state, run) || !isVerifiedLocal(state, task)) return null;
   const candidates = listCandidatesForTask(state, task.id);
-  if (candidates.at(-1)?.id !== run.candidateId) return null;
-  const sameCheck = (r: CheckRun): boolean => {
-    const d = r.dispatchId === undefined ? null : getCheckDispatch(state, r.dispatchId);
-    return d !== null && d.command === dispatch.command && d.checkId === dispatch.checkId && isAuthenticatedCheckRun(state, r);
-  };
+  const candidate = candidates.at(-1);
+  if (candidate?.id !== run.candidateId) return null;
+  const planRevision = decodeStoredPlanRevision(task);
   const approved = task.approvedPlanRevision;
+  const input = {
+    planRevision, approvedPlanRevision: approved, candidates,
+    policy: resolveRepairPolicy(state.project?.settings as { repairPolicy?: unknown } | undefined),
+  };
+  if (approved !== planRevision) return { task, decision: decideRepair({ ...input, runs: [] }) };
+  if (run.planRevision !== planRevision || run.treeSha !== candidate.treeSha) return null;
+  const runs = candidates.flatMap(c => boundRuns(state, task, c, dispatch));
+  const history = repairHistory({ ...input, runs });
+  if (!history.last) return null;
+  // Authenticate original runs, never the policy copies with marker status attached.
+  const current = history.last.id === run.id ? checkRunSide(state, run) : null;
+  const prior = history.prevRun && getCheckRun(state, history.prevRun.id);
   const decision = decideRepair({
-    planRevision: decodeStoredPlanRevision(task),
-    ...(typeof approved === 'number' ? { approvedPlanRevision: approved } : {}),
-    candidates: candidates.map(({ id, treeSha }) => ({ id, treeSha })),
-    runs: candidates.flatMap((c) => listCheckRunsForCandidate(state, c.id)).filter(sameCheck),
-    policy: resolveRepairPolicy(state.project?.settings as unknown as { repairPolicy?: unknown } | undefined),
-  });
+    ...input, runs, unmetPrerequisite: unmetDependsOn(state, task).length > 0 || unmetBlockedOnTaskIds(state, task).length > 0,
+    reports: current && (current.report || history.reported) ? {
+      current, previous: prior ? checkRunSide(state, prior) : undefined, positions: repairPositions(task),
+    } : undefined,
+  }, history);
   if ('diagnostics' in decision && decision.diagnostics.checkRunId !== run.id) return null;
   return { task, decision };
 }

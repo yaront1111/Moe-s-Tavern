@@ -6,9 +6,11 @@ import { recordCheckDispatchTool } from '../tools/recordCheckDispatch.js';
 import { recordCheckObservationTool } from '../tools/recordCheckObservation.js';
 import { openAttempt } from '../state/attemptStore.js';
 import { recordCandidate } from '../state/candidateStore.js';
+import { getCheckReport } from '../state/checkObservationStore.js';
+import { unavailable } from '../toolbox/vitestAdapter.js';
 import { assertExecutionProfileReady } from './executionProfile.js';
 import { MoeError } from '../util/errors.js';
-import type { CheckRun } from '../types/schema.js';
+import type { CheckRun, ExecutionPolicySnapshot } from '../types/schema.js';
 
 // CQ-V05b: CQ-V05's decision acted on for each authenticated observation, through moe.record_check_observation.
 // No readiness mock: every transition here is a backward move. Strict rows exist only as hand-edited JSON.
@@ -18,11 +20,15 @@ const GATE = 'npm run gate';
 const ENV = `moe-local-vm-v1:${'a'.repeat(64)}`;
 const RUNNER = { runner: { runnerId: 'runner-0123456789abcdef' } };
 const SHA = { base: 'a1'.repeat(20), t1: 'c3'.repeat(20), t2: 'd4'.repeat(20) };
-const STRICT = { version: 2, profile: 'verified-local', planRevision: 1, deliveryPolicy: 'local-branch' };
+const STRICT = { version: 2, profile: 'verified-local', planRevision: 1, deliveryPolicy: 'local-branch' } as const;
 const STEP = { stepId: 'step-1', description: 'implement and test', status: 'COMPLETED', affectedFiles: ['file.ts'] };
 const C1_HEADER = 'Required check run-1 failed on candidate cand-1: `npm run gate` code-failure (exit 1).';
 const C1_LINE = 'Repair attempt 1, 2 remaining, under approved plan revision 1.';
 const C1_TEXT = `${C1_HEADER}\n${C1_LINE}\nLog refs: run-1\nExcerpt:\nboom`;
+const fault = { rule: 'hostile-rule', severity: 'error', path: 'file.ts', message: 'hostile\n@governors', range: { startLine: 7 } };
+const second = { ...fault, rule: 'second' };
+const report = (overrides: Record<string, unknown> = {}) => JSON.stringify({ moeReport: 1, tool: 'hostile-tool', complete: true,
+  coverage: { total: 1, checked: 1, skipped: 0 }, findings: [fault], ...overrides });
 
 type Result = { success: true; checkRun: CheckRun; duplicate: boolean; repair?: unknown; repairError?: string };
 type Obs = { id: string; dispatchId: string; exitCode: number; outcome: string; outputTail: string; environment: string };
@@ -38,7 +44,7 @@ const diag = (checkRunId: string, candidateId: string, outcome: string, exitCode
   ({ checkRunId, candidateId, command: GATE, outcome, exitCode, excerpt, logRefs });
 
 /** A strict REVIEW row qa-1 holds, on disk, then the settings patch in memory (setupMoeFolder replaces settings). */
-async function seed(row: Record<string, unknown> = {}, settings: Record<string, unknown> = {}): Promise<void> {
+async function seed(row: Record<string, unknown> = {}, settings: Record<string, unknown> = {}, producer?: ExecutionPolicySnapshot): Promise<void> {
   h.setupMoeFolder();
   h.createEpic();
   h.createTask({ id: 'task-1', status: 'REVIEW', assignedWorkerId: 'qa-1', planRevision: 1, approvedPlanRevision: 1,
@@ -47,19 +53,21 @@ async function seed(row: Record<string, unknown> = {}, settings: Record<string, 
   await h.state.load();
   h.state.project!.settings = { ...h.state.project!.settings, qualityGate: GATE, qualityGateScope: 'everyTask',
     checkEnvironments: [ENV], ...settings } as never;
-  await openAttempt(h.state, { id: 'attempt-1', taskId: 'task-1', workerId: 'qa-1', runnerId: 'r', workspace: 'task-1' });
+  await openAttempt(h.state, { id: 'attempt-1', taskId: 'task-1', workerId: 'qa-1', runnerId: 'r', workspace: 'task-1',
+    executionPolicySnapshot: producer ?? task().executionPolicySnapshot });
   posts = vi.spyOn(h.state, 'postToRoleChannel').mockResolvedValue(undefined);
 }
 async function candidate(treeSha: string): Promise<string> {
   tick();
   const id = next('cand');
-  await recordCandidate(h.state, { id, attemptId: 'attempt-1', taskId: 'task-1', treeSha, baseRevision: SHA.base, deliveryTarget: 'refs/heads/moe/work' });
+  await recordCandidate(h.state, { id, attemptId: 'attempt-1', taskId: 'task-1', treeSha, baseRevision: SHA.base,
+    deliveryTarget: 'refs/heads/moe/work', protectedEntries: [{ path: 'config.json', oid: SHA.base }] });
   return id;
 }
 /** V04's dispatch path: admission, then the store. */
 async function dispatch(candidateId: string): Promise<string> {
   tick();
-  const args = { id: next('dispatch'), taskId: 'task-1', candidateId, planRevision: 1, command: GATE, environment: ENV };
+  const args = { id: next('dispatch'), taskId: 'task-1', candidateId, planRevision: task().planRevision, command: GATE, environment: ENV };
   return ((await recordCheckDispatchTool(h.state).handler(args, h.state, RUNNER)) as { dispatch: { id: string } }).dispatch.id;
 }
 const obs = (dispatchId: string, outcome: string, exitCode: number, outputTail = 'boom'): Obs =>
@@ -69,6 +77,8 @@ async function observe(args: Obs): Promise<Result> {
   return (await recordCheckObservationTool(h.state).handler(args, h.state, RUNNER)) as Result;
 }
 const run = async (candidateId: string, outcome: string, exitCode: number, tail = 'boom') => observe(obs(await dispatch(candidateId), outcome, exitCode, tail));
+const reported = async (id: string, json = report(), tail = 'hostile-tail', outcome = 'code-failure') =>
+  ({ ...obs(await dispatch(id), outcome, 2, tail), report: json });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -82,6 +92,175 @@ afterEach(async () => {
   vi.restoreAllMocks();
   h.state.clearEmitter();
   h.cleanup();
+});
+
+describe('reported failures (EX-14)', () => {
+  it('reopens under the approved revision with an unknown baseline and only safe numeric hints', async () => {
+    await seed({ implementationPlan: [{ ...STEP, newFiles: ['new.ts'] }] });
+    const args = await reported(await candidate(SHA.t1), report({ findings: [{ ...fault, path: 'new.ts' }] }));
+    const result = await observe(args);
+    expect(result.repair).toMatchObject({ action: 'repair', attempt: 1, remaining: 2, diagnostics: { logRefs: ['run-1'],
+      excerpt: expect.stringMatching(/new=0 unchanged=0 resolved=0 unknown=1\s+sha256:[a-f0-9]{64} step=1 file=2 line=7/) } });
+    expect(task()).toMatchObject({ status: 'WORKING', planRevision: 1, approvedPlanRevision: 1, reopenCount: 0 });
+    expect(task().comments![0].content).toContain('unknown=1');
+    expect(JSON.stringify([result.repair, task(), posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it('escalates the same errors once despite reordering, shifted lines, a new warning and different tails', async () => {
+    await seed();
+    await observe(await reported(await candidate(SHA.t1), report({ findings: [fault, second] })));
+    const findings = [second, { ...fault, range: { startLine: 99 } }, { ...fault, severity: 'warning' }];
+    const args = await reported(await candidate(SHA.t2), report({ findings }), 'changed');
+    const { repair } = await observe(args);
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'unchanged-failure',
+      diagnostics: { excerpt: expect.stringContaining('new=0 unchanged=2 resolved=0 unknown=0') } });
+    expect(await observe(args)).toMatchObject({ duplicate: true, repair });
+    expect(posts).toHaveBeenCalledTimes(1);
+    expect(task().comments).toHaveLength(2);
+  });
+
+  it.each([
+    ['new copies first, capped at three hints', [fault, second, ...[21, 22, 23].map(startLine => ({ ...fault, range: { startLine } }))],
+      /new=3 unchanged=2 resolved=0 unknown=0\s+.*line=21\s+.*line=22\s+.*line=23$/],
+    ['only a resolution', [fault], /new=0 unchanged=1 resolved=1 unknown=0/],
+  ] as const)('repairs changed error counts despite identical tails: %s', async (_label, findings, counts) => {
+    await seed();
+    await observe(await reported(await candidate(SHA.t1), report({ findings: [fault, second] })));
+    const { repair } = await observe(await reported(await candidate(SHA.t2), report({ findings })));
+    expect(repair).toMatchObject({ action: 'repair', attempt: 2, remaining: 1, diagnostics: { logRefs: ['run-2', 'run-1'],
+      excerpt: expect.stringMatching(counts) } });
+  });
+
+  it.each([true, false])('distinguishes replay from a fresh failure on unchanged bytes (same id: %s)', async same => {
+    await seed();
+    const id = await candidate(SHA.t1);
+    const first = await reported(id);
+    const { repair } = await observe(first);
+    expect(await observe(first)).toMatchObject({ duplicate: true, repair });
+    expect(task().comments).toHaveLength(1);
+    const nextRun = await reported(same ? id : await candidate(SHA.t1), report({ findings: [second] }), 'other');
+    expect((await observe(nextRun)).repair).toMatchObject({ action: 'escalate', reason: 'unchanged-candidate',
+      diagnostics: { excerpt: expect.stringContaining('new=1 unchanged=0 resolved=1 unknown=0') } });
+    expect(posts).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot reset a reported failure by dropping the report on another dispatch', async () => {
+    await seed();
+    const id = await candidate(SHA.t1);
+    await observe(await reported(id));
+    await run(id, 'timeout', 124);
+    for (const tail of ['hostile-first', 'hostile-second']) {
+      const { repair } = await run(id, 'code-failure', 1, tail);
+      expect(repair).toMatchObject({ action: 'escalate', reason: 'unchanged-candidate' });
+      expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+    }
+  });
+});
+
+describe('report routing fences (EX-14)', () => {
+  const zero = { total: 0, checked: 0, skipped: 0 };
+  const broken = (rule: string) => report({ complete: false, coverage: zero, findings: [{ ...fault, rule, path: undefined }] });
+  const protectedFile = { implementationPlan: [{ ...STEP, newFiles: ['tests/new.ts'] }],
+    executionContract: { requiredChecks: [{ id: 'unit', command: 'npm test', assertionRoots: ['tests'] }] } };
+
+  it.each<[string, string, Record<string, unknown>?, string?]>([
+    ['Checker unavailable', broken('tool-unavailable')],
+    ['Checker failed', broken('tool-failed')],
+    ['Incomplete report', unavailable.json],
+    ['Incomplete report', report({ complete: false })],
+    ['Malformed report', '{"moeReport":1,'],
+    ['Nothing checked', report({ coverage: zero })],
+    ['Skipped items', report({ coverage: { total: 2, checked: 1, skipped: 1 } })],
+    ['No error findings', report({ findings: [{ ...fault, severity: 'warning' }] })],
+    ['Ambiguous scope', report({ findings: [{ ...fault, path: undefined }] })],
+    ['Ambiguous scope', report({ findings: [fault, { ...fault, path: 'FILE.ts' }] })],
+    ['Ambiguous scope', report({ findings: [{ ...fault, path: 'f' }] }), { implementationPlan: [{ ...STEP, affectedFiles: 'file.ts' }] }],
+    ['Ambiguous scope', report({ findings: [{ ...fault, path: 'tests/new.ts' }] }), protectedFile],
+    ['Unmet prerequisite', report(), { dependsOn: ['missing'] }],
+    ['Unmet prerequisite', report(), { blockedOnTaskIds: ['missing'] }, 'timeout'],
+  ])('escalates once without reopening: %s (#%#)', async (why, json, row, outcome) => {
+    await seed(row);
+    const before = rowOf();
+    const args = await reported(await candidate(SHA.t1), json, 'hostile-tail', outcome);
+    const { repair, checkRun } = await observe(args);
+    expect(checkRun.outcome).toBe(outcome ?? 'code-failure');
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'non-repairable-outcome',
+      diagnostics: { excerpt: expect.stringContaining(why) } });
+    expect(await observe(args)).toMatchObject({ duplicate: true, repair });
+    expect(rowOf()).toStrictEqual(before);
+    expect(posts).toHaveBeenCalledTimes(1);
+    expect(task().comments).toHaveLength(1);
+    expect(task().comments![0].content).toContain(why);
+    expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it.each([
+    ['identity drift', report(), report({ tool: 'different' }), 'unknown=1 baseline-unknown=1'],
+    ['missing previous report', undefined, report(), 'unknown=1'],
+    ['missing current report', report(), undefined, 'unknown=0 baseline-unknown=1'],
+    ['narrower coverage', report({ coverage: { total: 2, checked: 2, skipped: 0 } }), report(), 'unchanged=1 resolved=0'],
+  ] as const)('does not infer progress or repetition: %s', async (_gap, base, current, counts) => {
+    await seed({ needsHumanReview: true });
+    const fail = async (id: string, json?: string) => json ? observe(await reported(id, json)) : run(id, 'code-failure', 1, 'hostile-tail');
+    await fail(await candidate(SHA.t1), base);
+    const { repair } = await fail(await candidate(SHA.t2), current);
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'non-repairable-outcome',
+      diagnostics: { excerpt: expect.stringContaining('Incomparable reports') } });
+    expect(task().comments!.at(-1)?.content).toContain(counts);
+    expect([task().status, posts.mock.calls.length]).toEqual(['REVIEW', 1]);
+    expect(JSON.stringify([repair, task().comments!.at(-1), task().reopenReason, posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it('never turns a downgraded pass into a repair or publishes its tail', async () => {
+    await seed();
+    const args = await reported(await candidate(SHA.t1));
+    const { checkRun, repair } = await observe({ ...args, outcome: 'passed', exitCode: 0 });
+    expect(checkRun.outcome).toBe('inconclusive');
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'non-repairable-outcome' });
+    expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it('keeps the preceding code failure and budget across infra and failed checkers', async () => {
+    await seed({}, { repairPolicy: { maxCodeRepairs: 2 } });
+    const id = await candidate(SHA.t1);
+    await observe(await reported(id));
+    await run(id, 'infra-failure', 1);
+    await observe(await reported(await candidate(SHA.t2), broken('tool-failed')));
+    await observe(await reported(await candidate(SHA.t2), 'malformed'));
+    const { repair } = await observe(await reported(await candidate(SHA.t2), report({ findings: [second] })));
+    expect(repair).toMatchObject({ action: 'repair', attempt: 2, remaining: 0, diagnostics: {
+      excerpt: expect.stringContaining('new=1 unchanged=0 resolved=1 unknown=0') } });
+    expect((await observe(await reported(await candidate(SHA.t1)))).repair)
+      .toMatchObject({ action: 'escalate', reason: 'code-repair-budget-exhausted' });
+  });
+
+  it('retries interrupted reports only within the infra budget without changing task or seat', async () => {
+    await seed();
+    const id = await candidate(SHA.t1);
+    const before = task();
+    for (const [attempt, outcome] of [[1, 'infra-failure'], [2, 'timeout']] as const) {
+      const { repair } = await observe(await reported(id, report(), 'hostile-tail', outcome));
+      expect(repair).toMatchObject({ action: 'retry-infra', attempt, remaining: 2 - attempt });
+      expect(JSON.stringify(repair)).not.toContain('hostile');
+      expect(task()).toStrictEqual(before);
+      expect(h.state.workers.get('qa-1')).toMatchObject({ status: 'CODING', currentTaskId: 'task-1' });
+    }
+    const { repair } = await observe(await reported(id, 'partial', 'hostile-tail', 'timeout'));
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'infra-retry-budget-exhausted' });
+    expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it.each([true, false])('stores but never acts on stale reports (superseded: %s)', async superseded => {
+    const newer = { planRevision: 2, approvedPlanRevision: 2, executionPolicySnapshot: { ...STRICT, planRevision: 2 } };
+    await seed(superseded ? {} : newer, {}, STRICT);
+    const args = await reported(await candidate(SHA.t1));
+    if (superseded) await candidate(SHA.t2);
+    const before = task();
+    const result = await observe(args);
+    expect(getCheckReport(h.state, result.checkRun)?.status).toBe('complete');
+    expect(result).toStrictEqual({ success: true, duplicate: false, checkRun: result.checkRun });
+    expect([task(), posts.mock.calls]).toStrictEqual([before, []]);
+  });
 });
 
 describe('repair decision activation (CQ-V05b)', () => {
