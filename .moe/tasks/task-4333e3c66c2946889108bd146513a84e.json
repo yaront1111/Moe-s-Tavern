@@ -14,13 +14,14 @@
     {
       "stepId": "step-1",
       "description": "EX-06b creates these three files; extend them. The landed host.ts, tool-host.mjs and EX-12b's approved-patch.mjs win over names here.\n- host.ts: export createPatchExecutor(projectPath) returning a frozen { stage, check }. Give EX-06b's private lookup-and-exchange function one new parameter, the operation, passed as a constant fork argument ('stage' or 'check'; none for a tool run, which stays byte for byte as it is). No message content can then select an operation.\n- tool-host.mjs: choose the handler from that argument alone, before reading the message. An unknown argument does no work. Each handler accepts only its own exact keys and refuses the rest before Git or a VM. The two new handlers pass approved-patch.mjs the job and the local abort signal, never its test seams.\n- projectPath comes from the factory; a caller's job that names one is refused.\nTests in host.test.ts, real fork, with the real approved-patch.mjs in EX-06b's scratch installation and a clean linked worktree on moe/task/<id>:\n- stage of one BOM/CRLF file returns a commit on the base whose tree differs in that path only; HEAD, refs, index, worktree list and file bytes are unchanged\n- uninstalled, project-local and linked host: TOOL_RUNNER_UNAVAILABLE, nothing forked\n- a tool run carrying an edit, a stage carrying a pin or args, and a second edit are refused with no Git write",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T00:23:05.236Z"
     },
     {
       "stepId": "step-2",
@@ -70,7 +71,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T00:22:32.601Z",
+  "updatedAt": "2026-12-23T00:23:05.236Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
@@ -116,5 +117,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T21:41:42Z",
     "at": "2026-12-22T21:45:27.188Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T00:23:05.236Z"
 }

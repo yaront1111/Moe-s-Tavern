@@ -48,20 +48,30 @@
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree, on Node 24. Pass = exit 0 with both new tests run. A dry run on today's branch took 37 s; `no git history` lines from the daemon build are expected in a snapshot.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T00:19:06.628Z"
+      "modifiedFiles": [
+        "docs/TOOLBOX.md",
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "note": "Ran checkRefs[0] verbatim from the task worktree using native Git Bash/Node 24.16.0 in an archive under the seat temp: exit 0, daemon doc guard 4/4 and proxy integration 3/3 (both new tests). Earlier harness failures were a syntax error in the test-only ESM stand-in and the local author process outlasting Vitest's 5s default; fixed both without production changes. Also corrected guide ordering to the normalized argument name order and clarified source/report boundaries.",
+      "startedAt": "2026-12-23T00:19:06.628Z",
+      "completedAt": "2026-12-23T00:23:24.991Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) the V1 row would fail if the run read its files after the hold instead of from the pin; (b) each wait polls for a state, and every child and the hold file are cleaned up when a row fails; (c) each sentence in the guide matches the landed code, above all what `result` returns and what a run can read.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review: a scratch-only mutant that read the current TAP entry after releasing held V1 failed at the V1 fingerprint assertion; changing the scoped log late is independently fenced by V1 coverage and source commit assertions. Waits poll for owner reload, host arrival and receipt finalization; hold cleanup is in finally, IPC disconnect aborts polling, and fixture/child cleanup left no fixture directory after the failed mutant. Restored the scratch overlay and verified four hashes match the worktree. Reviewed guide against parser, trust, invocation and runner; git diff --check and the worktree landing gate (parity plus lint) passed.",
+      "startedAt": "2026-12-23T00:23:25.008Z",
+      "completedAt": "2026-12-23T00:24:15.127Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -89,7 +99,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.214Z",
-  "updatedAt": "2026-12-23T00:19:06.628Z",
+  "updatedAt": "2026-12-23T00:24:56.305Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.751Z",
@@ -99,7 +109,7 @@
     "firstClaimAt": "2026-12-22T22:13:09.485Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -112,7 +122,9 @@
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:19:38.470Z",
@@ -144,11 +156,45 @@
   "planApprovedAt": "2026-12-22T22:19:38.509Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T22:13:07Z",
-    "at": "2026-12-22T22:19:53.375Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T00:15:20Z",
+    "at": "2026-12-23T00:24:56.304Z"
   },
-  "workStartedAt": "2026-12-23T00:15:52.406Z"
+  "workStartedAt": "2026-12-23T00:15:52.406Z",
+  "reviewStartedAt": "2026-12-23T00:24:37.475Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && D=packages/moe-daemon && P=packages/moe-proxy && git archive HEAD | tar -x -C \"$S\" && cp --parents docs/{TOOLBOX,SCHEMA,MCP_SERVER}.md $P/src/toolbox.integration.test.ts \"$S\" && cd \"$S\" && { (cd $D && npm ci --no-audit --no-fund --loglevel=error && npm run build) >/dev/null & p=$!; (cd $P && npm ci --no-audit --no-fund --loglevel=error && npm run build) >/dev/null && wait $p; } && export NO_COLOR=1 && (cd $D && npx vitest run src/util/daemonGitDocs.test.ts) && cd $P && npx vitest run src/toolbox.integration.test.ts )",
+    "exitCode": 0,
+    "outputTail": "\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/tmp.rND7cp2b8C/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  02:22:54\n   Duration  1.04s (transform 80%, import 14%, tests 5%)\n\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/tmp.rND7cp2b8C/packages/moe-proxy\n\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  02:22:56\n   Duration  21.42s (tests 100%)\n\n",
+    "reportedAt": "2026-12-23T00:24:37.475Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/TOOLBOX.md",
+    "docs/MCP_SERVER.md",
+    "docs/SCHEMA.md",
+    "packages/moe-proxy/src/toolbox.integration.test.ts"
+  ],
+  "completionSummary": "Added a project tool author guide whose complete orders-present tool and manifest are exercised directly, plus MCP and ProjectSettings cross-references. No changes to Moe core or the shipped runner.\n\nThe integration copies the real example project and drives a single standalone MCP session through explicit owner approvals for TAP and orders. With the real host/Git export/runTool and a test-only VM stand-in, both TAP versions remain pending across reload; V1 keeps its original commit, identity, coverage and baseline fingerprint, V2 changes them, and orders-schema runs with its original approval. An approved plain-text version yields no findings or guest text. The guide's third tool runs without a daemon restart or proxy reconnect; daemon info and native tools/list remain unchanged. This is not live VM certification.\n\nWindows Git Bash/Node 24.16.0, checkRefs[0] verbatim from the task worktree with seat-temp archive: exit 0, daemon doc guard 4/4, proxy integration 3/3 including the example project's node:test harness. Parity + lint and diff check passed. Scratch-only late-entry-read mutant failed at the expected V1 fingerprint assertion; no scratch mutant is part of the delivery.",
+  "commits": [
+    {
+      "sha": "e5a04d635fe4d83b439a6673fd4526c52cea87be",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T00:15:20Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/TOOLBOX.md",
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T00:24:56.304Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
