@@ -59,7 +59,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -79,7 +79,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:55:21.907Z",
-  "updatedAt": "2026-12-23T00:04:55.763Z",
+  "updatedAt": "2026-12-23T00:07:55.040Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.852Z",
@@ -89,11 +89,14 @@
     "firstClaimAt": "2026-12-22T23:58:23.035Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T00:07:33.178Z",
+    "wallClockMs": 550143
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-69e55210"
+    "worker-69e55210",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -127,10 +130,11 @@
   "planApprovedAt": "2026-12-23T00:00:27.686Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T00:00:42Z",
-    "at": "2026-12-23T00:04:55.763Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:05:12Z",
+    "at": "2026-12-23T00:07:55.040Z"
   },
   "workStartedAt": "2026-12-23T00:01:14.126Z",
   "reviewStartedAt": "2026-12-23T00:04:35.834Z",
@@ -163,5 +167,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T00:07:33.178Z",
+  "reviewCompletedAt": "2026-12-23T00:07:33.178Z",
+  "reviewSummary": "Reviewed completion 5e6dc526 on moe/work-2026-10-24; candidate tree matches, git diff --check clean, +6/−2 across the two planned tests and no production changes. In an archive of the landed SHA, native Windows Node 24.16.0 ran `npm test -- src/util/gitExecutable.test.ts src/delivery/certificationEvidence.test.ts --reporter=verbose` with D: TEMP / D: Git and D: TEMP / C: Git (actual resolver path verified): each exited 0 with 111 passed and 1 unrelated symlink skip; both planted Git rows and HOME/USERPROFILE passed. Snapshot-only fixture-path substitutions exited 1 with exactly three expected containment failures (git.exe and git.com at gitExecutable.test.ts:85; fake home at certificationEvidence.test.ts:226). All three real runner checks and the exact account-store and planted-evidence checks remain intact.",
+  "requiredCheckAtDone": null
 }

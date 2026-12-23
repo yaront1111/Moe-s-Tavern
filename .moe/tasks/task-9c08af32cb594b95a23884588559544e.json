@@ -81,20 +81,27 @@
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract checkRefs[0] exactly, in Bash (Git Bash on Windows) with Node 24, from the task worktree. Pass = exit 0. The existing suites took about 2.5 minutes here. `exits immediately when no pending requests` in the proxy's index.test.ts is a 500 ms timing test that failed once here on a busy host (839 ms); if it is the only red, run the whole command again.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T00:01:52.376Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim on Node 24.16, Windows Git Bash, new archive and both npm ci: exit 0. Proxy build/typecheck and 364 tests passed, 8 skipped; daemon scoped tsc clean and 831 tests passed, 2 skipped. The first run hit one timing-only proxy index.test.ts:891 failure (2004 ms vs 1500); passed alone and on full fresh rerun with no edits. Filed task-f71042436b784ae2b67ba53b0097cfc9 on the scheduled-vs-actual socket-drop assertion. Worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint: exit 0.",
+      "startedAt": "2026-12-23T00:01:52.376Z",
+      "completedAt": "2026-12-23T00:06:12.666Z"
     },
     {
       "stepId": "step-6",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no caller value can choose the pin, the executor, an outcome or another caller's receipt, and no seat reaches project scope through the proxy; (b) no reply or mutex waits on a run, and a disconnect or reload mid-run cannot start a second one; (c) replies and refusals stay bounded and carry no guest text or host path.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial self-review: one schema/dispatcher; invocation arguments except action reach the service unchanged, never the pin or executor. Run pins before host selection; result bypasses host and manifest but not EX-06 binding. Both scopes check all proxy identity groups, including supplied workerId. Unstamped direct MCP remains a workflow trust boundary, not authentication. Reservation precedes detached execution; retries and reload cannot relaunch. No client owns completion. Two extra scratch MCP probes passed: 24 parallel identical calls → 1 executor with mutex free, changed request conflicted; 200 findings → 64 returned, <10 KB without guest marker or host path; forged fields and 100k inputs refused with bounded messages. Read the full diff, 249 net lines under packages/, diff --check clean. All 8 paths byte-match checkRefs[0]'s green archive (364 proxy + 831 daemon passed, 10 skipped); parity and lint passed.",
+      "startedAt": "2026-12-23T00:06:12.684Z",
+      "completedAt": "2026-12-23T00:07:14.421Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -119,7 +126,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-23T00:01:52.376Z",
+  "updatedAt": "2026-12-23T00:07:38.359Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -129,7 +136,7 @@
     "firstClaimAt": "2026-12-22T21:00:23.796Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -146,7 +153,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:06:34.643Z",
@@ -179,5 +188,24 @@
     "sessionId": "architect-81b5b197@2026-12-22T21:00:22Z",
     "at": "2026-12-22T21:07:09.123Z"
   },
-  "workStartedAt": "2026-12-22T23:52:09.098Z"
+  "workStartedAt": "2026-12-22T23:52:09.098Z",
+  "reviewStartedAt": "2026-12-23T00:07:38.357Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && D=packages/moe-daemon && P=packages/moe-proxy && git archive HEAD | tar -x -C \"$S\" && cp --parents docs/{MCP_SERVER,CONFIGURATION}.md $P/README.md $P/src/{utils,utils.test,toolbox.integration.test}.ts $D/src/tools/toolbox{,.test}.ts \"$S\" && cd \"$S\" && for p in $D $P; do (cd $p && npm ci --no-audit --no-fund --loglevel=error >/dev/null) || exit 1; done && export NO_COLOR=1 && (cd $P && npm test) && cd $D && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox\",\"src/tools/toolbox*.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && npx vitest run src/toolbox src/tools/toolbox src/tools/registry src/tools/toolAudience src/server/McpAdapter src/util/daemonGitDocs src/util/executionContractDocs src/delivery/requiredChecks )",
+    "exitCode": 0,
+    "outputTail": "> moe-proxy@0.8.0 pretest\r\n> npm run build\r\n\r\n\r\n> moe-proxy@0.8.0 prebuild\r\n> tsc --version && npm run clean\r\n\r\nVersion 7.0.2\r\n\r\n> moe-proxy@0.8.0 clean\r\n> node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"\r\n\r\n\r\n> moe-proxy@0.8.0 build\r\n> tsc -p tsconfig.build.json && tsc --noEmit\r\n\r\n\r\n> moe-proxy@0.8.0 postbuild\r\n> node -e \"require('fs').chmodSync('dist/index.js',0o755)\"\r\n\r\n\r\n> moe-proxy@0.8.0 test\r\n> vitest run\r\n\r\n\r\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-26ae7953/tmp-2MCfYL/tmp.wyW2LNs55m/packages/moe-proxy\r\n\r\n\r\n Test Files  9 passed | 1 skipped (10)\r\n      Tests  364 passed | 8 skipped (372)\r\n   Start at  02:03:55\r\n   Duration  72.24s (tests 99%)\r\n\r\n\r\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-26ae7953/tmp-2MCfYL/tmp.wyW2LNs55m/packages/moe-daemon\r\n\r\n\r\n Test Files  22 passed (22)\r\n      Tests  831 passed | 2 skipped (833)\r\n   Start at  02:05:11\r\n   Duration  26.63s (tests 85%, transform 12%, import 3%)",
+    "reportedAt": "2026-12-23T00:07:38.357Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/tools/toolbox.test.ts",
+    "packages/moe-proxy/src/utils.ts",
+    "packages/moe-proxy/src/utils.test.ts",
+    "packages/moe-proxy/src/toolbox.integration.test.ts",
+    "docs/MCP_SERVER.md",
+    "packages/moe-proxy/README.md",
+    "docs/CONFIGURATION.md"
+  ],
+  "completionSummary": "Connected moe.toolbox run/result to the landed receipt service and installed host. Run retains discovery, trust and pin checks, reserves before detached execution and returns the id. Result needs the bound caller, not today's manifest or host. No additional listed tool, execution channel change, patch application or protected evidence. Proxy fences workerId, attempt, generation and session on both invocation scopes under all spellings. Updated the MCP, configuration and proxy docs.\n\nReal McpAdapter tests with a deferred executor cover pending board access, owner/candidate/version refusals, replay, recovery, and a clean diagnostic leaving required-check:lint missing. Two real compiled daemons, three open proxies and an installed stand-in host child exercise missing host, no project fallback, V1/V2 pinned bytes and commits through reload, disable and readback. No live VM certification. Additional scratch probes: 24 concurrent retries → one execution, 200 findings → 64 returned, and oversized/forged inputs refused.\n\nNode 24.16 Windows Git Bash checkRefs[0] verbatim exit 0 in a fresh archive with both npm ci. Proxy build/typecheck and 364 passed, 8 skipped; daemon scoped tsc and 831 passed, 2 skipped. Earlier index.test.ts:891 timing failure passed alone and on full rerun unchanged (filed task-f71042436b784ae2b67ba53b0097cfc9). All 8 worktree files byte-match the green overlay. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Net +249 lines in packages/."
 }

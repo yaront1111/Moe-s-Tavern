@@ -1,0 +1,26 @@
+{
+  "id": "task-f71042436b784ae2b67ba53b0097cfc9",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: proxy one-shot socket-drop timing assertion can count mock timer delay as drain time",
+  "description": "In packages/moe-proxy/src/index.test.ts:891, ‘a one-shot blocking call fails at once when the daemon drops the socket during the drain’ measures from the scheduled rather than actual ws.terminate time. Node 24.16 Git Bash snapshot npm test: correct connection-lost reply but measured 2004 ms vs <1500; focused rerun and full rerun passed unchanged. Check the actual drop-to-response interval without weakening the budget.",
+  "definitionOfDone": [
+    "Task completed as described"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 542.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T00:06:07.526Z",
+  "updatedAt": "2026-12-23T00:06:07.526Z"
+}
