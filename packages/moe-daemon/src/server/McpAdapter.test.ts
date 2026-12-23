@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { McpAdapter, RateLimiter, type JsonRpcRequest, type JsonRpcResponse } from './McpAdapter.js';
 import type { StateManager } from '../state/StateManager.js';
+import type { ToolDefinition } from '../tools/index.js';
 import { invalidInput, invalidState, notAllowed, notFound } from '../util/errors.js';
 
 // Mock the tools module
 vi.mock('../tools/index.js', async (importOriginal) => ({
-  toolsForRole: (await importOriginal<typeof import('../tools/index.js')>()).toolsForRole,
+  ...await importOriginal<typeof import('../tools/index.js')>(),
   getTools: () => [
     {
       name: 'moe.test_tool',
@@ -87,6 +88,7 @@ describe('McpAdapter', () => {
     // the adapter calls state.runExclusive. Pass it through in the mock.
     mockState = {
       runExclusive: <T>(fn: () => Promise<T>) => fn(),
+      getTeamForWorker: () => null,
     } as unknown as StateManager;
     adapter = new McpAdapter(mockState);
   });
@@ -308,6 +310,79 @@ describe('McpAdapter', () => {
       expect(notFoundResponse.error?.message).toContain('[TASK_NOT_FOUND]');
       expect(invalidStateResponse.error?.code).toBe(-32002);
       expect(invalidStateResponse.error?.message).toContain('[INVALID_STATE]');
+    });
+  });
+
+  describe('Excellence tools/call audience', () => {
+    const excellenceId = 'excellence-abc';
+
+    function installSpy(name: string) {
+      const tools = (adapter as unknown as { tools: Map<string, ToolDefinition> }).tools;
+      const handler = vi.fn(async () => ({ ok: true }));
+      tools.set(name, { name, description: 'Spy tool', inputSchema: { type: 'object' }, handler });
+      return handler;
+    }
+
+    function call(name: string, args: unknown): JsonRpcRequest {
+      return { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } };
+    }
+
+    it.each([
+      'claim_next_task', 'submit_plan', 'start_step', 'complete_task', 'qa_approve',
+      'qa_reject', 'set_task_status', 'delete_task', 'update_epic', 'enter_governance',
+    ])('refuses %s only for Excellence', async (tool) => {
+      const name = `moe.${tool}`;
+      const handler = installSpy(name);
+      expect(await adapter.handle(call(name, { workerId: excellenceId }))).toMatchObject({
+        error: { code: -32003, data: { tool: name, codeName: 'NOT_ALLOWED' } },
+      });
+      expect(handler).not.toHaveBeenCalled();
+
+      for (const workerId of ['architect-abc', 'worker-abc', 'qa-abc', 'governor-abc', undefined]) {
+        const args = workerId ? { workerId } : {};
+        handler.mockClear();
+        expect(await adapter.handle(call(name, args))).toHaveProperty('result');
+        expect(handler).toHaveBeenCalledExactlyOnceWith(args, mockState, expect.any(Object));
+      }
+    });
+
+    it.each([
+      'create_team', 'join_team', 'lease_account', 'report_account_usage',
+      'heartbeat', 'deregister_worker', 'unblock_worker', 'leave_team',
+    ])('lets %s reach its handler with an Excellence workerId', async (tool) => {
+      const name = `moe.${tool}`;
+      const handler = installSpy(name);
+      expect(await adapter.handle(call(name, { workerId: excellenceId }))).toHaveProperty('result');
+      expect(handler).toHaveBeenCalledOnce();
+    });
+
+    it('refuses a tool without an audience row in a batch without dropping an allowed call', async () => {
+      const missing = installSpy('moe.test_tool');
+      const listed = installSpy('moe.get_context');
+      const args = { workerId: excellenceId };
+      expect(await adapter.handle([call('moe.test_tool', args), { ...call('moe.get_context', args), id: 2 }]))
+        .toMatchObject([
+          { id: 1, error: { code: -32003, data: { tool: 'moe.test_tool', codeName: 'NOT_ALLOWED' } } },
+          { id: 2, result: { content: [{ type: 'text', text: '{"ok":true}' }] } },
+        ]);
+      expect(missing).not.toHaveBeenCalled();
+      expect(listed).toHaveBeenCalledOnce();
+    });
+
+    it('uses the team role over an Excellence id prefix', async () => {
+      vi.spyOn(mockState, 'getTeamForWorker').mockReturnValue({
+        id: 'team-abc', projectId: 'proj-abc', name: 'Architects', role: 'architect',
+        memberIds: [excellenceId], maxSize: 1, createdAt: '', updatedAt: '',
+      });
+      const handler = installSpy('moe.submit_plan');
+      expect(await adapter.handle(call('moe.submit_plan', { workerId: excellenceId }))).toHaveProperty('result');
+      expect(handler).toHaveBeenCalledOnce();
+    });
+
+    it.each([null, 'unstructured arguments'])('does not gate calls with arguments %j', async (args) => {
+      const handler = installSpy('moe.submit_plan');
+      expect(await adapter.handle(call('moe.submit_plan', args))).toHaveProperty('result');
+      expect(handler).toHaveBeenCalledExactlyOnceWith(args, mockState, expect.any(Object));
     });
   });
 

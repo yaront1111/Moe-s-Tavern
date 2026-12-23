@@ -187,18 +187,18 @@ export function getTools(state: StateManager): ToolDefinition[] {
 }
 
 type Seat = Exclude<TeamRole, 'governor'>;
-const A: Seat = 'architect', W: Seat = 'worker', Q: Seat = 'qa';
+const A: Seat = 'architect', W: Seat = 'worker', Q: Seat = 'qa', E: Seat = 'excellence';
 const ALL: readonly Seat[] = [A, W, Q];
 
 /**
  * Who sees each tool in tools/list. A role sees a tool when its role doc,
  * .reference.md, a skill it loads, the launcher prompt or a nextAction aimed at
  * it names the tool; when unsure it is included. The governor sees every
- * agent-facing tool; 'wrapper' tools are called only by the launcher scripts
- * (via tools/call, which is never filtered). A tool missing here is visible to all.
+ * agent-facing tool; 'wrapper' tools are hidden from seats. A tool missing here
+ * is visible to everyone except Excellence. Only Excellence calls are filtered.
  */
 export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>> = {
-  'moe.get_context': ALL,
+  'moe.get_context': [...ALL, E],
   'moe.submit_plan': [A, W],
   'moe.check_approval': [A, W],
   'moe.start_step': [W],
@@ -206,14 +206,14 @@ export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>
   'moe.complete_task': [W],
   'moe.report_blocked': ALL,
   'moe.request_replan': ALL,
-  'moe.propose_rail': [A, W],
-  'moe.list_tasks': ALL,
+  'moe.propose_rail': [A, W, E],
+  'moe.list_tasks': [...ALL, E],
   'moe.get_next_task': [A],
-  'moe.create_task': ALL,
-  'moe.create_epic': [A],
+  'moe.create_task': [...ALL, E],
+  'moe.create_epic': [A, E],
   'moe.update_epic': [A],
   'moe.delete_epic': [A],
-  'moe.search_tasks': ALL,
+  'moe.search_tasks': [...ALL, E],
   'moe.set_task_status': [A],
   'moe.archive_task': [A],
   'moe.archive_epic': [A],
@@ -235,21 +235,21 @@ export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>
   'moe.wait_for_task': ALL,
   'moe.add_comment': ALL,
   'moe.get_pending_questions': ALL,
-  'moe.chat_send': ALL,
-  'moe.chat_read': ALL,
-  'moe.chat_channels': ALL,
+  'moe.chat_send': [...ALL, E],
+  'moe.chat_read': [...ALL, E],
+  'moe.chat_channels': [...ALL, E],
   'moe.chat_join': ALL,
   'moe.chat_wait': ALL,
   'moe.chat_who': ALL,
   'moe.chat_resync': ALL,
-  'moe.chat_search': ALL,
+  'moe.chat_search': [...ALL, E],
   'moe.chat_pin': [],
   'moe.chat_unpin': [],
   'moe.chat_decision': ALL,
   'moe.chat_create_channel': [A],
-  'moe.get_handoff_history': ALL,
-  'moe.list_metrics': [],
-  'moe.get_activity_log': [A],
+  'moe.get_handoff_history': [...ALL, E],
+  'moe.list_metrics': [E],
+  'moe.get_activity_log': [A, E],
   'moe.submit_plan_critique': [],
   'moe.amend_plan_step': [A],
   'moe.deregister_worker': 'wrapper',
@@ -272,15 +272,24 @@ export const TOOL_AUDIENCE: Readonly<Record<string, readonly Seat[] | 'wrapper'>
   'moe.declare_files': [W],
   'moe.set_task_dependencies': [A],
   'moe.set_task_priority': [],
-  'moe.toolbox': ALL,
+  'moe.toolbox': [...ALL, E],
 };
+
+/** Allow the agent's tools, launcher calls, and calls whose workerId is the target. */
+export function excellenceMayCall(toolName: string): boolean {
+  if (!Object.hasOwn(TOOL_AUDIENCE, toolName)) return false;
+  const audience = TOOL_AUDIENCE[toolName];
+  return audience === 'wrapper' || audience.includes(E)
+    || toolName === 'moe.create_team' || toolName === 'moe.join_team'
+    || toolName === 'moe.unblock_worker' || toolName === 'moe.leave_team';
+}
 
 /** The tools/list a caller of this role should see. No role (IDE, moe-call.sh, humans) → every tool. */
 export function toolsForRole<T extends { name: string }>(tools: readonly T[], role: TeamRole | null | undefined): T[] {
   if (!role) return [...tools];
   return tools.filter((tool) => {
+    if (!Object.hasOwn(TOOL_AUDIENCE, tool.name)) return role !== E;
     const audience = TOOL_AUDIENCE[tool.name];
-    if (audience === undefined) return true;
     if (audience === 'wrapper') return false;
     return role === 'governor' || audience.includes(role);
   });

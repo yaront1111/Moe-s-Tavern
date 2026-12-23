@@ -3,11 +3,11 @@
 // =============================================================================
 
 import type { StateManager } from '../state/StateManager.js';
-import { getTools, toolsForRole } from '../tools/index.js';
+import { excellenceMayCall, getTools, toolsForRole } from '../tools/index.js';
 import { resolveWorkerRole } from '../util/workerRole.js';
 import { logger } from '../util/logger.js';
 import { VERSION } from '../util/version.js';
-import { MoeError } from '../util/errors.js';
+import { MoeError, notAllowed } from '../util/errors.js';
 import { fullTaskIdHint, withResolvedTaskId } from '../util/taskRef.js';
 import type { RunnerIdentity } from './runnerChannel.js';
 
@@ -251,6 +251,12 @@ export class McpAdapter {
     return typeof id === 'string' || typeof id === 'number' || id === null ? id : null;
   }
 
+  private roleForArgs(args: unknown) {
+    if (!args || typeof args !== 'object') return null;
+    const { workerId } = args as { workerId?: unknown };
+    return typeof workerId === 'string' && workerId ? resolveWorkerRole(this.state, workerId) : null;
+  }
+
   private async handleSingle(request: JsonRpcRequest, options: McpHandleOptions): Promise<JsonRpcResponse | null> {
     const id: JsonRpcId = request.id ?? null;
 
@@ -279,9 +285,8 @@ export class McpAdapter {
       }
 
       if (request.method === 'tools/list') {
-        // Listing filter, not a permission check: tools/call below serves every tool.
-        const workerId = (request.params as { workerId?: unknown } | undefined)?.workerId;
-        const role = typeof workerId === 'string' && workerId ? resolveWorkerRole(this.state, workerId) : null;
+        // Listing is role-scoped; only Excellence also has a call-time audience check.
+        const role = this.roleForArgs(request.params);
         const tools = toolsForRole(Array.from(this.tools.values()), role).map((tool) => ({
           name: tool.name,
           description: tool.description,
@@ -307,6 +312,10 @@ export class McpAdapter {
         }
 
         try {
+          if (this.roleForArgs(params.arguments) === 'excellence' && !excellenceMayCall(tool.name)) {
+            throw notAllowed(tool.name, 'not available to the Excellence role');
+          }
+
           // Serialize state-mutating tools through the global state mutex so
           // concurrent MCP calls on the same entity can't lose updates (the
           // handlers do read-modify-write and were previously unprotected).
