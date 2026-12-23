@@ -369,7 +369,7 @@ export function completeTaskTool(_state: StateManager): ToolDefinition {
     // dispatch-level wrap would hold the fleet-wide mutex across it. Every check
     // and write of the completion stays inside that runExclusive.
     blocking: true,
-    description: 'Mark a task as complete (move to REVIEW). Requires verification evidence from a fresh run of the plan\'s verification command. Under verified-local it also needs workerId, attemptId, generation and the sessionId that read moe.get_context, the current plan revision approved, and step evidence for every step from this attempt at that revision; refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE, EXECUTION_EVIDENCE_INELIGIBLE. Landing preview: in a shared checkout, when a dirty path this task asserted is also declared by another open task, the landing the wrapper runs after this session exits would hold it (MOE_ATTR_CONTESTED_UNTOUCHED, or MOE_ATTR_CONTESTED_EDITING while that peer is mid-step on it) and land the rest; the result then carries landingPreview.held ({ path, kind: peer-mid-step|contested, peers, remedy }) and a nextAction to act on BEFORE the session exits, and #governors hears once per task per 24 h.',
+    description: 'Mark a task as complete (move to REVIEW). Requires verification evidence from a fresh run of the plan\'s verification command. Under verified-local it also needs workerId, attemptId, generation and the sessionId that read moe.get_context, the current plan revision approved, and step evidence for every step from this attempt at that revision (on a landing retry, steps completed before the failed landing keep theirs); refusals: STEP_ENTRY_IDENTITY_REQUIRED, ATTEMPT_SUPERSEDED, ATTEMPT_NOT_RUNNING, PLAN_REVISION_NOT_APPROVED, CONTEXT_RECEIPT_STALE, EXECUTION_EVIDENCE_INELIGIBLE. Landing preview: in a shared checkout, when a dirty path this task asserted is also declared by another open task, the landing the wrapper runs after this session exits would hold it (MOE_ATTR_CONTESTED_UNTOUCHED, or MOE_ATTR_CONTESTED_EDITING while that peer is mid-step on it) and land the rest; the result then carries landingPreview.held ({ path, kind: peer-mid-step|contested, peers, remedy }) and a nextAction to act on BEFORE the session exits, and #governors hears once per task per 24 h.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -425,7 +425,7 @@ export function completeTaskTool(_state: StateManager): ToolDefinition {
         const strict = assertExecutionAuthorized(state, task, params.workerId, { attemptId, generation, sessionId }, 'moe.complete_task');
         assertAllStepsCompleted(task);
         const verification = assertVerificationEvidence(params.verification);
-        if (strict) assertCompletionEvidenceEligible(task, strict, 'moe.complete_task');
+        if (strict) assertCompletionEvidenceEligible(state, task, strict, 'moe.complete_task');
         // The store's WORKING->REVIEW backstop runs this same check, but only
         // after the attempt is finalizing: refuse here so a retry gets the same answer.
         // CQ-M05: `strict` also covers the open attempt's own verified-local snapshot,
