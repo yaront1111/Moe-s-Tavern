@@ -60,9 +60,10 @@ class MoeProjectService @JvmOverloads constructor(
     private val disposed = AtomicBoolean(false)
     private val messageDispatcher = MoeMessageDispatcher(
         project = project,
-        invokeLater = invokeLaterForTests ?: { ApplicationManager.getApplication().invokeLater(it) },
-        // A disconnect must invalidate controls before a modal Settings dialog closes.
-        invokeStatusLater = invokeLaterForTests ?: { ApplicationManager.getApplication().invokeLater(it, ModalityState.any()) },
+        // Keep every event in the same queue so open modal dialogs can receive replies in order.
+        // Audited MoeStateListener callbacks (dialogs, panels and status widget): no writes to
+        // the IDE project model, PSI, VFS or editor documents are allowed under any modality.
+        invokeLater = invokeLaterForTests ?: { ApplicationManager.getApplication().invokeLater(it, ModalityState.any()) },
         isDisposed = { disposed.get() },
         currentState = { state },
         updateState = { state = it },

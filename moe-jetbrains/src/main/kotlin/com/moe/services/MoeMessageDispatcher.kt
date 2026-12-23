@@ -33,8 +33,7 @@ class MoeMessageDispatcher(
      * a board-unchanged frame that could not be applied). Called on the EDT right after
      * updateState, so the stored version always belongs to the applied state.
      */
-    private val onBoardVersion: (Long?) -> Unit = {},
-    private val invokeStatusLater: ((() -> Unit) -> Unit) = invokeLater
+    private val onBoardVersion: (Long?) -> Unit = {}
 ) {
     private val log = Logger.getInstance(MoeMessageDispatcher::class.java)
     private val gson = Gson()
@@ -561,12 +560,14 @@ class MoeMessageDispatcher(
         }
     }
 
-    private fun publish(post: ((() -> Unit) -> Unit) = invokeLater, event: (MoeStateListener) -> Unit) =
-        post { listeners.forEach(event) }
+    // Only called inside applyMessageOnEdt, after the cache and board version updates.
+    // Posting again would let later errors and disconnects overtake this state.
+    private fun publishState(state: MoeState) = listeners.forEach { it.onState(state) }
 
-    fun publishStatus(isConnected: Boolean, message: String) = publish(invokeStatusLater) { it.onStatus(isConnected, message) }
+    private fun publish(event: (MoeStateListener) -> Unit) = invokeLater { listeners.forEach(event) }
+
+    fun publishStatus(isConnected: Boolean, message: String) = publish { it.onStatus(isConnected, message) }
     fun publishError(operation: String, message: String) = publish { it.onError(operation, message) }
-    private fun publishState(state: MoeState) = publish { it.onState(state) }
     private fun publishDaemonError(error: DaemonError) = publish { it.onDaemonError(error) }
     private fun publishChatMessage(message: ChatMessage) = publish { it.onChatMessage(message) }
     private fun publishChatMessages(channel: String, messages: List<ChatMessage>) = publish { it.onChatMessages(channel, messages) }
