@@ -652,12 +652,15 @@ export function getContextTool(_state: StateManager): ToolDefinition {
       const omitted = (callerRole && ROLE_OMITTED[callerRole]) || [];
       const trimForQa = callerRole === 'qa';
 
+      // Toolbox trust stays in live settings for discovery, not in agent context.
+      const { toolbox: _toolbox, ...settings } = state.project.settings as
+        typeof state.project.settings & { toolbox?: unknown };
       const body = {
         project: {
           id: state.project.id,
           name: state.project.name,
           globalRails: state.project.globalRails,
-          settings: state.project.settings
+          settings
         },
         epic: epic
           ? {

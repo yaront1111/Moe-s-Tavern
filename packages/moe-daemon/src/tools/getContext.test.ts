@@ -10,6 +10,7 @@ import { setTaskStatusTool } from './setTaskStatus.js';
 import { createTaskTool } from './createTask.js';
 import { claimNextTaskTool } from './claimNextTask.js';
 import { closeOpenAttempts, currentAttempt, openAttempt } from '../state/attemptStore.js';
+import { readToolboxTrust } from '../toolbox/trust.js';
 import type { ExecutionPolicySnapshot } from '../types/schema.js';
 import type { Task, TaskCommit, TaskVerification } from '../types/schema.js';
 
@@ -911,6 +912,33 @@ describe('moe.get_context role trim', () => {
     getContextTool(h.state).handler({ taskId: 'task-1', ...args }, h.state) as Promise<Record<string, any>>;
   // nextAction is derived from the caller's role by design; everything else must match.
   const withoutNextAction = ({ nextAction: _n, ...rest }: Record<string, any>) => rest;
+
+  it.each([
+    { workerId: 'architect-1' },
+    { workerId: 'governor-1' },
+    { workerId: 'worker-1' },
+    { workerId: 'qa-1' },
+    { workerId: 'human-1' },
+    { workerId: 'worker-1', sections: ['project.settings'] },
+    { workerId: 'standalone', taskId: undefined },
+  ])('omits toolbox trust from project settings for %j', async (args) => {
+    await setup();
+    const { id, settings } = h.state.project!;
+    const otherSettings = structuredClone(settings);
+    const toolbox = {
+      approvals: [{ project: id, tool: 'lint', identity: `sha256:${'a'.repeat(64)}` }],
+      disabled: ['format'],
+    };
+    Object.assign(settings, { toolbox });
+
+    for (const view of [undefined, 'full'] as const) {
+      const context = await call({ ...args, view });
+      if ('taskId' in args) expect(context.task).toBeNull();
+      expect(context.project.settings, view ?? 'default').not.toHaveProperty('toolbox');
+      expect(context.project.settings, view ?? 'default').toStrictEqual(otherSettings);
+    }
+    expect(readToolboxTrust(h.state.project!.settings)).toStrictEqual(toolbox);
+  });
 
   it('drops epicSiblings and planningNotes for a qa caller by default and says so', async () => {
     await setup();
