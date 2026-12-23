@@ -19,6 +19,7 @@ import { activeResourceWaiters } from '../tools/waitForResource.js';
 import { MAX_TASK_COMMENT_LENGTH } from '../tools/addComment.js';
 import { readExecutionReadiness, type ExecutionReadinessPayload } from '../tools/getExecutionReadiness.js';
 import { releaseTaskTool } from '../tools/releaseTask.js';
+import { readManifest } from '../tools/toolbox.js';
 import { applyEpicUpdate } from '../tools/updateEpic.js';
 import { deregisterWorkerTool } from '../tools/deregisterWorker.js';
 import { dropBlockedResourceQueueEntry } from '../state/workerLifecycle.js';
@@ -33,6 +34,8 @@ import {
 } from '../util/metrics.js';
 import { buildReopenClearingUpdates } from '../util/reopen.js';
 import { invalidInput, MoeError, MoeErrorCode } from '../util/errors.js';
+import { text, type ToolboxManifest } from '../toolbox/manifest.js';
+import { assertToolTrusted, readToolboxTrust } from '../toolbox/trust.js';
 import { decodeClientHello, type CapabilityAgreement } from './clientCapabilities.js';
 import { applyAccountMessage, type AccountMessageType } from './accountMessages.js';
 import { Excellence, type ExcellenceUsage } from './excellence.js';
@@ -181,8 +184,11 @@ export type PluginMessage =
   // {role:'excellence', revision, status: stopped|running|exhausted, budget:
   // {maxBatches,batchesUsed,maxModelCalls:0}, report, unavailable}. Use the last
   // revision for a change; stale/replayed requests only return current status.
-  | { type: 'EXCELLENCE'; payload: { action: 'status' } | { action: 'stop'; ifRevision: string }
-      | { action: 'start' | 'restart'; ifRevision: string; maxBatches?: number; invocationIds?: string[]; usage?: ExcellenceUsage } }
+  // requestId correlates replies, not changes. Echo it in the status payload or on ERROR.
+  // Only tagged status requests include inventory (null if unavailable).
+  | { type: 'EXCELLENCE'; payload: { requestId?: string } & (
+      { action: 'status' } | { action: 'stop'; ifRevision: string }
+      | { action: 'start' | 'restart'; ifRevision: string; maxBatches?: number; invocationIds?: string[]; usage?: ExcellenceUsage }) }
   | { type: 'GET_EXECUTION_READINESS'; payload?: { refresh?: boolean } }
   | {
       type: 'AGENT_TOOL_EVENT';
@@ -204,6 +210,25 @@ export type PluginMessage =
   | { type: 'GET_DECISIONS' }
   | { type: 'APPROVE_DECISION'; payload: { decisionId: string } }
   | { type: 'REJECT_DECISION'; payload: { decisionId: string } };
+
+/** Current grants for the declared identities, not installed bytes or run readiness. */
+function manifestGrants(state: StateManager, manifest: ToolboxManifest, projectId: string, rootPath: string) {
+  const { project } = state;
+  if (project?.id !== projectId || project.rootPath !== rootPath) return null;
+  readToolboxTrust(project.settings); // Malformed trust is unavailable even with no manifest.
+  return manifest.tools.map(({ id, version, identity }) => {
+    let trust: 'approved' | 'disabled' | 'not-approved' = 'approved';
+    try {
+      assertToolTrusted(project, manifest, id, state);
+    } catch (error) {
+      if (!(error instanceof MoeError)) throw error;
+      if (error.codeName === 'TOOL_DISABLED') trust = 'disabled';
+      else if (error.codeName === 'TOOL_NOT_APPROVED') trust = 'not-approved';
+      else throw error;
+    }
+    return { id, version, identity, trust };
+  });
+}
 
 /** The request path without its query; '' for a URL that does not parse. */
 function pathnameOf(url: string): string {
@@ -1044,12 +1069,30 @@ export class MoeWebSocketServer {
           return;
         }
         case 'EXCELLENCE': {
+          let requestId: string | undefined;
           try {
+            if (message.payload?.requestId !== undefined) {
+              requestId = text('requestId', message.payload.requestId, /^[0-9a-f]{32}$/);
+              delete message.payload.requestId;
+            }
             if (endpoint !== '/ws' || this.isClosed) throw invalidInput('EXCELLENCE', 'unavailable');
-            const payload = this.excellence.control(message);
-            this.safeSend(ws, JSON.stringify({ type: 'EXCELLENCE_STATUS', payload }));
+            let status = this.excellence.control(message);
+            let inventory: ReturnType<typeof manifestGrants> | undefined;
+            if (requestId && message.payload.action === 'status') {
+              const { id, rootPath } = this.state.project!;
+              try {
+                const manifest = await readManifest(this.state.projectPath);
+                inventory = manifestGrants(this.state, manifest, id, rootPath);
+              } catch {
+                inventory = null; // Never expose a partial listing or an error from project data.
+              }
+              // The lease and its report can change during I/O, even on a failed read.
+              status = this.excellence.control(message);
+            }
+            this.safeSend(ws, JSON.stringify({ type: 'EXCELLENCE_STATUS', payload: { ...status, requestId, inventory } }));
           } catch {
-            this.safeSend(ws, JSON.stringify({ type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' }));
+            this.safeSend(ws, JSON.stringify({ type: 'ERROR', operation: 'EXCELLENCE', requestId,
+              message: 'Invalid EXCELLENCE request' }));
           }
           return;
         }

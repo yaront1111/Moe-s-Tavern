@@ -113,6 +113,7 @@ it('keeps same-id boards separate and reads canonical reopens, not the stale mir
   for (const [state, expected] of [[held, board], [empty, emptyBoard]] as const) {
     expect(await readExcellenceReport(state, undefined, signal)).toEqual({
       board: expected, coverage: { selected: 0, complete: 0, unavailable: 0 }, groups: [], truncated: false,
+      runtimes: [],
     });
   }
 });
@@ -143,6 +144,7 @@ it('counts only authorized complete project diagnostics among seven unavailable 
     const batch = [task, foreign, missing, stale, corrupt, pending, partial, valid];
     expect(await readExcellenceReport(state, batch, signal)).toEqual({
       board, coverage: { selected: 8, complete: 1, unavailable: 7 }, truncated: false,
+      runtimes: [{ identity: ok.identity, durationMs: ok.finishedAt! - ok.startedAt }],
       groups: [{ identity: ok.identity, ...ok.report!.findings[0], invocationCount: 1 }],
     });
   } finally {
@@ -156,9 +158,10 @@ it('excludes skipped and zero coverage even with complete status, but counts a f
   const skipped = await invoke(state, first, { coverage: { total: 2, checked: 1, skipped: 1 } });
   const zero = await invoke(state, ids[1], { coverage: { total: 0, checked: 0, skipped: 0 } });
   expect([skipped.report?.status, zero.report?.status]).toEqual(['complete', 'complete']);
-  await invoke(state, ids[2], { findings: [] });
+  const clean = await invoke(state, ids[2], { findings: [] });
   expect(await readExcellenceReport(state, ids.slice(0, 3), signal)).toEqual({
     board: emptyBoard, coverage: { selected: 3, complete: 1, unavailable: 2 }, groups: [], truncated: false,
+    runtimes: [{ identity: clean.identity, durationMs: clean.finishedAt! - clean.startedAt }],
   });
 });
 
@@ -200,11 +203,12 @@ it('accepts 64 findings but discards the entire clipped projection of 65', async
   const cut = await invoke(state, ids[1], { findings: [...rows, error] });
   expect(cut.report?.findings).toHaveLength(64);
   const groups = [{ identity: full.identity, ...full.report!.findings[0], invocationCount: 1 }];
+  const runtimes = [{ identity: full.identity, durationMs: full.finishedAt! - full.startedAt }];
   expect(await readExcellenceReport(state, [first], signal)).toEqual({
-    board: emptyBoard, coverage: { selected: 1, complete: 1, unavailable: 0 }, groups, truncated: false,
+    board: emptyBoard, coverage: { selected: 1, complete: 1, unavailable: 0 }, groups, runtimes, truncated: false,
   });
   expect(await readExcellenceReport(state, [first, ids[1]], signal)).toEqual({
-    board: emptyBoard, coverage: { selected: 2, complete: 1, unavailable: 1 }, groups, truncated: true,
+    board: emptyBoard, coverage: { selected: 2, complete: 1, unavailable: 1 }, groups, runtimes, truncated: true,
   });
 });
 
@@ -266,6 +270,7 @@ it('reads a copy with project scope only, without writes, execution, provider ca
   expect(snapshot()).toStrictEqual(before);
   expect(report).toStrictEqual({
     board, coverage: { selected: 3, complete: 1, unavailable: 2 }, truncated: false,
+    runtimes: [{ identity: ok.identity, durationMs: ok.finishedAt! - ok.startedAt }],
     groups: [{ identity: ok.identity, ...ok.report!.findings[0], invocationCount: 1 }],
   });
   expect(JSON.stringify(report)).not.toMatch(/SECRET|settings|apiKey|moe-tools-test|private\.ts|worker-1|inv-/);

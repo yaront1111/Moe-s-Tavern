@@ -11,10 +11,12 @@ import { McpAdapter } from './McpAdapter.js';
 import { activeWaiters } from '../tools/waitForTask.js';
 import { activeChatWaiters } from '../tools/chatWait.js';
 import * as speedMode from '../tools/submitPlan.js';
+import * as toolbox from '../tools/toolbox.js';
 import * as reports from '../toolbox/excellenceReport.js';
 import * as invocation from '../toolbox/invocation.js';
-import { assertToolTrusted } from '../toolbox/trust.js';
+import * as trust from '../toolbox/trust.js';
 import { parseToolboxManifest } from '../toolbox/manifest.js';
+import { invalidInput } from '../util/errors.js';
 import { recipeKinds } from '../context/recipes/recipe.js';
 import { duplicateUnusedReport } from '../toolbox/duplicateUnused.js';
 import { parseDiagnosticReport, type DiagnosticReport } from '../toolbox/diagnostics.js';
@@ -192,6 +194,8 @@ describe('MoeWebSocketServer Integration', () => {
       type Client = ReturnType<typeof connectAndCollect>;
       const tick = (ms = 150) => vi.advanceTimersByTimeAsync(ms);
       const source = 'inv-' + 'a'.repeat(32);
+      const requestId = '0123456789abcdef'.repeat(2);
+      const dashboard = { action: 'status', requestId };
       const error = { type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' };
       const board = () => structuredClone([state.project, state.epics, state.tasks, state.workers, state.teams,
         state.resources, state.attempts, state.proposals, state.candidates, state.checkRuns, state.reviews, state.receipts]);
@@ -204,16 +208,20 @@ describe('MoeWebSocketServer Integration', () => {
         const snapshot = JSON.parse(await client.nextMessage());
         expect(snapshot.type).toBe('STATE_SNAPSHOT');
         expect(snapshot.payload).not.toHaveProperty('excellence');
+        expect(JSON.stringify(snapshot)).not.toMatch(/"(inventory|runtimes|requestId)":/);
         return client;
       }
+      function send(c: Client, payload: unknown, extra = {}) {
+        c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload, ...extra }));
+      }
       async function ask(client: Client, payload: unknown = { action: 'status' }) {
-        client.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
+        send(client, payload);
         const frame = JSON.parse(await client.nextMessage());
-        expect(frame.type).toBe('EXCELLENCE_STATUS');
+        expect(frame).toEqual({ type: 'EXCELLENCE_STATUS', payload: expect.any(Object) });
         return frame.payload as ReturnType<Excellence['control']>;
       }
       async function refuse(c: Client, payload: unknown) {
-        c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
+        send(c, payload);
         expect(JSON.parse(await c.nextMessage())).toEqual(error);
       }
       async function anotherServer(root: string) {
@@ -246,6 +254,186 @@ describe('MoeWebSocketServer Integration', () => {
         await tick();
         return (await ask(c)).report!;
       }
+
+      it('tags only requester replies, without changing revision checks or board snapshots', async () => {
+        const read = vi.spyOn(toolbox, 'readManifest');
+        const c = await connect(), peer = await connect();
+        const initial = await ask(c);
+        expect(initial).toEqual({ role: 'excellence', status: 'stopped', revision: expect.any(String),
+          budget: { maxBatches: 16, batchesUsed: 0, maxModelCalls: 0 }, report: null, unavailable: false });
+        let ifRevision = initial.revision;
+        for (const [i, action] of ['start', 'restart', 'stop'].entries()) {
+          const tag = String(i).repeat(32);
+          const reply = await ask(c, { action, ifRevision, requestId: tag });
+          const current = await ask(peer);
+          expect(current).toEqual({ ...initial, revision: expect.any(String), status: action === 'stop' ? 'stopped' : 'running' });
+          expect(current.revision).not.toBe(ifRevision);
+          expect(reply).toEqual({ ...current, requestId: tag });
+          expect(await ask(c, { action: 'restart', ifRevision, requestId })).toEqual({ ...current, requestId });
+          if (action === 'start') await connect();
+          ifRevision = current.revision;
+        }
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      it('refuses malformed tags without echo and echoes valid tags even on strict control errors', async () => {
+        const read = vi.spyOn(toolbox, 'readManifest');
+        const c = await connect(), peer = await connect();
+        const initial = await ask(c);
+        const start = { action: 'start', ifRevision: initial.revision };
+        for (const bad of [null, false, 7, [requestId], { requestId }, '', requestId.toUpperCase(), 'x'.repeat(32),
+          requestId.slice(1), requestId + '0', requestId + '\n']) await refuse(c, { ...start, requestId: bad });
+        for (const payload of [{ action: 'start' }, { ...start, taskId: 'SECRET' }, { ...start, action: 'status' },
+          { ...start, action: 'stop', maxBatches: 1 }, { ...start, action: 'SECRET' }]) {
+          send(c, { ...payload, requestId });
+          expect(JSON.parse(await c.nextMessage())).toEqual({ ...error, requestId });
+        }
+        send(c, { ...start, requestId }, { requestId: 'SECRET' });
+        expect(JSON.parse(await c.nextMessage())).toEqual({ ...error, requestId });
+        expect(await ask(peer)).toEqual(initial);
+        expect(await ask(c)).toEqual(initial);
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      function tool(id: string, version = '1') {
+        return { id, version, entry: { path: 'SECRET.mjs', sha256: 'a'.repeat(64) }, args: ['SECRET argument'],
+          environments: ['linux-x64'], outcomes: ['diagnostics'], triggers: [id === 'lint' ? 'after-step' : 'on-demand'],
+          scope: { read: ['findings'], write: [] }, limits: { timeoutMs: 1000, maxOutputBytes: 1024, maxCpuSeconds: 1 } };
+      }
+      function writeManifest(tools = [tool('lint')]) {
+        const json = JSON.stringify({ protocol: 1, tools });
+        fs.writeFileSync(path.join(testDir, toolbox.MANIFEST_FILE), json);
+        return parseToolboxManifest(json).tools.map(({ id, version, identity }) => ({ id, version, identity }));
+      }
+      function approve(rows: ReturnType<typeof writeManifest>, disabled: string[] = []) {
+        const approvals = rows.map(({ id: tool, identity }) => ({ project: state.project!.id, tool, identity,
+          ...(tool.startsWith('exc-') && { reviewTaskId: 'task-SECRET' }) }));
+        Object.assign(state.project!.settings, { toolbox: { approvals, disabled } });
+      }
+
+      it('distinguishes absent inventory from malformed files and settings even when stopped', async () => {
+        const c = await connect(), status = { ...await ask(c), requestId };
+        expect(await ask(c, dashboard)).toEqual({ ...status, inventory: [] });
+        Object.assign(state.project!.settings, { toolbox: { approvals: 'SECRET' } });
+        expect(await ask(c, dashboard)).toEqual({ ...status, inventory: null });
+        writeManifest();
+        expect(await ask(c, dashboard)).toEqual({ ...status, inventory: null });
+        approve([]);
+        const file = path.join(testDir, toolbox.MANIFEST_FILE);
+        for (const bad of ['SECRET source', JSON.stringify({ protocol: 1,
+          tools: Array.from({ length: 65 }, (_, i) => tool('lint-' + i)) })]) {
+          fs.writeFileSync(file, bad);
+          expect(await ask(c, dashboard)).toEqual({ ...status, inventory: null });
+        }
+      });
+
+      it('shows all 64 manifest grants, not run readiness, with live proposal qualification', async () => {
+        const rows = writeManifest([tool('lint'), tool('disabled'), tool('exc-' + 'b'.repeat(60)),
+          ...Array.from({ length: 61 }, (_, i) => tool('other-' + i))]);
+        approve(rows.slice(0, 3), ['disabled']);
+        const c = await connect(), initial = await ask(c);
+        const look = vi.spyOn(state, 'getTask'), pin = vi.spyOn(trust, 'pinTool');
+        const inventory = rows.map((row, i) => ({ ...row, trust: ['approved', 'disabled'][i] ?? 'not-approved' }));
+        expect(await ask(c, dashboard)).toEqual({ ...initial, requestId, inventory });
+        expect(look).toHaveBeenCalledWith('task-SECRET');
+        expect(pin).not.toHaveBeenCalled();
+        expect(await ask(c)).toEqual(initial);
+      });
+
+      it('drops the whole inventory on unexpected trust failures without exposing error details', async () => {
+        const rows = writeManifest([tool('lint'), tool('second')]);
+        approve(rows);
+        const c = await connect(), initial = await ask(c);
+        const real = trust.assertToolTrusted;
+        const check = vi.spyOn(trust, 'assertToolTrusted');
+        for (const error of [invalidInput('SECRET', testDir), Object.assign(new Error('SECRET'), { codeName: 'TOOL_DISABLED' })]) {
+          check.mockImplementationOnce(real).mockImplementationOnce(() => { throw error; });
+          expect(await ask(c, dashboard)).toEqual({ ...initial, requestId, inventory: null });
+        }
+      });
+
+      it('refreshes inventory and exact approvals per socket request across same-id projects', async () => {
+        const root = path.join(testDir, 'copy');
+        fs.cpSync(moePath, path.join(root, '.moe'), { recursive: true });
+        const a = await connect(), { client: b } = await anotherServer(root);
+        const initial = await ask(a), other = await ask(b);
+        const [first] = writeManifest();
+        approve([first]);
+        expect(await ask(a, dashboard)).toEqual({ ...initial, requestId, inventory: [{ ...first, trust: 'approved' }] });
+        expect(await ask(b, dashboard)).toEqual({ ...other, requestId, inventory: [] });
+        const [updated] = writeManifest([tool('lint', '2')]);
+        expect(updated.identity).not.toBe(first.identity);
+        expect(await ask(a, dashboard)).toEqual({ ...initial, requestId, inventory: [{ ...updated, trust: 'not-approved' }] });
+        approve([updated]);
+        expect(await ask(a, dashboard)).toEqual({ ...initial, requestId, inventory: [{ ...updated, trust: 'approved' }] });
+      });
+
+      function holdManifest(fail = false) {
+        let release!: () => void;
+        const wait = new Promise<void>(resolve => { release = resolve; });
+        const real = toolbox.readManifest;
+        const read = vi.spyOn(toolbox, 'readManifest').mockImplementationOnce(async root => {
+          const manifest = await real(root);
+          await wait;
+          if (fail) throw new Error('SECRET');
+          return manifest;
+        });
+        return { read, release };
+      }
+
+      it('answers controls and board writes before a held inventory, then returns current lease and grants', async () => {
+        const c = await connect(), [row] = writeManifest();
+        const batches = vi.spyOn(reports, 'readExcellenceReport');
+        await batch(c, []);
+        const { revision } = await ask(c), tag = 'f'.repeat(32);
+        const { read, release } = holdManifest();
+        send(c, dashboard);
+        const reply = await ask(c, { action: 'restart', ifRevision: revision, requestId: tag, maxBatches: 2 });
+        expect(reply).toMatchObject({ requestId: tag, budget: { batchesUsed: 0 }, report: null });
+        expect(reply.revision).not.toBe(revision);
+        c.ws.send(JSON.stringify({ type: 'UPDATE_EPIC', payload: { epicId: 'epic-1', updates: { title: 'Edited' } } }));
+        expect(JSON.parse(await c.nextMessage())).toMatchObject({ type: 'EPIC_UPDATED', payload: { title: 'Edited' } });
+        state.project = structuredClone(state.project);
+        approve([row]);
+        await tick();
+        const current = await ask(c);
+        expect(current).toMatchObject({ revision: reply.revision, budget: { batchesUsed: 1, maxBatches: 2 } });
+        release();
+        expect(JSON.parse(await c.nextMessage())).toEqual({ type: 'EXCELLENCE_STATUS',
+          payload: { ...current, requestId, inventory: [{ ...row, trust: 'approved' }] } });
+        await tick();
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(batches).toHaveBeenCalledTimes(2);
+        expect(await ask(c)).toEqual(current);
+      });
+
+      it.each((['id', 'rootPath', 'stop', 'disconnect'] as const).flatMap(change => [true, false].map(fail => ({ change, fail }))))(
+        'fences late inventory after $change (failure: $fail)', async ({ change, fail }) => {
+          const c = await connect(), [row] = writeManifest();
+          approve([row]);
+          await batch(c, []);
+          const { read, release } = holdManifest(fail);
+          send(c, dashboard);
+          const prior = await ask(c);
+          expect(read).toHaveBeenCalledTimes(1);
+          if (change === 'disconnect') {
+            const peer = await connect();
+            await new Promise<void>(resolve => { c.ws.once('close', () => resolve()); c.ws.close(); });
+            release();
+            await Promise.allSettled([read.mock.results[0].value]);
+            expect(await ask(peer)).toEqual(prior);
+            return;
+          }
+          if (change === 'stop') await ask(c, { action: 'stop', ifRevision: prior.revision });
+          else state.project![change] = 'replacement';
+          release();
+          const late = JSON.parse(await c.nextMessage());
+          const current = await ask(c);
+          expect(current.revision).not.toBe(prior.revision);
+          expect(current).toMatchObject({ status: 'stopped', report: null });
+          const inventory = change === 'stop' && !fail ? [{ ...row, trust: 'approved' }] : null;
+          expect(late).toEqual({ type: 'EXCELLENCE_STATUS', payload: { ...current, requestId, inventory } });
+        });
 
       it('drafts one stable diagnostic for repeated duplicate findings across batches and leases', async () => {
         vi.spyOn(invocation, 'readToolInvocation').mockImplementation(async (_, request) =>
@@ -304,6 +492,73 @@ describe('MoeWebSocketServer Integration', () => {
         expect(exact.proposalsTruncated).toBe(false);
       });
 
+      it('keeps one runtime per complete invocation in selection order, independent of current grants', async () => {
+        const c = await connect(), [current] = writeManifest();
+        approve([current]);
+        const read = vi.spyOn(invocation, 'readToolInvocation');
+        const selected = Array.from('87654321', d => 'inv-' + d.repeat(32));
+        const max = Number.MAX_SAFE_INTEGER, previous = 'sha256:' + 'f'.repeat(64);
+        const times = [
+          [0, 0, 0], [max - 13, max, 13], [5, undefined, null], [9, 8, null],
+          [-1, 1, null], [1.5, 2, null], [1, 2.5, null], [max, max + 1, null],
+        ] as const;
+        const expected = times.map(([startedAt, finishedAt, durationMs], i) => {
+          const pin = i ? identity : previous;
+          const result = { ...receipt(selected[i], i ? [duplicate, duplicate] : [], pin), startedAt, finishedAt,
+            source: { commit: 'SECRET', tree: 'SECRET' }, stdout: 'SECRET', path: testDir, args: ['SECRET'] };
+          read.mockResolvedValueOnce(result);
+          return { identity: pin, durationMs };
+        });
+        const report = await batch(c, selected);
+        const group = { identity, ...duplicate, invocationCount: 7 };
+        expect(report.runtimes).toEqual(expected);
+        expect(report.coverage).toEqual({ selected: 8, complete: 8, unavailable: 0 });
+        expect(report.groups).toEqual([group]);
+        expect(report.proposals.map(p => p.source)).toEqual([group]);
+        const frame = await ask(c, dashboard);
+        expect(frame).toMatchObject({ report, requestId, inventory: [{ ...current, trust: 'approved' }] });
+        expect(JSON.stringify(frame)).not.toMatch(/SECRET|inv-|startedAt|finishedAt|900719925474/);
+        expect(read.mock.calls).toStrictEqual(selected.map(invocationId => [state, { scope: 'project', invocationId }]));
+      });
+
+      it('publishes empty runtimes for no selection or only refused project reads', async () => {
+        const c = await connect(), read = vi.spyOn(invocation, 'readToolInvocation');
+        expect((await batch(c, [])).runtimes).toEqual([]);
+        expect(read).not.toHaveBeenCalled();
+        for (const reason of ['task', 'foreign', 'stale']) read.mockRejectedValueOnce(new Error('SECRET ' + reason));
+        const report = await batch(c, ids.slice(0, 3));
+        expect(report.runtimes).toEqual([]);
+        expect(report.coverage).toEqual({ selected: 3, complete: 0, unavailable: 3 });
+        expect(JSON.stringify(report)).not.toMatch(/SECRET|inv-/);
+      });
+
+      it('never exposes a malformed historical pin, even on a complete report without findings', async () => {
+        vi.spyOn(invocation, 'readToolInvocation').mockResolvedValueOnce(receipt(ids[0], [], 'sha256:SECRET/path'))
+          .mockResolvedValueOnce(receipt(ids[1], []));
+        const report = await batch(await connect(), ids.slice(0, 2));
+        expect(report.runtimes).toEqual([{ identity, durationMs: 1 }]);
+        expect(report.coverage).toEqual({ selected: 2, complete: 1, unavailable: 1 });
+        expect(JSON.stringify(report)).not.toMatch(/SECRET/);
+      });
+
+      it('discards partial runtimes and stops reading when stopped mid-batch', async () => {
+        const c = await connect();
+        let release!: () => void;
+        const wait = new Promise<void>(resolve => { release = resolve; });
+        const read = vi.spyOn(invocation, 'readToolInvocation').mockResolvedValueOnce(receipt(ids[0]))
+          .mockImplementationOnce(async () => { await wait; return receipt(ids[1]); });
+        const start = await ask(c, { action: 'start', ifRevision: (await ask(c)).revision, invocationIds: ids });
+        await tick();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect((await ask(c, dashboard)).report).toBeNull();
+        const stopped = await ask(c, { action: 'stop', ifRevision: start.revision });
+        release();
+        await tick();
+        expect(await ask(c, dashboard)).toEqual({ ...stopped, requestId, inventory: [] });
+        expect((await batch(c, [])).runtimes).toEqual([]);
+        expect(read).toHaveBeenCalledTimes(2);
+      });
+
       it('does not count stale, inaccessible, incomplete or clipped receipts toward a draft', async () => {
         const partial = receipt(ids[3]), clipped = receipt(ids[4]);
         vi.spyOn(invocation, 'readToolInvocation').mockResolvedValueOnce(receipt(ids[0]))
@@ -312,6 +567,7 @@ describe('MoeWebSocketServer Integration', () => {
           .mockResolvedValueOnce({ ...clipped, report: { ...clipped.report, findingCount: 65 } });
         expect(await batch(await connect(), ids)).toMatchObject({
           coverage: { complete: 1, unavailable: 4 }, proposals: [], proposalsTruncated: false, truncated: true,
+          runtimes: [{ identity, durationMs: 1 }],
         });
       });
 
@@ -542,7 +798,7 @@ describe('MoeWebSocketServer Integration', () => {
 
         // Even the real owner's exact grant is insufficient without independent qualification.
         Object.assign(project.settings, { toolbox: { approvals: [approval] } });
-        expect(() => assertToolTrusted(project, manifest, draft.toolId, state)).toThrow(expect.objectContaining({
+        expect(() => trust.assertToolTrusted(project, manifest, draft.toolId, state)).toThrow(expect.objectContaining({
           codeName: 'TOOL_NOT_APPROVED', message: expect.stringContaining('reviewTaskId'),
         }));
       });

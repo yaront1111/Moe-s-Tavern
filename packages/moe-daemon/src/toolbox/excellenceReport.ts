@@ -60,7 +60,7 @@ export async function readExcellenceReport(state: StateManager, ids: unknown, si
   const sources = parseExcellenceSources(ids);
   const board = boardSummary(state);
   const groups = new Map<string, Group>();
-  let complete = 0;
+  const runtimes: { identity: string; durationMs: number | null }[] = [];
   let truncated = false;
   for (const invocationId of sources) {
     if (signal.aborted) return null;
@@ -80,14 +80,20 @@ export async function readExcellenceReport(state: StateManager, ids: unknown, si
     }
     if (result.outcome !== 'completed' || report.status !== 'complete'
       || !report.coverage || report.coverage.checked <= 0 || report.coverage.skipped !== 0) continue;
-    complete++;
-    countInvocation(groups, result.identity, report.findings);
+    const { identity, startedAt, finishedAt } = result;
+    if (typeof identity !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(identity)) continue;
+    const durationMs = Number.isSafeInteger(startedAt) && startedAt >= 0
+      && finishedAt !== undefined && Number.isSafeInteger(finishedAt) && finishedAt >= startedAt
+      ? finishedAt - startedAt : null;
+    runtimes.push({ identity, durationMs });
+    countInvocation(groups, identity, report.findings);
   }
+  const complete = runtimes.length;
   const coverage = { selected: sources.length, complete, unavailable: sources.length - complete };
   const ranked = [...groups].sort(([left, a], [right, b]) =>
     b.invocationCount - a.invocationCount || (left < right ? -1 : left > right ? 1 : 0));
   return signal.aborted ? null : {
-    board, coverage, groups: ranked.slice(0, MAX_GROUPS).map(([, group]) => group),
+    board, coverage, runtimes, groups: ranked.slice(0, MAX_GROUPS).map(([, group]) => group),
     truncated: truncated || groups.size > MAX_GROUPS,
   };
 }
