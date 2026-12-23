@@ -24,6 +24,7 @@ import { clearAllSpeedModeTimeouts, submitPlanTool } from '../tools/submitPlan.j
 import { unblockWorkerTool } from '../tools/unblockWorker.js';
 import { activeWaiters, waitForTaskTool } from '../tools/waitForTask.js';
 import { listAttempts, openAttempt, reconcileRunningAttempts, setAttemptPhase } from './attemptStore.js';
+import { checkReloadHolds } from './sweeps.js';
 import { MoeError } from '../util/errors.js';
 import type { StateManager } from './StateManager.js';
 import type { ExecutionAttemptPhase, WorktreeMode } from '../types/schema.js';
@@ -208,7 +209,9 @@ describe('attempt close on hand-back', () => {
     expect(phases('task-W')).toEqual([[1, 'running']]);
   });
 
-  describe.each(['deregister', 'reconcile expiry'])('worker lost after the last step, before complete_task: %s', (loss) => {
+  describe.each([
+    'deregister', 'reconcile expiry', 'deregister after a failed REVIEW write', 'reload hold expiry after a failed REVIEW write',
+  ])('worker lost after the last step, before complete_task: %s', (loss) => {
     const first = { taskId: 'task-W', workerId: 'worker-1' };
     const modifiedFiles = ['reported.ts']; // Different from affectedFiles: no fallback can recover this path.
 
@@ -225,9 +228,28 @@ describe('attempt close on hand-back', () => {
       return claimed.workspace;
     }
 
+    /** complete_task marks the attempt finalizing, then fails to write REVIEW: the worker still holds the row. */
+    async function failReviewWrite() {
+      const realWrite = h.state.writeEntity.bind(h.state);
+      vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args: Parameters<StateManager['writeEntity']>) => {
+        if (args[0] === 'tasks') throw new Error('EPERM: task record is unwritable');
+        return realWrite(...args);
+      });
+      const verification = { command: 'npm test', exitCode: 0 };
+      await expect(call(completeTaskTool(h.state), { ...first, currentBranch: 'moe/task/task-W', verification })).rejects.toThrow('EPERM');
+      vi.restoreAllMocks();
+      expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'WORKING', assignedWorkerId: first.workerId });
+      expect(phases(first.taskId)).toEqual([[1, 'finalizing']]);
+    }
+
     async function loseSeat() {
-      if (loss === 'deregister') {
+      if (loss.endsWith('failed REVIEW write')) await failReviewWrite();
+      if (loss.startsWith('deregister')) {
         await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'terminal_closed' });
+      } else if (loss.startsWith('reload hold')) {
+        const held = await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'wrapper_restart' });
+        expect(held).toMatchObject({ heldTaskIds: [first.taskId] });
+        await checkReloadHolds(h.state, Date.parse(held.holdUntil as string) + 1);
       } else {
         const [held] = await reconcileRunningAttempts(h.state);
         await h.state.checkReconcileWindow(Date.parse(held.lastPhaseAt) + h.state.reconcileWindowMs + 1);

@@ -11,7 +11,7 @@ import type { ExecutionAttempt, LandingRetry, ProjectSettings, Task, TaskStatus,
 import { logger } from '../util/logger.js';
 import { generateId } from '../util/ids.js';
 import { completionCommitsForReview, roundCommits } from '../delivery/policy.js';
-import { announceAttemptClosed, closeOpenAttempts, currentAttempt, listAttempts, setAttemptPhase } from './attemptStore.js';
+import { announceAttemptClosed, closeOpenAttempts, listAttempts, setAttemptPhase } from './attemptStore.js';
 import { releaseDeregisteredClaims } from './resourceStore.js';
 import { forgetAccountLease } from './accountStore.js';
 
@@ -154,9 +154,14 @@ export function nextStatusForRelease(
   }
 }
 
-/** Read before unassignment closes the attempt. A stale owner's mode does not apply. */
+/**
+ * The mode pinned on the task's newest attempt, open or closed: while the row is
+ * assigned, that says where its holder's bytes are. Deregistration closes a
+ * finalizing attempt before it releases the row, so an open-only read would lose
+ * the mode there. A stale owner's mode does not apply.
+ */
 export function assignedWorkspaceMode(state: StateManager, task: Task): ExecutionAttempt['workspaceMode'] {
-  const attempt = currentAttempt(state, task.id);
+  const attempt = listAttempts(state, task.id).at(-1);
   return attempt && attempt.workerId === task.assignedWorkerId ? attempt.workspaceMode : undefined;
 }
 
