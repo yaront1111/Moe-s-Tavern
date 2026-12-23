@@ -43,7 +43,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-306f7beb",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -58,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:27:37.975Z",
-  "updatedAt": "2026-12-23T22:04:31.695Z",
+  "updatedAt": "2026-12-23T22:04:52.091Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:56.719Z",
@@ -73,7 +73,8 @@
   "contextFetchedBy": [
     "architect-3c03da39",
     "worker-fd09310e",
-    "governor-29e35503"
+    "governor-29e35503",
+    "qa-306f7beb"
   ],
   "tier": "standard",
   "effort": "high",

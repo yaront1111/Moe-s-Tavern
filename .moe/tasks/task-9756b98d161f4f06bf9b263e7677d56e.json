@@ -26,14 +26,17 @@
     {
       "stepId": "step-2",
       "description": "Verify in a whole-repo snapshot outside the checkout (mem:gotcha-daemon-linux-snapshot-gate): `cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts` passes. The daemon tsconfig skips test files, so also type-check this one with the scratch tsconfig that memory describes: no errors. Then, in the snapshot only, run two probes with `-t \"caps the ledger\"` and put both results in the step note. (1) Add a 100 ms `setTimeout` wait at the top of the `record` helper: the old file (`git show 329222fe~1:packages/moe-daemon/src/tools/recordCommit.test.ts`) fails with \"Test timed out in 5000ms\" and the new one passes. (2) Without the wait, remove the line `commits = trimCommits(commits)` from recordCommit.ts: the new test fails on the count, which shows it still goes past the cap. Restore the snapshot before the final run you cite. Self-review: the task's diff against the target is this one test file, and no expected value changed.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T22:02:11.409Z"
+      "modifiedFiles": [],
+      "note": "WSL Node 24.21.0; whole-repo archive of target 1e0b7e7b plus the sole owned test file. Scoped Vitest passed 82/82; scratch tsconfig including the test passed tsc. With 100 ms at the top of each record call, the pre-checkpoint test hit the default 5000 ms timeout (5068 ms reported), and the updated test passed (692 ms). With no delay and the production trim call removed in the snapshot only, the cap assertion failed (expected 50, got 52). Restored and byte-compared both files before the final run: 82/82 passed (cap row 498 ms). Quality gate parity + lint exit 0. Self-review: only recordCommit.test.ts differs for this task; unchanged cap, oldest sha 3 and newest sha MAX+2; no production changes or timeout override.",
+      "startedAt": "2026-12-23T22:02:11.409Z",
+      "completedAt": "2026-12-23T22:05:23.706Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ef737eee",
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -45,7 +48,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:19:51.325Z",
-  "updatedAt": "2026-12-23T22:02:11.409Z",
+  "updatedAt": "2026-12-23T22:06:27.406Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:57.537Z",
@@ -55,7 +58,7 @@
     "firstClaimAt": "2026-12-23T21:10:20.665Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -68,7 +71,8 @@
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:00:25.124Z",
@@ -95,11 +99,10 @@
   "planApprovedAt": "2026-12-23T22:00:25.159Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T21:58:57Z",
-    "at": "2026-12-23T22:01:03.485Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-23T22:00:17Z",
+    "at": "2026-12-23T22:06:26.527Z"
   },
   "workStartedAt": "2026-12-23T21:13:59.101Z",
   "commits": [
@@ -117,10 +120,33 @@
       "treeId": "870800e76a911e06c98b55063bdf89f5bd5f6298",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "3c6be12e42f8a49f5cf5bac05c1189182236d7f9",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-23T22:00:17Z",
+      "paths": [
+        "packages/moe-daemon/src/tools/recordCommit.test.ts"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-23T22:06:26.527Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
     "packages/moe-daemon/src/tools/recordCommit.test.ts"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-23T22:05:41.096Z",
+  "verification": {
+    "command": "cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts",
+    "exitCode": 0,
+    "outputTail": "✓ src/tools/recordCommit.test.ts (82 tests) 34046ms\n✓ caps the ledger at MAX_COMMITS_PER_TASK (50), newest kept 498ms\nTest Files  1 passed (1)\n     Tests  82 passed (82)\n  Duration  39.10s (tests 89%, transform 7%, import 3%)",
+    "reportedAt": "2026-12-23T22:05:41.096Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "The cap test seeds a full TaskCommit ledger and makes two real record_commit calls instead of 52, preserving the title and three assertions without increasing the timeout. WSL Node 24.21.0; whole-repo archive of target 1e0b7e7b plus the sole owned test file. Scoped Vitest passed 82/82; scratch tsconfig including the test passed tsc. With 100 ms at the top of each record call, the pre-checkpoint test hit the default 5000 ms timeout (5068 ms reported), and the updated test passed (692 ms). With no delay and the production trim call removed in the snapshot only, the cap assertion failed (expected 50, got 52). Restored and byte-compared both files before the final run: 82/82 passed (cap row 498 ms). Quality gate parity + lint exit 0. Self-review: only recordCommit.test.ts differs for this task; unchanged cap, oldest sha 3 and newest sha MAX+2; no production changes or timeout override."
 }
