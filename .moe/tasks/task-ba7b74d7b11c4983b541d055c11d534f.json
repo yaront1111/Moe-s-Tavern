@@ -66,7 +66,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-d3526356",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -78,7 +78,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:02:00.921Z",
-  "updatedAt": "2026-12-23T04:14:06.102Z",
+  "updatedAt": "2026-12-23T04:17:57.837Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T04:02:15.929Z",
     "plannedStepCount": 4,
@@ -87,7 +87,8 @@
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-79284a81"
+    "worker-79284a81",
+    "qa-d3526356"
   ],
   "tier": "standard",
   "effort": "xhigh",

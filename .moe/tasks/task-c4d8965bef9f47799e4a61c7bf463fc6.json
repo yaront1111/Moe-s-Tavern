@@ -15,66 +15,42 @@
     {
       "stepId": "step-1",
       "description": "The feature is landed (8e8a08a3, bf0b5b40). Only QA round 2's DoD 3 finding is open: `verify()` in runMilestoneInvocation measures the source, then awaits a slow re-pin. Read mem:gotcha-toolbox-invocation-recovery.\n\nKeep the board read first in `verify()`, then in this order:\n1. Take a synchronous stamp of the tool: lstat (bigint) ino, size, mtimeNs and ctimeNs of the manifest, the entry and each config. Export MANIFEST_FILE from tools/toolbox.ts for it.\n2. `refresh()`, the existing content re-pin.\n3. `host.measure` twice, one after the other. Both must equal the original measurement.\n4. Compare the stamp again. Nothing is awaited after this: the final check(), receipt comparison and hints stay synchronous.\n\nTwo measurements, because one reads file after file. The stamp, because the tool can change during them. Do not run pin and measure in parallel: a failed pin would return before the host child exits. The pre-save call in work() shares this function.\n\nAdd rows to the 'discards drift while waiting' test, each paused in the terminal write and expecting only {state:'refused'} after one launch:\n- QA's regression: file.ts is 'drift' at the terminal write; the first post-save trust.pinTool call changes the preview digest, then restores file.ts, then forwards to the real pin. See it fail on the landed code first.\n- The preview changes between the two post-save measurements.\n- The tool changes during the last measurement.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts",
         "packages/moe-daemon/src/tools/toolbox.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts",
-        "packages/moe-daemon/src/toolbox/invocation.test.ts",
-        "packages/moe-daemon/src/tools/toolbox.ts"
-      ],
-      "note": "verify() now: board read, tool stamp (lstat ino/size/mtimeNs/ctimeNs of manifest, entry, configs), content re-pin, two sequential equal measurements, stamp compare; nothing awaited after it. RED on the landed code: 9 drift rows returned 'fresh' (QA's split regression, plus preview edit during the pin and tool edit after the pin read it, which QA also reproduced). GREEN: 47/47 invocation, 68/68 comparison+toolbox, scoped tsc clean. 15 source mutants of verify() and the checks after it (order swapped, one measurement, stamp missing/late/partial, no re-pin, no final check(), no receipt compare...) are all killed; the unmutated control passes. Beyond the plan's rows I added: preview in pin, tool after pin, approval lost and receipt replaced during the last measurement, because mutants survived without them. Net lines are over 400 until step-2.",
-      "startedAt": "2026-12-23T03:12:36.372Z",
-      "completedAt": "2026-12-23T03:34:44.640Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Bring the task back to at most 400 net lines: `git diff --numstat 537997c9` over the three files, summed. It is at exactly 400 now, and QA rejects above that. In a scratch prototype step 1 cost 13 lines, and 11 came back without losing an assertion: the held-lock and missing-signal test merged into the next test, repeated `not.toHaveBeenCalled()` lines joined in one loop, the check() that directly follows `await refresh()` in work() dropped. Find the rest the same way, only in lines this task added. Do not drop a test case or an assertion.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "note": "Cumulative net vs 537997c9: 254-12 + 192-36 + 2-2 = 398 (limit 400). Only this task's own test lines shrank: the held-lock and missing-signal test is merged into the next one, a `denied` helper replaces the repeated refused expectation, `automatic()` returns the write spy, repeated not.toHaveBeenCalled() lines share a loop. No case or assertion dropped: I recorded which test kills which of 53 source mutants of the milestone path before and after, and every mutant killed before is still killed by the same or the merged test. Three more now die at no net cost: the candidate-id mismatch, a new tool version while the old approval remains, and an abort during the last measurement (+1 line). invocation.test.ts 47/47, comparison+toolbox 68/68, scoped tsc clean.",
-      "startedAt": "2026-12-23T03:34:44.661Z",
-      "completedAt": "2026-12-23T03:39:36.499Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. A pass is exit 0 with a clean typecheck and all three suites green.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] run verbatim from the task worktree in Git Bash, Node v24: exit 0 in 11 s, scoped tsc clean, 3 files / 115 tests passed (47 invocation, 68 comparison + toolbox). Project quality gate also green: parity-check.sh exit 0, npm run lint exit 0; git diff --check exit 0. sha256 of the three files is identical before and after the run.",
-      "startedAt": "2026-12-23T03:39:36.515Z",
-      "completedAt": "2026-12-23T03:41:43.742Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff: an await left between the last measurement and the return, a preview or tool edit at each post-save await, an abort during the second measurement (must be cancelled, after the child exits), and a lstat failure on a deleted tool file (must be refused, with no path in the reply). State the cumulative net line count in the completion summary.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "note": "Self-review of this round's diff. No defect in the source. One test gap found and closed.\n\n(a) Nothing is awaited between the last measurement and the return. What follows is synchronous: measurement digest, tool stamp, check(), receipt digest, hints.\n\n(b)-(d) Probe: compiled daemon, real linked worktree, real forked tool-host child, simulated VM, one event at one exact await. This round's build answered 86 of 86 cases as the contract asks: preview, entry and manifest edits, entry deletion and abort at each of 9 post-save points, plus deleted config/manifest/dir, same-size edit with restored mtime, rename swap, QA's split and its mirror. An abort during the second measurement answers cancelled, and only after the child exits. A deleted tool file answers refused. Non-fresh replies hold only `state`, with no path. Red control: on the landed HEAD 6 of 12 cases were wrongly fresh. A committed-candidate variant: 8 of 8.\n\nGap closed: no test failed when verify() held the board lock (3 mutants survived), although DoD 3 forbids it. The pin and measurement mocks now answer null under the lock, and the refusal test also asserts that no pin runs.\n\nMutants: 50 of 57 killed. The 7 survivors are guards landed in earlier rounds, outside this finding: w04 one of two plan revision comparisons, w16 attempt/generation in the id hash, w25 result tree comparison, w26 reuse of the captured basis, w29 re-pin after the first measurement, w31 check in the finalizer, w32 early abort answer.\n\nAccepted limits: an edit to a preview file the last measurement has already read is a later edit (contract). A change that is undone again before the next check is not seen for the preview or the authorization. After post-save drift the stored receipt stays completed while the reply is refused.\n\nGate on the final bytes: checkRefs[0] exit 0, 115/115 tests, scoped tsc clean; parity-check 0; lint 0; git diff --check 0. Invocation suite 5 of 5 repeat runs green. Cumulative net 399 lines vs 537997c9 (limit 400).",
-      "startedAt": "2026-12-23T03:41:43.759Z",
-      "completedAt": "2026-12-23T03:59:30.268Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 2,
-  "reopenReason": "DoD 3 still fails on bf0b5b40. The board-lock fix works, but verify() measures the preview at invocation.ts:314 and then awaits the manifest and all tool files at :315. After that wait, :335-338 only recheck the board, approval of the old pin and the saved receipt. A preview edit during this read can still return fresh/completed findings and hints.\n\nReproduced with a compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. Editing src/data while the final 8 MiB config was being read returned one finding and {step:1,file:1,line:25}. Changes to the already-read entry or manifest did too. In a second case the config drifted during terminal persistence, remained wrong through post-save measure, and was restored only AFTER the preview changed at the start of the final pin. Neither instant nor interval after persistence had both inputs current. Returned preview digest 1e566a77…, live e81be41e…. No edit after return was needed.\n\nBoth completions on moe/work-2026-10-24, candidate tree 15d392fd; cumulative +447/-47 net 400. Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: fresh pinned archive, matching overlays, offline ci, scoped tsc and 106/106 Vitest passed. Diff check, parity, lint and declaration emit passed. The queued-read regression failed on 8e8a08a3 and passed here. Extra Vitest 8/10: only post-save pin preview drift and the split observation failed. Controls included abort, owner/candidate change, approval loss, receipt replacement, concurrent replay, restart and public id conflicts.",
+  "reopenCount": 3,
+  "reopenReason": "DoD 3 fails the plan 2 invariant that tool and authorization still hold at synchronous return. b18c776c fixes the earlier lock wait and split observation, but verify() treats equal leaf lstat tuples as proof that the tool is still current. The last check() validates settings against the captured pin, not the live paths or bytes. I reproduced fresh/completed with a finding and {step:1,file:1,line:25} while the live pin was refused, without any edit after return.\n\nIn a compiled daemon with a linked Git worktree, installed EX-13a child and simulated VM, moving the entry's parent and leaving a junction there, or just renaming bin to Bin on Windows, returned fresh for both preview and candidate. pinTool refused TOOL_SOURCE_DRIFT. Scratch Vitest reproduced the junction case for both entry and config on Windows and WSL; unchanged controls passed. Separately, a same-size manifest version change during the final pin left version 2 unapproved on disk. Equal real timestamps led to stale fresh results 8/40 times in Vitest and 1/5 with the real child. A new pin refused TOOL_NOT_APPROVED.\n\nAll three completions on moe/work-2026-10-24, tree 6542f1c2 matches candidate, +450/-51 net 399. Windows Node 24.16 Git Bash checkRefs[0] verbatim on a fresh pinned archive: overlays match, offline ci, scoped tsc, 115/115 passed. Diff check, parity, lint and declaration emit passed; WSL Node 24.21 invocation 47/47. No live VM. See task handoff for repro details.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -94,31 +70,30 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T04:09:08.852Z",
+  "updatedAt": "2026-12-23T04:18:49.635Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 20,
-    "rejectCount": 2,
-    "reopenCount": 2
+    "rejectCount": 3,
+    "reopenCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "qa-a19b17a1",
-    "worker-dda2780b"
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
+      "rejectedAt": "2026-12-23T04:18:40.961Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T03:11:23.389Z",
   "executionContract": {
     "invariants": [
@@ -145,10 +120,11 @@
   "planApprovedAt": "2026-12-23T03:11:23.418Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T03:11:24Z",
-    "at": "2026-12-23T04:01:29.395Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T04:08:58Z",
+    "at": "2026-12-23T04:18:49.635Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
   "reviewStartedAt": "2026-12-23T04:00:56.989Z",
@@ -215,7 +191,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T03:04:59.990Z",
+  "reviewCompletedAt": "2026-12-23T04:18:40.961Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged."
@@ -224,12 +200,40 @@
       {
         "type": "other",
         "file": "packages/moe-daemon/src/toolbox/invocation.ts",
-        "line": 315,
-        "description": "Validate a coherent source/tool pair after persistence. Do not let a slow repin hide preview drift or just reverse the gap. Keep the board-wait fix, lock-free host/pin I/O and last owner, abort and receipt checks. Regression: change file.ts to 'drift' at the terminal write. On the first post-save trust.pinTool call change the deferred host's preview digest, then restore file.ts before forwarding to the real pin. Require no fresh result, receipt or hints. See handoff."
+        "line": 282,
+        "description": "The final stamp does not check the canonical path required by trust.ts:184-186. Use automatic() with an empty bin/tool entry. During the last post-save measurement rename bin to moved and put a junction at bin pointing to moved, as in trust.test.ts 'a link on the path'. The leaf is unchanged. Require the same path validity as pinTool for entry and configs at return and assert only {state:'refused'}, no receipt or hints."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/invocation.ts",
+        "line": 325,
+        "description": "Equal ino/size/mtimeNs/ctimeNs do not exclude content drift. Just after terminal save rewrite the unchanged manifest. At the first post-save pinTool call, after manifest read, change version 1 to 2 in place and leave it. Both writes can share a tick. Fail closed on ambiguous tool bytes; model equal timestamps deterministically in the regression. Preserve coherent preview, cleanup and final owner/abort/receipt checks without locking the board over pin or host I/O."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 3 fails the plan 2 invariant that tool and authorization still hold at synchronous return. b18c776c fixes the earlier lock wait and split observation, but verify() treats equal leaf lstat tuples as proof that the tool is still current. The last check() validates settings against the captured pin, not the live paths or bytes. I reproduced fresh/completed with a finding and {step:1,file:1,line:25} while the live pin was refused, without any edit after return.\n\nIn a compiled daemon with a linked Git worktree, installed EX-13a child and simulated VM, moving the entry's parent and leaving a junction there, or just renaming bin to Bin on Windows, returned fresh for both preview and candidate. pinTool refused TOOL_SOURCE_DRIFT. Scratch Vitest reproduced the junction case for both entry and config on Windows and WSL; unchanged controls passed. Separately, a same-size manifest version change during the final pin left version 2 unapproved on disk. Equal real timestamps led to stale fresh results 8/40 times in Vitest and 1/5 with the real child. A new pin refused TOOL_NOT_APPROVED.\n\nAll three completions on moe/work-2026-10-24, tree 6542f1c2 matches candidate, +450/-51 net 399. Windows Node 24.16 Git Bash checkRefs[0] verbatim on a fresh pinned archive: overlays match, offline ci, scoped tsc, 115/115 passed. Diff check, parity, lint and declaration emit passed; WSL Node 24.21 invocation 47/47. No live VM. See task handoff for repro details.",
+      "rejectedAt": "2026-12-23T04:18:40.961Z",
+      "reopenCount": 3,
+      "failedDodItems": [
+        "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/invocation.ts",
+          "line": 282,
+          "description": "The final stamp does not check the canonical path required by trust.ts:184-186. Use automatic() with an empty bin/tool entry. During the last post-save measurement rename bin to moved and put a junction at bin pointing to moved, as in trust.test.ts 'a link on the path'. The leaf is unchanged. Require the same path validity as pinTool for entry and configs at return and assert only {state:'refused'}, no receipt or hints."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/invocation.ts",
+          "line": 325,
+          "description": "Equal ino/size/mtimeNs/ctimeNs do not exclude content drift. Just after terminal save rewrite the unchanged manifest. At the first post-save pinTool call, after manifest read, change version 1 to 2 in place and leave it. Both writes can share a tick. Fail closed on ambiguous tool bytes; model equal timestamps deterministically in the regression. Preserve coherent preview, cleanup and final owner/abort/receipt checks without locking the board over pin or host I/O."
+        }
+      ]
+    },
     {
       "reason": "DoD 3 still fails on bf0b5b40. The board-lock fix works, but verify() measures the preview at invocation.ts:314 and then awaits the manifest and all tool files at :315. After that wait, :335-338 only recheck the board, approval of the old pin and the saved receipt. A preview edit during this read can still return fresh/completed findings and hints.\n\nReproduced with a compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. Editing src/data while the final 8 MiB config was being read returned one finding and {step:1,file:1,line:25}. Changes to the already-read entry or manifest did too. In a second case the config drifted during terminal persistence, remained wrong through post-save measure, and was restored only AFTER the preview changed at the start of the final pin. Neither instant nor interval after persistence had both inputs current. Returned preview digest 1e566a77…, live e81be41e…. No edit after return was needed.\n\nBoth completions on moe/work-2026-10-24, candidate tree 15d392fd; cumulative +447/-47 net 400. Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: fresh pinned archive, matching overlays, offline ci, scoped tsc and 106/106 Vitest passed. Diff check, parity, lint and declaration emit passed. The queued-read regression failed on 8e8a08a3 and passed here. Extra Vitest 8/10: only post-save pin preview drift and the split observation failed. Controls included abort, owner/candidate change, approval loss, receipt replacement, concurrent replay, restart and public id conflicts.",
       "rejectedAt": "2026-12-23T03:04:59.990Z",
@@ -265,7 +269,8 @@
   ],
   "planningEntry": {
     "from": "REVIEW",
-    "at": "2026-12-23T03:04:59.992Z",
-    "seq": 1
-  }
+    "at": "2026-12-23T04:18:40.963Z",
+    "seq": 2
+  },
+  "capReplanAt": "2026-12-23T04:18:40.961Z"
 }
