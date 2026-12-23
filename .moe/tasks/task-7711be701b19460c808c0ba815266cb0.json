@@ -84,18 +84,24 @@
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: replay a valid observation after a same-revision reopen, swap a grant or revoke an environment between calls, and check that no stale or malformed proof qualifies. Keep the two-file diff under 400 net lines.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts",
         "packages/moe-daemon/src/toolbox/trust.test.ts"
       ],
-      "startedAt": "2026-12-23T02:00:51.972Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ],
+      "note": "Added same-revision reopen/rejection with duplicate genuine observation and fresh review, stale caller grant/environment swaps while a pin is in flight, QA-open-attempt and malformed evidence cases. Read-only decision runs synchronously before copying the pin. Each case gets fresh stores; repeated identical test programs run once per identity. A scratch-only compound mutant (grant, round, protected entries, Excellence, dispatch id) failed 8 intended cases; restored overlay tsc clean, trust 94/94, zero skips. git diff --check clean, two paths +337/-19 = 318 net lines.",
+      "startedAt": "2026-12-23T02:00:51.972Z",
+      "completedAt": "2026-12-23T02:08:30.907Z"
     },
     {
       "stepId": "step-7",
       "description": "Run executionContract.checkRefs[0] verbatim from the task worktree with Node 24 and Git Bash (Bash on Unix). Require exit 0 from the snapshot typecheck and focused Vitest gate; record fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T02:08:30.921Z"
     }
   ],
   "planRevision": 1,
@@ -116,12 +122,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T02:00:51.972Z",
+  "updatedAt": "2026-12-23T02:08:30.921Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -136,7 +142,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:55:35.081Z",

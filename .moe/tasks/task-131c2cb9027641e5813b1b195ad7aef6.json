@@ -14,31 +14,44 @@
     {
       "stepId": "step-1",
       "description": "Add the drift tool to examples/native-starters: drift.mjs (Node built-ins, about 50 lines), its pinned definitions drift.json, and a `drift` entry in the moe-toolbox.json that EX-18 and EX-19a leave there. A new project check is a new row in drift.json, never code. Two kinds of row:\n- parity `{id, left: {path, pattern}, right: {path, pattern}}`: compare the names each regex captures in group 1. A name on one side only is an error finding with the name as symbol, on the file that lacks it.\n- generated `{id, generator, inputs, output}`: run the pinned generator at `../tool/<generator>` with process.execPath and an empty env, and compare its stdout with the committed output. A difference is an error finding at its first line.\nA row that cannot run counts in coverage.skipped with a warning finding: missing file, failing generator, or a pattern that matches nothing (two empty sets are equal and would look clean). Compare text with LF endings. Exit 0 clean, 1 error findings, 2 only skipped rows. Ship one parity row; show a generated row in the header comment.\nTests go in a new contracts.test.mjs, run for real in the runner's layout (cwd source/, pinned files in ../tool/), with reports read by the daemon's parseDiagnosticReport and isCleanReport: the drift fixture (code reads SHOP_KEY, config/settings.env lacks it), a clean project, each skip cause, a generated file that matches and one that differs.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/drift.mjs",
         "examples/native-starters/drift.json",
         "examples/native-starters/moe-toolbox.json",
         "examples/native-starters/contracts.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "examples/native-starters/drift.mjs",
+        "examples/native-starters/contracts.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ],
+      "note": "Rework of the QA rejection. Reproduced first: SHOP_KEY parity + stale generated output in one row gave exit 0, checked=1, skipped=0.\nFix (drift.mjs): a row must hold exactly the fields of one declared shape (id,left,right or id,generator,inputs,output), and each side exactly path,pattern. Anything else takes the existing skipped-warning path. drift.mjs re-pinned (beeec87e...).\nProbing siblings of the defect found the same false clean for one stray generated field, a misspelled key, an unknown field on a side, and a repeated key (JSON.parse keeps the last, so two rows fused by a lost brace pair ran as one, checked=1). The first three are closed by the same shape check. A repeated key now makes the whole report incomplete.\nTests: 3 new cases in contracts.test.mjs (both shapes, unknown field, repeated field). All 3 failed before the fix with 0 !== 2; the pin test failed on the old digest. After: 30 passed, 0 skipped across the three files (snapshot). Scratch probe of 9 valid definitions (patterns with quotes/colons, CRLF, JSON escapes): none refused.",
+      "startedAt": "2026-12-23T02:02:32.957Z",
+      "completedAt": "2026-12-23T02:11:11.001Z"
     },
     {
       "stepId": "step-2",
       "description": "Add contracts.py beside native.py with three manifest entries: `buf-lint`, `buf-breaking` (buf 1.76.0) and `oasdiff` (1.46.0). Import native.py's version probe, bounded run and report functions and pin native.py as a config; do not copy them. Exact commands, exit codes and captured output are in mem:decision-toolbox-check-packs; use them as they are.\n- The baseline is a manifest config read from `../tool/<path>`, not a file in scope.read, so only the owner's approval moves it. It belongs to the project, so ship an all-zero sha256, which Moe refuses until the author pins a real file. Say that in the header, with the `buf build` command that makes the image.\n- An in-tree .oasdiff.yaml or buf.yaml can hide a breaking change, so always pass the --config from the memory.\n- Trust the exit code before the JSON, and refuse a pair that disagrees. Exit codes and incomplete reports follow native.py.\n- Offline only: accept project paths, never a URL or git ref, and offer no network option. scope.write is empty.\nTests replay the captures through native.test.mjs's stub of the native process: the breaking-contract fixture (DELETE /orders removed, required `shop` parameter added), the int64 to string proto field, the lint finding, clean output, exit 102 and exit 1 with empty stdout, a missing binary and another version (both incomplete), and a URL as source (refused before any process starts). Assert the exact argv of each tool, and that the source files keep their bytes. Also check that parseToolboxManifest accepts the manifest and every sha256 of a shipped file matches.\nKeep the task's whole diff at or under 380 net lines: QA rejects over 400.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/contracts.py",
         "examples/native-starters/moe-toolbox.json",
         "examples/native-starters/contracts.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "No change this round: contracts.py and its three manifest entries landed in db462c52 and the rejection did not touch them. Re-read against this step: argv and --config as in the memory, exit code checked before the JSON and refused when the two disagree, baselines read only from ../tool with all-zero pins, source limited to a project path under api/. Its 4 tests (buf-lint, buf-breaking, oasdiff, manifest pins) pass again in the snapshot.",
+      "startedAt": "2026-12-23T02:11:11.021Z",
+      "completedAt": "2026-12-23T02:11:29.574Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0 with every test file in examples/native-starters run and none skipped. A dry run with a stand-in took 5 s. If it stops right after printing file names, those files have CRLF line endings.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T02:11:29.637Z"
     },
     {
       "stepId": "step-4",
@@ -75,7 +88,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-23T02:01:45.460Z",
+  "updatedAt": "2026-12-23T02:11:29.637Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
@@ -85,7 +98,7 @@
     "firstClaimAt": "2026-12-22T22:25:34.536Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4,
+    "executedStepCount": 6,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -96,7 +109,10 @@
   "tier": "heavy",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [
     {
       "item": "report checks skipped/unavailable",

@@ -62,30 +62,46 @@
     {
       "stepId": "step-4",
       "description": "EX-12 creates approvedPatch.ts and approvedPatch.test.ts; they are under newFiles here only because EX-12 had not landed when this was planned. Extend them.\nIn approvedPatch.ts, choose the preparation from a fixed table of the three kinds; an unlisted kind is refused. The owner's enablement entry uses the kind as its tool id and sha256:<definitionDigest> as its identity, so each kind is approved and disabled on its own. Everything after preparation stays one path for all kinds. The tool run can take an hour: keep it outside the mutex and before the existing revalidation, and make that revalidation re-read the enablement.\nTests: run approvedPatch.test.ts's existing success case for all three kinds, comparing refs, index, checkout and worktree list before and after. For the two new kinds, assert zero stage calls when the recipe is not enabled or is disabled (also mid-run), the attempt is stale, the target is a protected path or a test file, or no check or environment is approved. A staged commit with an extra path records no candidate. The docs rows stay as they are.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
       ],
-      "startedAt": "2026-12-23T02:00:27.596Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
+      ],
+      "note": "Fixed three-entry preparation table in applyApprovedPatch; both live approvals are re-read with the original attempt/plan/candidate gates after the unlocked run and across staging/checks. Extended step 3’s new module + test in the planned five-file scope to carry only the selected producer id and identity internally so disabling that producer also stops staging, without invalidating unrelated tools. No change to candidate, evidence or delivery behavior. Targeted red: docs-only refusal, no run, absent producer binding. Offline archive: scoped tsc (also declaration emit) clean; npx vitest run src/toolbox/{approvedPatch,formatImportPatch}.test.ts 82/82 including real Git stage, unchanged checkout/index/refs/worktrees for all kinds, both mid-run revocations and extra staged paths.",
+      "startedAt": "2026-12-23T02:00:27.596Z",
+      "completedAt": "2026-12-23T02:06:44.011Z"
     },
     {
       "stepId": "step-5",
       "description": "Verify once from the task worktree in Bash (Git Bash on Windows, Node 24): run executionContract.checkRefs[0] verbatim. It replaces the command in the task description, which does not cover docsLiteralReplace.ts and does not stop on a type error when an agent's Bash tool runs it. Pass = exit 0, no tsc output, and the approvedPatch, formatImportPatch, structuralRules and both recipe test files green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim from the task worktree via Git Bash -c on Node v24.16.0: fresh HEAD archive + all five overlays, offline npm ci, exit 0 in 79s, no tsc output, Vitest 5/5 files (both recipe suites, approvedPatch, formatImportPatch, structuralRules) and 280/280 tests passed, none skipped. Worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint also exit 0 (14s).",
+      "startedAt": "2026-12-23T02:06:44.030Z",
+      "completedAt": "2026-12-23T02:08:19.614Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this diff. Can tool output, a preview or a request field change which bytes are staged without matching the definition's hash? Can a tool approval alone, or a recipe approval alone, be enough? Does disabling the recipe during the tool run still stop the candidate? Keep the whole diff under 380 net lines: QA rejects over 400.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read the complete diff including untracked files: 5 paths, +387/-68 = 319 net; whitespace checks clean. Only committed definitions drive the new kinds; no request bytes, no scanner edits. The shared check hashes the actual output before stage and verifies the exact path, regular mode and detached digest afterwards. The running attempt and both approvals are re-read; races can perform duplicate isolated work but not admit two candidates. Offline scratch npx vitest run src/toolbox/{approvedPatch,formatImportPatch}.test.ts -t probe: passed 17/17 additional probes (unlisted kinds, stale sessions, double admission, scope and pin drift, forged previews, invalid output with matching digest, thrown tool text and caller mutation). No delivery, QA or evidence bypass or new launch surface. No edits after the fresh gate: checkRefs[0] 280/280 and qualityGate both exit 0. No live VM or scanner certification.",
+      "startedAt": "2026-12-23T02:08:19.643Z",
+      "completedAt": "2026-12-23T02:10:34.183Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -101,12 +117,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:50.403Z",
-  "updatedAt": "2026-12-23T02:00:27.596Z",
+  "updatedAt": "2026-12-23T02:11:44.880Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:46:01.542Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -119,7 +135,10 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:52:50.677Z",
@@ -150,11 +169,47 @@
   "planApprovedAt": "2026-12-22T21:52:50.736Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T21:45:58Z",
-    "at": "2026-12-22T21:53:39.368Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T01:49:52Z",
+    "at": "2026-12-23T02:11:44.880Z"
   },
-  "workStartedAt": "2026-12-23T01:50:42.182Z"
+  "workStartedAt": "2026-12-23T01:50:42.182Z",
+  "reviewStartedAt": "2026-12-23T02:10:58.193Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD $P scripts/local-runner | tar -x -C \"$S\" && cp --parents $P/src/toolbox/{approvedPatch,formatImportPatch}{,.test}.ts $P/src/context/recipes/docsLiteralReplace.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund --loglevel=error && printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/*Patch*.ts\"],\"exclude\":[]}' > tt.json && { npx tsc -p tt.json & t=$!; r=0; NO_COLOR=1 npx vitest run src/toolbox/{approvedPatch,formatImportPatch,structuralRules}.test.ts src/context/recipes | tail -n 30 || r=$?; wait $t && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": "\n Test Files  5 passed (5)\n      Tests  280 passed (280)\n   Start at  04:07:05\n   Duration  64.28s (tests 99%, transform 1%)",
+    "reportedAt": "2026-12-23T02:10:58.193Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+    "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+    "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts",
+    "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+    "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+  ],
+  "completionSummary": "EX-12d adds format-file and import-replace to the internal applyApprovedPatch path. Exact committed definitions, empty inputs, explicit recipe and producer approvals, a current worktree attempt and protected checks are required. The bound manifest and live entry/config pin select one isolated producer outside the lock. The formatter must have patch outcome and exactly one write target. The import path validates EX-11's unique structural preview and splices only the predefined bytes. The shared preparation verifies the actual output hash and independently checks the staged path, mode and digest. Both approvals are re-read after execution and across the existing candidate and authenticated check flow. No MCP trigger, project run, checkout mutation, publication or QA shortcut.\n\nFresh executionContract.checkRefs[0] verbatim, Git Bash -c, Windows Node 24.16.0: exit 0 in 79s, no tsc errors, 5/5 files and 280/280 tests passed. Worktree bash scripts/tests/parity-check.sh && npm run lint exit 0; whitespace clean. Five files, 319 net lines. 17 additional offline scratch probes passed (concurrent admission, stale sessions, unlisted kinds, altered scope/pins, preview tampering, exact-hash invalid output and detached verification). Real Git, live pinTool, structural adapter, stageApprovedPatch and check records; stand-in native executor/VM, not live isolation certification.",
+  "commits": [
+    {
+      "sha": "d9e1877baaa522201c8e30921fb14e9da32c16d5",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T01:49:52Z",
+      "paths": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T02:11:44.880Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
