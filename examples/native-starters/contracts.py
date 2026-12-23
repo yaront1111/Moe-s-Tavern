@@ -24,7 +24,8 @@ def project_file(name, root):
 
 def item(rule, severity, path, position=None, symbol=None):
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', rule))
-    finding = dict(rule=rule, severity=severity, path=path, message='Contract check reported a finding')
+    finding = dict(rule=rule, severity=severity, message='Contract check reported a finding')
+    if path is not None: finding['path'] = path
     if position is not None:
         line, column = position
         require(all(type(n) is int and 0 < n < 2**53 for n in position))
@@ -45,7 +46,11 @@ def buf(tool, version, baseline, env):
     findings = []
     for row in rows:
         require(isinstance(row['message'], str) and row['message'])
-        path = project_file(row['path'], 'proto')
+        if 'path' in row:
+            path = project_file(row['path'], 'proto')
+        else:
+            require(tool == 'buf-breaking' and row['type'] == 'FILE_NO_DELETE')
+            path = None
         findings.append(item(row['type'], 'error', path, (row['start_line'], row['start_column'])))
     return findings
 
