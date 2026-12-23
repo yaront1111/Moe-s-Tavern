@@ -106,8 +106,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -129,12 +129,14 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T13:46:41.620Z",
+  "updatedAt": "2026-12-23T13:53:12.391Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T12:06:11.935Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-23T13:52:35.875Z",
+    "wallClockMs": 6383940
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -179,10 +181,11 @@
   "planApprovedAt": "2026-12-23T12:17:44.611Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T13:20:41Z",
-    "at": "2026-12-23T13:46:24.267Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T13:46:34Z",
+    "at": "2026-12-23T13:53:12.391Z"
   },
   "workStartedAt": "2026-12-23T13:21:58.643Z",
   "reviewStartedAt": "2026-12-23T13:45:52.097Z",
@@ -217,5 +220,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T13:52:35.875Z",
+  "reviewCompletedAt": "2026-12-23T13:52:35.875Z",
+  "reviewSummary": "Verified git show + git branch --contains fa8b2c1dbf54ae1158bee383b91b3e1318aca75d on moe/work-2026-10-24, candidate tree 4e812b681911fac5c81d681883225858854652a3, 3 planned files +293/-9 (net 284); git diff --check c430c4ee24eff58c4c4d3ddfc2c84bce0d5bd33f fa8b2c1dbf54ae1158bee383b91b3e1318aca75d clean. On parent c430c4ee + only the new test, ModalDialogDispatchTest failed the expected six cases (disconnect already worked). Fresh landed archive, Git Bash/JDK 21, jetbrains-gradle lease released: cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test' → exit 0 in 85s; XML 173/173 across 13 suites, 0 skipped. Real service scheduler and SDK queue with headless modal sentinels: all seven cases passed, including approval closing OK, refusal/disconnect notices while open, live step and epic, and exactly A → onError → onDaemonError → B → disconnected on EDT in both modes, no repeats. All 15 state publications stay in the apply turn after cache/version handling; other listener posts remain async. Traced all 11 listener implementations (12 addListener calls include the service forwarder): no model/PSI/VFS/editor document writes; audit recorded at scheduler. bash scripts/tests/parity-check.sh && npm run lint passed.",
+  "requiredCheckAtDone": null
 }
