@@ -121,8 +121,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -151,7 +151,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:14.613Z",
-  "updatedAt": "2026-12-23T11:19:30.929Z",
+  "updatedAt": "2026-12-23T11:20:33.827Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:04:08.295Z",
     "plannedStepCount": 8,
@@ -201,14 +201,48 @@
   "planApprovedAt": "2026-12-22T23:06:51.910Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T23:04:06Z",
-    "at": "2026-12-22T23:07:17.394Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T11:03:06Z",
+    "at": "2026-12-23T11:20:33.827Z"
   },
   "workStartedAt": "2026-12-23T11:03:50.822Z",
   "declaredFiles": [
     "packages/moe-daemon/src/toolbox/excellenceReport.test.ts"
-  ]
+  ],
+  "reviewStartedAt": "2026-12-23T11:20:07.697Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/{server/WebSocketServer,server/WebSocketServer.test,toolbox/excellenceReport}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/toolbox/excellenceReport.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/deliveryProjection src/__acceptance__/deliveryBypass )",
+    "exitCode": 0,
+    "outputTail": "\n Test Files  43 passed (43)\n      Tests  1572 passed | 19 skipped (1591)\n   Start at  13:15:44\n   Duration  131.91s (tests 98%, import 1%, transform 1%)\n\n",
+    "reportedAt": "2026-12-23T11:20:07.697Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+    "packages/moe-daemon/src/server/WebSocketServer.ts",
+    "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+    "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+  ],
+  "completionSummary": "EX-22a adds requester-only correlation, live manifest inventory and historical diagnostic runtimes to the existing Excellence /ws path. Optional 32-lowercase-hex payload.requestId echoes in status payload or on fixed ERROR; malformed ids are not echoed. Strict actions and ifRevision still guard changes. Only tagged status reads the manifest, even stopped, without holding the mutex. Current status and grants are read after the await; project id/root changes discard inventory. Missing manifest gives [] with valid trust; malformed data or unexpected failures give null. Inventory is not proof of installed bytes or readiness.\n\nEach complete project source contributes one bounded timing row using its stored pin, not today's grants. Missing/unsafe/reversed times yield null. No extra reads, tool launches, approvals, role/evidence or board changes.\n\nPer governor comment-6de04716, extended EX-20a's exact expected runtimes in toolbox/excellenceReport.test.ts as the fourth file. All four changes +327/-17 = +310 net. Ran checkRefs[0] verbatim under Git Bash, Windows Node 24.16.0 at scratch verification commit 90a1778beb3ea366c1fddc4cc56c1546fee51637 (parent 1de77c87); all four files compared byte-identical with the worktree and gate archive. QA runs it at the landed commit. Exit 0, scoped tsc clean, 43 Vitest files, 1572 passed, 19 skipped. Parity-check + lint and diff --check passed. Focused suites 203/203 including late success/failure races over restart, stop, project replacement and disconnect. Compiled ESM /ws probe with real stored receipt and simulated executor verified exact elapsed across reload, approval changes and 40 overlapping tagged replies; no live VM claim.",
+  "commits": [
+    {
+      "sha": "54da614585fcbeabfa45ee9feed5e0b8225ec729",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T11:03:06Z",
+      "paths": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.test.ts",
+        "packages/moe-daemon/src/toolbox/excellenceReport.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T11:20:33.827Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
