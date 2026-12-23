@@ -34,20 +34,27 @@
     {
       "stepId": "step-2",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Git Bash with native Windows Node 24 (on this host a bare `bash` from PowerShell is WSL). It runs four copies of the five files at once to create the process-launch load. A pass is exit 0, `win32 5000` printed, and 49 passed, 1 skipped in each of the four logs; the skip is the existing non-Windows row. About 2 minutes. Without step 1 the same command fails with 5 s timeouts.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T12:27:38.483Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash with native Node 24.16.0; exit 0 and win32 5000. Four concurrent runs each reported 5 files passed, 49 tests passed and 1 existing skip (122–126 s). Worktree quality gate (parity and npm lint) also exited 0.",
+      "startedAt": "2026-12-23T12:27:38.483Z",
+      "completedAt": "2026-12-23T12:30:10.263Z"
     },
     {
       "stepId": "step-3",
       "description": "Self-review the diff: only timeout values changed, every Vitest bound is above the limit its child process has, and no other test in the five files launches a process on the 5 s default.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed all seven timeout-only replacements. Explicit subprocess limits owned by the architecture and version fixtures are 30 s versus their 60 s Vitest limits. No subprocess-launching test in the five files uses the 5 s default; the remaining top-level Codex selection test only reads/writes registry state via add/use. No assertion, skip, production limit or global config changed. git diff --check passed.",
+      "startedAt": "2026-12-23T12:30:10.290Z",
+      "completedAt": "2026-12-23T12:30:19.197Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -66,7 +73,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:06:44.913Z",
-  "updatedAt": "2026-12-23T12:27:38.483Z",
+  "updatedAt": "2026-12-23T12:31:33.693Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T12:09:21.504Z",
@@ -76,7 +83,7 @@
     "firstClaimAt": "2026-12-23T12:12:27.509Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -88,7 +95,9 @@
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:26:07.771Z",
@@ -111,11 +120,47 @@
   "planApprovedAt": "2026-12-23T12:26:07.817Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T12:12:23Z",
-    "at": "2026-12-23T12:26:40.692Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T12:26:21Z",
+    "at": "2026-12-23T12:31:33.693Z"
   },
-  "workStartedAt": "2026-12-23T12:27:09.217Z"
+  "workStartedAt": "2026-12-23T12:27:09.217Z",
+  "reviewStartedAt": "2026-12-23T12:30:29.156Z",
+  "verification": {
+    "command": "( set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; unset VITEST_MAX_WORKERS; S=$(mktemp -d \"${TMPDIR:?}/v.XXXXXX\"); D=packages/moe-daemon; F=(src/accounts/{cli,vmTokens}.test.ts src/commands/checkArchitecture.cli.test.ts src/util/version.test.ts src/index.version.test.ts); git archive HEAD | tar -x -C \"$S\"; (cd $D; cp --parents \"${F[@]}\" \"$S/$D\"); cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; node --input-type=module -e 'import {resolveConfig} from \"vitest/node\";const {test:t}=await resolveConfig({watch:false});console.log(process.platform,t.testTimeout);if(process.platform!==\"win32\"||t.testTimeout!==5000)process.exit(1)'; P=(); for i in 1 2 3 4; do NO_COLOR=1 npx vitest run --maxWorkers=5 \"${F[@]}\" > run$i.log 2>&1 & P+=($!); done; R=0; for p in \"${P[@]}\"; do wait $p || R=1; done; tail -n 12 run?.log; exit $R )",
+    "exitCode": 0,
+    "outputTail": "win32 5000\n==> run1.log <==\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/v.jekr1g/packages/moe-daemon\n\n\n Test Files  5 passed (5)\n      Tests  49 passed | 1 skipped (50)\n   Start at  14:27:56\n   Duration  125.82s (tests 100%)\n\n\n==> run2.log <==\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/v.jekr1g/packages/moe-daemon\n\n\n Test Files  5 passed (5)\n      Tests  49 passed | 1 skipped (50)\n   Start at  14:27:56\n   Duration  125.82s (tests 100%)\n\n\n==> run3.log <==\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/v.jekr1g/packages/moe-daemon\n\n\n Test Files  5 passed (5)\n      Tests  49 passed | 1 skipped (50)\n   Start at  14:27:56\n   Duration  122.12s (tests 100%)\n\n\n==> run4.log <==\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/v.jekr1g/packages/moe-daemon\n\n\n Test Files  5 passed (5)\n      Tests  49 passed | 1 skipped (50)\n   Start at  14:27:56\n   Duration  125.81s (tests 100%)\n\n",
+    "reportedAt": "2026-12-23T12:30:29.156Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/accounts/cli.test.ts",
+    "packages/moe-daemon/src/accounts/vmTokens.test.ts",
+    "packages/moe-daemon/src/commands/checkArchitecture.cli.test.ts",
+    "packages/moe-daemon/src/index.version.test.ts",
+    "packages/moe-daemon/src/util/version.test.ts"
+  ],
+  "completionSummary": "Adjusted local timeouts in five daemon subprocess test files. Real CLI launches, assertions, skips, production limits, and Vitest’s global 5 s default are unchanged. Ran the approved check verbatim with native Windows Node 24.16.0 in Git Bash: all four concurrent runs passed (49 passed, 1 existing skip each). Parity check, lint, and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "29e708ac19e626e146b1b145fb7113a0b0523c76",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T12:26:21Z",
+      "paths": [
+        "packages/moe-daemon/src/accounts/cli.test.ts",
+        "packages/moe-daemon/src/accounts/vmTokens.test.ts",
+        "packages/moe-daemon/src/commands/checkArchitecture.cli.test.ts",
+        "packages/moe-daemon/src/index.version.test.ts",
+        "packages/moe-daemon/src/util/version.test.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T12:31:28.917Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
