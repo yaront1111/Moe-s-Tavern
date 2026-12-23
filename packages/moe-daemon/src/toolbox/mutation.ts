@@ -13,8 +13,8 @@ import { OUTCOMES } from './host.js';
 import type { ToolExecution, ToolExecutionResult, ToolExecutor } from './invocation.js';
 import { fields, integer, list, oneOf, projectPath, refuseRepeatedKeys, text } from './manifest.js';
 
-function binding(state: StateManager, candidateId: string, { owner, candidateTree, workspace, pin, projectPath }: ToolExecution) {
-  assert(owner && candidateTree && pin.projectId === state.project?.id && projectPath === state.projectPath);
+function binding(state: StateManager, candidateId: string, { owner, candidateTree, workspace, pin, projectPath, environments }: ToolExecution) {
+  assert(owner && candidateTree && environments.length && pin.projectId === state.project?.id && projectPath === state.projectPath);
   const attempt = currentAttempt(state, owner.taskId), candidate = listCandidatesForTask(state, owner.taskId).at(-1);
   assert(attempt?.phase === 'running' && attempt.id === owner.attemptId && attempt.generation === owner.generation);
   assert(attempt.workspace === workspace && candidate?.id === candidateId && candidate.taskId === owner.taskId);
@@ -45,9 +45,8 @@ async function changedLine({ pin: { tool }, args, workspace, commit, candidateTr
   assert(refs.trim() === base.toLowerCase() + '\n' + candidateTree);
   const diff = await git('diff-tree', ['--literal-pathspecs', 'diff-tree', '-r', '-p', '-U0', '--inter-hunk-context=0',
     '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', base, commit, '--', target], { maxBuffer: MAX_REPORT_BYTES });
-  for (const [, start, count = '1'] of diff.matchAll(/\n@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/g)) {
+  for (const [, start, count = '1'] of diff.matchAll(/\n@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/g))
     if (line >= +start && line < +start + +count) return { target, test, line, row, source: code.content, tests: suite.content };
-  }
   throw new Error('Not an added line');
 }
 
@@ -56,6 +55,7 @@ const mutators = ['ArithmeticOperator', 'ArrayDeclaration', 'ArrowFunction', 'As
   'BlockStatement', 'BooleanLiteral', 'CallExpression', 'ConditionalExpression', 'EqualityOperator', 'LogicalOperator',
   'MethodExpression', 'ObjectLiteral', 'OptionalChaining', 'Regex', 'StringLiteral', 'UnaryOperator', 'UpdateOperator'];
 const id = (v: unknown) => text('id', v, /^(0|[1-9]\d{0,5})$/);
+const optionalText = (v: unknown) => v === undefined || typeof v === 'string';
 
 function locations(suite: Record<string, unknown>, { test, tests }: Selection) {
   const lines = tests.split(/\r?\n/), refs = new Map<string, string>();
@@ -63,56 +63,63 @@ function locations(suite: Record<string, unknown>, { test, tests }: Selection) {
     const t = fields(at, item, ['id', 'name', 'location']), key = id(t.id);
     assert(!refs.has(key) && typeof t.name === 'string');
     const start = fields(at, fields(at, t.location, ['start']).start, ['line', 'column']);
-    const line = integer('line', start.line, 1, lines.length);
-    const column = integer('column', start.column, 1, lines[line - 1].length);
+    const line = integer('line', start.line, 1, lines.length), column = integer('column', start.column, 1, lines[line - 1].length);
     refs.set(key, test + ':' + line + ':' + column);
   });
   return refs;
 }
 
 function evidence(m: Record<string, unknown>, refs: Map<string, string>) {
+  assert(m.static === undefined || typeof m.static === 'boolean');
+  assert(optionalText(m.description) && optionalText(m.statusReason) && (m.duration === undefined || Number.isFinite(m.duration)));
   const completed = integer('testsCompleted', m.testsCompleted, 1, refs.size);
-  const resolve = (field: string, value: unknown) => {
+  const resolve = (field: 'coveredBy' | 'killedBy') => {
     const max = field === 'coveredBy' && m.status === 'Killed' ? refs.size : completed;
-    const ids = list(field, value, 0, max, (_, v) => id(v));
+    const ids = list(field, m[field], 0, max, (_, v) => id(v));
     assert(new Set(ids).size === ids.length && ids.every(key => refs.has(key)));
     return ids.map(key => refs.get(key)).join(', ');
   };
-  const covered = resolve('coveredBy', m.coveredBy);
-  const killed = m.killedBy === undefined ? '' : resolve('killedBy', m.killedBy);
-  // Static mutants can be killed even though Stryker recorded no per-test coverage.
-  assert(m.status === 'Killed' ? killed : m.status === 'Survived' && covered && !killed);
+  const covered = resolve('coveredBy'), killed = m.killedBy === undefined ? '' : resolve('killedBy');
+  // Static mutants run the suite even when Stryker has no per-test coverage.
+  assert(m.status === 'Killed' ? killed : m.status === 'Survived' && !killed && (covered || m.static === true));
   const actual = [covered && 'coveredBy: ' + covered, killed && 'killedBy: ' + killed].filter(Boolean).join('; ');
   assert(actual.length <= 2000);
-  return actual;
+  return actual || 'static; testsCompleted: ' + completed;
 }
 
 function findings(bytes: Buffer, selection: Selection) {
   const json = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   const raw = fields('native', JSON.parse(json), ['schemaVersion', 'framework', 'files', 'testFiles', 'config', 'projectRoot', 'thresholds']);
   refuseRepeatedKeys(json);
-  const framework = requirePlainObject(raw.framework, 'framework'), config = requirePlainObject(raw.config, 'config');
-  assert(raw.schemaVersion === '1.0' && framework.name === 'StrykerJS' && framework.version === '10.2.0');
+  const { name, version, branding, dependencies } = requirePlainObject(raw.framework, 'framework');
+  assert(raw.schemaVersion === '1.0' && name === 'StrykerJS' && version === '10.2.0' && optionalText(raw.projectRoot));
+  if (branding !== undefined) {
+    const { homepageUrl, imageUrl } = requirePlainObject(branding, 'branding');
+    assert(typeof homepageUrl === 'string' && URL.canParse(homepageUrl) && optionalText(imageUrl));
+  }
+  if (dependencies !== undefined) assert(Object.values(requirePlainObject(dependencies, 'dependencies')).every(v => typeof v === 'string'));
+  const thresholds = requirePlainObject(raw.thresholds, 'thresholds'), config = requirePlainObject(raw.config, 'config');
+  for (const key of ['high', 'low']) integer(key, thresholds[key], 0, 100);
   const { target, line, row, test } = selection;
-  assert(config.testRunner === 'vitest' && isDeepStrictEqual(config.mutate, [target + ':' + line + '-' + line]));
+  const expected = { testRunner: 'vitest', plugins: ['@stryker-mutator/vitest-runner'], reporters: ['json'], jsonReporter: { fileName: 'out.json' },
+    configFile: 'job.json', checkers: [], appendPlugins: [], dryRunOnly: false, ignoreStatic: false, coverageAnalysis: 'perTest',
+    mutate: [target + ':' + line + '-' + line], concurrency: 1, inPlace: false, incremental: false, symlinkNodeModules: false };
+  for (const [key, value] of Object.entries(expected)) assert(isDeepStrictEqual(config[key], value));
   const file = requirePlainObject(fields('files', raw.files, [target])[target], target);
   const suite = requirePlainObject(fields('testFiles', raw.testFiles, [test])[test], test);
-  assert(file.source === selection.source && suite.source === selection.tests);
-  const refs = locations(suite, selection), ids = new Set<string>(), seen = new Set<string>();
+  assert(file.language === 'typescript' && file.source === selection.source && suite.source === selection.tests);
+  const refs = locations(suite, selection), seen = new Set<string>();
   const mutants = list('mutants', file.mutants, 1, 64, (at, item) => requirePlainObject(item, at));
   if (mutants.some(m => m.status === 'Timeout')) return null;
+  assert(new Set(mutants.map(m => id(m.id))).size === mutants.length);
   return mutants.map(m => {
-    const at = 'mutant', key = id(m.id);
-    assert(!ids.has(key));
-    ids.add(key);
-    const span = fields(at, m.location, ['start', 'end']);
+    const at = 'mutant', span = fields(at, m.location, ['start', 'end']);
     const start = fields(at, span.start, ['line', 'column']), end = fields(at, span.end, ['line', 'column']);
     assert(start.line === line && end.line === line);
     const startColumn = integer(at, start.column, 1, row.length), endColumn = integer(at, end.column, startColumn + 1, row.length + 1);
     const rule = oneOf(at, m.mutatorName, mutators) + ':sha256:' + hash('sha256', text(at, m.replacement, /^[^\p{Cs}]*$/u));
     const identity = [rule, startColumn, endColumn].join();
-    assert(!seen.has(identity));
-    seen.add(identity);
+    assert(!seen.has(identity)); seen.add(identity);
     return { rule, path: target, range: { startLine: line, startColumn, endLine: line, endColumn }, actual: evidence(m, refs),
       ...(m.status === 'Killed' ? { severity: 'info', message: 'Killed' }
         : { severity: 'warning', message: 'Survived: review test coverage; mutation may be equivalent.' }) };
@@ -129,7 +136,6 @@ export async function runMutation(state: StateManager, candidateId: string, job:
   try {
     const candidate = binding(state, candidateId, job);
     const snapshot = { ...job, args: { ...job.args }, owner: { ...job.owner }, environments: [...job.environments] };
-    assert(snapshot.environments.length);
     const selection = await changedLine(job, candidate.baseRevision);
     const { pin, commit, environments } = snapshot, { entry, tool } = pin;
     assert(job.pin === pin && isDeepStrictEqual(job, snapshot) && isDeepStrictEqual(candidate, binding(state, candidateId, job)));
@@ -137,8 +143,7 @@ export async function runMutation(state: StateManager, candidateId: string, job:
       && entry.data.length && hash('sha256', entry.data) === entry.sha256);
     const { outcome, source, environment, exitCode, stdout } = await execute(job);
     if (outcome !== 'completed') return failure(oneOf('outcome', outcome, OUTCOMES));
-    assert(environment && environments.includes(environment));
-    assert(source?.commit === commit && source.tree === candidate.treeSha);
+    assert(environment && environments.includes(environment) && source?.commit === commit && source.tree === candidate.treeSha);
     if (exitCode === 2) return failure('unavailable', 2);
     if (exitCode === 3) return failure('failed', 3);
     const limit = Math.min(tool.limits.maxOutputBytes, MAX_REPORT_BYTES);

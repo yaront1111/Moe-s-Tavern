@@ -18,13 +18,11 @@ import { pinTool } from './trust.js';
 const target = 'src/positive.ts', test = 'src/positive.test.ts', tool = 'stryker';
 const source = 'export const positive = (n: number) => n > 0;\nexport const negative = (n: number) => n < 0;\n';
 const weak = `import { describe, it, expect } from 'vitest'; import { positive } from './positive.js';
-describe('SECRET', () => { it('one', () => expect(positive(1)).toBe(true));
-});
-`;
+describe('SECRET', () => { it('one', () => expect(positive(1)).toBe(true));\n});\n`;
+const falsy = weak.replace('positive(1)).toBe(true)', 'positive(-1)).toBeFalsy()');
 const strong = weak.replace('\n});', "\n  it('zero', () => expect(positive(0)).toBe(false));\n});");
-const owner = { taskId: 'task-1', attemptId: 'attempt-1', generation: 1 };
+const owner = { taskId: 'task-1', attemptId: 'attempt-1', generation: 1 }, revision = { planRevision: 1, approvedPlanRevision: 1 };
 const seat = { ...owner, workerId: 'worker-1', sessionId: 'seat', scope: 'task', invocationId: 'inv-' + 'a'.repeat(32) };
-const revision = { planRevision: 1, approvedPlanRevision: 1 };
 const rule = 'EqualityOperator:sha256:' + hash('sha256', 'n >= 0');
 
 async function fixture(h: ToolTestHarness) {
@@ -46,25 +44,21 @@ async function fixture(h: ToolTestHarness) {
   const pin = await pinTool({ project, projectRoot: workspace, manifest, toolId: tool });
   const git = (...args: string[]) => execFileSync(gitExecutable(), ['-c', 'core.autocrlf=false', '-c', 'core.hooksPath=',
     '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], { cwd: workspace, env: readOnlyGitEnv(), encoding: 'utf8' });
-  function commit(code: string, suite: string) {
-    fs.writeFileSync(path.join(workspace, target), code);
-    fs.writeFileSync(path.join(workspace, test), suite);
+  function save(code: string, suite: string) {
+    for (const [file, data] of [[target, code], [test, suite]]) fs.writeFileSync(path.join(workspace, file), data);
     git('add', 'src'); git('commit', '-qm', 'fixture');
-    return git('rev-parse', 'HEAD').trim();
+    return git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split('\n');
   }
   git('init', '-q'); fs.mkdirSync(path.join(workspace, 'src'));
-  const baseRevision = commit(source.replace('n >', 'n <') + '// deleted\n', weak);
-  fs.writeFileSync(path.join(workspace, 'src/split.ts'), '// comment\u2028' + source);
-  fs.writeFileSync(path.join(workspace, 'src/split.test.ts'), weak);
-  for (const size of [513, 65537]) {
-    fs.writeFileSync(path.join(workspace, 'src', size + '.ts'), (size > 513 ? source : '') + 'x'.repeat(size));
-    fs.writeFileSync(path.join(workspace, 'src', size + '.test.ts'), weak);
+  const [baseRevision] = save(source.replace('n >', 'n <') + '// deleted\n', weak);
+  for (const [stem, code] of [['split', '// comment\u2028' + source], ['513', 'x'.repeat(513)], ['65537', source + 'x'.repeat(65537)]]) {
+    fs.writeFileSync(path.join(workspace, 'src', stem + '.ts'), code);
+    fs.writeFileSync(path.join(workspace, 'src', stem + '.test.ts'), weak);
   }
   return async (suite: string) => {
-    const head = commit(source, suite), tree = git('rev-parse', 'HEAD^{tree}').trim();
-    const { candidate } = await recordCandidate(state, { ...owner, treeSha: tree, baseRevision, deliveryTarget: 'main' });
-    const job: ToolExecution = { owner, workspace, projectPath: workspace, pin, args: { target, line: 1 },
-      candidateTree: tree, commit: head, environments: ['vm'] };
+    const [commit, candidateTree] = save(source, suite);
+    const { candidate } = await recordCandidate(state, { ...owner, treeSha: candidateTree, baseRevision, deliveryTarget: 'main' });
+    const job: ToolExecution = { owner, workspace, projectPath: workspace, pin, args: { target, line: 1 }, candidateTree, commit, environments: ['vm'] };
     return { job, candidateId: candidate.id, git };
   };
 }
@@ -77,7 +71,7 @@ it.runIf(process.env.EX16_REAL === '1')('a new boundary assertion kills the surv
   const initial = fs.readdirSync(cwd).sort();
   const guest = (dir: string, { pin, workspace, args }: ToolExecution) => spawnSync(process.execPath,
     [path.join(workspace, pin.entry.path), '--line=' + args.line, '--target=' + args.target], { cwd: dir, timeout: 50000 });
-  for (const suite of [weak, strong]) {
+  for (const suite of [weak, falsy, strong]) {
     const { job, candidateId, git } = await freeze(suite);
     const { report } = await runMutation(h.state, candidateId, job, async input => {
       expect(input).toEqual(job);
@@ -89,12 +83,12 @@ it.runIf(process.env.EX16_REAL === '1')('a new boundary assertion kills the surv
     expect(report!.findings.map(f => f.range?.startLine)).toEqual([1, 1, 1, 1, 1]);
     expect(report!.findings.find(f => f.rule === rule)).toMatchObject({ path: target,
       range: { startLine: 1, startColumn: 40, endLine: 1, endColumn: 45 },
-      ...(suite === weak ? { severity: 'warning', message: expect.stringMatching(/survived.*equivalent/i), actual: 'coveredBy: ' + test + ':2:28' }
+      ...(suite !== strong ? { severity: 'warning', message: expect.stringMatching(/survived.*equivalent/i), actual: 'coveredBy: ' + test + ':2:28' }
         : { severity: 'info', message: 'Killed', actual: `coveredBy: ${test}:2:28, ${test}:3:3; killedBy: ${test}:3:3` }) });
-    expect(git('diff', 'HEAD')).toBe('');
-    expect(git('diff', '--cached')).toBe('');
-    expect(fs.readFileSync(path.join(cwd, target), 'utf8')).toBe(source);
-    expect(fs.readFileSync(path.join(cwd, test), 'utf8')).toBe(suite);
+    if (suite === falsy) expect(report!.findings.find(f => f.rule.startsWith('ArrowFunction:')))
+      .toMatchObject({ severity: 'warning', actual: 'static; testsCompleted: 1' });
+    expect(git('status', '--porcelain', '--untracked-files=no')).toBe('');
+    for (const [file, data] of [[target, source], [test, suite]]) expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(data);
     if (suite === strong) {
       expect(guest(src, job).status).toBe(2); // No local pair: never fall back to the parent's.
       fs.unlinkSync(path.join(cwd, test));
@@ -120,53 +114,55 @@ it.each<Partial<ToolExecution>>([
   expect(execute).not.toHaveBeenCalled();
 });
 
-it('delegates the admitted job unchanged, once', async () => {
-  const execute = vi.fn<ToolExecutor>().mockRejectedValue(new Error('SECRET'));
-  expect((await runMutation(h.state, candidateId, job, execute)).result.outcome).toBe('failed');
-  expect(execute.mock.calls).toEqual([[job]]);
-});
-
 const t = { id: '7', name: 'SECRET', location: { start: { line: 2, column: 28 } } };
 const m = { id: '0', mutatorName: 'EqualityOperator', replacement: 'n >= 0', status: 'Survived', statusReason: 'SECRET',
   testsCompleted: 1, coveredBy: ['7'], location: { start: { line: 1, column: 40 }, end: { line: 1, column: 45 } } };
-const native = (mutants: unknown[] = [m], tests = [t]) => JSON.stringify({
-  schemaVersion: '1.0', framework: { name: 'StrykerJS', version: '10.2.0' }, config: { testRunner: 'vitest', mutate: [target + ':1-1'] },
-  files: { [target]: { source, mutants } }, testFiles: { [test]: { source: weak, tests } },
+const framework = { name: 'StrykerJS', version: '10.2.0' };
+const config = { testRunner: 'vitest', plugins: ['@stryker-mutator/vitest-runner'], reporters: ['json'], jsonReporter: { fileName: 'out.json' },
+  configFile: 'job.json', checkers: [], appendPlugins: [], dryRunOnly: false, ignoreStatic: false, coverageAnalysis: 'perTest',
+  mutate: [target + ':1-1'], concurrency: 1, inPlace: false, incremental: false, symlinkNodeModules: false };
+const native = (mutants: unknown[] = [m], tests = [t], overrides = {}) => JSON.stringify({
+  schemaVersion: '1.0', framework, thresholds: { high: 80, low: 60 }, config,
+  files: { [target]: { language: 'typescript', source, mutants } }, testFiles: { [test]: { source: weak, tests } }, ...overrides,
 });
 const raw = native();
-const reply = (over: Partial<ToolExecutionResult> = {}): ToolExecutor => async () => ({
-  outcome: 'completed', environment: 'vm', source: { commit: job.commit, tree: job.candidateTree! }, exitCode: 0, stdout: Buffer.from(raw), ...over,
+type Reply = Partial<ToolExecutionResult> & { commit?: string; tree?: string };
+const reply = ({ commit = job.commit, tree = job.candidateTree!, ...over }: Reply = {}): ToolExecutor => async () => ({
+  outcome: 'completed', environment: 'vm', source: { commit, tree }, exitCode: 0, stdout: Buffer.from(raw), ...over,
 });
 
-it.each<[Partial<ToolExecutionResult>, string]>([
+it.each<[Reply | null, string]>([
+  [null, 'failed'], [{ commit: 'a'.repeat(40) }, 'failed'], [{ tree: 'b'.repeat(40) }, 'failed'],
   [{ outcome: 'timeout' }, 'timeout'], [{ stdout: Buffer.from(native([{ ...m, status: 'Timeout' }])) }, 'timeout'],
   [{ stdout: Buffer.from(native([{ id: '1', status: 'NoCoverage' }, { id: '2', status: 'Timeout' }])) }, 'timeout'],
   [{ exitCode: 2 }, 'unavailable'], [{ exitCode: 3 }, 'failed'], [{ environment: 'other' }, 'failed'],
 ])('discards output on execution failure %#', async (over, outcome) => {
-  const run = await runMutation(h.state, candidateId, job, reply(over));
-  expect(run).toMatchObject({ result: { outcome, stdout: null, exitCode: over.exitCode ?? null }, report: null });
-  if (over.exitCode === 2) expect(run.result.failure).toBe('unsupported-runner');
+  const execute = over ? vi.fn(reply(over)) : vi.fn<ToolExecutor>().mockRejectedValue(new Error('SECRET'));
+  const run = await runMutation(h.state, candidateId, job, execute);
+  expect(execute.mock.calls).toEqual([[job]]);
+  expect(run).toMatchObject({ result: { outcome, stdout: null, exitCode: over?.exitCode ?? null }, report: null });
+  if (over?.exitCode === 2) expect(run.result.failure).toBe('unsupported-runner');
 });
 
 it.each([
+  ...Object.entries(config).map(([k, v]) => native([m], [t], { config: { ...config, [k]: Array.isArray(v) ? [...v, 'SECRET'] : true } })),
+  ...[undefined, { high: 101, low: 0 }, { high: 100, low: -1 }, { high: 80, low: 1.5 }].map(thresholds => native([m], [t], { thresholds })),
+  raw.replace('"language":"typescript",', ''), native([m], [t], { projectRoot: 1 }),
+  ...[{ branding: {} }, { dependencies: { x: 1 } }].map(extra => native([m], [t], { framework: { ...framework, ...extra } })),
+  ...[{ static: 'no' }, { statusReason: null }, { description: 1 }, { duration: '1' }, { coveredBy: ['8'] }, { coveredBy: [] },
+    { status: 'Killed' }, { status: 'Killed', killedBy: ['8'] }, { testsCompleted: 0 }, { status: 'NoCoverage' },
+    { static: true, coveredBy: [], testsCompleted: 0 }, { static: true, coveredBy: [], status: 'NoCoverage' }].map(extra => native([{ ...m, ...extra }])),
   native([]), native([m], []), native([m, { ...m, replacement: 'false' }]), native([m, { ...m, id: '1' }]), native([m], [t, t]),
-  native([{ ...m, coveredBy: ['8'] }]), native([{ ...m, status: 'Killed' }]), native([{ ...m, coveredBy: [] }]),
   native([{ ...m, coveredBy: ['7', '8'] }], [t, { ...t, id: '8' }]),
   native(Array.from({ length: 65 }, (_, i) => ({ ...m, id: String(i), replacement: String(i) }))),
   raw.replace('"column":45', '"column":99'), raw.replace('"line":1', '"line":2'), raw.replace('"column":28', '"column":0'),
   raw.replace('EqualityOperator', 'SECRET'), raw.replace('"files":{', '"files":{"other":{},'),
-  native([{ ...m, status: 'Killed', killedBy: ['8'] }]), native([{ ...m, testsCompleted: 0 }]), native([{ ...m, status: 'NoCoverage' }]),
   raw.replace('n > 0', 'n < 0'), raw.replace('positive(1)', 'positive(2)'), raw.replace('10.2.0', '10.2.1'),
   raw.replace('{', '{"candidateId":"forged",'), raw.replace('{', '{"schemaVersion":"9",'), raw.slice(0, -1),
   raw.padEnd(MAX_REPORT_BYTES + 1), Buffer.from(raw.replace('SECRET', 'ÿ'), 'latin1'),
 ])('refuses invalid native report %#', async data => {
   expect(await runMutation(h.state, candidateId, job, reply({ stdout: Buffer.from(data) })))
-    .toMatchObject({ report: null, result: { outcome: 'failed', stdout: null } });
-});
-
-it('rejects the wrong measured commit or tree', async () => {
-  for (const source of [{ commit: 'a'.repeat(40), tree: job.candidateTree! }, { commit: job.commit, tree: 'b'.repeat(40) }])
-    expect((await runMutation(h.state, candidateId, job, reply({ source }))).report).toBeNull();
+    .toEqual({ report: null, result: { outcome: 'failed', stdout: null, environment: null, source: null, exitCode: null } });
 });
 
 it('persists only candidate-bound advisory references, not native output or checks', async () => {
