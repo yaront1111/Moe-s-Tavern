@@ -103,8 +103,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -119,7 +119,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:30:49.363Z",
-  "updatedAt": "2026-12-23T09:59:21.088Z",
+  "updatedAt": "2026-12-23T10:07:36.091Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:35:52.841Z",
@@ -129,7 +129,9 @@
     "firstClaimAt": "2026-12-23T09:36:03.513Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "doneAt": "2026-12-23T10:07:07.995Z",
+    "wallClockMs": 1864482
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -173,10 +175,11 @@
   "planApprovedAt": "2026-12-23T09:41:04.773Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T09:41:04Z",
-    "at": "2026-12-23T09:59:06.231Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T09:59:13Z",
+    "at": "2026-12-23T10:07:36.091Z"
   },
   "workStartedAt": "2026-12-23T09:42:01.114Z",
   "reviewStartedAt": "2026-12-23T09:58:18.988Z",
@@ -215,5 +218,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T10:07:07.995Z",
+  "reviewCompletedAt": "2026-12-23T10:07:07.995Z",
+  "reviewSummary": "Verified both DoD on 94306d978b6795472bb205c4f38d0dc1aef00dac (parent 637b9142554d0f2ec910de03d7a846f905db663d, exact candidate tree 05ddb5b4, git show/branch --contains on moe/work-2026-10-24; 5 planned files +114/-25, net +89). Reran task.verification = checkRefs[0] verbatim in an isolated pinned clone/archive, Git Bash + Windows Node 24.16.0: exit 0 in 240 s, docs marker, npm ci, npx tsc -p tt.json and npx vitest run src/toolbox src/tools/toolbox src/server/McpAdapter: 19 files, 955 passed, 0 failed, 1 unrelated opt-in EX16_REAL skip. Concurrent 637b9142 added milestones.test.ts during worker verification (separate rerun 28/28, accounts for 927 → 955). git diff --check, node --check scripts/local-runner/tool-host.mjs and bash scripts/tests/parity-check.sh && npm run lint passed. The real Git/MCP/child/runTool test with simulated VM/cache failed on parent code (null ID), passed on landed code: exact dependency ID only on approval refusal, no output, source, exit code, session or automatic grant; changed approvals conflict on replay, fresh ID executes once. Verified doc contract and additional isolated Vitest probes for raw IPC filtering, failed cleanup, malformed/approved IDs, task replay after restart, no-ID paths, advisory-only storage and opaque completed IDs. No live VM certification claimed.",
+  "requiredCheckAtDone": null
 }

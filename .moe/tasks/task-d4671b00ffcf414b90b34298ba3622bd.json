@@ -14,36 +14,57 @@
     {
       "stepId": "step-1",
       "description": "Stop the clash at submit_plan. The approval rule in delivery/policy.ts stays exactly as it is, so DoD 4 needs no human yes.\n\nIn tools/submitPlan.ts, right after the plan-size refusal and before the existence gate: when the contract declares requiredChecks and `isVerifiedLocal(state, task)`, refuse a plan with a step file (`affectedFiles` or `newFiles`) at or under any configs, scripts or assertionRoots path. Use `invalidInput('executionContract.requiredChecks', ...)`. The message names each file with the path that covers it (first 10, then a count), says qa_approve would refuse the landed work as protected-check-changed, and gives the fix: name only files the task leaves alone, never a folder it writes to; if the measured revision already holds a file's final bytes, leave that file out of the steps. An explicit requiredCheckRevision is no exemption.\n\nPut the matching in a small helper in delivery/requiredChecks.ts, on `protectedPaths` and the private `covers` there, folding case with `pathKey` as the other submit gates do. Add one sentence on the rule to the requiredChecks schema description.\n\nTests, in requiredChecks.strong.test.ts:\n- refused with the task unchanged, naming file and path: a new test under a root, an edited test, an edited config, an edited script.\n- with assertionRoots naming only tests/a.test.ts, a plan adding tests/new.test.ts is accepted, and its candidate with passing checks misses no evidence. A later candidate that also changes tests/a.test.ts reports protected-check-changed for it (DoD 2).\n- legacy and observe still accept the overlapping plan.\n\nThe fixture in dependencyReadiness.strict.test.ts plans an edit to its own protected file.ts, so all 50 of its tests go red. Give its step another file (`newFiles: ['app.ts']`) and change nothing else there.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/requiredChecks.ts",
         "packages/moe-daemon/src/tools/submitPlan.ts",
         "packages/moe-daemon/src/delivery/requiredChecks.strong.test.ts",
         "packages/moe-daemon/src/state/dependencyReadiness.strict.test.ts"
       ],
-      "startedAt": "2026-12-23T10:01:25.784Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/requiredChecks.ts",
+        "packages/moe-daemon/src/tools/submitPlan.ts",
+        "packages/moe-daemon/src/delivery/requiredChecks.strong.test.ts",
+        "packages/moe-daemon/src/state/dependencyReadiness.strict.test.ts"
+      ],
+      "note": "Added the verified-local protected path refusal after plan sizing and before path existence and writes. Reused protectedPaths, covers, pathKey and the affected-path error's 10-item summary. No change to policy.ts. Adjusted only the planned step file in dependencyReadiness.strict. In a temp Git clone with npm ci --prefer-offline, npx vitest run src/delivery/requiredChecks.strong.test.ts -t \"submit_plan protected paths\" --reporter=default: RED 6 failures (overlap submissions resolved), 4 controls passed; GREEN all 10 passed after fix and refactor, 83 unrelated filtered. Covers refusal without memory/disk writes, pinned revision, normalization, segment boundary, legacy/observe, and passing vs unplanned test drift.",
+      "startedAt": "2026-12-23T10:01:25.784Z",
+      "completedAt": "2026-12-23T10:05:00.281Z"
     },
     {
       "stepId": "step-2",
       "description": "Correct the guidance.\n\n- docs/roles/architect.reference.md, Verified-local plans: the `Declare the owed gate as an entry` bullet stops telling planners to name the test roots and points to a new bullet after it. That bullet says: a candidate that changes, removes or adds a file under a protected path is refused at qa_approve after it has landed, so submit_plan refuses a plan whose steps name one; a task that adds or edits tests names in assertionRoots the existing test files it must not change, or a folder it writes nothing to, never the test root; a task that changes no test can name the whole root; a change to the gate's package-lock.json has to reach the target first, by a human commit, and the rest is planned after it.\n- docs/MCP_SERVER.md, `Protected required checks (CQ-V01)` under submit_plan: add the new refusal beside the other INVALID_INPUT ones.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Only the architect.reference.md entry may change: marker, body lines and one new shipped sha. task-8a8f5caf is editing the worker.reference.md entry at the same time, so leave that one alone.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/roles/architect.reference.md",
         "docs/MCP_SERVER.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/roles/architect.reference.md",
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "note": "Updated the verified-local architect guide and submit_plan MCP contract: protect untouched tests, not a directory the task writes to; land gate lockfile changes by human commit first. Generated initFiles.ts in the history-bearing temp clone at base 94306d97 (base regeneration clean); applied only the architect.reference.md marker, body and shipped SHA 1b490070945a. cmp with generator output and git diff --check passed; no worker entry changed.",
+      "startedAt": "2026-12-23T10:05:00.310Z",
+      "completedAt": "2026-12-23T10:05:51.468Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify once: run checkRefs[0] exactly as stored, from this worktree, in bash (Git Bash on Windows). It tests a scratch clone holding this worktree's tracked docs/ and packages/ changes and took 1 min 45 s on a busy host at planning. A pass is exit 0 with 14 test files passed. `FAIL initFiles.ts stale` means step 2's regeneration is missing or used the wrong base.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim with Windows Git Bash in this worktree: exit 0 in 71s. Fresh clone, npm ci, generator freshness and npx tsc --noEmit passed. Vitest 5.1.2: 14 files passed, 561 tests passed, 2 skipped (563 total), no failures, 43.57s. Also ran settings.qualityGate (bash scripts/tests/parity-check.sh && npm run lint): exit 0, parity passed and role docs within limits.",
+      "startedAt": "2026-12-23T10:05:51.500Z",
+      "completedAt": "2026-12-23T10:07:24.490Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: a legacy or observe plan refused that was accepted before; a sibling path such as tests-old/x matched by the root tests; a refusal that still wrote something to the task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:07:24.506Z"
     }
   ],
   "planRevision": 1,
@@ -60,11 +81,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:38:30.183Z",
-  "updatedAt": "2026-12-23T10:01:25.784Z",
+  "updatedAt": "2026-12-23T10:07:24.507Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:40:03.780Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 7
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -77,7 +99,11 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:00:24.553Z",
   "executionContract": {

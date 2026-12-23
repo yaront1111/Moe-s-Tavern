@@ -14,31 +14,50 @@
     {
       "stepId": "step-1",
       "description": "Make a landing retry completable in the evidence gate.\n\n`assertCompletionEvidenceEligible` (util/executionAuthorization.ts; its one caller is completeTask.ts) also takes the daemon state. Evidence on the caller's own attempt counts as today. New: while `task.landingRetry` is set, a plan step also counts when its `completedAt` is at or before `landingRetry.at` and any attempt of this task (`listAttempts`) recorded evidence for it at the approved revision. The refusal's code, text and context stay as they are.\n\nWhy this rule: qa_reject, a reopen and a replan all clear `completedAt`, so an older stamp means the step was not redone since the completion that failed to land. Look across all attempts, not only the last: a retry attempt records no step evidence, so a second failed landing would otherwise be refused again. No new stored field is needed.\n\nCorrect the three texts this makes untrue: the function's doc comment, the `StepCompletionEvidence` comment in types/schema.ts (comment only) and the complete_task tool description.\n\nTests go in completionAuthorization.test.ts and drive the real claim_next_task (`executionRoute: 'vm'`, `worktreeMode: 'on'`), get_context, complete_task and finalize_attempt `unlanded`. That file pins real readiness, so mock it behind a toggle that is off by default, as tools/executionRoute.test.ts does. Cases:\n- accepted: after an unlanded landing, a new attempt that calls only get_context and complete_task reaches REVIEW, and so does a third attempt after a second unlanded landing. Assert both tools are in the worker list of scripts/local-runner/guest-mcp-tools.json.\n- refused, naming step-1: no landingRetry, step-1 done by a released attempt, step-2 by the next.\n- refused, naming both steps: landingRetry set, plan revision moved.\n- refused, naming step-1: landingRetry set, steps reset at the same revision, step-1 redone by one attempt and step-2 by the next.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/util/executionAuthorization.ts",
         "packages/moe-daemon/src/tools/completeTask.ts",
         "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
       ],
-      "startedAt": "2026-12-23T09:49:34.134Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/executionAuthorization.ts",
+        "packages/moe-daemon/src/tools/completeTask.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "note": "Evidence gate takes state and, while landingRetry is set, counts a step whose completedAt <= landingRetry.at with evidence from any attempt of the task at the approved revision. Refusal code, text and context unchanged. Resumed after a CLI exit, so re-verified from disk: completionAuthorization.test.ts 37 passed, tsc clean. With the base gate only the new acceptance case fails (EXECUTION_EVIDENCE_INELIGIBLE). Four scratch mutations (no completedAt bound, no landingRetry condition, no revision filter, previous attempt only) are each caught by a named test. Two cases beyond the plan's four: an unreadable landingRetry.at is refused, and a superseded attempt's malformed evidence is not read when no landing failed.",
+      "startedAt": "2026-12-23T09:49:34.134Z",
+      "completedAt": "2026-12-23T10:04:41.388Z"
     },
     {
       "stepId": "step-2",
       "description": "Document the retry route as the code behaves.\n\n- docs/MCP_SERVER.md, **Strict completion** under moe.complete_task: state the landing-retry rule, and that every other new attempt and any changed plan revision is still refused. Say what proves changed bytes on a retry: the fresh `verification` this call requires, and the owed checks run on the new candidate.\n- docs/SCHEMA.md, the **`stepCompletions`** paragraph: same correction.\n- docs/roles/worker.reference.md, LANDING rule: one clause where it says to call `moe.complete_task`, saying that under verified-local the steps completed before the failed landing still count while the plan revision is unchanged. Leave everything from `Both prompts end with this rule, verbatim:` onward as it is; the launcher harnesses pin that text.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Only the worker.reference.md entry may change: marker, body line and one new shipped sha. task-7d154d34 changes the same generated lines, which is why this row depends on it.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/SCHEMA.md",
         "docs/roles/worker.reference.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts",
+        "packages/moe-daemon/src/types/schema.ts"
+      ],
+      "note": "MCP_SERVER.md Strict completion has a Landing retry sub-bullet; SCHEMA.md stepCompletions and the LANDING rule carry the same rule. Text from \"Both prompts end with this rule, verbatim:\" onward is untouched. Checked against the wrapper before writing it: each landing freezes its own merged tree as a new candidate and the owed checks run on that. initFiles.ts regenerated in a clone at base 8d621b72 (base proven fresh first): 3 hunks, all worker.reference.md (marker, body line, one new sha), applied with Edit and cmp-equal to the generator output. types/schema.ts is a comment-only reword: the step-1 text could be read as if the approved revision did not apply on a landing retry.",
+      "startedAt": "2026-12-23T10:04:41.418Z",
+      "completedAt": "2026-12-23T10:07:27.822Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify once: run checkRefs[0] exactly as stored, from this worktree, in bash (Git Bash on Windows). It tests a scratch clone holding this worktree's tracked docs/ and packages/ changes and took about 35 s at planning. A pass is exit 0 with 12 test files passed (319 tests at planning, plus the new ones). `FAIL scripts/ changed` means guest-supervisor.py or another script moved, which this row must not do. `FAIL initFiles.ts stale` means step 2's regeneration is missing or used the wrong base.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:07:27.837Z"
     },
     {
       "stepId": "step-4",
@@ -61,11 +80,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:00:56.998Z",
+  "updatedAt": "2026-12-23T10:07:27.837Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 8
+    "plannedDistinctFileCount": 8,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -78,7 +98,10 @@
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:38:43.402Z",
   "executionContract": {
