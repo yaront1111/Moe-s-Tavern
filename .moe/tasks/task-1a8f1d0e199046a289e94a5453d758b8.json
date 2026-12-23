@@ -65,15 +65,19 @@
     {
       "stepId": "step-4",
       "description": "Regression in snapshots of the task worktree, once, inside the 20-minute gate budget (global rail; the human's ruling of 2026-11-04 18:07Z). This covers DoD 9 and the in-budget part of extra 1 of comment-8bf3a7e4. Use the regression-check skill.\n\n- Run checkRefs[0] (Linux, the gate) and checkRefs[1] (Windows) exactly as written. They are independent and may run at the same time. Hold the jetbrains-gradle lease for the whole of checkRefs[1], and release it on every path (mem:convention-jetbrains-gradle-lease).\n- checkRefs[0] runs three legs in parallel, each logging to $S/logs:\n  - VS Code: npm ci, npm test, npm run compile;\n  - parity-check.sh, then npm run lint;\n  - builds, then tests: proxy npm ci and build, daemon npm ci and build, then daemon npm test and node --test scripts/tests/*.test.mjs side by side. The scripts suite needs both dists: daemon-json-cap.test.mjs reads packages/moe-proxy/dist/utils.js, and usage-receipt.test.mjs G1 runs onboarding.mjs, which refuses without the proxy build.\n  It prints each log's tail, then SECS=<n> EXIT=<r>. `timeout 1200` makes 20 minutes a hard limit: exit 124 means over budget.\n- checkRefs[1]: Windows npm ci and build of daemon and proxy, then gradlew.bat test --rerun buildPlugin, then parity-check.ps1. It prints SECS=<n>.\n- Planner timing, taken once on 2026-11-04 at 18:23Z, on a snapshot of target edc3e937 at load average 5-10:\n  - checkRefs[0]: SECS=124, EXIT=0. Daemon 293 files, 7631 passed, 18 skipped. node --test 1607 tests, 0 fail, 219 skipped (119 s, the longest leg). VS Code 799 tests, 0 fail, 10 skipped; compile clean. Parity and lint OK.\n  - checkRefs[1] without Gradle: SECS=10, covering the snapshot copy, Windows npm ci and both builds, and parity-check.ps1. An architect seat cannot take the lease (mem:gotcha-architect-cannot-take-gradle-lease), so Gradle was not timed here. Earlier QA runs took about 2 min: test --rerun 55 s (WT-19), buildPlugin 55 s (task-864103f3).\n- Cut from revision 1's gate, and what covers each:\n  - `node scripts/tests/postflight-safe.mjs` under bash (31-45 min), powershell and pwsh (53 min or more each). The rail keeps the full launcher suites out of task gates. Today ci.yml's build-all-platforms runs them on every PR #230 push; once task-669e6aff lands, nightly.yml runs them on moe/work-2026-10-24. This row changes no wrapper byte.\n  - proxy and claude-plugin npm test. No CQ-M07 commit touches either package, and ci.yml's Test TypeScript job runs both on every push (task-669e6aff keeps the fast jobs per push). The proxy is still built, because the scripts suite needs its dist.\n  - the separate `npx tsc --noEmit`. npm run build runs the same tsc on the same tsconfig.json, so a type error still fails the gate.\n- Name the CI run that covers the cut launcher suites, by rule (mem:gotcha-dod-ci-run-after-worktree-landing). It is the first non-cancelled run that executes the bash, powershell and pwsh postflights on bytes that contain this worktree's base (`git merge-base HEAD moe/work-2026-10-24` in the worktree), which holds every dependsOn completion. Today that is ci.yml's build-all-platforms on a PR #230 push; once task-669e6aff lands, it is a nightly.yml run of moe/work-2026-10-24.\n  - Resolve it with `gh.exe run list -R yaront1111/Moe-s-Tavern --branch moe/work-2026-10-24 --limit 20 --json databaseId,workflowName,headSha,status,conclusion` and `git merge-base --is-ancestor <base> <tested sha>`. A nightly run that checks out another ref than its own branch has its tested sha in the checkout step's log.\n  - Quote the conclusions of its three postflight steps, or say it has not finished yet.\n- Never run npm in the shared checkout (project rail).\n- Start each run detached (nohup, record $!) and poll with bounded until-loops (mem:gotcha-qa-ps1-postflight-from-wsl). Kill only PIDs this session started; never pattern-kill.\n- Error handling for a red run:\n  - Read the failing leg's log in $S/logs. Rerun a timing-sensitive daemon file alone first (mem:gotcha-daemon-linux-snapshot-gate).\n  - Rerun the red suite once on the target's bytes from before this epic's last slice, to tell an older red from one this epic caused. A red this epic caused gets a bug row and a block. A pre-existing red is named in the summary with its tracking row.\n  - Exit 124 gets one rerun. A second overrun becomes a bug row asking to split the suite (global rail). Never raise the timeout.\n- The summary gives counts and SECS per suite: daemon files and tests, node --test, VS Code, parity and lint, the gradle XML totals and the buildPlugin zip sha256, plus the CI run named by rule.\n- complete_task's verification is checkRefs[0]; quote checkRefs[1]'s result in the summary.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T18:55:50.099Z"
+      "modifiedFiles": [],
+      "note": "Fresh checkRefs[0] gate SECS=275 EXIT=0. Pinned bec4e35d (target tip at start, contains original completion 963605c8); git archive excluding .moe plus cmp-verified CLAUDE.md and docs/CONFIGURATION.md, per comment-feae2beb. Approved ordering comment-44af8f4d: wait $v before node --test, same suites and 1200s cap. Proxy and daemon built. Daemon 330 files, 9198 passed, 20 skipped (270.65s); scripts 1863 total, 1605 passed, 258 skipped, 0 fail (125.74s); VS Code 876 total, 859 passed, 17 skipped, 0 fail (4.36s), compile OK. Bash parity + role lint passed there and independently in Git Bash on edcaca4e plus both docs (only non-overlapping docs moved during gate).\nQA expressly waived repeating [1] for only these docs. QA on 963605c8: Gradle 787 tests, 0 failures, 6 skipped, buildPlugin + PS parity OK; prior worker [1] SECS=108 EXIT=0 on f3bb6601 zip sha256 c2c8797742e9ad7cc3e50477e4cd1eb3cfac56e81d7c20d6749d0ad9810a3f2a. No new Windows build or lease claimed.\nCI rule: first non-cancelled nightly testing bytes containing this reopened worktree's merge-base 963605c8 and running bash, Windows PowerShell and pwsh postflights has not run. gh run list/view + ancestry: 50681670516 passed all three historically, latest 51303478473 checked out d55c7faa, bash and 5.1 passed, pwsh failed (task-ee8398c3). Neither includes 963605c8. Full launcher suites CI-only.",
+      "startedAt": "2026-12-23T18:55:50.099Z",
+      "completedAt": "2026-12-23T19:01:12.702Z"
     },
     {
       "stepId": "step-5",
       "description": "Whole-epic adversarial review and the DoD evidence map. This is the final step. Read the landed M07 diff (CQ-M07a..w) as an attacker looking for what the slices got wrong about each other:\n\n(1) Producer/consumer drift:\n- the readiness payload (tools/getExecutionReadiness.ts) against the JetBrains decide/parse (VerifiedLocalLaunch.kt, MoeJson), VS Code's parseExecutionReadiness and both wrappers' readiness parse;\n- agent-seat.mjs's JSON lines and exit codes (75 capacity wait) against both wrappers;\n- check-dispatch.mjs's report and exit code, including CQ-M07w's environment field, against both wrappers' gate lines;\n- the worktree receipt journal fields against tools/recordDeliveryReceipt.ts.\n\n(2) No host fallback: under verified-local, no worker or QA agent CLI is launched on the host. Grep every launch site in TerminalAgentLauncher.kt, AgentLauncher.ts, moe-agent.sh and moe-agent.ps1.\n\n(3) Legacy byte-identity: the JetBrains 16-row pinned table and VS Code V1/L4 passed in step 4. The wrappers' today-path rows ([vm route] today path, SG-legacy, SG-observe) live in the postflight-vm-route harnesses, outside the 20-minute gate. Cite the wrapper slices' QA'd runs of them, and the CI run named by rule in step 4.\n\n(4) Every seat-VM exit path calls seat-stop (normal, SIGINT, failed job, reload), with the row that proves each.\n\n(5) DoD 7: `git grep -n -e 'unconditionally unavailable' -e 'Nothing here is active yet' -e 'Certification is not activation' -e 'nothing invokes it per candidate yet' -- docs/` prints nothing. MCP_SERVER.md has the get_execution_readiness and get_seat_liveness sections.\n\n(6) Concurrency and edges: two seats at the cap; a daemon restart mid-job; a re-certify that changes the report while a seat runs; an empty or huge check report.\n\nPost one task comment with the DoD evidence map: one line per DoD item 1-9 and per extra 1-3 of comment-8bf3a7e4, each naming the test, file:line or comment id that proves it.\n\nFile any defect found as a bug row in this epic. A blocking defect means moe.report_blocked on it, not complete_task. Use the adversarial-self-review skill.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T19:01:12.719Z"
     }
   ],
   "planRevision": 2,
@@ -401,12 +405,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T18:55:50.100Z",
+  "updatedAt": "2026-12-23T19:01:12.719Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8,
+    "executedStepCount": 9,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -541,7 +545,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {

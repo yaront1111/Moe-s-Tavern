@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "In accounts/cli.ts make `refresh` measure Codex accounts through the existing helper command `node scripts/moe-account-lease.mjs codex-sample <id> <configDir> <sampleFile> <codex words>`. It prints the sign-in state and writes `{accountId, windows, refused}` only when Codex reported windows. No second Codex client, and no change to the helper.\n- Find the helper from this module's own path in exactly two layouts: `daemon/accounts` (IDE bundle) → `../../scripts`, and `packages/moe-daemon/{dist,src}/accounts` → `../../../../scripts`. An npm-only daemon has none: that is a reported reason.\n- Run it with runAccountCommand: this node, codexEnv, and `pinned` carried over from codexCommand(env, project) so --protected-project still holds (the helper reads a `.cmd` shell from ComSpec, so set that to pinned.cmd). Words = command.file + prefix. Use a private temp sample folder, removed in `finally`.\n- Feed the windows through parseUsageWindows and replaceSample, then write the usage file. If no live window is left after replaceSample, write nothing: an empty file would make a spent account eligible.\n- Otherwise print `MOE_ACCOUNT_USAGE_UNKNOWN` with the account, the reason (signed out, not a ChatGPT subscription, no usage reported, no answer or Codex not found, helper missing) and \"its stored usage is unchanged\", exit 1, and go on to the next account. Do not touch the stored sign-in.\nUpdate the header comment and USAGE; drop the \"measured by the launcher\" message. Claude's branch stays as it is.\nTests in cli.test.ts with a fake app server through MOE_CODEX_BIN: 100% → 0% with the same resetsAt is replaced (red on the current code), for `refresh` and `refresh codex.1`; signed-out, empty, expired-window and no-answer replies leave the file byte-identical and name the reason; both helper layouts resolve.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/accounts/cli.ts",
         "packages/moe-daemon/src/accounts/cli.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:00:50.364Z"
     },
     {
       "stepId": "step-2",
@@ -66,7 +67,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:09:51.351Z",
-  "updatedAt": "2026-12-23T19:00:28.598Z",
+  "updatedAt": "2026-12-23T19:00:50.364Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:10:42.016Z",
     "plannedStepCount": 5,
@@ -124,5 +125,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-23T17:10:24Z",
     "at": "2026-12-23T17:16:05.518Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:00:50.364Z"
 }

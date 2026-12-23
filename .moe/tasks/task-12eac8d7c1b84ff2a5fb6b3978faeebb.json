@@ -1,0 +1,26 @@
+{
+  "id": "task-12eac8d7c1b84ff2a5fb6b3978faeebb",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "bug: \"passes the example project's local author tests\" in moe-proxy times out on a busy Windows host",
+  "description": "packages/moe-proxy/src/toolbox.integration.test.ts:411 spawns `node --test examples/toolbox/tools.test.mjs` with a 30 s limit. That suite takes 19 s alone on the Windows host (18 passed) and goes over 30 s when the host is busy: `spawnSync node.exe ETIMEDOUT`.\nSeen twice on 2026-12-23, once with the XA-1 change and once at 963605c8 without it, so XA-1 did not cause it.",
+  "definitionOfDone": [
+    "Task completed as described"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 13,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T19:01:03.073Z",
+  "updatedAt": "2026-12-23T19:01:03.073Z"
+}

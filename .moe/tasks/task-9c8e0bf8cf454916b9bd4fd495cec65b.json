@@ -61,14 +61,17 @@
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that no existing test case was edited, that a manifest without commands gives the same parse result, identities and search reply as before, and that no path from a command id reaches pinTool, a receipt or a process.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:00:25.808Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the diff. The test diff removes no line (I restored one space that an edit had dropped, then reran the gate). Without `commands` the parser takes the same path, sets no new key, and search builds the same reply. A command id returns or throws before assertCallable, pinTool and createToolExecutor. A malformed settings.toolbox is refused before the lookup, as before. The proxy test timeout from step 3 is filed as task-12eac8d7c1b84ff2a5fb6b3978faeebb.",
+      "startedAt": "2026-12-23T19:00:25.808Z",
+      "completedAt": "2026-12-23T19:01:06.149Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-fd09310e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -87,7 +90,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:09.261Z",
-  "updatedAt": "2026-12-23T19:00:25.808Z",
+  "updatedAt": "2026-12-23T19:01:29.890Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:44:09.116Z",
@@ -97,18 +100,17 @@
     "firstClaimAt": "2026-12-23T18:41:53.051Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
     "worker-fd09310e"
   ],
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T18:44:04Z",
-    "at": "2026-12-23T18:48:10.141Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-23T18:48:06Z",
+    "at": "2026-12-23T19:01:29.890Z"
   },
   "tier": "standard",
   "effort": "xhigh",
@@ -117,7 +119,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:47:43.362Z",
@@ -143,5 +146,40 @@
   },
   "planApprovedAt": "2026-12-23T18:47:43.394Z",
   "approvedPlanRevision": 1,
-  "workStartedAt": "2026-12-23T18:48:25.629Z"
+  "workStartedAt": "2026-12-23T18:48:25.629Z",
+  "reviewStartedAt": "2026-12-23T19:01:13.824Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/src/{toolbox/manifest,tools/toolbox}{,.test}.ts \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; R=0; npx tsc --noEmit -p . & T=$!; NO_COLOR=1 npx vitest run src/toolbox/manifest.test.ts src/tools/toolbox.test.ts src/server/WebSocketServer.test.ts || R=1; wait $T || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": " Test Files  3 passed (3)\n      Tests  338 passed (338)\n   Start at  20:55:04\n   Duration  22.55s (tests 94%, transform 5%, import 1%)\n\nSECS=34 EXIT=0",
+    "reportedAt": "2026-12-23T19:01:13.824Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/manifest.ts",
+    "packages/moe-daemon/src/toolbox/manifest.test.ts",
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/tools/toolbox.test.ts"
+  ],
+  "completionSummary": "moe-toolbox.json can now list shared commands ({ id, purpose, run }), and moe.toolbox lists and describes them for every role, with or without a task. run refuses a command and gives the text to run in the agent's own shell. The daemon never runs one.\n\nFor QA:\n- Without `commands`, the parse result, tool identities and search reply are as before. No existing test case was changed.\n- The limit of 20 results is for both lists together: commands come first, then tools. When the manifest has commands, the reply always has `commands`, even if none matches.\n- Commands match word by word over id and purpose. VM tools still match on the whole query inside the id.\n- The tool description holds the search-first rule word for word, and a test pins it.\n\nVerification: checkRefs[0] run verbatim after the last edit: 338 passed (311 before), tsc clean, 34 s, exit 0. src/toolbox plus two more daemon test files: 781 passed, 1 skipped. parity-check.sh and npm run lint: exit 0.\n\nOne red test outside the gate, not caused by this change: in packages/moe-proxy, toolbox.integration.test.ts \"passes the example project's local author tests\" hit its 30 s spawn limit. It fails the same way at 963605c8 without this change, and its suite passes alone in 19 s. The other 3 tests in that file pass. Filed as task-12eac8d7c1b84ff2a5fb6b3978faeebb.\n\ndocs/MCP_SERVER.md still describes the old search reply; XA-11 owns the docs.",
+  "commits": [
+    {
+      "sha": "ab51273d4f7086a2e26c44b946863250b5c29c6f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T18:48:06Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/manifest.test.ts",
+        "packages/moe-daemon/src/toolbox/manifest.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T19:01:29.890Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

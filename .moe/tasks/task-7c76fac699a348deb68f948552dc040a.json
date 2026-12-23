@@ -67,8 +67,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -80,7 +80,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:10.888Z",
-  "updatedAt": "2026-12-23T18:50:05.240Z",
+  "updatedAt": "2026-12-23T19:01:30.031Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:41:37.050Z",
@@ -90,7 +90,9 @@
     "firstClaimAt": "2026-12-23T18:41:55.191Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T19:01:30.029Z",
+    "wallClockMs": 1174838
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -177,5 +179,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:01:30.029Z",
+  "reviewCompletedAt": "2026-12-23T19:01:30.029Z",
+  "reviewSummary": "Verified completion commit bec4e35d on moe/work-2026-10-24; its tree 1a1d9510 is the candidate's. 5 files, +34/-2, test changes are additions only.\nRe-ran task.verification verbatim: exit 0, 3 files / 90 tests, tsc --noEmit clean.\nFull daemon suite on a clone of the commit (npm ci + build), because TeamRole is a shared type: 330 files, 9143 passed, 74 skipped, exit 0.\nMutation check: reverting contextNextAction.ts fails the 3 new get_context cases; reverting workerRole.ts fails 5 new cases.\nDoD 1-4 met. Parity check and lint not re-run (no script or role doc changed). Complexity pass skipped (small diff).\nNot blocking:\n(1) get_context view:\"status\" still returns its role-neutral \"read the context again\" nextAction (util/contextStatus.ts) to every role, Excellence included. It gives no plan/work/review instruction.\n(2) Until XA-4 lands, tools/list for an excellence- seat hides every tool with a TOOL_AUDIENCE row, as the planning note says. XA-8 depends on XA-3 and XA-6 but not on XA-4, so land XA-4 before the launcher is used.\n(3) The noTeamMembershipRefusal docstring (util/teamMembershipHeal.ts) names only architect/worker/qa ids; excellence- ids now take the same END_SESSION branch.",
+  "requiredCheckAtDone": null
 }
