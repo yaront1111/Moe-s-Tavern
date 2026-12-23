@@ -15,45 +15,73 @@
     {
       "stepId": "step-1",
       "description": "In scripts/usage-report.mjs add byRole to each wholeTasks row: group the task's existing `entries` by role (an entry whose `roles` does not hold exactly one role goes to role null) and emit {role, unknownLaunchRecords, ...aggregate(rows)}, sorted by role with null last. unknownLaunchRecords is the number of rows with no launch id, so EX-23 can tell a known launch count from a partial one. Tests in usage-report.test.mjs: extend the existing whole-task test (architect 1 record, worker 5, qa 2; tokens 1000, 8400, 700; launches 1, 4, 2) and check all seven counters and that records add up to the task's 8; one session seen as worker and qa, and one row with no role, land only in the null entry; a resumed session with conflicting totals is one worker record with unknown counters; a record without a launchId is counted in unknownLaunchRecords.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/usage-report.mjs",
         "scripts/tests/usage-report.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/usage-report.mjs",
+        "scripts/tests/usage-report.test.mjs"
+      ],
+      "note": "Partitioned deduplicated whole-task observations by single role (null last); reused aggregate and counted observations without any launch ID. Focused CLI tests failed before implementation and now pass (2/2, exit 0), covering counters, deduplication, ambiguity and missing launch IDs.",
+      "startedAt": "2026-12-23T06:18:57.178Z",
+      "completedAt": "2026-12-23T06:19:46.983Z"
     },
     {
       "stepId": "step-2",
       "description": "In the same file read <project>/.moe/receipts/toolbox/*.json once per report and add diagnosticTools (shape in the task description) to each wholeTasks row. EX-13b changes the receipt just before this task, so check the landed Receipt type and load() in packages/moe-daemon/src/toolbox/invocation.ts first and ignore fields you do not use. readMoeRecord does not fit: the envelope has no id.\n\nRules:\n- Any readdir error means status unknown, null counters, tools [].\n- Accept a file as load() does: key.invocationId equals the file name and sha256 is the hex digest of JSON.stringify(receipt). Also require text() tool and identity, and an owner that is null or has a taskId. Anything else is damaged and makes every row incomplete, since its owner cannot be trusted. Intact receipts still count. Add one generic warning for this case only: a missing store is normal where the toolbox is off.\n- Under incomplete, invocations and observedMs are null when the task has no intact receipt, never 0. An empty store gives 0 and 0 ms.\n- A missing or invalid finishedAt, or one before startedAt, counts in unknownRecords; observedMs is null when no duration is known.\n- tools is grouped by tool and identity, sorted, with nothing else from the receipt in the report.\n\nLeave the --json version, every existing field and the text output alone. Add two or three sentences on both fields to docs/PROMPT_CACHING.md, under Per-launch usage receipts: tool time is the sum of each run's wall time, is separate from tokens and launches, and unknown is not 0.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/usage-report.mjs",
         "docs/PROMPT_CACHING.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/usage-report.mjs",
+        "docs/PROMPT_CACHING.md"
+      ],
+      "note": "Checked landed EX-06/13b receipt loader, milestone key, and reserve/finalize paths: timestamps are numeric Date.now(), JSON.stringify digest excludes the envelope, and milestone/seat/workspace fields are not required for attribution. Added a read-only receipt scan and task-local aggregates; the damage warning stays JSON-only to preserve text output. Focused whole-task checks still pass (2/2); diagnostic fixtures follow in step 3.",
+      "startedAt": "2026-12-23T06:19:47.015Z",
+      "completedAt": "2026-12-23T06:20:51.880Z"
     },
     {
       "stepId": "step-3",
       "description": "Test diagnosticTools in usage-report.test.mjs with a helper that writes real envelopes (receipt plus its digest) and literal expected values:\n- two tasks, plus a standalone receipt (owner null) that shows up in neither;\n- one tool under two identities listed as two entries;\n- missing store, a file in place of the directory, and an empty store;\n- broken JSON, a receipt edited after its digest, and a file name that is not the invocation id, each alone making the rows incomplete, both for a task with an intact receipt and for one without;\n- an unfinished run beside a finished one, an unfinished run alone, and finishedAt before startedAt;\n- a report with receipts equals the same report without them once diagnosticTools is removed, so tokens and launches cannot move;\n- workerId, sessionId and workspace values from a receipt never reach the JSON.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/usage-report.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/usage-report.test.mjs"
+      ],
+      "note": "Diagnostic fixtures cover separate task ownership, standalone exclusion, version groups, report equality apart from diagnosticTools, privacy, unavailable/empty stores, damage and duration edges. Focused diagnostic run: 10 passed, exit 0; same fixtures against archived HEAD: 10 failed as expected because diagnosticTools is absent.",
+      "startedAt": "2026-12-23T06:20:51.987Z",
+      "completedAt": "2026-12-23T06:22:08.426Z"
     },
     {
       "stepId": "step-4",
       "description": "Verify once from the task worktree on Node 24: node --test scripts/tests/usage-report.test.mjs. It takes about 40 seconds and needs no build. A pass is exit 0 with fail 0, the 35 existing tests still there and the archived cq-m04 byte-for-byte test green with no change under docs/baselines.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Node v24.16.0, task worktree: node --test scripts/tests/usage-report.test.mjs, exit 0, 46 passed / 0 failed / 0 skipped in 57s. Archived CQ-M04c CLI reproduced report.json and report.md byte-for-byte; no baseline files changed. Worktree quality gate (bash scripts/tests/parity-check.sh && npm run lint) also exited 0.",
+      "startedAt": "2026-12-23T06:22:08.499Z",
+      "completedAt": "2026-12-23T06:23:13.017Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this diff: look for any path where a missing, damaged or unfinished receipt reads as 0, where one observation reaches two byRole entries, and where a receipt the daemon wrote through EX-13b's milestone path would be called damaged.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed full diff and clean diff check. Role routing is one bucket per merged observation, independent of launch or receipt counts. Missing/unreadable store fields stay null; damage only preserves intact rows, and a duration of 0 needs a measured zero or a known-empty task. Confirmed EX-13b uses the same envelope, owner key and numeric timestamps; milestone metadata and digested workspace do not enter the projection. Concurrent readbacks are best-effort record-only (not a snapshot or proof of authority); no writes or retries. No edits after the 46/46 verification.",
+      "startedAt": "2026-12-23T06:23:13.048Z",
+      "completedAt": "2026-12-23T06:23:27.258Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -69,18 +97,25 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:49.815Z",
-  "updatedAt": "2026-12-23T06:18:17.041Z",
+  "updatedAt": "2026-12-23T06:24:17.481Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:08:55.646Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
     "worker-69e55210"
   ],
   "tier": "standard",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:11:20.019Z",
   "executionContract": {
@@ -102,10 +137,43 @@
   "planApprovedAt": "2026-12-22T23:11:20.058Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T23:08:54Z",
-    "at": "2026-12-22T23:11:45.960Z"
-  }
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T06:18:03Z",
+    "at": "2026-12-23T06:24:17.480Z"
+  },
+  "workStartedAt": "2026-12-23T06:18:57.178Z",
+  "reviewStartedAt": "2026-12-23T06:23:53.735Z",
+  "verification": {
+    "command": "node --test scripts/tests/usage-report.test.mjs",
+    "exitCode": 0,
+    "outputTail": "lete: non-file entry (2.9361ms)\n✔ diagnostic wall time sums measured runs without treating unmeasured runs as zero (5.2323ms)\n✔ delivery correlation joins only the matching candidate and attempt as record-only evidence (1661.365ms)\n✔ malformed, conflicting or unreadable delivery records leave delivery incomplete with generic warnings (1553.1837ms)\n✔ legacy receipts without correlation report unknown values, not zero, and keep usage intact (211.4403ms)\n✔ each isolated delivery-record defect is incomplete, never a recorded delivery (1687.7975ms)\n✔ baseline record contract returns a detached deep-frozen copy and keeps unknown counters null (1.627ms)\n✔ baseline record contract rejects every malformed field, naming its path without echoing content (1.9953ms)\n✔ acceptance comes only from the held-out assessment, never from Moe status, QA approval or tokens (151.6765ms)\n✔ capped, failed, aborted and missing runs stay visible while duplicates and digest mismatches are refused (8.8056ms)\n✔ usage joins each workload project by usageTaskId and never turns unknown usage into zero (4.4246ms)\n✔ report lists reproducible inputs and every variability and coverage limitation (2.0781ms)\n✔ baseline report is deterministic and follows manifest order, else workload id order (13.6776ms)\n✔ analyze-baseline CLI prints the report read-only and fails closed with bounded file-and-field errors (11930.8003ms)\n✔ an overflowed workload total stays unknown in the baseline summary instead of being skipped (1.3697ms)\n✔ CQ-M04c archived baseline: expected manifest and records cover exactly the 20 frozen ids (14.5926ms)\n✔ CQ-M04c archived baseline: usage receipts hold only allowlisted fields (15.9425ms)\n✔ CQ-M04c archived baseline: the CLI reproduces report.json and report.md byte-for-byte (2866.6842ms)\nℹ tests 46\nℹ suites 0\nℹ pass 46\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 56964.0413\n",
+    "reportedAt": "2026-12-23T06:23:53.735Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/usage-report.mjs",
+    "scripts/tests/usage-report.test.mjs",
+    "docs/PROMPT_CACHING.md"
+  ],
+  "completionSummary": "Added JSON-only wholeTasks.byRole and diagnosticTools. Role buckets reuse deduplicated aggregates (ambiguous/missing role goes to null; launch-ID gaps are explicit). Diagnostic invocation counts, exact tool identities and measured wall time are separate, record-only data from EX-06/13b receipts. Missing/unreadable stores are unknown, readable empty stores are zero, damage is incomplete, and unavailable durations are not zero. Receipt seat/workspace metadata does not enter the report. Existing text, JSON version, and baseline artifacts are preserved. Node 24.16.0 task gate: 46 passed, 0 failed including byte-for-byte CQ-M04c reproduction; parity check, lint and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "d596ecfcd242345282282bc3dc2155d049ded2d8",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T06:18:03Z",
+      "paths": [
+        "docs/PROMPT_CACHING.md",
+        "scripts/tests/usage-report.test.mjs",
+        "scripts/usage-report.mjs"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T06:24:17.480Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
