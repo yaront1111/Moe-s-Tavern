@@ -42,14 +42,17 @@
     {
       "stepId": "step-3",
       "description": "Self-review this diff. In the snapshot, prove the guard: with 3 levels instead of 12, the run must fail the 7 tests from the description and report connections in teardown. Then prove the first DoD item from outside: a scratch script that listens as a fake daemon, names it in <folder>/.moe/daemon.json, and runs the suite with TEMP, TMP and TMPDIR in a subfolder of <folder> must see 64 passed, 0 connections and an empty temp folder afterwards. Update the first section of mem:gotcha-claude-plugin-host-hermetic-tests, which tells seats to run this suite only where no parent folder holds a .moe.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:22:57.272Z"
+      "modifiedFiles": [],
+      "note": "Self-review: no code change. Teardown rmSync has no child processes holding the folder (tests spawn none); a setup failure could leave one temp folder, theoretical. In snapshots: outer fake project -> 64 passed, 0 connections, temp empty (globalSetup unwired: 7 failed, 4 connections); 3 levels -> the 7 tests fail + teardown reports 4 connections, exit 1; parent search cut to 1 -> new subfolder test fails. Memory gotcha-claude-plugin-host-hermetic-tests updated.",
+      "startedAt": "2026-12-23T21:22:57.272Z",
+      "completedAt": "2026-12-23T21:24:07.998Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-fd09310e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -61,7 +64,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:10.781Z",
-  "updatedAt": "2026-12-23T21:22:57.272Z",
+  "updatedAt": "2026-12-23T21:25:17.084Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:03.134Z",
@@ -71,7 +74,7 @@
     "firstClaimAt": "2026-12-23T21:17:49.872Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -83,7 +86,8 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:21:47.463Z",
@@ -108,5 +112,44 @@
   },
   "planApprovedAt": "2026-12-23T21:21:47.524Z",
   "approvedPlanRevision": 1,
-  "workStartedAt": "2026-12-23T21:22:15.341Z"
+  "workStartedAt": "2026-12-23T21:22:15.341Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-23T21:21:14Z",
+    "at": "2026-12-23T21:25:17.084Z"
+  },
+  "reviewStartedAt": "2026-12-23T21:24:54.782Z",
+  "verification": {
+    "command": "S=$(mktemp -d) && tar --exclude=node_modules --exclude=dist -cf - packages/moe-claude-plugin packages/moe-proxy | tar -xf - -C \"$S\" && (cd \"$S/packages/moe-proxy\" && npm ci --ignore-scripts) && cd \"$S/packages/moe-claude-plugin\" && npm ci && npx vitest run && D=\"${LOCALAPPDATA:+$LOCALAPPDATA/Temp}\" && D=\"${D:-/tmp}\" && TEMP=\"$D\" TMP=\"$D\" TMPDIR=\"$D\" npx vitest run",
+    "exitCode": 0,
+    "outputTail": "Seat TEMP run: Test Files  3 passed (3) / Tests  64 passed (64). Default temp run: Test Files  3 passed (3) / Tests  64 passed (64). EXIT=0",
+    "reportedAt": "2026-12-23T21:24:54.782Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-claude-plugin/tests/isolateTemp.ts",
+    "packages/moe-claude-plugin/vitest.config.ts",
+    "packages/moe-claude-plugin/tests/daemonClient.test.ts"
+  ],
+  "completionSummary": "The plugin suite no longer finds the live daemon. New tests/isolateTemp.ts (Vitest globalSetup) moves TEMP/TMP/TMPDIR 12 levels below a temp root whose .moe/daemon.json names a fake daemon; teardown fails the run if anything connects. Added a subfolder test for findDaemonInfo and padded one fixture to 4096 bytes for the longer path. No src change.\nVerified: plan command 64/64 with the seat TEMP and with the default temp folder, exit 0; qualityGate (parity-check + lint) exit 0. In snapshots: outer fake project 64 passed, 0 connections, temp empty (globalSetup unwired: 7 failed, 4 connections); 3 levels: 7 fail, teardown reports 4 connections, exit 1; parent search cut to 1: new test fails.\nNot looked at: npm ci in this package reports 2 audit findings (1 high, 1 critical).",
+  "commits": [
+    {
+      "sha": "8f871b2f4fd8ee533f063443d9f05552900308ba",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T21:21:14Z",
+      "paths": [
+        "packages/moe-claude-plugin/tests/daemonClient.test.ts",
+        "packages/moe-claude-plugin/tests/isolateTemp.ts",
+        "packages/moe-claude-plugin/vitest.config.ts"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T21:25:17.084Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
