@@ -114,8 +114,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -131,7 +131,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T03:59:12.239Z",
+  "updatedAt": "2026-12-23T04:00:12.727Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
@@ -185,11 +185,43 @@
   "planApprovedAt": "2026-12-22T22:16:32.855Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:06:10Z",
-    "at": "2026-12-22T22:17:05.868Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T03:39:27Z",
+    "at": "2026-12-23T04:00:12.727Z"
   },
-  "workStartedAt": "2026-12-23T03:40:11.455Z"
+  "workStartedAt": "2026-12-23T03:40:11.455Z",
+  "reviewStartedAt": "2026-12-23T03:59:41.604Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/stryker.mjs $P/src/toolbox/mutation{,.test}.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund -q && mkdir pair && npm install --prefix pair --offline --ignore-scripts --no-audit --no-fund --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 vitest@5.1.2 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/mutation.test.ts\"],\"exclude\":[]}' > tt.json && { node node_modules/typescript/bin/tsc -p tt.json & t=$!; EX16_REAL=1 NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/{mutation,diagnostics,invocation,vitestAdapter}.test.ts --testTimeout=120000; r=$?; wait $t && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": " Test Files  4 passed (4)\n      Tests  207 passed (207)\n   Start at  05:58:13\n   Duration  39.81s (tests 98%, transform 2%)",
+    "reportedAt": "2026-12-23T03:59:41.604Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/mutation.test.ts",
+    "packages/moe-daemon/src/toolbox/mutation.ts",
+    "scripts/toolbox/stryker.mjs"
+  ],
+  "completionSummary": "Implemented the opt-in runMutation callback, guest-only Stryker entry and 51 tests (3 new files, 398 lines). EX-06 owns admission and receipts; pass the same request's candidateId and return only result to EX-06. The separate report carries the verified stored ID, one-based spans, replacement digests and test references. No activation, dependency change, check or delivery writes.\n\nReal StrykerJS 10.2.0 + Vitest 5.1.2 generated five mutants on the changed line only. The >= mutant at 1:40–45 survived positive(1) (review warning, possibly equivalent) and was killed by positive(0) false at 3:3 on the second candidate. Verified checkout/index, candidate IDs, scratch cleanup, stale/invalid reports, explicit timeout and unsupported-runner (2). Additional scratch probes raced two real guests with staged and dirty edits, stale output and candidate supersession. Git and Stryker disagree on bare CR and Unicode line separators; reject these rather than mutate a different line.\n\nFresh checkRefs[0] verbatim in Git Bash on Windows, Node 24.16.0, disposable archive and offline test pair: exit 0, scoped tsc clean, 4 files / 207 passed with EX16_REAL=1. Worktree parity-check.sh && npm run lint exit 0. No live VM certification: EX-03 currently provides no dependency pair, so that environment remains unsupported until separately provisioned.",
+  "commits": [
+    {
+      "sha": "a3cf7173c09e857340020e75f001892e3538ce2c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T03:39:27Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/mutation.test.ts",
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "scripts/toolbox/stryker.mjs"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T04:00:12.727Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

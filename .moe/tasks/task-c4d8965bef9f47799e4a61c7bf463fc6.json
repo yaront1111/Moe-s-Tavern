@@ -58,9 +58,14 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff: an await left between the last measurement and the return, a preview or tool edit at each post-save await, an abort during the second measurement (must be cancelled, after the child exits), and a lstat failure on a deleted tool file (must be refused, with no path in the reply). State the cumulative net line count in the completion summary.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T03:41:43.759Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Self-review of this round's diff. No defect in the source. One test gap found and closed.\n\n(a) Nothing is awaited between the last measurement and the return. What follows is synchronous: measurement digest, tool stamp, check(), receipt digest, hints.\n\n(b)-(d) Probe: compiled daemon, real linked worktree, real forked tool-host child, simulated VM, one event at one exact await. This round's build answered 86 of 86 cases as the contract asks: preview, entry and manifest edits, entry deletion and abort at each of 9 post-save points, plus deleted config/manifest/dir, same-size edit with restored mtime, rename swap, QA's split and its mirror. An abort during the second measurement answers cancelled, and only after the child exits. A deleted tool file answers refused. Non-fresh replies hold only `state`, with no path. Red control: on the landed HEAD 6 of 12 cases were wrongly fresh. A committed-candidate variant: 8 of 8.\n\nGap closed: no test failed when verify() held the board lock (3 mutants survived), although DoD 3 forbids it. The pin and measurement mocks now answer null under the lock, and the refusal test also asserts that no pin runs.\n\nMutants: 50 of 57 killed. The 7 survivors are guards landed in earlier rounds, outside this finding: w04 one of two plan revision comparisons, w16 attempt/generation in the id hash, w25 result tree comparison, w26 reuse of the captured basis, w29 re-pin after the first measurement, w31 check in the finalizer, w32 early abort answer.\n\nAccepted limits: an edit to a preview file the last measurement has already read is a later edit (contract). A change that is undone again before the next check is not seen for the preview or the authorization. After post-save drift the stored receipt stays completed while the reply is refused.\n\nGate on the final bytes: checkRefs[0] exit 0, 115/115 tests, scoped tsc clean; parity-check 0; lint 0; git diff --check 0. Invocation suite 5 of 5 repeat runs green. Cumulative net 399 lines vs 537997c9 (limit 400).",
+      "startedAt": "2026-12-23T03:41:43.759Z",
+      "completedAt": "2026-12-23T03:59:30.268Z"
     }
   ],
   "planRevision": 2,
@@ -89,12 +94,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T03:41:43.759Z",
+  "updatedAt": "2026-12-23T03:59:30.268Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 19,
+    "executedStepCount": 20,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -110,7 +115,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T03:11:23.389Z",
