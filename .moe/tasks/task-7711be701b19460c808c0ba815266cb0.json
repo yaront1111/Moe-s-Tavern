@@ -56,28 +56,40 @@
     {
       "stepId": "step-4",
       "description": "Resolve reviewTaskId exactly via state.getTask; require DONE and state.getEpic(task.epicId).projectId matching the project. Require positive current approved plan revision, listCandidatesForTask’s last candidate and its own same-task producer via getAttempt, not the reviewer’s open attempt. Use assertReviewedCandidateCurrent for the producer revision. Require the last listReviewsForTask decision for that candidate to approve, with a nonblank reviewer distinct from the producer and not Excellence (including seat variants). Reject evidence predating the latest reopen/rejection. Require evaluateDeliveryEvidence(...).satisfied; unreadable evidence denies.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts"
       ],
-      "startedAt": "2026-12-23T01:57:44.319Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ],
+      "note": "Resolved the exact DONE qualification via epic and task, checked a positive approved revision, the latest candidate’s own producer with assertReviewedCandidateCurrent, its latest independent approval and evaluateDeliveryEvidence. Canonical attempt/candidate/review timestamps must be ordered in the current round (both reopen and rejection anchors). Snapshot tsc clean; 27 selected trust tests passed, including seven temporary round/QA probes (6 denial cases reproduced RED before the change).",
+      "startedAt": "2026-12-23T01:57:44.319Z",
+      "completedAt": "2026-12-23T02:00:06.284Z"
     },
     {
       "stepId": "step-5",
       "description": "Even on legacy, derive H from all 64 hex digits after sha256:, not the proposal id. Require readRequiredCheckSnapshot, the requiredChecks definition id H with exact command node tests/excellence/H.mjs and that path in scripts and snapshot entries. Compare all entries to candidate.protectedEntries (isDeepStrictEqual); the snapshot tree need not equal the candidate tree. Require EX-12’s trustedPassedOn(state, task, candidate, {checkId: H, command}, approvedCheckEnvironments(liveSettings)). Comment why script semantics belong to independent review. No execution, new evidence, writes or readiness changes.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ],
+      "note": "Even legacy delivery now requires the full identity-derived check id and exact command, protected script in both definition and approved entries, deep equality of all candidate pins, and trustedPassedOn with live approvedCheckEnvironments. No script execution, policy change, evidence writer or new store. Snapshot + overlay npx tsc -p tt.json and npx vitest run src/toolbox/trust.test.ts: exit 0, 84/84 passed. git diff --check clean.",
+      "startedAt": "2026-12-23T02:00:06.302Z",
+      "completedAt": "2026-12-23T02:00:51.940Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: replay a valid observation after a same-revision reopen, swap a grant or revoke an environment between calls, and check that no stale or malformed proof qualifies. Keep the two-file diff under 400 net lines.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts",
         "packages/moe-daemon/src/toolbox/trust.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T02:00:51.972Z"
     },
     {
       "stepId": "step-7",
@@ -104,12 +116,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T01:57:44.319Z",
+  "updatedAt": "2026-12-23T02:00:51.972Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -122,7 +134,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:55:35.081Z",

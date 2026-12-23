@@ -15,11 +15,12 @@
     {
       "stepId": "step-1",
       "description": "Test first in invocation.test.ts using EX-06's real receipt path and a deferred EX-13a host. Assert no reservation or launch for a wrong holder, phase, attempt/generation, served session, revision, candidate, policy/readiness or environment, including legacy. Cover both milestone triggers, disabled, drifted, unapproved, patch, summary-only and required-argument tools. Prove auto-only cannot run publicly, on-demand-only cannot run automatically, and public run rejects internal fields.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:59:05.517Z"
     },
     {
       "stepId": "step-2",
@@ -107,7 +108,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T01:58:12.758Z",
+  "updatedAt": "2026-12-23T01:59:05.517Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 8,
@@ -151,5 +152,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T21:54:46Z",
     "at": "2026-12-22T21:59:11.407Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:59:05.517Z"
 }

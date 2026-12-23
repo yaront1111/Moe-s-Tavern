@@ -45,23 +45,30 @@
     {
       "stepId": "step-3",
       "description": "Add the preparation for both kinds on step 1's shared function.\n- Tool: parse moe-toolbox.json from the bound commit with readRepositorySource and parseToolboxManifest, then pinTool against the project root. The pin's identity must equal params.identity. This needs the owner's normal tool approval, separate from the recipe's.\n- Run it once through host.ts createToolExecutor with EX-06's execute input: bound commit, stored workspace and owner, args {}, approvedCheckEnvironments. Do not use runToolInvocation: it refuses patch tools and returns before the run ends. Require completed, exit 0, an approved environment and the bound commit as source.\n- format-file: the pin must have outcome patch and scope.write exactly [path]. Its stdout is the whole new file.\n- import-replace: runStructuralRule returns the preview. Its path, commit, rule tool identity, before, after and both hashes must equal the definition's. Splice after into the committed bytes at the preview's byte span.\n- Either way the bytes are used only if they hash to expectedSha256. Refusals are fixed codes with no tool text.\nTests, with a stand-in executor: exact bytes for both kinds (one file with BOM, CRLF and Unicode); the import literal also in a comment; two real matches; unapproved, disabled, missing or drifted tool; another identity; wrong stdout; exit 1; timeout; wrong source commit; a preview for another path. Every refusal returns no bytes, and pin refusals never reach the executor.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
         "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
       ],
-      "startedAt": "2026-12-23T01:56:00.337Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
+      ],
+      "note": "Each tool kind uses prepareBoundPatch after source assessment. Committed manifest + separate approved live file pin; one attempt-bound createToolExecutor call with the measured tree, empty args, approved environments and no project owner fallback. Formatter bytes or EX-11’s literal splice must meet the committed hash. Fixed refusal code and no returned bytes on failure. In the archive 19 new cases failed before prepare existed; a tree-check mutant failed the extra case. npx tsc -p tt.json and npx vitest run src/toolbox/formatImportPatch.test.ts clean, 38/38. Native executor simulated; real Git, parser, pinTool, EX-11.",
+      "startedAt": "2026-12-23T01:56:00.337Z",
+      "completedAt": "2026-12-23T02:00:27.579Z"
     },
     {
       "stepId": "step-4",
       "description": "EX-12 creates approvedPatch.ts and approvedPatch.test.ts; they are under newFiles here only because EX-12 had not landed when this was planned. Extend them.\nIn approvedPatch.ts, choose the preparation from a fixed table of the three kinds; an unlisted kind is refused. The owner's enablement entry uses the kind as its tool id and sha256:<definitionDigest> as its identity, so each kind is approved and disabled on its own. Everything after preparation stays one path for all kinds. The tool run can take an hour: keep it outside the mutex and before the existing revalidation, and make that revalidation re-read the enablement.\nTests: run approvedPatch.test.ts's existing success case for all three kinds, comparing refs, index, checkout and worktree list before and after. For the two new kinds, assert zero stage calls when the recipe is not enabled or is disabled (also mid-run), the attempt is stale, the target is a protected path or a test file, or no check or environment is approved. A staged commit with an extra path records no candidate. The docs rows stay as they are.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T02:00:27.596Z"
     },
     {
       "stepId": "step-5",
@@ -94,12 +101,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:50.403Z",
-  "updatedAt": "2026-12-23T01:56:00.337Z",
+  "updatedAt": "2026-12-23T02:00:27.596Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:46:01.542Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -111,7 +118,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:52:50.677Z",
