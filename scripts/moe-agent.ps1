@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet("architect", "worker", "qa", "governor")]
+    [ValidateSet("architect", "worker", "qa", "governor", "excellence")]
     [string]$Role = "worker",
 
     [string]$Project,
@@ -39,7 +39,7 @@
 
     # Force grok into headless mode (non-interactive, --prompt-file --yolo).
     # Unlike codex/gemini, grok's default polarity is role-based exactly like
-    # claude's: architect/governor open the TUI, worker/qa run headless, and an
+    # claude's: architect/governor/excellence open the TUI, worker/qa run headless, and an
     # explicit -Interactive / -Interactive:$false wins. -GrokExec overrides all
     # of that to headless (JetBrains passes it for hands-off fleet launches).
     [switch]$GrokExec,
@@ -132,6 +132,12 @@ if ($Loop -and $NoLoop) {
     [Console]::Error.WriteLine("Conflicting switches: -Loop and -NoLoop cannot be used together. Choose -Loop for polling mode or -NoLoop for single-shot mode.")
     exit 2
 }
+if ($Role -eq 'excellence') {
+    # ValidateSet ignores case; the daemon matches the generated ID prefix exactly.
+    $Role = 'excellence'
+    $AutoClaim = $false
+    $NoLoop = $true
+}
 # WT-10M: a migration starts no daemon and joins no team (Invoke-MoeMigrationLanding).
 $moeMigration = $PSBoundParameters.ContainsKey('LandBranch')
 if ($moeMigration) {
@@ -177,11 +183,10 @@ function Assert-MoeWrapperNotInWorktree {
 # below (task-3acf7f79): no bare-name command may run before that scrub.
 if ($env:MOE_RUNTIME_PROTECTED -cne '1') { Assert-MoeWrapperNotInWorktree }
 
-# Architect and governor default to interactive TUI: planning is a conversation,
-# and governance is an interactive oversight task where the operator wants to
-# steer escalation decisions in real time. Worker and QA stay opt-in. Explicit
+# Planning, governance and questions after an Excellence report default to
+# an interactive TUI. Worker and QA stay opt-in. Explicit
 # -Interactive:$false on the command line wins over this default.
-if ($Role -in @("architect", "governor") -and -not $PSBoundParameters.ContainsKey('Interactive')) {
+if ($Role -in @("architect", "governor", "excellence") -and -not $PSBoundParameters.ContainsKey('Interactive')) {
     $Interactive = $true
 }
 
@@ -1288,6 +1293,7 @@ $statusMap = @{
     # in the preflight section. Empty array keeps the $claimJson serializer
     # well-defined for the fallback/legacy code paths.
     governor  = @()
+    excellence = @()
 }
 $statuses = $statusMap[$Role]
 
@@ -1296,7 +1302,7 @@ Write-Host "Project: $projectPath"
 Write-Host "WorkerId: $WorkerId"
 Write-Host "AutoClaim: $AutoClaim"
 $claimJson = ConvertTo-Json @{ statuses = $statuses; workerId = $WorkerId } -Compress
-if (-not $AutoClaim -and $Role -ne 'governor') {
+if (-not $AutoClaim -and $Role -notin 'governor', 'excellence') {
     Write-Host ("Suggested first call: moe.claim_next_task " + $claimJson)
 }
 Write-Host ""
@@ -1363,6 +1369,7 @@ $defaultModels = @{
     worker    = "claude-opus-5-6"
     qa        = "claude-opus-5-6"
     governor  = "claude-opus-5-6"
+    excellence = "claude-opus-5-6"
 }
 $resolvedModel = ""
 if (-not [string]::IsNullOrWhiteSpace($Model)) {
@@ -1535,7 +1542,7 @@ $geminiInteractive = ($cliType -eq "gemini") -and (-not $GeminiExec)
 # Claude defaults to --print (one-shot stream); -Interactive flips it to TUI.
 $claudeInteractive = ($cliType -eq "claude") -and $Interactive
 # Grok follows claude's role polarity, not gemini's always-interactive
-# default: $Interactive is already resolved above (architect/governor true,
+# default: $Interactive is already resolved above (architect/governor/excellence true,
 # worker/qa false, an explicit switch wins), and -GrokExec forces headless.
 $grokInteractive = ($cliType -eq "grok") -and $Interactive -and (-not $GrokExec)
 $copilotInteractive = ($cliType -eq "copilot") -and $Interactive
@@ -1976,7 +1983,7 @@ $teamId = ""
 $teamJoined = $false
 $teamJoinLastError = ""
 if (-not $Team) {
-    $defaultTeams = @{ architect = "Architects"; worker = "Workers"; qa = "QA"; governor = "Governors" }
+    $defaultTeams = @{ architect = "Architects"; worker = "Workers"; qa = "QA"; governor = "Governors"; excellence = "Excellence" }
     $Team = $defaultTeams[$Role]
 }
 # Local resilient RPC parser used before Invoke-MoeRpc is defined. Handles
@@ -11554,6 +11561,8 @@ $mentionsJson
         if (-not $AutoClaim -or $governanceEntryFailed) {
             $claimPromptBody = "First call moe.enter_governance with workerId=$WorkerId. $claimPromptBody"
         }
+    } elseif ($Role -eq 'excellence') {
+        $claimPromptBody = "You are the Excellence agent, workerId=$WorkerId. Follow your excellence role guide now: one pass over the last 7 days. Then print the report for the owner and end your turn. Do not end it before the report to wait for background work, which stops with a one-shot session. This session holds no task: claim none, and ignore a nextAction that tells you to work on one."
     } elseif ($notificationPrompt) {
         $claimPromptBody = $notificationPrompt
     } elseif ($AutoClaim -and $preflightNoTask) {
@@ -11583,7 +11592,7 @@ $mentionsJson
         'copilot' { -not $copilotInteractive }
         default { -not $Interactive }
     }
-    if ($claimPromptBody -and $oneShotSession -and $Role -ne 'governor' -and -not $notificationPrompt) {
+    if ($claimPromptBody -and $oneShotSession -and $Role -notin 'governor', 'excellence' -and -not $notificationPrompt) {
         $claimPromptBody += " One-shot session: this CLI process exits when you end your turn, and any background jobs/builds/tests die with it, so a completion notification cannot arrive after you stop. Never end your turn to 'wait for' a background task: run it in the foreground or poll it to completion first. End your turn only after your terminal moe.* call for this task (submit_plan / complete_task / qa_approve / qa_reject / report_blocked) has succeeded."
     } elseif ($cliType -in @('claude', 'grok', 'codex', 'gemini', 'copilot') -and $AutoClaim -and $preflightOk -and $claimPromptBody -and $Role -ne 'governor' -and -not $notificationPrompt) {
         # An interactive TUI stays open after the agent stops, and the wrapper
@@ -12141,7 +12150,7 @@ $mentionsJson
                             Write-Host '[WARN] The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them.' -ForegroundColor Yellow
                         }
                         # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
-                        if (-not $copilotFatal -and $script:CliExitCode -ne 0 -and $copilotEffort -and $copilotErrText.Contains('does not support reasoning effort configuration')) {
+                        if ($Role -ne 'excellence' -and -not $copilotFatal -and $script:CliExitCode -ne 0 -and $copilotEffort -and $copilotErrText.Contains('does not support reasoning effort configuration')) {
                             $script:CopilotEffortUnsupported = $true
                             $script:CopilotEffortRelaunch = $true
                             Write-Host "[WARN] MOE_COPILOT_EFFORT_UNSUPPORTED: the Copilot model does not support reasoning effort configuration (requested: $copilotEffort). This seat now launches Copilot without --reasoning-effort, also when MOE_COPILOT_EFFORT is set. This exit does not count as a launch failure, and the next launch starts now." -ForegroundColor Yellow
@@ -12201,6 +12210,16 @@ $mentionsJson
         }
         $modelArgs = @()
         if ($iterModel) { $modelArgs = @("--model", $iterModel) }
+        if ($Role -eq 'excellence') {
+            # Keep --mcp-config after this list so it cannot consume the prompt.
+            $modelArgs += @(
+                '--disallowedTools', 'Edit', 'Write', 'NotebookEdit',
+                'mcp__serena__replace_symbol_body', 'mcp__serena__insert_after_symbol', 'mcp__serena__insert_before_symbol',
+                'mcp__serena__create_text_file', 'mcp__serena__replace_regex', 'mcp__serena__replace_content',
+                'mcp__serena__replace_in_files', 'mcp__serena__rename_symbol', 'mcp__serena__safe_delete_symbol',
+                'mcp__serena__delete_lines', 'mcp__serena__replace_lines', 'mcp__serena__insert_at_line'
+            )
+        }
 
         # The taskless launch decision is taken ONCE for every CLI type before
         # this dispatch ($moeSkipLaunch), so this branch only runs when a CLI
@@ -12636,7 +12655,8 @@ $mentionsJson
         if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $launchBackoffPow = [math]::Min($script:LaunchFailStreak - 1, 10)
         $script:LaunchFailBackoffSec = [int][math]::Min($launchBackoffMaxSec, $launchBackoffBaseSec * [math]::Pow(2, $launchBackoffPow))
-        Write-Host "[launch-failure] CLI exited $cliExitForLaunch after ${cliElapsedSec}s, before doing any work (streak $($script:LaunchFailStreak)): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). Not counted against the resume budget; next relaunch in $($script:LaunchFailBackoffSec)s." -ForegroundColor Yellow
+        $launchFailureAction = if ($Role -eq 'excellence') { 'Not retrying.' } else { "Not counted against the resume budget; next relaunch in $($script:LaunchFailBackoffSec)s." }
+        Write-Host "[launch-failure] CLI exited $cliExitForLaunch after ${cliElapsedSec}s, before doing any work (streak $($script:LaunchFailStreak)): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). $launchFailureAction" -ForegroundColor Yellow
         if ($script:LaunchFailStreak -eq 3) {
             $script:LaunchFailHead = "@governors ${WorkerId}: CLI exits within ${launchFailSec}s of launch (exit $cliExitForLaunch, $($script:LaunchFailStreak) in a row) - provider usage limit, credential problem, or an argv the installed CLI rejects (exit 2: a CLI auto-update dropped a flag the wrapper passes), not a task problem."
             # VM seats cannot run a taskless recovery probe. Keep their task and use

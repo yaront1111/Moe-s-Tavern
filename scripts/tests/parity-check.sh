@@ -330,7 +330,7 @@ done
 
 # Per-role claude default models must match (a one-sided edit once left the sh
 # worker/qa seats on the old model while the ps1 moved on).
-for role in architect worker qa governor; do
+for role in architect worker qa governor excellence; do
   sh_model="$(tr -d '\r' < "$SH" | sed -nE "s/^[[:space:]]+$role\)[[:space:]]+RESOLVED_MODEL=\"([^\"]+)\".*/\1/p")"
   ps_model="$(tr -d '\r' < "$PS1" | sed -nE "s/^[[:space:]]+$role[[:space:]]+= \"([^\"]+)\"\$/\1/p")"
   if [ -z "$sh_model" ] || [ "$sh_model" != "$ps_model" ]; then

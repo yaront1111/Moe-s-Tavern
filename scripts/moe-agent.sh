@@ -452,7 +452,7 @@ while [[ $# -gt 0 ]]; do
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
-            echo "  -r, --role ROLE          Role: architect, worker, qa (default: worker)"
+            echo "  -r, --role ROLE          Role: architect, worker, qa, governor, excellence (default: worker)"
             echo "  -p, --project PATH       Project path"
             echo "  -n, --project-name NAME  Project name from registry"
             echo "  -w, --worker-id ID       Worker ID (default: same as role)"
@@ -506,10 +506,14 @@ else
 fi
 
 # Validate role
-if [[ ! "$ROLE" =~ ^(architect|worker|qa|governor)$ ]]; then
+if [[ ! "$ROLE" =~ ^(architect|worker|qa|governor|excellence)$ ]]; then
     echo -e "${RED}Invalid role: $ROLE${NC}"
-    echo "Valid roles: architect, worker, qa, governor"
+    echo "Valid roles: architect, worker, qa, governor, excellence"
     exit 1
+fi
+if [ "$ROLE" = excellence ]; then
+    AUTO_CLAIM=false
+    NO_LOOP=true
 fi
 
 # Detect CLI type from command name. Parse $COMMAND once into a binary + argv array so quoted multi-word paths
@@ -676,15 +680,15 @@ if [ "$CLI_TYPE" = "gemini" ] && [ "$GEMINI_EXEC" = false ]; then
 fi
 
 # Resolve final INTERACTIVE: explicit --interactive / --no-interactive wins,
-# otherwise architect + governor default to true (planning is a conversation,
-# governance is interactive oversight), worker and qa default to false. The
+# otherwise architect, governor and excellence default to true (the owner
+# can ask questions), worker and qa default to false. The
 # false default is load-bearing, not cosmetic: the TUI never exits on its own,
 # and this wrapper blocks inside the CLI call for its whole lifetime, so an
 # interactive worker never reaches the post-flight below -- no session-end
 # announce and, worse, no auto-commit+push for a task that reached REVIEW.
 if [ -n "$INTERACTIVE_REQUESTED" ]; then
     INTERACTIVE="$INTERACTIVE_REQUESTED"
-elif [ "$ROLE" = "architect" ] || [ "$ROLE" = "governor" ]; then
+elif [ "$ROLE" = "architect" ] || [ "$ROLE" = "governor" ] || [ "$ROLE" = excellence ]; then
     INTERACTIVE=true
 else
     INTERACTIVE=false
@@ -693,7 +697,7 @@ CLAUDE_INTERACTIVE=false
 if [ "$CLI_TYPE" = "claude" ] && [ "$INTERACTIVE" = true ]; then
     CLAUDE_INTERACTIVE=true
 fi
-# Grok follows the claude-style ROLE polarity (architect/governor TUI, worker/qa
+# Grok follows the claude-style ROLE polarity (architect/governor/excellence TUI, worker/qa
 # headless), not the codex/gemini "interactive unless --*-exec" one -- so it is
 # computed here, AFTER INTERACTIVE is resolved. --grok-exec forces headless.
 GROK_INTERACTIVE=false
@@ -2201,6 +2205,7 @@ if [ -z "$TEAM" ]; then
         worker)    TEAM="Workers" ;;
         qa)        TEAM="QA" ;;
         governor)  TEAM="Governors" ;;
+        excellence) TEAM="Excellence" ;;
     esac
 fi
 if [ -n "$TEAM" ] && [ "$MIGRATION" != true ]; then
@@ -2317,10 +2322,8 @@ case $ROLE in
     qa)
         STATUSES='["REVIEW"]'
         ;;
-    governor)
-        # Governor does NOT claim tasks via statuses -- uses enter_governance
-        # in the preflight section below. Empty array keeps CLAIM_JSON
-        # well-defined for legacy/fallback prompt branches.
+    governor|excellence)
+        # Neither role claims tasks. Keep CLAIM_JSON well-defined.
         STATUSES='[]'
         ;;
 esac
@@ -2425,6 +2428,7 @@ if [ -z "$RESOLVED_MODEL" ]; then
         worker)    RESOLVED_MODEL="claude-opus-5-6" ;;
         qa)        RESOLVED_MODEL="claude-opus-5-6" ;;
         governor)  RESOLVED_MODEL="claude-opus-5-6" ;;
+        excellence) RESOLVED_MODEL="claude-opus-5-6" ;;
     esac
 fi
 if [ "$CLI_TYPE" = claude ] && [ -n "$RESOLVED_MODEL" ]; then
@@ -11825,6 +11829,8 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
         else
             PROMPT_BODY="No task binding was established. Do not claim a task or edit files. End this session so the wrapper can retry."
         fi
+    elif [ "$ROLE" = excellence ]; then
+        PROMPT_BODY="You are the Excellence agent, workerId=$WORKER_ID. Follow your excellence role guide now: one pass over the last 7 days. Then print the report for the owner and end your turn. Do not end it before the report to wait for background work, which stops with a one-shot session. This session holds no task: claim none, and ignore a nextAction that tells you to work on one."
     elif [ "$CLI_TYPE" != claude ]; then
         # Manual seats use the workflow from the role guide on every transport.
         PROMPT_BODY="Join #general via moe.chat_channels and moe.chat_join, then catch up with moe.chat_read. Use moe.claim_next_task with workerId=$WORKER_ID and statuses $STATUSES. Follow your $ROLE guide for the claimed task."
@@ -11838,7 +11844,8 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
     # stop task (and governors default to interactive anyway). Headless grok
     # (--prompt-file --yolo) is the same one-shot shape and gets it too.
     if { { [ "$CLI_TYPE" = codex ] && [ "$CODEX_INTERACTIVE" = false ]; } ||
-         { [ "$CLI_TYPE" = "claude" ] && [ "$CLAUDE_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = copilot ] && [ "$COPILOT_INTERACTIVE" = false ]; }; } && [ "$ROLE" != "governor" ] && [ -n "$PROMPT_BODY" ] && [ -z "$NOTIFICATION_PROMPT" ]; then
+         { [ "$CLI_TYPE" = "claude" ] && [ "$CLAUDE_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = false ]; } || { [ "$CLI_TYPE" = copilot ] && [ "$COPILOT_INTERACTIVE" = false ]; }; } &&
+         [ "$ROLE" != governor ] && [ "$ROLE" != excellence ] && [ -n "$PROMPT_BODY" ] && [ -z "$NOTIFICATION_PROMPT" ]; then
         PROMPT_BODY="$PROMPT_BODY One-shot session: this CLI process exits when you end your turn, and any background jobs/builds/tests die with it, so a completion notification cannot arrive after you stop. Run verification in the foreground or poll it to completion. Do not call moe.wait_for_task at the end of the task: end your turn once your terminal moe.* call for this task (submit_plan / complete_task / qa_approve / qa_reject / report_blocked) has succeeded — the wrapper respawns a fresh session for the next task."
     elif { { [ "$CLI_TYPE" = claude ] && [ "$CLAUDE_INTERACTIVE" = true ]; } ||
            { [ "$CLI_TYPE" = grok ] && [ "$GROK_INTERACTIVE" = true ]; } ||
@@ -12352,7 +12359,7 @@ $PROMPT"
                 echo -e "${YELLOW}[WARN]${NC} The Copilot policy of this account blocked the serena MCP server, so this run had no Serena tools (moe was not blocked). Allow MCP servers in the Copilot policy to restore them."
             fi
             # Only a launch that passed --reasoning-effort sets the flag: the same error with no flag stays a launch failure, with its backoff, so it cannot relaunch in a loop.
-            if [ -z "$COPILOT_FATAL" ] && [ "$CLI_EXIT_CODE" -ne 0 ] && [ -n "$COPILOT_EFFORT" ] \
+            if [ "$ROLE" != excellence ] && [ -z "$COPILOT_FATAL" ] && [ "$CLI_EXIT_CODE" -ne 0 ] && [ -n "$COPILOT_EFFORT" ] \
                 && grep -qF 'does not support reasoning effort configuration' "$COPILOT_ERR_FILE" 2>/dev/null; then
                 COPILOT_EFFORT_UNSUPPORTED=true
                 COPILOT_EFFORT_RELAUNCH=true
@@ -12382,7 +12389,7 @@ $PROMPT"
         # (system prompt contains XML tags, backticks, and JSON that can break arg passing)
         SYSTEM_PROMPT_FILE=$(create_secure_temp)/system-prompt.md
         printf '%s' "$SYSTEM_APPEND" > "$SYSTEM_PROMPT_FILE"
-        if [ "$AUTO_CLAIM" = true ]; then route_prompt_overflow PROMPT; fi
+        if [ "$AUTO_CLAIM" = true ] || [ "$ROLE" = excellence ]; then route_prompt_overflow PROMPT; fi
 
         # Token-budget debug: set MOE_DEBUG_PROMPT_SIZE=1 to print final
         # SYSTEM_APPEND size before launching the agent. Used to measure
@@ -12413,6 +12420,14 @@ $PROMPT"
         MODEL_ARGS=()
         if [ "$CLI_TYPE" = "claude" ] && [ -n "$ITER_MODEL" ]; then
             MODEL_ARGS=(--model "$ITER_MODEL")
+        fi
+        if [ "$ROLE" = excellence ]; then
+            # Keep --append-system-prompt-file after this list so it cannot consume the prompt.
+            MODEL_ARGS+=(--disallowedTools Edit Write NotebookEdit
+                mcp__serena__replace_symbol_body mcp__serena__insert_after_symbol mcp__serena__insert_before_symbol
+                mcp__serena__create_text_file mcp__serena__replace_regex mcp__serena__replace_content
+                mcp__serena__replace_in_files mcp__serena__rename_symbol mcp__serena__safe_delete_symbol
+                mcp__serena__delete_lines mcp__serena__replace_lines mcp__serena__insert_at_line)
         fi
 
         # Prompt-cache stability. The default Claude Code system prompt bakes
@@ -12510,7 +12525,7 @@ $PROMPT"
         # produces an end_turn without a tool call, then the process exits —
         # combined with the polling loop this caps each CLI invocation at one
         # task and resets context (and standards-compliance decay) per task.
-        # Workers/QA default to it; architect/governor default to interactive;
+        # Workers/QA default to it; architect/governor/excellence default to interactive;
         # --interactive / --no-interactive override (see INTERACTIVE above).
         # A taskless session runs --print even on an interactive seat
         # (LAUNCH_INTERACTIVE). stream-json + the parser below keep tool
@@ -12835,15 +12850,17 @@ PYEOF
         }
         if [ "$LAUNCH_SKIPPED" = true ]; then
             : # CLI spawn skipped this iteration; post-flight + loop continue below.
-        elif [ "$AUTO_CLAIM" = true ]; then
+        elif [ "$AUTO_CLAIM" = true ] || [ "$ROLE" = excellence ]; then
             # Usage receipt launch boundary.
             USAGE_LAUNCH_MODE=interactive
             [ ${#PRINT_ARGS[@]} -eq 0 ] || USAGE_LAUNCH_MODE=headless
             start_moe_usage_receipt "$CLI_TYPE" "$USAGE_LAUNCH_MODE"
+            LAUNCH_LABEL="with auto-claim"
+            if [ "$AUTO_CLAIM" != true ]; then LAUNCH_LABEL="for Excellence"; fi
             if [ ${#PRINT_ARGS[@]} -gt 0 ]; then
-                echo "Starting ${CLI_TYPE} with auto-claim (one-shot --print)..."
+                echo "Starting ${CLI_TYPE} $LAUNCH_LABEL (one-shot --print)..."
             else
-                echo "Starting ${CLI_TYPE} with auto-claim (interactive TUI)..."
+                echo "Starting ${CLI_TYPE} $LAUNCH_LABEL (interactive TUI)..."
             fi
             echo ""
             set +e
@@ -12925,7 +12942,9 @@ PYEOF
         if [ "$LAUNCH_BACKOFF_POW" -gt 10 ]; then LAUNCH_BACKOFF_POW=10; fi
         LAUNCH_FAIL_BACKOFF_SEC=$(( LAUNCH_BACKOFF_BASE_SEC * (1 << LAUNCH_BACKOFF_POW) ))
         if [ "$LAUNCH_FAIL_BACKOFF_SEC" -gt "$LAUNCH_BACKOFF_MAX_SEC" ]; then LAUNCH_FAIL_BACKOFF_SEC="$LAUNCH_BACKOFF_MAX_SEC"; fi
-        echo -e "${YELLOW}[launch-failure]${NC} CLI exited $CLI_EXIT_FOR_LAUNCH after ${CLI_ELAPSED_SEC}s, before doing any work (streak $LAUNCH_FAIL_STREAK): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). Not counted against the resume budget; next relaunch in ${LAUNCH_FAIL_BACKOFF_SEC}s."
+        LAUNCH_FAILURE_ACTION="Not counted against the resume budget; next relaunch in ${LAUNCH_FAIL_BACKOFF_SEC}s."
+        if [ "$ROLE" = excellence ]; then LAUNCH_FAILURE_ACTION="Not retrying."; fi
+        echo -e "${YELLOW}[launch-failure]${NC} CLI exited $CLI_EXIT_FOR_LAUNCH after ${CLI_ELAPSED_SEC}s, before doing any work (streak $LAUNCH_FAIL_STREAK): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). $LAUNCH_FAILURE_ACTION"
         if [ "$LAUNCH_FAIL_STREAK" -eq 3 ]; then
             LAUNCH_FAIL_HEAD="@governors $WORKER_ID: CLI exits within ${LAUNCH_FAIL_SEC}s of launch (exit $CLI_EXIT_FOR_LAUNCH, $LAUNCH_FAIL_STREAK in a row) - provider usage limit, credential problem, or an argv the installed CLI rejects (exit 2: a CLI auto-update dropped a flag the wrapper passes), not a task problem."
             # VM seats cannot run a taskless recovery probe. Keep their task

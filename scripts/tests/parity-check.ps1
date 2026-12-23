@@ -195,6 +195,15 @@ foreach ($group in $required.Keys) {
     }
 }
 
+# Per-role Claude defaults must be present and agree, as in parity-check.sh.
+foreach ($role in 'architect', 'worker', 'qa', 'governor', 'excellence') {
+    $shModel = [regex]::Match($sh, ('(?m)^[ \t]+{0}\)[ \t]+RESOLVED_MODEL="([^"\r\n]+)"' -f $role)).Groups[1].Value
+    $psModel = [regex]::Match($ps1, ('(?m)^[ \t]+{0}[ \t]+= "([^"\r\n]+)"\r?$' -f $role)).Groups[1].Value
+    if (-not $shModel -or $shModel -cne $psModel) {
+        $failures.Add("default $role model differs: moe-agent.sh '$shModel' vs moe-agent.ps1 '$psModel'")
+    }
+}
+
 # 3. Deferred features must not be advertised by either wrapper.
 foreach ($deferred in @('recoverOrphanBaselines', 'parkUnassignedBlocked')) {
     if ($ps1.IndexOf($deferred, [System.StringComparison]::Ordinal) -ge 0) { $failures.Add("deferred setting '$deferred' is referenced by moe-agent.ps1") }

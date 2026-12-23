@@ -4,6 +4,8 @@ Agent launcher detail (`scripts/moe-agent.{sh,ps1}`, `moe-team.{sh,ps1}`). Proje
 
 ## Per-CLI launch
 
+Start `-Role excellence` or `--role excellence` for one pass. The seat joins team `Excellence` by default and never claims a task, even with `-Loop` or `--loop`. Its first prompt gives the worker ID and asks for a report on the last seven days. It uses the architect's launch mode: Claude opens a TUI for follow-up questions, Codex runs once. Claude uses `-Model`/`--model`, then `settings.models.excellence`, then `claude-opus-5-6`. It disallows Edit, Write, NotebookEdit and Serena's editing tools, but keeps Serena memory. A failed start is not retried. Only a spent or refused account triggers a restart on the next account.
+
 Both wrappers check the role guide at startup and read it again for each launch. A missing or blank `.moe/roles/<role>.md` falls back to the bundled `docs/roles/<role>.md`. With neither guide available the wrapper stops. Keep first actions in the per-launch prompt so notification-only sessions, bound tasks and governors receive distinct instructions. Gemini/Antigravity reads its role and task through a private file removed on exit. The project's `.gemini/GEMINI.md` belongs to the user.
 
 `grok` (xAI Grok Build) follows the same role-based polarity: headless is `--prompt-file <temp file> --yolo --cwd <project> --no-auto-update --output-format plain` (the per-iteration prompt travels through a temp file — grok reads no stdin and has no `--prompt` flag), interactive passes a short pointer prompt positionally, and `-GrokExec`/`--grok-exec` forces headless; auth is `XAI_API_KEY` or a cached `grok login` (`~/.grok/auth.json`; a non-fatal `[WARN]` when both are missing).
