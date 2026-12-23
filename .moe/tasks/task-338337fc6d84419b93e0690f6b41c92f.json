@@ -1,0 +1,35 @@
+{
+  "id": "task-338337fc6d84419b93e0690f6b41c92f",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: on Windows a Gradle daemon started by a codex exec seat escapes the CLI exit guard and holds the session open after codex exits, so the row stays finalizing until Gradle's idle timeout",
+  "description": "SYMPTOM (2026-12-23, EX-22b task-e2db1160, worker-a1cc53b6)\nCodex finished and exited, but its wrapper (powershell pid 31620) still waited on `node scripts/prompt-cache.mjs codex-stream` (pid 79060). The row was in REVIEW with no commit recorded, the attempt was still finalizing, QA could not claim it, and the seat took no other work. Found by governor-db9567c2. Without help it would last until Gradle's 3 h idle timeout.\n\nSEEN, read-only, at 12:41 local time\n- The leftovers were the Gradle daemon java pid 61332 (started 12:26:24, its parent 8012 is gone) and its child, the Kotlin daemon pid 59584.\n- IsProcessInJob(h, NULL): true for 31620 and 79060, FALSE for 61332 and 59584. So neither daemon was in any job, including the guard's.\n- scripts/moe-agent.ps1 `Start-MoeCliExitGuard` (task commit 9769d2f1, 2026-11-29) exists to end exactly such leftovers. Its job is created with limit flag 0x800, BREAKAWAY_OK, \"a child that asks to leave the job still starts\" (moe-agent.ps1:9902). TerminateJobObject cannot reach a process that left the job.\n\nINFERRED, not proven: Gradle's Windows launcher asks for breakaway when it starts its daemon, and the daemon inherited a write handle to codex's stdout pipe, as the guard's comment describes for other children. Prove both first. If the pipe is held by something else, fix that instead.\n\nWHY IT MATTERS: every Kotlin row run by a headless Codex seat uses `gradlew`, so each one can stall like this. EX-22c and EX-22 are next.\n\nDIRECTION, for the architect to decide: make the wrapper finish once codex has exited and the grace period is over, whether or not a process that left the job still holds the pipe; for example, stop reading the pipe. Prefer that to killing by name: a Gradle daemon may be shared with another seat's build or with the IDE. Simply dropping BREAKAWAY_OK makes a child that asks for breakaway fail to start, so it is not a free fix. Output codex wrote before it exited must still reach the helper: usage receipts, tool witnesses and account samples come from it.",
+  "definitionOfDone": [
+    "On Windows PowerShell 5.1 and PowerShell 7, a codex exec launch whose child left the guard's job and still holds codex's stdout ends within the grace period plus a few seconds of codex exiting, and post-flight runs. A regression test reproduces this with a real breakaway child and fails on the current code.",
+    "Everything codex wrote before it exited still reaches the prompt-cache helper: a test shows the usage receipt and tool witnesses are complete in that case.",
+    "A process that left the job is not killed, and the existing behaviour for processes inside the job (MOE_CLI_ORPHANS_ENDED) is unchanged.",
+    "docs/TROUBLESHOOTING.md, 'Codex exec session ends long after codex exits', covers this case and what the seat prints."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 547.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T10:41:40.952Z",
+  "updatedAt": "2026-12-23T10:41:50.545Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T10:41:47.185Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

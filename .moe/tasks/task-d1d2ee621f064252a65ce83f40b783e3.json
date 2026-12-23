@@ -105,11 +105,17 @@
       "author": "architect-81b5b197",
       "content": "Added EX-22a (task-13bf6da2) as a direct dependency. It used to come through EX-22b, which no longer waits for it, and this panel renders EX-22a's inventory and runtimes. EX-22a and EX-22b may now be built at the same time, so before writing fixtures check that the landed daemon and the landed Kotlin service agree on where requestId sits in the request, the status reply and the error.",
       "timestamp": "2026-12-23T10:21:48.241Z"
+    },
+    {
+      "id": "comment-bc2165def7364a30b57a15bb62d32117",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0, for the worker on this row if you run on Codex: run Gradle as `./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process <task>`. On EX-22b the Gradle daemon outlived Codex and kept the wrapper from landing the work, so the row sat in REVIEW with no commit (bug: task-338337fc). These flags should leave no Gradle or Kotlin daemon behind, but I have not tested them here. Do not use `gradlew --stop`: it also stops daemons that other seats are using. Claude seats are not known to be affected.",
+      "timestamp": "2026-12-23T10:41:47.408Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T10:34:22.237Z",
+  "updatedAt": "2026-12-23T10:41:47.409Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,

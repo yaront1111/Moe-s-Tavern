@@ -73,28 +73,39 @@
     {
       "stepId": "step-5",
       "description": "Test in usage-report.test.mjs with its outcome and writeUsage helpers and literal expected numbers: a matched pair where the after arm has no architect or worker launch (avoided 1, 1, 0) and tool time appears only in its own section; each gap on its own makes the pair unmatched; one launch with unknown counters keeps the observed total but nulls the delta and the avoided count; a resumed session in the after arm is counted once; fewer tokens with a newly rejected workload is not conclusive; a rejected run's tokens stay in tokens per accepted change; no dollar amount, price or savings field in the JSON or the markdown; the CLI writes nothing and refuses incomplete flag sets. Merge cases that share a fixture: the whole diff, tests and docs included, must stay under 400 net lines.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/usage-report.test.mjs"
       ],
-      "startedAt": "2026-12-23T10:40:34.801Z"
+      "modifiedFiles": [],
+      "note": "Rechecked the regression table added in step 1 and the other landed comparison cases: node --test --test-name-pattern=\"comparison|matched workload with|unknown launch\" scripts/tests/usage-report.test.mjs passed 9/9. CLI end-to-end probe on a temporary two-workload export (before timed out, complete logs) passed JSON and Markdown with unchanged files and mtimes. Both pairs matched and 7200 tokens/arm counted; null acceptance deltas, zero raw token delta. CI selects the file, not the old test name. Git diff --check clean; +28/-28 across this reopen, 399 net over both completions.",
+      "startedAt": "2026-12-23T10:40:34.801Z",
+      "completedAt": "2026-12-23T10:41:22.291Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify once from the task worktree on Node 24: node --test scripts/tests/usage-report.test.mjs. It takes about 30 seconds and needs no build. A pass is exit 0 with fail 0 and the archived cq-m04 byte-for-byte test still green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Node 24.16.0 in the worktree: node --test scripts/tests/usage-report.test.mjs exited 0 in 32.7s, 55/55 passed, 0 failures, 0 skips. CQ-M04c 20-record coverage and byte-for-byte report.json and report.md tests passed. Git Bash quality gate bash scripts/tests/parity-check.sh && npm run lint exited 0 (parity PASS; all role-doc caps OK).",
+      "startedAt": "2026-12-23T10:41:22.358Z",
+      "completedAt": "2026-12-23T10:42:11.208Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review of this diff: look for any path where an unknown counter, a missing log or a missing tool store reads as 0 or as an avoided launch, where an unmatched or worse arm can still be conclusive, and where tool time enters a token or latency figure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Read the reopen diff against bfe04092; no new writes, concurrency, parsing or data exposure. Inputs remain validated by record v1 (null nodeVersion rejected, nullable cliVersion a gap). Independent probes passed all 256 two-workload combinations of pass/fail/timeout/unavailable for both arms, verifying reasons, deltas, matched usage, avoided counts and repeated reads. 10 unmatched/gap, 2 incomplete-coverage and 5 diagnostic-time probes passed. No diagnostic contribution to model usage or latency. git diff --check clean, +28/-28 this round. Final scoped gate 55/55 passed; parity/lint exit 0.",
+      "startedAt": "2026-12-23T10:42:11.248Z",
+      "completedAt": "2026-12-23T10:43:09.569Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -136,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-23T10:40:34.801Z",
+  "updatedAt": "2026-12-23T10:43:36.610Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -146,7 +157,7 @@
     "firstClaimAt": "2026-12-22T22:58:43.372Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 11,
+    "executedStepCount": 14,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -162,7 +173,10 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [
     {
@@ -214,22 +228,20 @@
     "at": "2026-12-23T10:34:27.415Z"
   },
   "workStartedAt": "2026-12-23T10:22:52.245Z",
-  "reviewStartedAt": "2026-12-23T10:30:36.799Z",
+  "reviewStartedAt": "2026-12-23T10:43:36.601Z",
   "verification": {
     "command": "node --test scripts/tests/usage-report.test.mjs",
     "exitCode": 0,
-    "outputTail": "unknown usage into zero (4.6814ms)\n✔ report lists reproducible inputs and every variability and coverage limitation (2.1612ms)\n✔ baseline report is deterministic and follows manifest order, else workload id order (2.4655ms)\n✔ analyze-baseline CLI prints the report read-only and fails closed with bounded file-and-field errors (5373.1746ms)\n✔ an overflowed workload total stays unknown in the baseline summary instead of being skipped (0.7705ms)\n✔ matched comparison attributes deduplicated usage and signed avoidance, with tool time separate (6.3237ms)\n✔ each comparison gap independently excludes the pair and its metrics (9.4663ms)\n✔ a newly rejected workload lowers tokens but its usage still counts and acceptance regresses (5.8201ms)\n✔ an unknown launch keeps known usage but invalidates deltas and avoidance (4.3804ms)\n✔ comparison CLI is opt-in, refuses incomplete flags and reads both arms (1349.748ms)\n✔ CQ-M04c archived baseline: expected manifest and records cover exactly the 20 frozen ids (1.2692ms)\n✔ CQ-M04c archived baseline: usage receipts hold only allowlisted fields (2.2303ms)\n✔ CQ-M04c archived baseline: the CLI reproduces report.json and report.md byte-for-byte (530.0347ms)\nℹ tests 52\nℹ suites 0\nℹ pass 52\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 25557.0966\n",
-    "reportedAt": "2026-12-23T10:30:36.799Z",
+    "outputTail": "✔ capped, failed, aborted and missing runs stay visible while duplicates and digest mismatches are refused (4.4791ms)\n✔ usage joins each workload project by usageTaskId and never turns unknown usage into zero (8.4865ms)\n✔ report lists reproducible inputs and every variability and coverage limitation (3.3914ms)\n✔ baseline report is deterministic and follows manifest order, else workload id order (3.8101ms)\n✔ analyze-baseline CLI prints the report read-only and fails closed with bounded file-and-field errors (12819.416ms)\n✔ an overflowed workload total stays unknown in the baseline summary instead of being skipped (4.403ms)\n✔ matched comparison attributes deduplicated usage and signed avoidance, with tool time separate (12.1622ms)\n✔ each comparison gap independently excludes the pair and its metrics (20.158ms)\n✔ matched workload with lost-acceptance keeps usage but is inconclusive (12.3451ms)\n✔ matched workload with before-not-assessed keeps usage but is inconclusive (10.4226ms)\n✔ matched workload with after-not-assessed keeps usage but is inconclusive (9.8656ms)\n✔ matched workload with before-not-assessed and after-not-assessed keeps usage but is inconclusive (9.9165ms)\n✔ an unknown launch keeps known usage but invalidates deltas and avoidance (5.4793ms)\n✔ comparison CLI is opt-in, refuses incomplete flags and reads both arms (4950.9813ms)\n✔ CQ-M04c archived baseline: expected manifest and records cover exactly the 20 frozen ids (9.2254ms)\n✔ CQ-M04c archived baseline: usage receipts hold only allowlisted fields (11.1459ms)\n✔ CQ-M04c archived baseline: the CLI reproduces report.json and report.md byte-for-byte (2354.9143ms)\nℹ tests 55\nℹ suites 0\nℹ pass 55\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 32705.1011\n",
+    "reportedAt": "2026-12-23T10:43:36.601Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "scripts/baseline-record.mjs",
     "scripts/tests/usage-report.test.mjs",
     "scripts/baseline-comparison.mjs",
-    "scripts/analyze-baseline.mjs",
     "docs/matched-workload-corpus.md"
   ],
-  "completionSummary": "Added a strict, shared comparison config and opt-in JSON/Markdown matched workload report. Comparisons name each gap, retain matched capped/failed/rejected runs, keep unknown counters distinct from observed subtotals, and report signed avoided launches only for both-accepted pairs with complete attributable logs. Requested model pins are checked against deduplicated receipts, not the baseline record's served model field. Tool invocations and elapsed time stay separate; no quota or currency inference. Node 24.16.0: 52 passed, no failures/skips, including byte-identical CQ-M04 JSON and Markdown. Worktree parity, lint and diff checks passed. Five files, 399 net lines.",
+  "completionSummary": "EX-23 reopen: a missing held-out verdict on either side of a matched pair now makes the report inconclusive with before-not-assessed and/or after-not-assessed. Both acceptedChanges and tokensPerAcceptedChange deltas are null (unknown in Markdown). The pair stays matched, its usage still counts, and known usage differences remain available. Only an actual accepted-to-rejected transition is lost-acceptance. Documented the rule and extended the rejection test with before, after and both unassessed. Consolidated duplicate null/overflow counting in sum. Reopen +28/-28; both completions total 399 net lines.\n\nQA repro on pinned bfe04092: true/+1/-3600; fixed: false/null/null, both arms still 7200 tokens. Three new cases failed before the fix. Node 24.16.0 node --test scripts/tests/usage-report.test.mjs: 55 passed, 0 failed or skipped, including byte-identical CQ-M04 JSON and Markdown. Git Bash parity-check.sh && npm run lint and git diff --check passed. Read-only CLI JSON/Markdown probe, 256 two-workload verdict combinations, 48 prior-version counter comparisons, 10 gaps, 2 incomplete logs and 5 diagnostic-time probes passed.",
   "commits": [
     {
       "sha": "bfe04092a5b4709069f3cbbadaa59b1bc1321215",
