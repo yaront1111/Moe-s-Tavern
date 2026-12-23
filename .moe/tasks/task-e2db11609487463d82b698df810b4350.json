@@ -74,20 +74,27 @@
     {
       "stepId": "step-4",
       "description": "Verify once from the task worktree root in Bash (Git Bash on Windows, JDK 21), holding the jetbrains-gradle lease (mem:convention-jetbrains-gradle-lease): `cd moe-jetbrains && ./gradlew test --rerun`. Require exit 0 with the new MoeProjectConnectionTest cases in build/test-results. Release the lease even on failure.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:26:10.654Z"
+      "modifiedFiles": [],
+      "note": "Git Bash with JAVA_HOME/JDK 21, holding jetbrains-gradle: `cd moe-jetbrains && ./gradlew test --rerun` exited 0 (BUILD SUCCESSFUL in 2m 18s, 11 tasks executed). JUnit XML: 769 total, 0 failures, 0 errors, 6 skipped; MoeProjectConnectionTest 34 passed including 13 new cases. Released lease.",
+      "startedAt": "2026-12-23T10:26:10.654Z",
+      "completedAt": "2026-12-23T10:28:54.161Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this task's diff: a disconnect landing between register and send, a delayed cleanup of the old socket after a new one opened, and a consumer callback that calls the service again. Confirm no completion runs under wsLock and no path sends a change twice.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed final diff: disconnect/swap cannot interleave with registration and the single send under wsLock; rejection never retries. Reply dispatch carries the actual source and rechecks both current socket and exact pending entry. Retirement removes only entries for the old client, and completion follows lock release; the reentrant-consumer test passes. `git diff --check` and `bash scripts/tests/parity-check.sh && npm run lint` passed.",
+      "startedAt": "2026-12-23T10:28:54.179Z",
+      "completedAt": "2026-12-23T10:28:59.446Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -107,12 +114,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T10:26:10.654Z",
+  "updatedAt": "2026-12-23T10:29:14.345Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -125,7 +132,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:07:56.869Z",
@@ -158,5 +167,19 @@
     "sessionId": "architect-81b5b197@2026-12-22T23:04:56Z",
     "at": "2026-12-22T23:08:22.853Z"
   },
-  "workStartedAt": "2026-12-23T10:22:16.710Z"
+  "workStartedAt": "2026-12-23T10:22:16.710Z",
+  "reviewStartedAt": "2026-12-23T10:29:14.343Z",
+  "verification": {
+    "command": "cd moe-jetbrains && ./gradlew test --rerun",
+    "exitCode": 0,
+    "outputTail": "Git Bash, JDK 21, under jetbrains-gradle\nBUILD SUCCESSFUL in 2m 18s\n11 actionable tasks: 11 executed\nJUnit XML: 769 tests; 0 failures; 0 errors; 6 skipped. MoeProjectConnectionTest: 34 passed (13 new).",
+    "reportedAt": "2026-12-23T10:29:14.343Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+  ],
+  "completionSummary": "JetBrains now sends explicit Excellence requests on the existing project WebSocket, with exact action validation and fresh per-call IDs. Replies are fenced by the actual source socket and request ID; failures resolve unavailable without retry or leaking Excellence errors to UI listeners. EX-22c receives the raw matched payload for allowlisted rendering. All 13 new loopback cases passed (34 connection tests total). Quality gate parity + role-doc lint passed; jetbrains-gradle released."
 }

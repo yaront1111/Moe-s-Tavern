@@ -28,28 +28,41 @@
     {
       "stepId": "step-2",
       "description": "Cover nonzero incomplete tool-unavailable/tool-failed, malformed, skipped/zero coverage, no error, missing prerequisite, pathless/outside/protected error and comparison identity drift: specific explanation, one escalation, no reopen. Prove a failed checker doesn't spend the next code repair. Infra/timeout with partial output must still retry to the existing limit without changing task or seat. Test a late report after supersession and a new dispatch on an old producer revision: stored, no action. Assert hostile report/tail text never reaches repair diagnostics, comments, reopen reason or posts.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.test.ts"
       ],
-      "startedAt": "2026-12-23T10:24:47.495Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts"
+      ],
+      "note": "Added report-side negative cases and integration checks for routing, storage, replay, privacy, mixed budgets and seat preservation. In the isolated archive scoped tsc is clean; npx vitest run src/delivery/repairActivation.test.ts RED, exit 1, 23 assertion failures / 14 pass (superseded id already properly ignored). Observed unexpected repair on old producer, raw hostile-tail on downgraded pass and retries, and unchanged-failure for drift. The approved existing harness is 229 lines before EX-14 and the exact gate overlays only this test file, so this step retains the integration cases together beyond 300 lines.",
+      "startedAt": "2026-12-23T10:24:47.495Z",
+      "completedAt": "2026-12-23T10:26:37.977Z"
     },
     {
       "stepId": "step-3",
       "description": "In decideCheckRepair keep the verified-local, authenticated same-check, current candidate and latest-run fences. Preserve R1's unapproved-plan replan; on an approved plan require the matching run revision, tree and producer revision (assertReviewedCandidateCurrent); ignore stale bindings. Pass unmetDependsOn/unmetBlockedOnTaskIds and approved file positions minus protectedPaths to the pure policy. Reuse the policy's ordered history to select the current and preceding failed candidate's run, not the most recent log line. Use EX-07 checkRunSide on the original stored runs (it calls getCheckReport); use getCheckObservation marker status to exclude incomplete/malformed checker failures from code counts without reading every report file under the mutex.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairActivation.ts",
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "note": "Added approved revision/tree/producer fencing for current and historical authenticated runs while preserving R1. One ordered policy history selects the pair; only the original CheckRuns go through checkRunSide, with in-memory marker status for budget history. Pass prerequisite shortfall and exact file positions excluding protected roots. Archive: npx tsc -p tt.json clean, npx vitest run src/delivery/repair -t 'CQ-V05b|stale reports|decideRepair|resolveRepairPolicy' 61 passed incl. both stale cases, 22 intentionally filtered; full repair run still RED on step 4–5 expectations.",
+      "startedAt": "2026-12-23T10:26:37.996Z",
+      "completedAt": "2026-12-23T10:30:31.501Z"
     },
     {
       "stepId": "step-4",
       "description": "In decideRepair preserve the existing actions, budgets and no-report classification. Escalate unmet prerequisites before repair or retry. Runner infra-failure/timeout alone use retry-infra, even with partial reports. For reported code-failure require complete, positive, unskipped coverage with errors. Escalate checker failures (EX-08/09), unusable reports and ambiguous scope via non-repairable-outcome with distinct fixed explanations. Every error must map exactly to an approved affectedFiles/newFiles entry, case-sensitive even on Windows, outside protectedPaths roots. Never infer from exit 2 alone, change the recorded outcome or use an advisory receipt.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/repairPolicy.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:30:31.540Z"
     },
     {
       "stepId": "step-5",
@@ -103,7 +116,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T10:24:47.496Z",
+  "updatedAt": "2026-12-23T10:30:31.540Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -113,7 +126,7 @@
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -124,7 +137,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:05:06.258Z",

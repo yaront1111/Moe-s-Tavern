@@ -57,32 +57,47 @@
     {
       "stepId": "step-4",
       "description": "For token ranking allow only start/restart to take an optional usage projection from the JSON output of scripts/analyze-usage.mjs: {project, coverageComplete, rows:[{taskId, observedTokens, unknownRecords}]}, from summary.coverageComplete and wholeTasks[].usage.totalTokens. Treat it as operator-reported, never evidence. Validate and copy before changing lease: ≤4096-character absolute project path matching state.projectPath via isSameProjectPath (Windows/WSL/POSIX), boolean, ≤32 distinct current task IDs, safe nonnegative counters (observedTokens may be null). Reject extra keys, foreign roots, bad counts and duplicates without echo or renewal. Test these boundaries. No daemon log scan, script import or new polling.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.ts",
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
       ],
-      "startedAt": "2026-12-23T10:25:48.010Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.ts",
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ],
+      "note": "Only start/restart accept usage. Whitelisted fields and validated absolute project alias, boolean, 0..32 distinct current bounded ids and nonnegative safe counters (observedTokens nullable) before lease changes. Copy only projection values, not the path. No script/log reader or new timers. RED: valid usage returned ERROR / unknown key; GREEN isolated scoped tsc + 5 focused Vitest cases including 4096/4097, 32/33, bad keys/counts, foreign/relative, Windows/WSL/POSIX and no renewal.",
+      "startedAt": "2026-12-23T10:25:48.010Z",
+      "completedAt": "2026-12-23T10:28:15.162Z"
     },
     {
       "stepId": "step-5",
       "description": "Inside the existing fenced batch, add report.hotSpots: rank per-task counts separately for repeated moe.search_tasks and moe.chat_search calls (metrics.agentToolBreakdown, ≥2 per tool), repair load (metrics.rejectCount and canonical reopenCount separately, not summed; positive counts only) and observed tokens. Return top five per list, descending then task id, bounded valid ids and numbers only. Recheck membership; keep missing usage unknown, carry unknownRecords and coverageComplete, never infer identical queries or savings. Test literal ranks, ties, stale reopen mirror, deleted tasks, missing, zero and partial usage. No task text, arbitrary metric keys, paths or raw reports.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ],
+      "note": "Current successful batch now ranks four fixed, independent counters (one pass, bounded top five each) plus up to five observed token rows, descending then task id. Missing usage is null, unobserved totals are not ranked, zero/partial counts and operator provenance retained; deleted ids rechecked. RED: two missing hotSpots assertions. Scoped tsc and all 24 EXCELLENCE tests passed; both new cases also passed after simplifying the no-usage branch. No raw paths, task content, query identities or savings.",
+      "startedAt": "2026-12-23T10:28:15.217Z",
+      "completedAt": "2026-12-23T10:30:48.144Z"
     },
     {
       "stepId": "step-6",
       "description": "Publish only with the current successful report; test replacement, failure, stop and overlapping late reads with two projects. Reject approval, activation, pass claims and proposal injection through EXCELLENCE even under TURBO. Assert no board, trust, runner, recipe or review writes. Use a generated id with an ordinary owner approval to prove it still hits EX-21a’s refusal; EX-21b owns the live positive and unrelated-fixture cases. Keep this diff under 400 net lines.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.ts",
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T10:30:48.181Z"
     },
     {
       "stepId": "step-7",
@@ -130,7 +145,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.692Z",
-  "updatedAt": "2026-12-23T10:25:48.011Z",
+  "updatedAt": "2026-12-23T10:30:48.181Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.877Z",
@@ -140,7 +155,7 @@
     "firstClaimAt": "2026-12-22T22:42:29.616Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -154,7 +169,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:50:38.023Z",
