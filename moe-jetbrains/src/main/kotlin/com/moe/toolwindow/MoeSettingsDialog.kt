@@ -13,11 +13,13 @@ import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.Dimension
-import javax.swing.Action
-import javax.swing.JComponent
-import javax.swing.JPanel
-import javax.swing.JSpinner
-import javax.swing.SpinnerNumberModel
+import javax.swing.*
+
+internal fun settingsTabs(form: JComponent, excellence: ExcellencePanel) = JTabbedPane().apply {
+    addTab("Settings", form)
+    addTab("Excellence", excellence)
+    addChangeListener { if (selectedComponent === excellence) excellence.refresh.doClick(0) }
+}
 
 class MoeSettingsDialog(
     project: Project,
@@ -38,6 +40,7 @@ class MoeSettingsDialog(
         isEditable = true
     }
     private val enableAgentTeamsCheckbox = JBCheckBox(MoeBundle.message("moe.settings.enableAgentTeams"))
+    private val excellence = ExcellencePanel(service)
 
     init {
         title = MoeBundle.message("moe.dialog.settings")
@@ -100,7 +103,12 @@ class MoeSettingsDialog(
         }
         panel.add(JBLabel(MoeBundle.message("moe.settings.landingPolicyHint")))
 
-        return panel
+        return settingsTabs(panel, excellence)
+    }
+
+    override fun dispose() {
+        excellence.dispose()
+        super.dispose()
     }
 
     /**
