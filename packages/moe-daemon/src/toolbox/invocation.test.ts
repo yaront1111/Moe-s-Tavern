@@ -402,7 +402,7 @@ it.each(['abort', 'session', 'candidate', 'preview', 'disabled', 'version', 'env
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-it.each(['reservation', 'terminal'])('waits for %s persistence and checks again after the write', async phase => {
+it.each(['reservation', 'terminal write', 'final board read'])('discards drift while waiting for the %s', async phase => {
   const { invoke, measure } = await automatic(), save = h.state.writeEntity.bind(h.state);
   let release: (() => void) | undefined, done = false;
   const write = vi.spyOn(h.state, 'writeEntity').mockImplementation(async (...args) => {
@@ -410,13 +410,20 @@ it.each(['reservation', 'terminal'])('waits for %s persistence and checks again 
       await new Promise<void>(resolve => { release = resolve; });
     await save(...args);
   });
-  execute.mockResolvedValueOnce(completed);
+  execute.mockResolvedValueOnce({ ...completed, stdout: stdout(1) });
   const pending = invoke().finally(() => { done = true; });
   await vi.waitFor(() => expect(release).toBeDefined());
   expect(done).toBe(false);
-  if (phase === 'reservation') fs.writeFileSync(path.join(h.testDir, 'file.ts'), 'drift');
-  else measure.mockResolvedValue({ ...measurement, digest: '1'.repeat(64) });
+  const editTool = () => fs.writeFileSync(path.join(h.testDir, 'file.ts'), 'drift');
+  if (phase === 'reservation') editTool();
+  if (phase === 'terminal write') measure.mockResolvedValue({ ...measurement, digest: '1'.repeat(64) });
+  const holder = phase === 'final board read' && h.state.runExclusive(async () => {
+    const queued = vi.spyOn(h.state.mutex, 'acquire');
+    await vi.waitFor(() => expect(queued).toHaveBeenCalled());
+    editTool();
+  });
   release!();
+  await holder;
   expect(await pending).toEqual({ state: phase === 'reservation' ? 'cancelled' : 'refused' });
   expect(execute).toHaveBeenCalledTimes(phase === 'reservation' ? 0 : 1);
 });
