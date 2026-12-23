@@ -10,6 +10,10 @@ const failures = new Set(['SPAWN_FAILED', 'TIMEOUT', 'OUTPUT_LIMIT']);
 // "[scenario WT14D]" and an optional "(sub-case)" tag: "[scenario WT14D] SKIP (root ignores mode bits)".
 // SKIPPED, a later "skips", and lowercase "skipped:" host-capability notes are not skips.
 const SKIP_LINE = /^(?:\[[^\]\r\n]*\][ \t]+(?:\([^)\r\n]*\)[ \t]+)?)?SKIP(?:\s|:|$)/i;
+// A scenario name such as K2, AB3 or WT14D.
+const SCENARIO_NAME = '[A-Z]{1,4}\\d{0,3}[A-Z]?';
+const SCENARIO_START = new RegExp(`^\\[scenario (${SCENARIO_NAME})\\](?:[ \\t]|$)`, 'gmi');
+const SCENARIO_FAILED = new RegExp(`^SCENARIO (${SCENARIO_NAME}) FAILED\\b`);
 // A harness run that outlives this bound is killed (SIGKILL) and reported as TIMEOUT.
 // runPostflight's execFile comment gives the measured runs it is sized from.
 export const POSTFLIGHT_TIMEOUT_MS = 180 * 60 * 1000;
@@ -19,7 +23,7 @@ export function summarizePostflight(engine, exitCode, output = '', failure = nul
     const validEngine = engines.has(engine);
     output = stripVTControlCharacters(output);
     const lines = output.split(/\r?\n/);
-    const scenarios = [...output.matchAll(/^\[scenario ([A-Z])\](?:[ \t]|$)/gmi)];
+    const scenarios = [...output.matchAll(SCENARIO_START)];
     const marker = `PASS postflight.${engine === 'bash' ? 'sh' : 'ps1'}`;
     const failureClass = !validEngine ? 'INVALID_ENGINE'
         : failure ? (failures.has(failure) ? failure : 'PROCESS_FAILURE')
@@ -28,6 +32,10 @@ export function summarizePostflight(engine, exitCode, output = '', failure = nul
         : !lines.includes(marker) ? 'PASS_MARKER_MISSING' : 'NONE';
     const failureLines = lines.flatMap(line => /^MOE_POSTFLIGHT_FAILURE_LINE=([1-9]\d*)$/.exec(line)?.slice(1) ?? [])
         .map(Number).filter(line => Number.isSafeInteger(line) && line <= sourceLineCount);
+    // Only the name and the number leave the failure line.
+    const failed = failureClass === 'NONE' || !validEngine
+        ? undefined : lines.findLast(line => SCENARIO_FAILED.test(line));
+    const wrapperExit = /\bexited with (-?\d+)\b/.exec(failed ?? '')?.[1];
     return {
         engine: validEngine ? engine : 'invalid',
         exit: failureClass === 'NONE' ? 0 : (Number.isInteger(exitCode) && exitCode > 0 ? exitCode : 1),
@@ -35,6 +43,8 @@ export function summarizePostflight(engine, exitCode, output = '', failure = nul
         failureClass,
         failureLine: validEngine && failureClass !== 'NONE' && Number.isSafeInteger(sourceLineCount)
             ? failureLines.at(-1) ?? null : null,
+        failedScenario: SCENARIO_FAILED.exec(failed ?? '')?.[1] ?? null,
+        wrapperExit: wrapperExit === undefined ? null : Number(wrapperExit),
     };
 }
 
@@ -55,6 +65,9 @@ export function runPostflight(engine, run = execFile) {
         // well inside GitHub's 360-min job default.
         run(engine, args, {
             cwd: fileURLToPath(new URL('../../', import.meta.url)),
+            // The harness's own 60 s limit per wrapper run kills slow runs on a
+            // loaded Windows host with exit 124; a caller's value still wins.
+            env: { MOE_POSTFLIGHT_TIMEOUT_SEC: '180', ...process.env },
             windowsHide: true, encoding: 'utf8', timeout: POSTFLIGHT_TIMEOUT_MS,
             maxBuffer: 16 * 1024 * 1024, killSignal: 'SIGKILL',
         }, (error, stdout, stderr) => {

@@ -6372,10 +6372,15 @@ exit 0
     if ($LASTEXITCODE -ne 0) { throw 'VM route scenarios failed' }
     Write-Host 'PASS postflight.ps1'
 } catch {
-    # CI keeps raw fixture output private. Emit only a line in this harness so
-    # its safe runner can identify an assertion without exposing error values.
+    # CI keeps raw fixture output private. Emit only a line in this harness and
+    # the failed scenario with its wrapper exit, so its safe runner can identify
+    # an assertion without exposing error values. Write-Error reformats the
+    # message, so the runner cannot read the scenario from it.
     if ($_.InvocationInfo.ScriptName -eq $PSCommandPath -and $_.InvocationInfo.ScriptLineNumber -gt 0) {
         [Console]::Error.WriteLine(('MOE_POSTFLIGHT_FAILURE_LINE=' + $_.InvocationInfo.ScriptLineNumber))
+    }
+    if ($_.Exception.Message -cmatch '^SCENARIO [A-Za-z0-9]+ FAILED(: wrapper exited with -?\d+)?') {
+        [Console]::Error.WriteLine($Matches[0])
     }
     Write-Error $_
     exit 1
