@@ -99,9 +99,12 @@
     {
       "stepId": "step-7",
       "description": "Run executionContract.checkRefs[0] verbatim from the task worktree with Node 24 and Git Bash (Bash on Unix). Require exit 0 from the snapshot typecheck and focused Vitest gate; record fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T02:08:30.921Z"
+      "modifiedFiles": [],
+      "note": "Git Bash 5.3.9, Node 24.16.0, executionContract.checkRefs[0] verbatim in fresh seat-temp archive + both overlays. First run 1132 passed, 5 failed (requiredChecks.strong UC5/6, approvedPatch write failure/cancelled/cleanup failed; hook and Git timeouts and unavailable fixtures), 2 skipped. Fresh unchanged rerun exit 0: scoped tsc clean, Vitest 21/21 files, 1137 passed, 0 failed, 2 existing win32 skips in requiredChecks/requiredChecks.snapshot, 97.96s. Trust alone 94/94. Worktree bash scripts/tests/parity-check.sh && npm run lint passed, git diff --check clean. Final diff re-read: no new state mutation or execution in production; in-flight pin retains its bytes and next lookup rechecks authority.",
+      "startedAt": "2026-12-23T02:08:30.921Z",
+      "completedAt": "2026-12-23T02:15:37.113Z"
     }
   ],
   "planRevision": 1,
@@ -122,12 +125,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T02:08:30.921Z",
+  "updatedAt": "2026-12-23T02:15:37.113Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -143,7 +146,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:55:35.081Z",

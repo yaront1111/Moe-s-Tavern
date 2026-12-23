@@ -96,24 +96,35 @@
     {
       "stepId": "step-6",
       "description": "Return a fresh authorized terminal receipt with transient hints, a distinct replay without findings, or a fixed refusal/failure state. Derive hints only from EX-06's validated, retained diagnostics, keyed by severity + fingerprint. Match paths exactly, first in plan order; number steps and files from 1 (affectedFiles then newFiles then modifiedFiles), with optional range.startLine. Test exact ordinals, duplicate and unmatched paths, hostile output and wrong tool: no raw text or paths returned or stored, no persisted hints. Prove owner-only result, EX-07 invocationSide compatibility and unchanged protected evidence even on clean exit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
       ],
-      "startedAt": "2026-12-23T02:09:44.407Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Only a newly persisted, revalidated receipt returns fresh with transient hints. Reused EX-06's parsed findings after wrong-tool filtering, matching exact paths and first 1-based plan/file ordinals. Tests exercise duplicate files/keys, case mismatch, line, severity, hostile strings, wrong tool, owner-only result, invocationSide, and clean automatic output leaving the protected check missing. RED missing hints; GREEN snapshot tsc plus 3 suites: 104 passed. Net +368; files exceed 300 because the plan and gate extend the existing 193-line EX-06 service and 206-line harness directly.",
+      "startedAt": "2026-12-23T02:09:44.407Z",
+      "completedAt": "2026-12-23T02:11:54.983Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and all three suites passing. Record fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Windows Git Bash with Node v24.16.0. Fresh TEMP git archive + three overlays, offline npm ci (75 packages), npx tsc -p tt.json clean, Vitest 3 files / 104 passed, exit 0.",
+      "startedAt": "2026-12-23T02:11:55.002Z",
+      "completedAt": "2026-12-23T02:12:31.475Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T02:12:31.544Z"
     }
   ],
   "planRevision": 1,
@@ -142,12 +153,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T02:09:44.407Z",
+  "updatedAt": "2026-12-23T02:12:31.544Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -162,7 +173,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:58:41.307Z",
