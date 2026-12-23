@@ -1,0 +1,29 @@
+{
+  "id": "task-6ee75443bca04fe0a7105c7ea5528e27",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: on a busy Windows host readSemanticSource leaks its materialized commit, because dispose() removes the directory once and gives up on EBUSY",
+  "description": "Seen 2026-12-23 at 29e708ac in task-d0747021's gate: 3 of 4 concurrent runs of semanticSource.test.ts failed \"analyzes only the immutable commit and leaves nothing behind\" (seen.cwd still exists; received [false, true, false]). Each logged `Semantic source cleanup failed` with EBUSY, syscall rmdir, on moe-materialize-*, and the three directories (.serena and src inside) stayed on disk. A second gate run did not hit it, so it is intermittent.\nLikely cause: the analyzer tree has the directory as its cwd, and Windows can hold it briefly after the kill. dispose() in packages/moe-daemon/src/context/commitMaterializer.ts:167 calls fs.rm without maxRetries, and readSemanticSource only logs the error. removeHome in semanticSource.ts:91 has the same single attempt. repositorySource.test.ts removeRoot already uses maxRetries: 5, retryDelay: 100 for this kind of hold. This is a production leak, not a test timeout; do not relax the test's assertion.",
+  "definitionOfDone": [
+    "Removing the materialized commit and the private analyzer home survives a transient Windows EBUSY/EPERM hold, with a bounded retry",
+    "A test covers a transient hold on the materialized directory and fails without the fix",
+    "A persistent failure is still logged and never replaces the semantic result",
+    "The semanticSource assertion that nothing is left behind is unchanged"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 553.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T12:40:32.164Z",
+  "updatedAt": "2026-12-23T12:40:32.164Z"
+}
