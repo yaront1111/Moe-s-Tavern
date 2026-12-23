@@ -59,7 +59,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -83,7 +83,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:51.780Z",
-  "updatedAt": "2026-12-23T15:27:09.055Z",
+  "updatedAt": "2026-12-23T15:32:59.671Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:23.487Z",
@@ -93,11 +93,14 @@
     "firstClaimAt": "2026-12-23T15:08:56.752Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T15:32:18.914Z",
+    "wallClockMs": 1402162
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-79284a81"
+    "worker-79284a81",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -133,10 +136,11 @@
   "planApprovedAt": "2026-12-23T15:12:41.166Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T15:18:47Z",
-    "at": "2026-12-23T15:27:09.055Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T15:27:32Z",
+    "at": "2026-12-23T15:32:59.671Z"
   },
   "workStartedAt": "2026-12-23T15:20:27.384Z",
   "reviewStartedAt": "2026-12-23T15:26:28.476Z",
@@ -169,5 +173,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T15:32:18.914Z",
+  "reviewCompletedAt": "2026-12-23T15:32:18.914Z",
+  "reviewSummary": "Reviewed git show 396e46f62497c765d5e4bb007b6ac15571d9ecf1 and git branch --contains; candidate tree and parent match, landed on moe/work-2026-10-24. Two planned paths, +53/-23 (net +30). git diff --check a5d7b023a8add6948cdcf79cc3b4cd7bd36f8763 396e46f62497c765d5e4bb007b6ac15571d9ecf1 clean. Re-ran task.verification/checkRefs[0] verbatim in Git Bash, HEAD and both overlays verified against the completion (isolated archive; npm ci, npx tsc --noEmit, npm test -- src/state/{attemptHandback,workerStore,StateManager,finalizingCloseRetry}.test.ts): exit 0, 234/234 in 4 suites. Both cleanups read the original assignee's pinned mode under the mutex. After reload the unverified worktree stays WORKING unassigned without a fabricated retry, steps intact; a successor claims, verifies and records/finalizes its fixture completion before QA. Shared and absent modes still route to REVIEW. Parent + landed attemptHandback tests (-t 'worker lost after the last step'): exactly the two new worktree cases failed with REVIEW instead of WORKING, 12 controls passed. Scratch npm test -- src/state/ownerCleanupQA.test.ts: 7/7 (failed writes and restart recovery, duplicate close retries, foreign finalizing holds, quiet reconciling holder). Focused test tsc, bash scripts/tests/parity-check.sh && npm run lint passed.",
+  "requiredCheckAtDone": null
 }
