@@ -15,115 +15,79 @@
     {
       "stepId": "step-1",
       "description": "Test first in invocation.test.ts using EX-06's real receipt path and a deferred EX-13a host. Assert no reservation or launch for a wrong holder, phase, attempt/generation, served session, revision, candidate, policy/readiness or environment, including legacy. Cover both milestone triggers, disabled, drifted, unapproved, patch, summary-only and required-argument tools. Prove auto-only cannot run publicly, on-demand-only cannot run automatically, and public run rejects internal fields.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "note": "Reopen: retained the landed admission/public-guard tests. Extended the delayed-persistence matrix for QA DoD 3: a second real board holder waits for the final acquire, edits the tool and releases. Fresh Node 24 archive + npm ci --offline; npx vitest run src/toolbox/invocation.test.ts failed only the new case (37 passed, 1 failed). It returned fresh/completed with one finding, not the required bare refusal. Fix in step 5.",
-      "startedAt": "2026-12-23T02:38:16.795Z",
-      "completedAt": "2026-12-23T02:40:45.532Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Export the existing readManifest in tools/toolbox.ts. In invocation.ts add internal runMilestoneInvocation(state, binding, trigger, toolId, signal) sharing EX-06 admission. Match the captured task/worker, WORKING status, running attempt/generation, served session and positive planRevision against live state, approval and context receipt even on legacy. Keep all owner, policy, readiness and environment checks. Read the current manifest and pinTool; allow only an approved enabled diagnostic matching after-step or before-review, without patch or required arguments. Use pinned literal argv and {}. Keep automatic inputs out of MCP and the public on-demand guard intact.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts"
-      ],
-      "modifiedFiles": [],
-      "note": "Revalidated the existing readManifest export, taskBinding, milestoneContext and milestonePin on reopen. The manifest/pin is read from project root, exact trigger and diagnostic fences precede automatic execution, and MCP still uses the public on-demand path. No duplicate implementation or API change needed for the final-read defect. Archive npx vitest run src/tools/toolbox.test.ts: 45/45 passed; admission and literal argv cases passed in the step 1 run.",
-      "startedAt": "2026-12-23T02:40:45.548Z",
-      "completedAt": "2026-12-23T02:41:09.949Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Match the binding's latest candidate (id/tree or absence) against listCandidatesForTask order. Use only this attempt's latest current candidate; never downgrade a mismatched or superseded candidate to preview. Only if this attempt has none allow a preview, requiring workspaceMode 'worktree'. Capture HEAD via capturePlanSourceBasis on the stored workspace. Call EX-13a createMilestoneExecutor(projectPath).measure with the stored job and signal outside the mutex before reservation. Test exact committed tree vs isolated preview, shared refusal, failed measurement and a candidate change during measure.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [],
-      "note": "Confirmed listCandidatesForTask orders by createdAt then id; milestoneContext pins that latest id/tree and admits no shared or superseded preview. Initial capture and EX-13a measurement are already outside the board lock and before reserve. Archive Vitest invocation.test.ts filtered to candidate, measure, literal argv, reservation/retry and key cases: 12 selected passed, 26 unselected. No source-selection changes in this reopen.",
-      "startedAt": "2026-12-23T02:41:09.966Z",
-      "completedAt": "2026-12-23T02:41:26.369Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Use EX-06's atomic reservation and replay checks. Derive inv- plus 32 lowercase hex from a domain-separated SHA-256 of a fixed tuple: project/task, attempt/generation, approved revision, tagged candidate id/tree or preview commit/digest, tool identity, args digest and sorted unique approved environments. Exclude step and trigger. Store the automatic origin and source binding on the original receipt; a public id collision is not a replay. Test one launch across steps, triggers, concurrent duplicates, terminal and restart replays (including orphan pending), reordered environments, and new ids on changed source, revision, tool or environment set.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [],
-      "note": "Rechecked milestoneKey and EX-06 reserve against the 12 selected Vitest cases from step 3. The deterministic id binds the tagged source, plan/owner identity, args, tool and sorted unique environments, not step/trigger. The full key distinguishes public collisions. Concurrent, terminal, restart and interrupted replays still launch at most once. The QA defect is after terminal persistence; no reservation or key changes.",
-      "startedAt": "2026-12-23T02:41:26.386Z",
-      "completedAt": "2026-12-23T02:41:33.301Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Share EX-06's launch/finalize promise. Public run still returns immediately. The winning milestone awaits EX-13a run(input, measurement, signal), host cleanup and terminal persistence; no polling or board lock across host work. Recheck authorization, candidate, live pin, environments, signal and source around awaits; remeasure after execution. Finalize only the original reservation and check currency again before returning. Test unrelated runExclusive progress, delayed cleanup/write, abort, preview edits, supersession, trust loss and write failures. No stale findings or success, early release, rebinding or retry.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/invocation.ts"
-      ],
-      "note": "Moved the potentially contended board authorization read to the start of verify(), before external remeasurement and repinning. Release precedes all host and pin work. After the final verify there is no further await: signal, seat, candidate, policy, trust, and the exact original persisted receipt are rechecked synchronously before disclosing the result. No scheduler, public or store changes. Same archive with updated invocation.ts: npx vitest run src/toolbox/invocation.test.ts 38/38 passed, including the previously red queued edit. git diff --check clean.",
-      "startedAt": "2026-12-23T02:41:33.318Z",
-      "completedAt": "2026-12-23T02:42:29.640Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Return a fresh authorized terminal receipt with transient hints, a distinct replay without findings, or a fixed refusal/failure state. Derive hints only from EX-06's validated, retained diagnostics, keyed by severity + fingerprint. Match paths exactly, first in plan order; number steps and files from 1 (affectedFiles then newFiles then modifiedFiles), with optional range.startLine. Test exact ordinals, duplicate and unmatched paths, hostile output and wrong tool: no raw text or paths returned or stored, no persisted hints. Prove owner-only result, EX-07 invocationSide compatibility and unchanged protected evidence even on clean exit.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ],
-      "modifiedFiles": [],
-      "note": "Hint generation remains after synchronous authorization and receipt equality; no persisted hints or raw paths. Node 24 archive npx vitest run src/toolbox/milestone-extra.test.ts src/toolbox/comparison.test.ts: 33 passed (23 comparison, 10 scratch contention probes). The unchanged control returned one {step:1,file:2,line:19} hint and owner-only readback. Preview/tool/manifest edits, abort, session, candidate, environment, disable and replacement of the original receipt each disclosed no result or hints. No host or pin under the lock, no protected credit. The initial scratch-only fixture had a stray test terminator; corrected its extraction, not project code.",
-      "startedAt": "2026-12-23T02:42:29.657Z",
-      "completedAt": "2026-12-23T02:43:41.498Z"
+      ]
     },
     {
       "stepId": "step-7",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. Require exit 0, clean typecheck and all three suites passing. Record fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Executed executionContract.checkRefs[0] verbatim in Git Bash with Windows Node v24.16.0 and inherited seat temp. Fresh archive of HEAD 4b9c5fbf plus all three overlays (cmp confirmed), npm ci --offline, npx tsc -p tt.json clean, Vitest 106/106 passed across 3 files, exit 0. Worktree git diff --check and bash scripts/tests/parity-check.sh && npm run lint exited 0.",
-      "startedAt": "2026-12-23T02:43:41.515Z",
-      "completedAt": "2026-12-23T02:44:36.212Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed the diff and repeated the red/green comparison in scratch. Parent invocation.ts failed the permanent regression and all three queued drift variants (preview, tool bytes, invalid manifest), 7 controls passed. Fixed overlay passed 63/63: 38 invocation + 25 scratch probes including 20 callers vs public ids both ways, restart, abort/owner/source changes during both writes, post-save remeasurement and replacement of a checksummed receipt. One launch, no stale disclosure, lock held for neither pin nor host, no gate credit. These are point-in-time checks; a later notification still needs its own eligibility check. Deferred host, not a live VM. Fresh checkRefs[0] scoped tsc clean and 106/106 passed; parity, lint, diff check and cmp clean. Reopen net +5, task net +400.",
-      "startedAt": "2026-12-23T02:44:36.227Z",
-      "completedAt": "2026-12-23T02:46:42.297Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "DoD 3: runMilestoneInvocation can return stale success and findings after waiting for the final board lock. At invocation.ts:334-339, verify() completes before a potentially contended runExclusive. Inside it, check() rechecks the seat, candidate, settings and approval of the old pin, not the preview bytes, manifest or files. A worker edit during this wait changes none of that board state.\n\nReproduced on 8e8a08a3 in scratch Vitest and independently with the compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. After the terminal save, hold another state.runExclusive through the post-save measure. Once the final acquire queues behind it, edit src/data in the worktree or change the tool entry/manifest, then release. All three returned fresh/completed with one finding and {step:1,file:1,line:1}; independent measure showed a different preview digest or pinTool refused TOOL_SOURCE_DRIFT / INVALID_INPUT. Unchanged control passed. Abort, session, settings and candidate changes while queued were caught.\n\nPinned 537997c9..8e8a08a3, candidate tree 98bb967c, +442/-47 net 395. Windows Git Bash Node 24.16.0 exact checkRefs[0] passed: clean archive, matching overlays, offline ci, scoped tsc, 105/105 Vitest. Diff check, parity and lint passed. Supplemental Vitest 8 passed / 3 stale cases failed. See handoff for the deferred repro.",
+  "reopenCount": 2,
+  "reopenReason": "DoD 3 still fails on bf0b5b40. The board-lock fix works, but verify() measures the preview at invocation.ts:314 and then awaits the manifest and all tool files at :315. After that wait, :335-338 only recheck the board, approval of the old pin and the saved receipt. A preview edit during this read can still return fresh/completed findings and hints.\n\nReproduced with a compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. Editing src/data while the final 8 MiB config was being read returned one finding and {step:1,file:1,line:25}. Changes to the already-read entry or manifest did too. In a second case the config drifted during terminal persistence, remained wrong through post-save measure, and was restored only AFTER the preview changed at the start of the final pin. Neither instant nor interval after persistence had both inputs current. Returned preview digest 1e566a77…, live e81be41e…. No edit after return was needed.\n\nBoth completions on moe/work-2026-10-24, candidate tree 15d392fd; cumulative +447/-47 net 400. Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: fresh pinned archive, matching overlays, offline ci, scoped tsc and 106/106 Vitest passed. Diff check, parity, lint and declaration emit passed. The queued-read regression failed on 8e8a08a3 and passed here. Extra Vitest 8/10: only post-save pin preview drift and the split observation failed. Controls included abort, owner/candidate change, approval loss, receipt replacement, concurrent replay, restart and public id conflicts.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -143,37 +107,33 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T02:54:33.314Z",
+  "updatedAt": "2026-12-23T03:05:26.580Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 16,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "worker-79284a81",
+    "architect-81b5b197",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7",
-    "step-8"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [
     {
       "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
       "rejectedAt": "2026-12-23T02:37:12.851Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged.",
+      "rejectedAt": "2026-12-23T03:04:59.990Z",
       "rejectedBy": "qa-a19b17a1"
     }
   ],
@@ -203,8 +163,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T02:47:29Z",
-    "at": "2026-12-23T02:54:33.314Z"
+    "sessionId": "qa-a19b17a1@2026-12-23T02:55:06Z",
+    "at": "2026-12-23T03:05:26.580Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
   "reviewStartedAt": "2026-12-23T02:47:04.622Z",
@@ -254,7 +214,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T02:37:12.851Z",
+  "reviewCompletedAt": "2026-12-23T03:04:59.990Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged."
@@ -263,12 +223,28 @@
       {
         "type": "other",
         "file": "packages/moe-daemon/src/toolbox/invocation.ts",
-        "line": 335,
-        "description": "Close the wait between final external verification and returning fresh. Arrange any potentially queued board read before the final source and tool checks, or fail closed on contention. Preserve final owner, cancellation and original-receipt checks without holding the board lock over host or pin I/O. Add one focused regression that changes the preview or tool while the final acquire waits and asserts no fresh result or hints."
+        "line": 315,
+        "description": "Validate a coherent source/tool pair after persistence. Do not let a slow repin hide preview drift or just reverse the gap. Keep the board-wait fix, lock-free host/pin I/O and last owner, abort and receipt checks. Regression: change file.ts to 'drift' at the terminal write. On the first post-save trust.pinTool call change the deferred host's preview digest, then restore file.ts before forwarding to the real pin. Require no fresh result, receipt or hints. See handoff."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 3 still fails on bf0b5b40. The board-lock fix works, but verify() measures the preview at invocation.ts:314 and then awaits the manifest and all tool files at :315. After that wait, :335-338 only recheck the board, approval of the old pin and the saved receipt. A preview edit during this read can still return fresh/completed findings and hints.\n\nReproduced with a compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. Editing src/data while the final 8 MiB config was being read returned one finding and {step:1,file:1,line:25}. Changes to the already-read entry or manifest did too. In a second case the config drifted during terminal persistence, remained wrong through post-save measure, and was restored only AFTER the preview changed at the start of the final pin. Neither instant nor interval after persistence had both inputs current. Returned preview digest 1e566a77…, live e81be41e…. No edit after return was needed.\n\nBoth completions on moe/work-2026-10-24, candidate tree 15d392fd; cumulative +447/-47 net 400. Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: fresh pinned archive, matching overlays, offline ci, scoped tsc and 106/106 Vitest passed. Diff check, parity, lint and declaration emit passed. The queued-read regression failed on 8e8a08a3 and passed here. Extra Vitest 8/10: only post-save pin preview drift and the split observation failed. Controls included abort, owner/candidate change, approval loss, receipt replacement, concurrent replay, restart and public id conflicts.",
+      "rejectedAt": "2026-12-23T03:04:59.990Z",
+      "reopenCount": 2,
+      "failedDodItems": [
+        "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/invocation.ts",
+          "line": 315,
+          "description": "Validate a coherent source/tool pair after persistence. Do not let a slow repin hide preview drift or just reverse the gap. Keep the board-wait fix, lock-free host/pin I/O and last owner, abort and receipt checks. Regression: change file.ts to 'drift' at the terminal write. On the first post-save trust.pinTool call change the deferred host's preview digest, then restore file.ts before forwarding to the real pin. Require no fresh result, receipt or hints. See handoff."
+        }
+      ]
+    },
     {
       "reason": "DoD 3: runMilestoneInvocation can return stale success and findings after waiting for the final board lock. At invocation.ts:334-339, verify() completes before a potentially contended runExclusive. Inside it, check() rechecks the seat, candidate, settings and approval of the old pin, not the preview bytes, manifest or files. A worker edit during this wait changes none of that board state.\n\nReproduced on 8e8a08a3 in scratch Vitest and independently with the compiled daemon, installed EX-13a child, real linked Git worktree and simulated VM. After the terminal save, hold another state.runExclusive through the post-save measure. Once the final acquire queues behind it, edit src/data in the worktree or change the tool entry/manifest, then release. All three returned fresh/completed with one finding and {step:1,file:1,line:1}; independent measure showed a different preview digest or pinTool refused TOOL_SOURCE_DRIFT / INVALID_INPUT. Unchanged control passed. Abort, session, settings and candidate changes while queued were caught.\n\nPinned 537997c9..8e8a08a3, candidate tree 98bb967c, +442/-47 net 395. Windows Git Bash Node 24.16.0 exact checkRefs[0] passed: clean archive, matching overlays, offline ci, scoped tsc, 105/105 Vitest. Diff check, parity and lint passed. Supplemental Vitest 8 passed / 3 stale cases failed. See handoff for the deferred repro.",
       "rejectedAt": "2026-12-23T02:37:12.851Z",
@@ -285,5 +261,10 @@
         }
       ]
     }
-  ]
+  ],
+  "planningEntry": {
+    "from": "REVIEW",
+    "at": "2026-12-23T03:04:59.992Z",
+    "seq": 1
+  }
 }
