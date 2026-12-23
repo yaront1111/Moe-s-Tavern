@@ -10477,12 +10477,10 @@ fi
 if [ "${BASH_SOURCE[0]:-$0}" != "$MOE_WRAPPER_FILE" ]; then MOE_WRAPPER_PIN="${BASH_SOURCE[0]:-$0}"; wrapper_pin_drop; fi
 
 # CQ-M07m1: the verified-local route gate. A worker or QA iteration reads
-# moe.get_execution_readiness once, before any claim or chat read. Only a
-# well-formed reply whose profile is verified-local changes anything: the seat
-# then refuses (exit 1, no claim, no CLI). Every other answer (legacy, observe,
-# unreadable, a refusal, an older daemon's -32601, no reply, a malformed reply)
-# keeps today's path silently: nothing printed or exported, and every step is
-# guarded so set -e never ends the seat here.
+# moe.get_execution_readiness once, before any claim or chat read. A usable
+# legacy or observe reply keeps the host route; verified-local needs a VM or
+# refuses. Without a usable answer, permit the host route only when the
+# project's own settings rule out strict execution.
 # The gate's WSL check; is_wsl() and its other callers keep reading /proc/version.
 vm_route_is_wsl() {
     # Test seam, sh only and ignored under MOE_RUNTIME_PROTECTED=1: MOE_POSTFLIGHT_WSL
@@ -10521,6 +10519,26 @@ else:
 ' "$MOE_DIR/project.json" 2>/dev/null) || out="cannot be read (.moe/project.json is missing or not a JSON object)"
     printf '%s\n' "$out"
 }
+# Print a refusal clause, or nothing when the project permits the host route.
+# Use the same JSON read rules as vm_route_worktree_mode.
+vm_route_profile_refusal() {
+    local clause
+    clause=$($PYTHON_CMD -c '
+import json, sys
+def refuse(c):
+    raise ValueError(c)
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.load(f, parse_constant=refuse)
+s = d["settings"] if isinstance(d.get("settings"), dict) else {}
+if "executionProfile" in s:
+    profile = s["executionProfile"]
+    if profile == "verified-local":
+        print("is \x27verified-local\x27")
+    elif profile not in ("legacy", "observe"):
+        print("is invalid")
+' "$MOE_DIR/project.json" 2>/dev/null) || clause="cannot be read (.moe/project.json is missing or not a JSON object)"
+    printf '%s' "$clause"
+}
 # Plain text, no colour codes, so `[ERROR] <CODE>:` greps exactly. WORKER_ID stays
 # set: the EXIT trap deregisters the seat.
 verified_local_refuse() {
@@ -10528,9 +10546,8 @@ verified_local_refuse() {
     exit 1
 }
 verified_local_gate() {
-    local reply parsed profile rest ready missing mode rc us=$'\x1f'
-    reply=$(moe_rpc get_execution_readiness '{}' 2>/dev/null) || return 0
-    parsed=$(PYTHONIOENCODING=utf-8 $PYTHON_CMD -c '
+    local reply parsed profile="" clause rest ready missing mode rc us=$'\x1f'
+    if reply=$(moe_rpc get_execution_readiness '{}' 2>/dev/null) && parsed=$(PYTHONIOENCODING=utf-8 $PYTHON_CMD -c '
 import json, sys
 def refuse(c):
     raise ValueError(c)
@@ -10540,10 +10557,19 @@ if p not in ("legacy", "observe", "verified-local", "unreadable") or not isinsta
     sys.exit(1)
 clean = lambda s: "".join(c if c.isprintable() else "?" for c in s)
 sys.stdout.write("\x1f".join([p, "true" if r else "false", ", ".join(clean(x) for x in m)]))
-' 2>/dev/null <<< "$reply") || return 0
-    profile=${parsed%%"$us"*}; rest=${parsed#*"$us"}
+' 2>/dev/null <<< "$reply"); then
+        profile=${parsed%%"$us"*}
+    fi
+    case "$profile" in
+        legacy|observe) return 0 ;;
+        verified-local) ;;
+        *)
+            clause=$(vm_route_profile_refusal)
+            [ -z "$clause" ] || verified_local_refuse MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE "the daemon gave no usable readiness answer and settings.executionProfile $clause; refusing to start this seat."
+            return 0 ;;
+    esac
+    rest=${parsed#*"$us"}
     ready=${rest%%"$us"*}; missing=${rest#*"$us"}
-    [ "$profile" = verified-local ] || return 0
     if vm_route_is_wsl; then
         verified_local_refuse MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED "this project runs verified-local, whose worker and QA seats run natively on Windows (moe-agent.ps1), never inside WSL; refusing to start this seat."
     fi

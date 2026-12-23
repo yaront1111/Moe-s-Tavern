@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # CQ-M07m1: the verified-local route gate of scripts/moe-agent.sh. A worker or QA
-# iteration reads moe.get_execution_readiness once, before any claim. Only a
-# well-formed verified-local reply refuses (MOE_VERIFIED_LOCAL_*, exit 1, no
-# claim, no CLI); every other answer keeps today's launch unchanged. Run by
+# iteration reads moe.get_execution_readiness once, before any claim. An
+# unusable answer keeps the host route only if project.json rules out strict
+# execution. Refusals exit 1 without a claim or CLI launch. Run by
 # postflight.sh, or alone: bash scripts/tests/postflight-vm-route.sh
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -446,6 +446,51 @@ for r in "${REFUSAL_ROWS[@]}"; do
   vmr_refused "$row" "$code" "$detail"
 done
 echo "[vm route] ok refusals (W1, C1, C2, C3, C4, S1-S4, N1, N2; R1/R2 in the seat-job block)"
+
+vmr_profile_fixture() {
+  local file="$PROJECT/.moe/project.json" value="$declaration"
+  case "$value" in
+    missing) rm "$file"; return ;;
+    bom) printf '\357\273\277' > "$file"; value='"legacy"' ;;
+    *) : > "$file" ;;
+  esac
+  printf '{"id":"proj-vmr","name":"postflight-vm-route","settings":{"autoCommit":false,"worktreeMode":"on","executionProfile":%s}}\n' "$value" >> "$file"
+}
+echo "[vm route] unusable readiness checks the project declaration"
+U_STRICT="is 'verified-local'"
+U_UNREADABLE="cannot be read (.moe/project.json is missing or not a JSON object)"
+U_ROWS=(
+  'U1|worker|fail|"verified-local"|idle|1|'
+  'U2|worker|refuse|"verified-local"|resume||WORKING'
+  'U3|qa|unknown|"verified-local"|resume||REVIEW'
+  'U4|qa|{"profile":"verified-local","ready":"true","missingCapabilities":[]}|"verified-local"|idle|1|'
+  'U5|worker|-|"verified-local"|||'
+  'U6|worker|fail|"Verified-Local"||||is invalid'
+  "U7|worker|fail|NaN||||$U_UNREADABLE"
+  'U8|worker|{"profile":"unreadable","ready":false,"missingCapabilities":[]}|"verified-local"|||'
+  'U9|worker|fail|null||||is invalid'
+  "U10|worker|fail|bom||||$U_UNREADABLE"
+  "U11|worker|fail|missing||||$U_UNREADABLE"
+)
+VMR_SETUP=vmr_profile_fixture
+for r in "${U_ROWS[@]}"; do
+  IFS='|' read -r row role readiness declaration claim mention status clause <<< "$r"
+  extra=()
+  [ -z "$claim" ] || extra+=("FAKE_CLAIM_MODE=$claim")
+  [ -z "$mention" ] || extra+=("FAKE_MENTION=$mention")
+  [ -z "$status" ] || extra+=("FAKE_TASK_STATUS=$status")
+  vmr_run "$row" "$role" claude "$readiness" on 0 "${extra[@]}"
+  vmr_refused "$row" MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE "the daemon gave no usable readiness answer and settings.executionProfile ${clause:-$U_STRICT}; refusing to start this seat."
+done
+for r in 'UL|"legacy"' 'UO|"observe"'; do
+  IFS='|' read -r row declaration <<< "$r"
+  vmr_run "$row" worker claude fail on -
+  vmr_launched "$row"
+  vmr_normalized > "$TMP_DIR/$row.json"
+  diff -u "$TMP_DIR/T-base.json" "$TMP_DIR/$row.json" >&2 || vmr_fail "$row" "the CLI launch differs from legacy's"
+done
+unset VMR_SETUP
+echo "[vm route] ok unusable readiness (U1-U11, UL, UO)"
 
 echo "[vm route] architect and governor seats never read readiness"
 for r in A1:architect G1:governor; do
@@ -896,7 +941,9 @@ VMC="$TMP_DIR/vmc"; VMC_TID=task-vmc; VMC_LOG="$VMC/rpc.log"; VMC_RESULT="$VMC/r
 VMC_DRIVER="$VMC/driver.sh"; TAB=$'\t'; PY="$(command -v python3 || command -v python)"
 mkdir -p "$VMC/home" "$VMC/hooks"
 export HOME="$VMC/home" XDG_CONFIG_HOME="$VMC/home/.config" GIT_CONFIG_NOSYSTEM=1
-git config --global user.name vmc && git config --global user.email vmc@example.invalid
+# Stay out of the source checkout: WSL cannot resolve Windows worktree gitfiles.
+git -C "$VMC/home" config --global user.name vmc
+git -C "$VMC/home" config --global user.email vmc@example.invalid
 printf '#!/bin/sh\nexit 1\n' > "$VMC/hooks/pre-commit" && cp "$VMC/hooks/pre-commit" "$VMC/hooks/commit-msg" && chmod +x "$VMC/hooks/"*
 vmc_fail() { cat "$VMC_OUT" "$VMC_LOG" >&2 2>/dev/null || true; echo "VM CANDIDATE FAILED ($1): $2" >&2; exit 1; }
 vmc_slice() { local f body; for f in "$@"; do body="$(sed -n "/^$f() {\$/,/^}\$/p" "$WRAPPER")"

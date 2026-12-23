@@ -1360,6 +1360,7 @@ Under `executionProfile: "verified-local"`, worker and QA seats run their sessio
 | Code (where) | Cause | Fix |
 |---|---|---|
 | `MOE_VERIFIED_LOCAL_NOT_READY` (both) | The project runs verified-local and the daemon's held readiness is not ready. The line lists the missing readiness ids. | Look each id up in the table below, fix it, then relaunch the seat. |
+| `MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE` (both) | The daemon gave no usable readiness answer, and `.moe/project.json` declares verified-local or could not rule it out. No host agent was launched. | Check that the daemon is running and current, and that `.moe/project.json` is valid with a recognized execution profile. Then relaunch the seat. |
 | `MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED` (`moe-agent.sh` only) | A verified-local worker or QA seat was started from WSL. Those seats run natively on Windows, never inside WSL. | Turn off "Run Agents in WSL" and start the seat from the Windows launcher (`moe-agent.ps1`). |
 | `MOE_VERIFIED_LOCAL_CLI_UNSUPPORTED` (both) | The seat's CLI is not `claude` or `codex`. The VM route runs only those two. | Start the seat with `claude` or `codex`. |
 | `MOE_VERIFIED_LOCAL_SHARED_MODE_UNSUPPORTED` (both) | `settings.worktreeMode` is not `on`, or the claim came back in shared mode. The VM route runs only in worktree mode. | Set `worktreeMode` to `on`, then relaunch. |
