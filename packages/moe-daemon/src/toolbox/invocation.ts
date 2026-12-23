@@ -309,7 +309,8 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
     const key = milestoneKey(context, pin, measurement);
     let findings: Findings = [];
     const verify = async () => {
-      check();
+      // Wait for the board first: preview and tool files can change while queued.
+      await state.runExclusive(async () => check());
       if (digest(await host.measure(job, signal)) !== digest(measurement)) throw notAllowed(TOOL, 'source changed');
       await refresh();
     };
@@ -332,11 +333,8 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
     if (signal.aborted || receipt?.result.outcome === 'cancelled') return { state: 'cancelled' } as const;
     if (!receipt) return { state: 'failed' } as const;
     await verify();
-    return await state.runExclusive(async () => {
-      check();
-      if (digest(load(state, invocationId)) !== digest(receipt)) return { state: 'failed' } as const;
-      const hints = locationHints(state.getTask(owner.taskId)!.implementationPlan, findings);
-      return { state: 'fresh', receipt, hints } as const;
-    });
+    check();
+    if (digest(load(state, invocationId)) !== digest(receipt)) return { state: 'failed' } as const;
+    return { state: 'fresh', receipt, hints: locationHints(state.getTask(owner.taskId)!.implementationPlan, findings) } as const;
   } catch { return { state: signal.aborted ? 'cancelled' : 'refused' } as const; }
 }
