@@ -35,7 +35,7 @@ import { buildReopenClearingUpdates } from '../util/reopen.js';
 import { invalidInput, MoeError, MoeErrorCode } from '../util/errors.js';
 import { decodeClientHello, type CapabilityAgreement } from './clientCapabilities.js';
 import { applyAccountMessage, type AccountMessageType } from './accountMessages.js';
-import { Excellence } from './excellence.js';
+import { Excellence, type ExcellenceUsage } from './excellence.js';
 import { authenticateRunner, type RunnerIdentity } from './runnerChannel.js';
 
 /**
@@ -182,7 +182,7 @@ export type PluginMessage =
   // {maxBatches,batchesUsed,maxModelCalls:0}, report, unavailable}. Use the last
   // revision for a change; stale/replayed requests only return current status.
   | { type: 'EXCELLENCE'; payload: { action: 'status' } | { action: 'stop'; ifRevision: string }
-      | { action: 'start' | 'restart'; ifRevision: string; maxBatches?: number; invocationIds?: string[] } }
+      | { action: 'start' | 'restart'; ifRevision: string; maxBatches?: number; invocationIds?: string[]; usage?: ExcellenceUsage } }
   | { type: 'GET_EXECUTION_READINESS'; payload?: { refresh?: boolean } }
   | {
       type: 'AGENT_TOOL_EVENT';

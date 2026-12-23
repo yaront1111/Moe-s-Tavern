@@ -12,6 +12,13 @@ import { activeWaiters } from '../tools/waitForTask.js';
 import { activeChatWaiters } from '../tools/chatWait.js';
 import * as speedMode from '../tools/submitPlan.js';
 import * as reports from '../toolbox/excellenceReport.js';
+import * as invocation from '../toolbox/invocation.js';
+import { assertToolTrusted } from '../toolbox/trust.js';
+import { parseToolboxManifest } from '../toolbox/manifest.js';
+import { recipeKinds } from '../context/recipes/recipe.js';
+import { duplicateUnusedReport } from '../toolbox/duplicateUnused.js';
+import { parseDiagnosticReport, type DiagnosticReport } from '../toolbox/diagnostics.js';
+import { Excellence, type ExcellenceUsage } from './excellence.js';
 import { decodeClientHello } from './clientCapabilities.js';
 import {
   readExecutionReadiness, readinessProjectionDeps, _resetReadinessRefreshForTests,
@@ -185,6 +192,9 @@ describe('MoeWebSocketServer Integration', () => {
       type Client = ReturnType<typeof connectAndCollect>;
       const tick = (ms = 150) => vi.advanceTimersByTimeAsync(ms);
       const source = 'inv-' + 'a'.repeat(32);
+      const error = { type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' };
+      const board = () => structuredClone([state.project, state.epics, state.tasks, state.workers, state.teams,
+        state.resources, state.attempts, state.proposals, state.candidates, state.checkRuns, state.reviews, state.receipts]);
       beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
       afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -200,7 +210,11 @@ describe('MoeWebSocketServer Integration', () => {
         client.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
         const frame = JSON.parse(await client.nextMessage());
         expect(frame.type).toBe('EXCELLENCE_STATUS');
-        return frame.payload as { revision: string };
+        return frame.payload as ReturnType<Excellence['control']>;
+      }
+      async function refuse(c: Client, payload: unknown) {
+        c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
+        expect(JSON.parse(await c.nextMessage())).toEqual(error);
       }
       async function anotherServer(root: string) {
         const other = new StateManager({ projectPath: root });
@@ -211,6 +225,185 @@ describe('MoeWebSocketServer Integration', () => {
         onTestFinished(async () => { await server.close(); http.close(); });
         return { client: await connect((http.address() as { port: number }).port), server };
       }
+
+      const identity = 'sha256:' + 'a'.repeat(64);
+      const ids = Array.from('12345', digit => 'inv-' + digit.repeat(32));
+      const { severity, fingerprint } = parseDiagnosticReport(duplicateUnusedReport({
+        identity, read: ['src'], commit: 'c'.repeat(40), jscpd: JSON.stringify({ duplicates: [{
+          firstFile: { name: 'src/a.ts', start: 1, end: 4 }, secondFile: { name: 'src/b.ts', start: 2, end: 5 },
+        }] }),
+      }), true).findings[0];
+      type Finding = Pick<DiagnosticReport['findings'][number], 'severity' | 'fingerprint'>;
+      const duplicate = { severity, fingerprint };
+      function receipt(invocationId: string, findings: Finding[] = [duplicate], pin = identity) {
+        return { invocationId, identity: pin, tool: 'duplicate-unused', advisory: true, startedAt: 0, finishedAt: 1,
+          outcome: 'completed', source: null, environment: 'vm', exitCode: 0,
+          report: { status: 'complete', coverage: { total: 1, checked: 1, skipped: 0 }, findingCount: findings.length, findings },
+        } as const;
+      }
+      async function batch(c: Client, invocationIds: string[], usage?: ExcellenceUsage) {
+        await ask(c, { action: 'restart', ifRevision: (await ask(c)).revision, invocationIds, usage });
+        await tick();
+        return (await ask(c)).report!;
+      }
+
+      it('drafts one stable diagnostic for repeated duplicate findings across batches and leases', async () => {
+        vi.spyOn(invocation, 'readToolInvocation').mockImplementation(async (_, request) =>
+          receipt((request as { invocationId: string }).invocationId, [duplicate, duplicate]));
+        const c = await connect();
+        expect((await batch(c, [source])).proposals).toEqual([]);
+        const toolId = 'exc-8f26987b43398b6dc38179892c88e2efd544d5c5126a90b6919c968fab73';
+        const draft = {
+          toolId, version: '1.0.0', source: { identity, severity, fingerprint, invocationCount: 2 },
+          diagnostic: 'Read a scoped findings export on demand. Flag the exact identity, severity and fingerprint once. Never write.',
+          expectedBenefit: 'Reduce repeat triage of this pattern.',
+          tests: 'Protected check H: node tests/excellence/H.mjs. Use all 64 hex digits of the implemented tool identity, '
+            + 'not the proposal id. Verify pinned bytes, one hit for matching duplicates, zero for unrelated input.',
+          review: 'Human intake, independent QA, then project owner approval for the exact tool identity with reviewTaskId.',
+          rollback: 'Disable ' + toolId + '.',
+        };
+        const first = await batch(c, [source, ids[0]]);
+        expect(first.proposals).toEqual([draft]);
+        expect(first.proposalsTruncated).toBe(false);
+        state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+        await tick();
+        c.ws.terminate();
+        const next = await connect();
+        expect((await ask(next)).report).toEqual(first);
+        expect(await batch(next, [ids[0], source])).toEqual(first);
+        expect((await batch(next, [source, ...ids.slice(0, 2)])).proposals)
+          .toEqual([{ ...draft, source: { ...draft.source, invocationCount: 3 } }]);
+        state.project!.id = 'proj-new';
+        const changed = await batch(next, [source, ids[0]]);
+        expect(changed.proposals[0].toolId).not.toBe(toolId);
+      });
+
+      it('keeps distinct pins, severities and fingerprints in ranked order before capping drafts', async () => {
+        const pin = 'sha256:' + 'b'.repeat(64);
+        const findings: Finding[] = Array.from('543210', d => ({ severity, fingerprint: 'sha256:' + d.repeat(64) }));
+        findings.push({ ...duplicate, severity: 'info' });
+        vi.spyOn(invocation, 'readToolInvocation').mockImplementation(async (_, request) => {
+          const { invocationId } = request as { invocationId: string };
+          return ids.indexOf(invocationId) < 2 ? receipt(invocationId, [duplicate, ...findings])
+            : receipt(invocationId, [duplicate], pin);
+        });
+        const c = await connect();
+        const report = await batch(c, ids);
+        expect(report.truncated).toBe(false);
+        expect(report.proposalsTruncated).toBe(true);
+        expect(report.proposals.map(p => p.source)).toEqual([
+          { identity: pin, ...duplicate, invocationCount: 3 },
+          { identity, severity: 'info', fingerprint, invocationCount: 2 },
+          ...Array.from('0123', d => ({ identity, severity, fingerprint: 'sha256:' + d.repeat(64), invocationCount: 2 })),
+          { identity, ...duplicate, invocationCount: 2 },
+          { identity, severity, fingerprint: 'sha256:' + '4'.repeat(64), invocationCount: 2 },
+        ]);
+        expect(new Set(report.proposals.map(p => p.toolId)).size).toBe(8);
+        const exact = await batch(c, ids.slice(0, 2));
+        expect(exact.proposals).toHaveLength(8);
+        expect(exact.proposalsTruncated).toBe(false);
+      });
+
+      it('does not count stale, inaccessible, incomplete or clipped receipts toward a draft', async () => {
+        const partial = receipt(ids[3]), clipped = receipt(ids[4]);
+        vi.spyOn(invocation, 'readToolInvocation').mockResolvedValueOnce(receipt(ids[0]))
+          .mockRejectedValueOnce(new Error('stale')).mockRejectedValueOnce(new Error('unavailable'))
+          .mockResolvedValueOnce({ ...partial, report: { ...partial.report, status: 'incomplete' } })
+          .mockResolvedValueOnce({ ...clipped, report: { ...clipped.report, findingCount: 65 } });
+        expect(await batch(await connect(), ids)).toMatchObject({
+          coverage: { complete: 1, unavailable: 4 }, proposals: [], proposalsTruncated: false, truncated: true,
+        });
+      });
+
+      it('only accepts bounded project usage at start or restart, refusing bad data without echo or renewal', async () => {
+        const c = await connect();
+        const task = state.getTask('task-1')!;
+        const rows = Array.from({ length: 33 }, (_, i) => {
+          const taskId = 'task-' + (i + 1);
+          state.tasks.set(taskId, { ...task, id: taskId });
+          return { taskId, observedTokens: i ? Number.MAX_SAFE_INTEGER : null, unknownRecords: i };
+        });
+        const usage = { project: testDir.padEnd(4096, '/'), coverageComplete: false, rows: rows.slice(0, 32) };
+        await ask(c, { action: 'start', ifRevision: (await ask(c)).revision, usage, maxBatches: 1 });
+        await tick();
+        const spent = await ask(c);
+        expect(spent.status).toBe('exhausted');
+        const restart = { action: 'restart', ifRevision: spent.revision };
+        await refuse(c, { action: 'status', usage });
+        await refuse(c, { ...restart, action: 'stop', usage });
+        const [row] = rows;
+        for (const bad of [null, { ...usage, rows }, { ...usage, rows: [row, row] }, { ...usage, coverageComplete: 1 },
+          { ...usage, extra: 'SECRET' }, { ...usage, project: usage.project + '/' },
+          { ...usage, project: testDir + '/SECRET' },
+          ...[{ extra: 'SECRET' }, { taskId: 'task-0' }, { unknownRecords: null },
+            ...[-1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1].flatMap(n => [{ observedTokens: n }, { unknownRecords: n }])]
+            .map(change => ({ ...usage, rows: [{ ...row, ...change }] }))]) {
+          await refuse(c, { ...restart, usage: bad });
+        }
+        expect(await ask(c)).toEqual(spent);
+        expect((await ask(c, { ...restart, usage: { ...usage, rows: [] } })).revision).not.toBe(spent.revision);
+      });
+
+      it.each([['D:\\Repo', '/mnt/d/repo'], ['/home/Repo', '\\\\wsl$\\Ubuntu\\home\\Repo'], [process.cwd(), process.cwd()]])(
+        'matches usage against the daemon path %s, not the saved project root', (projectPath, project) => {
+          const other = new StateManager({ projectPath });
+          other.project = state.project;
+          const service = new Excellence(other);
+          const ifRevision = service.control({ type: 'EXCELLENCE', payload: { action: 'status' } }).revision;
+          const usage = { project, coverageComplete: true, rows: [] };
+          const payload = { action: 'start', ifRevision, usage };
+          expect(() => service.control({ type: 'EXCELLENCE', payload: { ...payload, usage: { ...usage, project: '.' } } }))
+            .toThrow(expect.objectContaining({ codeName: 'INVALID_INPUT' }));
+          expect(service.control({ type: 'EXCELLENCE', payload }).status).toBe('running');
+          service.reset();
+        });
+
+      const tokens = (id: number, observedTokens: number | null, unknownRecords = 0) =>
+        ({ taskId: 'task-' + id, observedTokens, unknownRecords });
+
+      it('ranks only the two search counters, distinct repair signals and observed tokens, top five each', async () => {
+        const task = state.getTask('task-1')!;
+        for (const i of [7, 6, 5, 4, 3, 2, 1]) {
+          const id = 'task-' + i;
+          const agentToolBreakdown = { 'moe.search_tasks': i === 1 ? 7 : i,
+            'moe.chat_search': [1, 2, 0, 4, 2.5, Number.MAX_SAFE_INTEGER + 1, -1][i - 1], SECRET: 99 };
+          state.tasks.set(id, { ...task, id, title: 'SECRET', reopenCount: i % 2,
+            metrics: { agentToolBreakdown, rejectCount: i === 7 ? 1 : i === 2 ? 3 : 0, reopenCount: 99 } });
+        }
+        for (const id of ['../SECRET', 'x'.repeat(129)]) state.tasks.set(id, { ...task, id, reopenCount: 999 });
+        const rows = [tokens(7, 4), tokens(1, 4, 2), tokens(4, 2), tokens(6, 6), tokens(3, 8), tokens(2, 2)];
+        const report = await batch(await connect(), [], { project: testDir, coverageComplete: false, rows });
+        const count = (id: number, count: number) => ({ taskId: 'task-' + id, count });
+        expect(report.hotSpots).toEqual({
+          searchTasks: [count(1, 7), count(7, 7), count(6, 6), count(5, 5), count(4, 4)],
+          chatSearch: [count(4, 4), count(2, 2)], rejects: [count(2, 3), count(7, 1)],
+          reopens: [count(1, 1), count(3, 1), count(5, 1), count(7, 1)],
+          usage: { source: 'operator-reported', coverageComplete: false,
+            rows: [tokens(3, 8), tokens(6, 6), tokens(1, 4, 2), tokens(7, 4), tokens(2, 2)] },
+        });
+        expect(JSON.stringify(report)).not.toContain('SECRET');
+      });
+
+      it('copies usage, rechecks task membership and distinguishes zero from unknown and absent usage', async () => {
+        const task = state.getTask('task-1')!;
+        task.metrics = { agentToolBreakdown: { 'moe.search_tasks': 1, 'moe.chat_search': 1 } };
+        for (const id of ['task-2', 'task-3']) state.tasks.set(id, { ...task, id });
+        const service = new Excellence(state);
+        const status = () => service.control({ type: 'EXCELLENCE', payload: { action: 'status' } });
+        const usage = { project: testDir, coverageComplete: false, rows: [tokens(1, 0), tokens(2, null, 9), tokens(3, 99)] };
+        service.control({ type: 'EXCELLENCE', payload: { action: 'start', ifRevision: status().revision, usage } });
+        usage.rows[0].observedTokens = 42;
+        usage.coverageComplete = true;
+        state.tasks.delete('task-3');
+        await tick();
+        expect(status().report?.hotSpots?.usage).toEqual({
+          source: 'operator-reported', coverageComplete: false, rows: [tokens(1, 0)],
+        });
+        service.control({ type: 'EXCELLENCE', payload: { action: 'restart', ifRevision: status().revision } });
+        await tick();
+        expect(status().report?.hotSpots).toEqual({ searchTasks: [], chatSearch: [], rejects: [], reopens: [], usage: null });
+        service.reset();
+      });
 
       it('shares one fenced lease across concurrent starts, reconnect and replays', async () => {
         const read = vi.spyOn(reports, 'readExcellenceReport');
@@ -286,6 +479,73 @@ describe('MoeWebSocketServer Integration', () => {
         });
         return { read, release };
       }
+
+      it('publishes drafts and hot spots together only for the current successful batch across two roots', async () => {
+        const root = path.join(testDir, 'copy');
+        fs.cpSync(moePath, path.join(root, '.moe'), { recursive: true });
+        const a = await connect(), { client: b } = await anotherServer(root);
+        const { read, release } = holdFirstRead();
+        const otherPin = 'sha256:' + 'f'.repeat(64);
+        vi.spyOn(invocation, 'readToolInvocation').mockImplementation(async (owner, request) =>
+          receipt((request as { invocationId: string }).invocationId, [duplicate], owner === state ? identity : otherPin));
+        const usage = { project: testDir, coverageComplete: true, rows: [tokens(1, 99)] };
+        const first = await ask(a, { action: 'start', ifRevision: (await ask(a)).revision, invocationIds: ids, usage });
+        await tick();
+        const peer = await batch(b, ids, { ...usage, project: root, rows: [tokens(1, 7)] });
+        expect(peer).toMatchObject({ proposals: [{ source: { identity: otherPin, invocationCount: 5 } }],
+          hotSpots: { usage: { rows: [tokens(1, 7)] } } });
+        const next = await ask(a, { action: 'restart', ifRevision: first.revision, invocationIds: ids.slice(0, 2) });
+        expect(next.report).toBeNull();
+        release();
+        await tick(0);
+        expect(await ask(a)).toEqual(next);
+        await tick();
+        expect((await ask(a)).report).toMatchObject({ proposals: [{ source: { identity, invocationCount: 2 } }],
+          hotSpots: { usage: null } });
+        vi.mocked(invocation.readToolInvocation).mockRejectedValueOnce(new Error('stale'));
+        state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+        await tick();
+        expect((await ask(a)).report).toMatchObject({ coverage: { complete: 1 }, proposals: [] });
+        read.mockRejectedValueOnce(new Error('SECRET'));
+        state.emit({ type: 'TASK_UPDATED', payload: state.getTask('task-1')! });
+        await tick();
+        expect(await ask(a)).toMatchObject({ report: null, unavailable: true });
+        expect((await ask(b)).report).toEqual(peer);
+        expect((await ask(b, { action: 'stop', ifRevision: (await ask(b)).revision })).report).toBeNull();
+      });
+
+      it('refuses self-approval, activation, evidence and draft injection even under TURBO', async () => {
+        const project = state.project!;
+        project.settings.approvalMode = 'TURBO';
+        const before = board();
+        const writes = [vi.spyOn(state, 'writeEntity'), vi.spyOn(invocation, 'runToolInvocation'),
+          vi.spyOn(speedMode, 'submitRecipePlan'), vi.spyOn(recipeKinds, 'set')];
+        vi.spyOn(invocation, 'readToolInvocation').mockResolvedValueOnce(receipt(ids[0])).mockResolvedValueOnce(receipt(ids[1]));
+        const c = await connect();
+        const usage = { project: testDir, coverageComplete: true, rows: [tokens(1, 42)] };
+        const [draft] = (await batch(c, ids.slice(0, 2), usage)).proposals;
+        const current = await ask(c);
+        const restart = { action: 'restart', ifRevision: current.revision };
+        const manifest = parseToolboxManifest(JSON.stringify({ protocol: 1, tools: [{
+          id: draft.toolId, version: draft.version, entry: { path: 'triage.mjs', sha256: 'a'.repeat(64) },
+          environments: ['linux-x64'], outcomes: ['diagnostics'], triggers: ['on-demand'],
+          scope: { read: ['findings'], write: [] }, limits: { timeoutMs: 1000, maxOutputBytes: 1024, maxCpuSeconds: 1 },
+        }] }));
+        const approval = { project: project.id, tool: draft.toolId, identity: manifest.tools[0].identity };
+        for (const change of [{ action: 'approve' }, { action: 'activate' }, { approval }, { passed: true },
+          { proposals: [draft] }, { usage: { ...usage, approval } }, { usage: { ...usage, rows: [{ ...tokens(1, 42), passed: true }] } }]) {
+          await refuse(c, { ...restart, ...change });
+        }
+        expect(await ask(c)).toEqual(current);
+        expect(board()).toEqual(before);
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+
+        // Even the real owner's exact grant is insufficient without independent qualification.
+        Object.assign(project.settings, { toolbox: { approvals: [approval] } });
+        expect(() => assertToolTrusted(project, manifest, draft.toolId, state)).toThrow(expect.objectContaining({
+          codeName: 'TOOL_NOT_APPROVED', message: expect.stringContaining('reviewTaskId'),
+        }));
+      });
 
       it('coalesces task bursts, charges failed reads without retry and retains the final report', async () => {
         const c = await connect();
@@ -369,15 +629,13 @@ describe('MoeWebSocketServer Integration', () => {
         const c = await connect(), peer = await connect(port, '/legacy');
         const initial = await ask(c);
         const start = { action: 'start', ifRevision: initial.revision };
-        const error = { type: 'ERROR', operation: 'EXCELLENCE', message: 'Invalid EXCELLENCE request' };
         for (const payload of [null, {}, { action: 'start' }, { action: 'stop' }, { action: 'restart' },
           { ...start, action: 'status' }, { ...start, action: 'stop', invocationIds: [] }, { ...start, action: 'SECRET' },
           ...[0, 33, 1.1, null, '1'].map(maxBatches => ({ ...start, maxBatches })),
           ...[null, 'SECRET', ['SECRET'], [source, source]].map(invocationIds => ({ ...start, invocationIds })),
           ...['role', 'workerId', 'taskId', 'sessionId', 'maxModelCalls', 'approve', 'delivery', 'runnerKey']
             .map(key => ({ ...start, [key]: 'SECRET' }))]) {
-          c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload }));
-          expect(JSON.parse(await c.nextMessage())).toEqual(error);
+          await refuse(c, payload);
         }
         c.ws.send(JSON.stringify({ type: 'EXCELLENCE', payload: start, workerId: 'SECRET' }));
         expect(JSON.parse(await c.nextMessage())).toEqual(error);
@@ -402,8 +660,6 @@ describe('MoeWebSocketServer Integration', () => {
         await state.acquireResource({ resourceId: 'box', taskId, workerId });
         state.candidates.set('c', { id: 'c', taskId, attemptId: attempt.id, treeSha: 'a'.repeat(40),
           baseRevision: 'b'.repeat(40), deliveryTarget: 'refs/heads/test', createdAt: attempt.startedAt });
-        const board = () => structuredClone([state.project, state.tasks, state.workers, state.teams, state.resources,
-          state.attempts, state.proposals, state.candidates, state.checkRuns, state.reviews, state.receipts]);
         const before = board(), write = vi.spyOn(state, 'writeEntity');
         const c = await connect(), read = vi.spyOn(reports, 'readExcellenceReport');
         for (const action of ['start', 'restart', 'stop']) {
