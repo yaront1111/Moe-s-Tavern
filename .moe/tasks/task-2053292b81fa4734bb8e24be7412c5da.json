@@ -55,21 +55,27 @@
     {
       "stepId": "step-4",
       "description": "Execute the unchanged job once. Only after completion with matching measured commit/tree and approved environment attach the stored candidateId to the advisory report. Validate schema 1.0, StrykerJS version, exact files and source bytes, and 1–64 unique in-range mutants. Join coveredBy/killedBy to testFiles[path].tests by ID. Emit EX-04 findings with mutator + replacement digest, one-based source span and bounded test path:line:column references in actual. Survived is a review warning (possibly equivalent), never proof of a bug; Killed is info. Return {result, report}; only normalized result goes to EX-06. No raw sources, test names or errors in either.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts"
       ],
-      "startedAt": "2026-12-23T04:13:04.525Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts"
+      ],
+      "note": "Fixed QA #1. After validating testsCompleted against the real test count and joining all supplied IDs, a survivor with no per-test coverage is allowed only when static is true. Its actual records the completed count, not invented test locations. Killed and other statuses keep their guards. GREEN in the archive: EX16_REAL=1 vitest run src/toolbox/mutation.test.ts --testTimeout=120000 --fsModuleCache=false, 51/51 passed including both weak candidates (the >= warning at the precise source and test locations) and the stronger kill. Remaining invalid-evidence checks follow in step 5.",
+      "startedAt": "2026-12-23T04:13:04.525Z",
+      "completedAt": "2026-12-23T04:14:18.490Z"
     },
     {
       "stepId": "step-5",
       "description": "Make executor timeout, native Timeout, unsupported-runner (exit 2) and tool failure explicit non-successes. Zero tests, NoCoverage or invalid evidence cannot count as tested. Bound input/output by pin limits and MAX_REPORT_BYTES; use fatal UTF-8, refuseRepeatedKeys and parseDiagnosticReport. Test each failure, duplicate/dangling IDs, truncated/oversized or stale reports, wrong environment/tree and forged guest ID. Exercise the callback through runToolInvocation/readToolInvocation: candidate-bound advisory receipt, no raw secrets or check writes. Assert scratch cleanup on success and failure.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts",
         "packages/moe-daemon/src/toolbox/mutation.test.ts",
         "scripts/toolbox/stryker.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T04:14:18.510Z"
     },
     {
       "stepId": "step-6",
@@ -102,7 +108,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T04:13:04.525Z",
+  "updatedAt": "2026-12-23T04:14:18.510Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
@@ -112,7 +118,7 @@
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 10,
+    "executedStepCount": 11,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -127,7 +133,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {

@@ -48,7 +48,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -61,7 +61,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T00:06:07.526Z",
-  "updatedAt": "2026-12-23T04:10:27.531Z",
+  "updatedAt": "2026-12-23T04:17:17.425Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T04:01:53.979Z",
@@ -71,11 +71,14 @@
     "firstClaimAt": "2026-12-23T04:02:07.756Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T04:16:59.197Z",
+    "wallClockMs": 891441
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-66e0abfe"
+    "worker-66e0abfe",
+    "qa-d3526356"
   ],
   "tier": "light",
   "effort": "high",
@@ -108,10 +111,11 @@
   "planApprovedAt": "2026-12-23T04:03:30.233Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T04:04:05Z",
-    "at": "2026-12-23T04:10:27.531Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T04:14:15Z",
+    "at": "2026-12-23T04:17:17.425Z"
   },
   "workStartedAt": "2026-12-23T04:04:32.158Z",
   "reviewStartedAt": "2026-12-23T04:09:28.517Z",
@@ -142,5 +146,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T04:16:59.197Z",
+  "reviewCompletedAt": "2026-12-23T04:16:59.197Z",
+  "reviewSummary": "Reviewed landed completion a3b9f076 (1 file, +9/-6, packages/moe-proxy/src/index.test.ts); it is contained in the remote target tip 91e321aa of moe/work-2026-10-24.\n\nDoD: the socket-drop test now measures from Date.now() taken right before ws.terminate(), so late mock-timer delay is no longer counted. The 1500 ms budget, the exact connection-lost error and the exit code 0 check are unchanged, and two assertions were added (drop occurred, reply not before drop). The removed mockDaemon arrivals tracking has no remaining reference in packages/moe-proxy/src.\n\ncheckRefs[0] re-run verbatim (Node 24.16, Git Bash, HEAD 91e321aa, snapshot test file identical to the landed commit): exit 0, 39 passed, 3 skipped, about 75 s of tests.\n\nMutants of this test in the snapshot, run in parallel: old assertion with the timer 2 s late fails (2055 vs <1500), which reproduces the bug; new assertion with the same late timer passes; no recorded drop fails (0 > 0); drop stamped after the reply fails (-252 >= 0); 1600 ms extra delay after the stamp fails (1669 < 1500).\n\nNot seen in my run: the worker's first gate run was red on the untouched test 'exits immediately when no pending requests' (603 ms vs <500). It is tracked in task-df60d18c96d9410c8232435660cc979c (BACKLOG) and is not caused by this diff.",
+  "requiredCheckAtDone": null
 }
