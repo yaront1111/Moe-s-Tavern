@@ -95,15 +95,19 @@
     {
       "stepId": "step-5",
       "description": "Verification: run checkRefs[0] from the task worktree, in Git Bash or WSL. It ends with `EXIT=0`; without the new test it took 40 s on this host. Quoting differs by system, so also run `node --test scripts/tests/moe-tool.test.mjs` once on the other system of this host (WSL or Windows) and put both results in the completion summary.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:19:35.669Z"
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim from the worktree under Git Bash / Windows Node 24: EXIT=0 in 78s, 103 manifest tests passed, TypeScript clean, Node suites 38 passed (14 CLI), 3 platform skips, 0 failures. WSL Node 20: node --test scripts/tests/moe-tool.test.mjs 15 passed, 1 Windows-only skip. Extra daemon snapshot npx vitest run src/tools/toolbox.test.ts: 68 passed.",
+      "startedAt": "2026-12-23T19:19:35.669Z",
+      "completedAt": "2026-12-23T19:21:08.671Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this task's diff. Look for: a test that writes into the real control checkout because it inherited the seat's `MOE_PROJECT_PATH` (clear `MOE_*` and `GIT_*` as `env()` in `serena-ignore.test.mjs` does), an argument that the shell can still interpret, and a purge that can delete anything outside `logs/moe-tools` or follow a link.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T19:21:08.689Z"
     }
   ],
   "planRevision": 2,
@@ -123,7 +127,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:19:35.669Z",
+  "updatedAt": "2026-12-23T19:21:08.689Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -133,7 +137,7 @@
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -150,7 +154,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:10:13.295Z",

@@ -16,26 +16,44 @@
     {
       "stepId": "step-1",
       "description": "After EX-24 and CQ-M07 land, check the claims against their merged guides and code, especially the Decision in docs/baselines/cq-m06/README.md (still non-promotion at planning). Keep one short “New on `main`” callout linking Claude rotation and the three opt-ins. Update “Install a release” to point all four to #1-build-from-source, not v0.8.0. Add a benefit-led “What you get” row per new feature linking to its short section before “Extend Moe”. Keep the existing image and rotation walkthrough.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md"
+      ],
+      "note": "Updated main callout, feature table and release guidance. Started step 2.",
+      "startedAt": "2026-12-23T19:21:16.549Z",
+      "completedAt": "2026-12-23T19:21:45.551Z"
     },
     {
       "stepId": "step-2",
       "description": "Write the Project Toolbox and Excellence dashboard sections in the rotation example’s voice. Link docs/TOOLBOX.md and its landed Excellence heading. Show how to share a project check via moe-toolbox.json: off until the owner approves that version, runs need the installed toolbox host and an approved VM environment. Advisory only, never a required check; no Moe command runs patch recipes. For recurring findings from selected project runs: JetBrains only, Moe gear → Project Settings → Excellence → Start. Off until started, no model calls or board edits; drafts grant nothing. Check docs/matched-workload-corpus.md: no paid comparison, savings unknown; promise no token, cost or speed gains.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md"
+      ],
+      "note": "Added Toolbox and Excellence overviews and activation paths. Started VM section in step 3.",
+      "startedAt": "2026-12-23T19:21:45.595Z",
+      "completedAt": "2026-12-23T19:22:13.609Z"
     },
     {
       "stepId": "step-3",
       "description": "Add VM mode: legacy stays default. Explain isolating Claude/Codex worker and QA sessions in local VMs, with required checks in separate VMs. Link docs/CERTIFICATION.md#activation for certification, readiness and opting in via executionProfile: verified-local; verify against docs/CONFIGURATION.md. Link the rollout record: Windows x64 tested end to end, Linux x64 certification under WSL2 only (no seat run), macOS unsupported. Scope the existing blanket credential statements to ordinary host launches, not VM authentication. Review the diff for overclaims and exact link casing; run checkRefs[0] from the repo root in PowerShell 7 or Bash for the local link/anchor test and npm run lint. Record fresh output.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md"
+      ],
+      "note": "Added VM mode defaults, opt-in, platform caveats and links. Host credential statement now explicitly distinguishes VM authentication. Reviewed full diff; local links and npm lint pass.",
+      "startedAt": "2026-12-23T19:22:13.624Z",
+      "completedAt": "2026-12-23T19:22:43.382Z"
     }
   ],
   "planRevision": 1,
@@ -56,11 +74,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T19:20:25.181Z",
+  "updatedAt": "2026-12-23T19:22:43.382Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:00:34.486Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 1
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -71,7 +90,11 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T17:03:15.025Z",
   "executionContract": {
@@ -98,5 +121,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T17:00:33Z",
     "at": "2026-12-23T17:03:59.078Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:21:16.549Z"
 }

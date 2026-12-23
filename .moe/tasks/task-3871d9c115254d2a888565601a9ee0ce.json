@@ -68,8 +68,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -81,7 +81,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:18:12.245Z",
+  "updatedAt": "2026-12-23T19:22:52.868Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -91,7 +91,9 @@
     "firstClaimAt": "2026-12-23T18:56:21.995Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T19:22:33.781Z",
+    "wallClockMs": 1571786
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -139,10 +141,11 @@
   "planApprovedAt": "2026-12-23T19:04:15.164Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-23T19:07:38Z",
-    "at": "2026-12-23T19:14:25.223Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T19:18:05Z",
+    "at": "2026-12-23T19:22:52.868Z"
   },
   "workStartedAt": "2026-12-23T19:08:51.108Z",
   "reviewStartedAt": "2026-12-23T19:13:39.404Z",
@@ -181,5 +184,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:22:33.781Z",
+  "reviewCompletedAt": "2026-12-23T19:22:33.781Z",
+  "reviewSummary": "Reviewed ece7de8f (5 files, +51/-11; on moe/work-2026-10-24, confirmed on the remote after a fresh fetch).\n\nCommands re-run:\n- checkRefs[0] verbatim in Git Bash: 132/132 daemon tests, 4/4 proxy integration tests, daemon tsc and proxy build clean, SECS=134 EXIT=0.\n- parity-check.sh && npm run lint: OK. git show --check: clean.\n\nDoD:\n1. governor-1 and excellence-1 run and read in project scope over McpAdapter with workerId + sessionId. The real-proxy test does the same with a stamped seat and a standalone session, and each reads both receipts.\n2. run is refused while the daemon's task records show the seat holding a task; the earlier result stays readable. My scratch probe (37 cases, 4 role prefixes) covered PLANNING, WORKING, REVIEW and BLOCKED refused; DONE, ARCHIVED and BACKLOG rows allowed; and a task taken while run waits for the board lock: refused, no receipt written.\n3. taskId, attemptId, generation and candidateId are refused in project scope for run and result. Existing refusal cases are unchanged and pass; a caller without seat fields works as before. No seat id is stored in a project receipt.\n4. taskBinding and the milestone path are untouched. Probe: a task-scope result still refuses candidateId, and a taskless seat cannot read a task receipt.\n5. Gate exits 0.\n\nMutations: removing the holding check, applying it to result, dropping the four-field refusal and dropping workerId validation each fail tests.\n\nNon-blocking: admit now accepts candidateId in fields() and refuses it for a task-scope result in a separate branch. Keeping it in the run-only key list would give the same INVALID_INPUT with less code; only the message differs.\n\nHanded forward: docs/MCP_SERVER.md (Project scope, INVALID_INPUT row) and docs/TOOLBOX.md step 5 still state the old rule. The task assigns them to XA-11 (task-7d18411b), whose DoD names project scope for a seat without a task.",
+  "requiredCheckAtDone": null
 }
