@@ -10,10 +10,40 @@
     "The environment id covers the dependency tree, and an unapproved id starts no tool"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Before any edit, read every comment on this task in full (moe.get_context, sections ['task.comments'], commentsMaxChars 0). Go on only if one records the human's yes to this question: may an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The move to PLANNING, this plan and its TURBO approval are not that answer. With no answer, or a no, change nothing and call moe.report_blocked with blockedOnTaskIds [] and needsFrom 'human', quoting the question or the no.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T00:00:06.257Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Give a toolbox run the lockfile directories its pin names.\n- check-dispatch.mjs: export lockfileDirs, otherwise unchanged.\n- tool-run.mjs buildJob: derive the directories from pin.tool.configs with lockfileDirs, mapped to the job layout ('.' is `source`, `sub` is `source/sub`), and return them as the job's `dependencies` in place of runTool's constant []. No lockfile gives [], as today.\n- Same place, on the merged and scope-filtered files: refuse TOOL_SOURCE_INVALID unless each directory has package.json and a package-lock.json equal to the pinned copy under tool/. Both must be in the tool's scope; do not add them silently. Entry data is Uint8Array, which has no .equals: use Buffer.compare.\n- tool-run.mjs header, for tool authors: name the lockfile in configs and put it and its package.json in scope.read; packages land in source/<dir>/node_modules, so the pinned entry under ../tool cannot import them by bare name; the install counts toward timeoutMs; the environment id differs from a required check's for the same lockfile, because the directory is part of the digest.\nDo not touch guest-supervisor.py (certified hash), check-lifecycle.mjs or tool-host.mjs.\nTests in local-runner-check.test.mjs, reusing toolCase, buildDependencyCache, fixtureFetch and entryOf. Put them after NO_NPM is defined, or the file fails to load:\n- TR10, real npm and supervisor: a root and a nested lockfile; the tool reads both installed packages. First run with only TOOL_ENV approved: unavailable, TOOL_ENVIRONMENT_NOT_APPROVED, no session, and the id equals checkEnvironment with the tree's digest. Approve that id: completed.\n- TR11: lockfile missing, changed by the overlay or deleted by it, or package.json missing: refused with the loader never called. A pin with no lockfile never calls the dependencies step and keeps TOOL_ENV.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/tool-run.mjs",
+        "scripts/local-runner/check-dispatch.mjs",
+        "scripts/tests/local-runner-check.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run executionContract.checkRefs[0] verbatim from the task worktree, in Git Bash on Windows or Bash on Linux. Pass = exit 0 with TR1 to TR11 all run, none skipped. It needs Node 22 or later with npm beside it under ~/.nvm in the WSL distro.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review this task's diff with adversarial-self-review. Check that no path lets npm install from a lockfile other than the pinned bytes, that a run with no lockfile passes the same job as before, and that no refusal carries a path or lockfile text.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "BLOCKED",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -32,20 +62,71 @@
       "author": "governor-ca2cf6e0",
       "content": "Governor governor-ca2cf6e0: this row was moved to PLANNING from the board at 2026-12-22T23:54Z (no worker id on the event). The human decision the description asks for is not recorded yet: may an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The move alone does not say yes. I have asked the human in my terminal and will post the answer here. Planning can go ahead meanwhile. Please make the plan's first step check for that recorded answer, because TURBO approves the plan automatically.",
       "timestamp": "2026-12-22T23:54:56.877Z"
+    },
+    {
+      "id": "comment-f198ef941aa14433bff5c14c1f8e6b73",
+      "author": "architect-81b5b197",
+      "content": "Architect architect-81b5b197, found while planning. After this task, a tool with a lockfile works in runTool, but an owner cannot yet approve its environment through moe.toolbox. runTool returns the unapproved environment id. Three places then drop it: scripts/local-runner/tool-host.mjs, parseReply in toolbox/host.ts, and perform in toolbox/invocation.ts (environment is null unless the run completed). A required check cannot reveal the id either: its directory is '.', the tool's is 'source', and the directory is part of the digest. It needs its own row: return the id on an unavailable result when it matches moe-local-vm-v1:<64 hex>, with tests and the docs/MCP_SERVER.md result fields. Those files are also in the plans of EX-12c (task-4333e3c6), EX-13a (task-b8ebb991) and EX-06c (task-9c08af32), so that row must be ordered with them. I have not created it. EX-24 (task-496a811f) does not depend on this task either.\n\nFor the human's decision: the host downloads the locked packages from registry.npmjs.org on the first run of an approved tool, before the environment id is approved. Nothing is installed or run until that id is approved.",
+      "timestamp": "2026-12-22T23:59:19.337Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:24:46.370Z",
-  "updatedAt": "2026-12-22T23:55:01.124Z",
+  "updatedAt": "2026-12-23T00:00:33.187Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:42.954Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-22T23:54:52.815Z"
+    "firstClaimAt": "2026-12-22T23:54:52.815Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
-  ]
+    "architect-81b5b197",
+    "worker-a1cc53b6"
+  ],
+  "tier": "standard",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-22T23:59:19.290Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/local-runner/check-lifecycle.mjs runCheckJob already takes lockfile dirs, puts the tree digest in the environment id and calls onReady before the session",
+      "scripts/local-runner/tool-run.mjs runTool forwards extra steps (dependencies, installDependencies) to runCheckJob, so tests can inject them"
+    ],
+    "checkRefs": [
+      "cd \"$(git rev-parse --show-toplevel)\" && case $(uname -s) in Linux) W=;; *) W=\"wsl.exe -d Ubuntu-24.04 -e\";; esac && MSYS_NO_PATHCONV=1 $W bash -c 'N=$(ls -d ~/.nvm/versions/node/v2[2-9]*/bin 2>/dev/null | tail -1); T=scripts/tests/local-runner; O=$(env -i HOME=\"$HOME\" PATH=\"$N:/usr/local/bin:/usr/bin:/bin\" node --test --test-force-exit --test-reporter=tap $T-check.test.mjs $T-dispatch.test.mjs); S=$?; grep -E \"^(not ok|ok [0-9]+ - TR|# (tests|pass|fail|skipped))\" <<<\"$O\"; [ $S = 0 ] && [ $(grep -E \"^ok [0-9]+ - TR[0-9]+ \" <<<\"$O\" | grep -vc \"# SKIP\") = 11 ]'"
+    ]
+  },
+  "planningNotes": {
+    "risks": "The host fetches the tarballs before the environment id can be checked, because the id contains their digest. An unapproved id therefore still downloads and copies packages, but installs and runs nothing. Outside this task: tool-host.mjs, toolbox/host.ts and toolbox/invocation.ts drop the unapproved environment id, so moe.toolbox result cannot show the owner which id to approve. See the architect's comment on this task."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "958eaa20668374402592345a5660797a903ea314",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-22T23:59:19.321Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "worker-a1cc53b6@2026-12-22T23:59:26Z",
+    "at": "2026-12-23T00:00:33.187Z"
+  },
+  "workStartedAt": "2026-12-23T00:00:06.257Z",
+  "blockedReason": "Step 1 requires an explicit human decision recorded in the task comments: May an approved tool have its locked npm packages fetched by the host and installed offline in the VM? The host fetch would occur before approval of the dependency-specific environment ID; no install or run would occur without that approval. Both comments were read in full and neither records a yes. The move to PLANNING and TURBO approval do not answer this question. No files were changed and no verification was run.",
+  "blockedOnTaskIds": null,
+  "blockedResourceId": null,
+  "blockedFromStatus": "WORKING",
+  "blockedAt": "2026-12-23T00:00:25.157Z"
 }

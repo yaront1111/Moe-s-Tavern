@@ -14,36 +14,55 @@
     {
       "stepId": "step-1",
       "description": "Add a failing regression in the role-trim suite using setup/call. Snapshot the other settings before adding a valid toolbox approval and disabled list to the harness. For architect, governor, worker, QA and unknown callers in default and full views, assert project.settings lacks the key entirely and strictly equals the snapshot. Include a project.settings section read and a taskless read. Verify readToolboxTrust still decodes the original approval and disabled list from live settings afterward.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/getContext.test.ts"
       ],
-      "startedAt": "2026-12-22T23:58:15.710Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/getContext.test.ts"
+      ],
+      "note": "Added role-trim regression covering five caller roles in default/full views plus the settings section and taskless paths; verifies strict equality of other settings and that the live trust decoder still reads approval and disabled lists. RED in pinned git archive: seven cases failed on the leaked toolbox key (exit 1).",
+      "startedAt": "2026-12-22T23:58:15.710Z",
+      "completedAt": "2026-12-22T23:59:23.329Z"
     },
     {
       "stepId": "step-2",
       "description": "At getContextTool's shared body construction, use object rest to omit only toolbox from project.settings before section selection, packet hashing and deltas. Treat toolbox locally as optional unknown; it isn't declared on ProjectSettings. Don't mutate or validate live settings, change role omissions or touch moe.toolbox.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/getContext.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/getContext.ts"
+      ],
+      "note": "Projected settings with object rest at the shared response body, using a local optional unknown toolbox type. No live settings mutation or toolbox handler change. Focused regression GREEN in scratch: 7 passed, 56 skipped.",
+      "startedAt": "2026-12-22T23:59:23.345Z",
+      "completedAt": "2026-12-22T23:59:42.523Z"
     },
     {
       "stepId": "step-3",
       "description": "Self-review: check that an absent, null or malformed toolbox can't change other settings or break a context read, and that full reads cannot restore the key.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the return paths. Object rest excludes the key without inspecting an absent/null/malformed value; the remaining settings are copied without transformation. Taskless, section, and full packet reads share the projected body before hashing/deltas; status view has no settings. The live toolbox decoder path is unchanged. git diff --check passed.",
+      "startedAt": "2026-12-22T23:59:42.539Z",
+      "completedAt": "2026-12-22T23:59:54.126Z"
     },
     {
       "stepId": "step-4",
       "description": "In a fresh repo snapshot including docs/roles and the edited files, run checkRefs[0] from the snapshot root and record fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh full git archive of pinned target 958eaa20 with both edited files overlaid, Windows Node v24.16.0, npm ci --prefer-offline. Ran checkRefs[0] verbatim from snapshot root: tsc succeeded, Vitest 10 files / 273 tests passed, exit 0 (1.86s test duration). Configured quality gate also exited 0: parity-check PASS, all three role docs OK. Final review found no live-state mutation, new side effects, or alternate full-view path around the projection.",
+      "startedAt": "2026-12-22T23:59:54.143Z",
+      "completedAt": "2026-12-23T00:00:41.500Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -55,7 +74,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:19:44.726Z",
-  "updatedAt": "2026-12-22T23:58:15.710Z",
+  "updatedAt": "2026-12-23T00:01:16.219Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.048Z",
@@ -64,7 +83,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T23:55:10.245Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -74,7 +94,12 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:57:19.552Z",
   "executionContract": {
@@ -96,11 +121,41 @@
   "planApprovedAt": "2026-12-22T23:57:19.608Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T23:54:53Z",
-    "at": "2026-12-22T23:57:45.320Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-22T23:57:19Z",
+    "at": "2026-12-23T00:01:16.219Z"
   },
-  "workStartedAt": "2026-12-22T23:58:15.710Z"
+  "workStartedAt": "2026-12-22T23:58:15.710Z",
+  "reviewStartedAt": "2026-12-23T00:00:56.581Z",
+  "verification": {
+    "command": "cd packages/moe-daemon && npx --no-install tsc --noEmit && npm test -- src/tools/getContext src/tools/toolbox.test.ts src/toolbox/trust.test.ts",
+    "exitCode": 0,
+    "outputTail": " Test Files  10 passed (10)\n      Tests  273 passed (273)\n   Start at  02:00:20\n   Duration  1.86s (tests 45%, transform 43%, import 11%)",
+    "reportedAt": "2026-12-23T00:00:56.581Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/tools/getContext.test.ts",
+    "packages/moe-daemon/src/tools/getContext.ts"
+  ],
+  "completionSummary": "get_context omits only settings.toolbox at the shared payload construction, including full, section, and taskless reads; packet hashes and deltas consume the projected body. Live settings and moe.toolbox discovery are unchanged. Regression covers all five caller roles in both views, both alternate read paths, the unchanged other settings, and intact live trust decoding; RED 7 expected failures, then GREEN 7 passed. Fresh target-based archive: typecheck + scoped Vitest (273 tests across 10 files) and wrapper quality gate (parity + role-doc lint) all passed.",
+  "commits": [
+    {
+      "sha": "4e8579fa5bcf956fae6b67bf1d58a6fef66ffc1c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-22T23:57:19Z",
+      "paths": [
+        "packages/moe-daemon/src/tools/getContext.test.ts",
+        "packages/moe-daemon/src/tools/getContext.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T00:01:16.219Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

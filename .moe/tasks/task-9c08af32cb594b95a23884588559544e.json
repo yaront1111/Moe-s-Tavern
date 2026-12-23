@@ -48,22 +48,28 @@
     {
       "stepId": "step-3",
       "description": "Extend EX-05's toolbox.integration.test.ts. Start both daemons from one scratch bundle outside the projects: `<tmp>/moe/daemon` (copy of the daemon's src, package.json and tsconfig.json, node_modules as a junction) beside `<tmp>/moe/scripts/local-runner`, absent at first. A daemon started this way was healthy in 1 s on Windows. Project A gets a git commit and a settings.checkEnvironments entry. Add session C on A with no seat env, open throughout.\n- Approved tool, no runner: C's run is TOOL_RUNNER_UNAVAILABLE and writes no receipt. A holds its own scripts/local-runner child that writes a marker file; the marker never appears.\n- Add a stand-in for EX-06b's child to the bundle: it records the entry bytes it got, waits for a release file, then replies completed. C's V1 run returns an id.\n- Put V2 on disk: its run is TOOL_NOT_APPROVED until the owner approves it, then a new id is accepted.\n- Release: V1's result names V1 and its child got V1's bytes; V2's names V2.\n- Seat session A asking for project scope is refused.\nKeep EX-05's closing checks (same daemon pid and startedAt, proxies alive, tools/list unchanged). Release and stop every child on failure too.\nIf mem:decision-toolbox-invocations says the child's bytes are pinned, do only the in-flight rows with McpAdapter in process, as workerType.integration.test.ts does, with EX-06b's module replaced.\nKeep the whole packages/ diff at or under 380 net lines: QA rejects over 400. Cut rows invocation.test.ts already proves before cutting a DoD row.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
       ],
-      "startedAt": "2026-12-22T23:56:44.189Z"
+      "modifiedFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "note": "Updated the two-project integration fixture. EX-06b requires a real host.js, so the scratch bundle compiles the daemon directly into its own daemon/ instead of running a copied TS source via tsx. Both real daemons and all three proxies stay open, and the stand-in IPC host waits on release with disconnect cleanup. Verified no project fallback or receipt before host installation, worker substitution and project refusal, V1/V2 source pins and Git commits, trust reload, disabled-tool reads and unchanged sessions. Old daemon overlay failed at the unavailable stub. npx tsc --noEmit and npx vitest run src/toolbox.integration.test.ts in the proxy snapshot passed (1/1).",
+      "startedAt": "2026-12-22T23:56:44.189Z",
+      "completedAt": "2026-12-22T23:59:55.088Z"
     },
     {
       "stepId": "step-4",
       "description": "Docs, from the landed code.\n- docs/MCP_SERVER.md `### moe.toolbox`: run and result parameters; the exact returned fields and their caps; refusal codes; what binds the source commit and the owner; project scope only for a caller with no seat fields; poll result, since run never waits; the same id replays, interrupted is final and a rerun needs a new id; a receipt is advisory and never satisfies a required check. Remove EX-05's statement that run is always refused.\n- Same file, 'Execution identity over moe-proxy': add moe.toolbox run/result, workerId included. A VM seat's bridge does not offer moe.toolbox (BRIDGE_TOOL_DENIED), so its 'same six tools' stays true: name them.\n- packages/moe-proxy/README.md: the identity table, 'covers no other tool' and the MOE_WORKER_ID entry. docs/CONFIGURATION.md: the MOE_WORKER_ID, MOE_SESSION_ID and MOE_ATTEMPT_ID rows.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "packages/moe-proxy/README.md",
         "docs/CONFIGURATION.md"
-      ]
+      ],
+      "startedAt": "2026-12-22T23:59:55.104Z"
     },
     {
       "stepId": "step-5",
@@ -105,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-22T23:56:44.189Z",
+  "updatedAt": "2026-12-22T23:59:55.104Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -115,7 +121,7 @@
     "firstClaimAt": "2026-12-22T21:00:23.796Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -130,7 +136,8 @@
   ],
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:06:34.643Z",
