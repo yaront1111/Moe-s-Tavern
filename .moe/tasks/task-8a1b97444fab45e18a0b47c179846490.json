@@ -43,13 +43,19 @@
     {
       "stepId": "step-2",
       "description": "Reuse results in the same two files (contract 6, point 4). A call looks at the highest run number of its key:\n- .json there: print it at once, with its exit code, and say that it is a saved result, who made it, when, and that --fresh runs the job again.\n- .job alive: wait for it. This comes before an older saved result, or a --fresh job that passed the limit could never be read.\n- Neither, or the process is gone: claim the next number and start.\n--fresh always claims the next number and waits for its own run. A call starts at most one job: if its own job goes away without a result, it says so with the log path and ends with moe-tool's own error code.\nWhen the job ends, compute the source again. If it differs, save `sourceChanged: true`: only the call that started the run prints this result, every other call starts a new run. XA-15 reads the .json files, so keep the fields of XA-13 as they are.\n`source` must be the same in two worktrees with the same content, staged or not: the commit, plus path, mode and bytes of each changed or new file that Git does not ignore. Leave out the top-level .moe folder: the daemon rewrites tracked board files in the control checkout every few minutes, so QA seats there would never match. Correct XA-13's function if it differs.\nTests, each with the counter: a second call, also from another worktree where the same new file is staged; a change in a tracked file, a new file, other arguments, other run text and --fresh each run again; a change in an ignored file and in .moe/tasks do not; a saved failure keeps its exit code; two calls at the same time give 1; a .job with an old mtime and no .json starts again, one with a new mtime does not; a file changed during the run is not reused.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Implemented as amend-3 says: reuse by the highest run number, --fresh (must stand before the id), sourceChanged, the five corrections of sourceState and the Windows placeholder positions. RED first: with the old code 14 of the new tests failed on Windows and 13 in WSL. Now 28 tests pass or skip by platform: Windows 25 ok, 3 skipped; WSL 26 ok, 2 skipped (each test run once, in parallel lanes). Fault injection in WSL: 28 of 30 changed copies of moe-tool.mjs were caught by the named tests. The other two: (1) without the .git check for a folder the source is stable too, so there is nothing to see; (2) a claim without the exclusive flag needs a race that is too short for the test, so I proved it with a scratch probe that adds 400 ms before the claim: the exclusive claim had 0 bad rounds in 177 (8 calls each), the other one was bad in all 180.",
       "startedAt": "2026-12-23T21:42:48.304Z",
+      "completedAt": "2026-12-23T21:48:45.222Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -78,11 +84,12 @@
     {
       "stepId": "step-3",
       "description": "Verification: `node --test scripts/tests/moe-tool.test.mjs` on Windows and in WSL, because detached processes and file locks differ. Both exit 0, and no test process is left after the run. ci.yml already runs this file on both.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/moe-tool.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:48:45.274Z"
     },
     {
       "stepId": "step-4",
@@ -142,7 +149,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T21:42:48.304Z",
+  "updatedAt": "2026-12-23T21:48:45.274Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",
@@ -152,7 +159,7 @@
     "firstClaimAt": "2026-12-23T19:05:25.862Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -163,7 +170,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:09:40.521Z",

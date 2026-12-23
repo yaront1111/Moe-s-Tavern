@@ -49,8 +49,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -69,7 +69,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:17:55.820Z",
-  "updatedAt": "2026-12-23T21:43:25.051Z",
+  "updatedAt": "2026-12-23T21:49:06.649Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:02.030Z",
@@ -79,7 +79,9 @@
     "firstClaimAt": "2026-12-23T21:16:39.994Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:48:48.004Z",
+    "wallClockMs": 1928010
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -112,10 +114,11 @@
   "planApprovedAt": "2026-12-23T21:37:33.065Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-23T21:37:36Z",
-    "at": "2026-12-23T21:43:08.126Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T21:43:12Z",
+    "at": "2026-12-23T21:49:06.649Z"
   },
   "workStartedAt": "2026-12-23T21:38:08.677Z",
   "reviewStartedAt": "2026-12-23T21:42:32.897Z",
@@ -150,5 +153,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:48:48.004Z",
+  "reviewCompletedAt": "2026-12-23T21:48:48.004Z",
+  "reviewSummary": "Approved commit 094d0c5c (completion, on moe/work-2026-10-24, pushed): 3 files in scripts/tests, +116/-12.\n\nVerified on native Windows:\n- `node --test scripts/tests/postflight-safe.test.mjs` at 094d0c5c: 20/20, 0 skipped, exit 0. Against the parent's runner and harnesses, 12 of the 20 fail.\n- End to end: a trimmed copy of postflight.ps1 with a 1 s limit at scenario A, run through the real postflight-safe.mjs, gave failedScenario \"A\", wrapperExit 124 on both pwsh and powershell.\n- parity-check.sh and npm run lint exit 0 (at HEAD 0138f600).\n\nDoD 1, met with a limit: nightly 51303478473 did not keep its own scenario or exit code, and they cannot be recovered. Z / 124 comes from the architect's reproduction on d55c7faa (task comment), which I did not re-run. The old runner printed Z for Z and every later scenario. I checked with gh that the pwsh step passed in 50681670516, 50781045810 and 51030679338 and failed only in 51303478473, with no newer nightly yet. postflight.ps1 is unchanged 41cf9496..d55c7faa, and the moe-agent.ps1 changes in that range add no per-run work on CI.\n\nDoD 2: met for lettered scenarios. WT14 failures are named by lastScenario.\n\nNot run: the full postflight suites (gate budget).\n\nNon-blocking: failures in the named sections (HOT RELOAD, TEAM JOIN, LANDING RESUME, WORKTREE REUSE, PROTECTED RUNTIME, VM route, accounts) still give failedScenario null, and lastScenario can name an earlier scenario. A P2 fixture error would read as P. The fix reaches the nightly only after a PR to main.",
+  "requiredCheckAtDone": null
 }
