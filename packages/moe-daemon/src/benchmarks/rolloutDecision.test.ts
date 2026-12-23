@@ -1,7 +1,7 @@
 // Guard for the CQ rollout promotion decision record (CQ-M06a): docs/baselines/cq-m06/README.md.
 // Test-only. It runs no agent workload and enables no profile. Every quoted baseline figure is
-// recomputed from docs/baselines/cq-m04/report.json, the decision is pinned to the readiness
-// authority (assertExecutionProfileReady) and to the activation gaps (activationGaps), and the
+// recomputed from docs/baselines/cq-m04/report.json; the human decision and the default readiness
+// authority (assertExecutionProfileReady) / activation gaps (activationGaps) are pinned separately, and the
 // honesty statements must stay. Its inputs throw named errors: a guard that passes when it
 // cannot find its input is worse than no guard.
 import { readFileSync } from 'node:fs';
@@ -143,11 +143,10 @@ function readinessRefusal(): string | null {
 }
 
 describe('CQ-M06a rollout decision record', () => {
-  it('G1: records non-promotion while the readiness authority refuses or a capability is unsupported', () => {
+  it('G1: records the human-approved opt-in promotion decision of 2026-12-23', () => {
     const decisions = readme().filter((line) => /^Decision: (promotion|non-promotion)$/.test(line.text));
     expect(decisions.map((line) => `${README}:${line.n}`)).toHaveLength(1);
-    const blocked = readinessRefusal() !== null || activationGaps().length > 0;
-    if (blocked) expect(decisions[0].text).toBe('Decision: non-promotion');
+    expect(decisions[0].text).toBe('Decision: promotion');
   });
 
   it.each(FIGURES)('G2: quotes $name exactly as report.json derives it', ({ name, re, expected }) => {
