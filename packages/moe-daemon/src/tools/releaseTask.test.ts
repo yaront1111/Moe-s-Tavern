@@ -5,7 +5,11 @@ import path from 'path';
 import { StateManager } from '../state/StateManager.js';
 import { releaseTaskTool } from './releaseTask.js';
 import { claimNextTaskTool } from './claimNextTask.js';
+import { completeStepTool } from './completeStep.js';
+import { completeTaskTool } from './completeTask.js';
 import { deregisterWorkerTool } from './deregisterWorker.js';
+import { getContextTool } from './getContext.js';
+import { startStepTool } from './startStep.js';
 import { ToolTestHarness } from './toolTestHarness.js';
 import { currentAttempt, listAttempts, openAttempt } from '../state/attemptStore.js';
 import { releaseWorkerTasks } from '../state/workerLifecycle.js';
@@ -974,17 +978,69 @@ describe('attempt closing on the release paths', () => {
     });
   });
 
-  it('closes on the seat, not the routed status: an all-steps-done release routed to REVIEW still closes', async () => {
+  it.each([undefined, 'shared'] as const)('closes an all-done %s attempt into REVIEW even if worktrees are now on', async (workspaceMode) => {
     seedHeldTask('task-1', 'worker-a', {
       implementationPlan: [{ stepId: 'step-1', description: 'done', status: 'COMPLETED', affectedFiles: [] }],
     });
     await h.state.load();
-    await openFor('task-1', 'worker-a');
+    await openAttempt(h.state, {
+      taskId: 'task-1', workerId: 'worker-a', runnerId: 'worker-a', workspace: h.testDir, workspaceMode,
+    });
+    await h.state.updateSettings({ worktreeMode: 'on' });
 
     const result = await release({ taskId: 'task-1', workerId: 'worker-a' });
 
     expect(result.status).toBe('REVIEW');
     expect(attemptsOf('task-1')).toEqual([[1, 'worker-a', 'closed']]);
+  });
+
+  it('lets the next worker finish a worktree after a fenced launch outage handoff', async () => {
+    const taskId = 'task-1';
+    const first = { taskId, workerId: 'worker-a' };
+    const step = { ...first, stepId: 'step-1' };
+    const modifiedFiles = ['reported.ts'];
+    h.createTask({
+      id: taskId, status: 'WORKING',
+      implementationPlan: [{ stepId: step.stepId, description: 'Edit', status: 'PENDING', affectedFiles: ['file.ts'] }],
+    });
+    await h.state.load();
+    await h.state.updateSettings({ worktreeMode: 'on' });
+    const { attemptId, generation } = await claimAs(first.workerId, taskId);
+    await getContextTool(h.state).handler(first, h.state);
+    await startStepTool(h.state).handler(step, h.state);
+    await completeStepTool(h.state).handler({ ...step, modifiedFiles }, h.state);
+
+    const handoffNote = {
+      whatIsDone: 'Seat outage, not a task refusal: the CLI failed to launch three times.',
+      whatRemains: 'Continue from the completed steps.',
+    };
+    const result = await release({ ...first, attemptId, generation, reason: 'seat launch outage', handoffNote });
+
+    expect(attemptsOf(taskId)).toEqual([[1, first.workerId, 'closed']]);
+    expect(result.status).toBe('WORKING');
+    const task = h.state.getTask(taskId);
+    expect(task).toMatchObject({
+      status: 'WORKING', assignedWorkerId: null, priorHandoffs: [handoffNote],
+      implementationPlan: [{ stepId: step.stepId, status: 'COMPLETED', modifiedFiles }],
+    });
+    expect(task?.verification).toBeUndefined();
+    expect(task?.landingRetry).toBeUndefined();
+
+    const next = { taskId, workerId: 'worker-b' };
+    const currentBranch = `moe/task/${taskId}`;
+    const claim = await claimNextTaskTool(h.state).handler({ statuses: ['WORKING'], workerId: next.workerId }, h.state);
+    expect(claim).toMatchObject({
+      hasNext: true, generation: 2, task: { id: taskId }, workspace: { mode: 'worktree', branch: currentBranch },
+    });
+    const context = await getContextTool(h.state).handler(next, h.state);
+    expect(context).toMatchObject({ nextAction: { tool: 'moe.complete_task', args: next } });
+
+    const verification = { command: 'npm test', exitCode: 0, outputTail: '1 passed' };
+    await completeTaskTool(h.state).handler({ ...next, currentBranch, verification }, h.state);
+    expect(h.state.getTask(taskId)).toMatchObject({
+      status: 'REVIEW', assignedWorkerId: null, verification, filesModified: modifiedFiles,
+    });
+    expect(attemptsOf(taskId)).toEqual([[1, first.workerId, 'closed'], [2, next.workerId, 'finalizing']]);
   });
 
   it('leaves the attempt running when the release is refused', async () => {

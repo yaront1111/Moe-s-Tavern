@@ -9,7 +9,7 @@ import {
   releaseActors,
   UNIDENTIFIED_RELEASER,
 } from '../util/claimGuards.js';
-import { nextStatusForRelease } from '../state/workerLifecycle.js';
+import { assignedWorkspaceMode, nextStatusForRelease } from '../state/workerLifecycle.js';
 import { closeOpenAttempts } from '../state/attemptStore.js';
 import { assertAttemptCurrent } from '../util/enforcement.js';
 import { computeDiskStateSignature } from '../util/diskState.js';
@@ -90,7 +90,7 @@ export function releaseTaskTool(_state: StateManager): ToolDefinition {
     // inside that runExclusive; before it the handler only validates input,
     // checks the caller's role for force and captures.
     blocking: true,
-    description: 'Release a task from its assigned worker (clears assignedWorkerId and keeps the task claimable in place: WORKING stays WORKING so the next worker resumes it via handoffs, or →REVIEW if every step is already done; PLANNING/REVIEW/AWAITING_APPROVAL stay put). Ownership: a caller that supplies workerId may release only the row it holds (RELEASE_NOT_ASSIGNEE otherwise); only an omitted workerId (a human or the board) may release a row another worker holds, and only between steps (STEP_LEASE_HELD while a step is IN_PROGRESS) unless force; a supplied workerId that is blank or not a string is refused INVALID_INPUT. A row the qa_reject hard cap parked for human review (needsHumanReview) refuses any supplied workerId with NOT_ALLOWED; only the workerId-less human/board path unparks it. NEVER release on idle/staleness alone: a quiet worker may be mid-build. Release only for confirmed crashes (deregister banner, wrapper exit, human confirmation) or an explicit handoff. One exception to in-place routing: the 3rd release in 24h whose handoffNote.whatIsDone reports no progress ("nothing"/"none"/"n/a") parks the task to BACKLOG for human triage and returns cascadeTriggered:true (disable via settings.refusalCascadeAutoBacklog:false). To pull a task OUT of the agent pool yourself, have a human/governor use moe.set_task_status → BACKLOG.',
+    description: 'Release a task from its assigned worker (clears assignedWorkerId and keeps the task claimable in place: WORKING stays WORKING so the next worker resumes it via handoffs, or →REVIEW if every step is done and there is neither a worktree attempt for that worker nor a pending landing retry; PLANNING/REVIEW/AWAITING_APPROVAL stay put). Ownership: a caller that supplies workerId may release only the row it holds (RELEASE_NOT_ASSIGNEE otherwise); only an omitted workerId (a human or the board) may release a row another worker holds, and only between steps (STEP_LEASE_HELD while a step is IN_PROGRESS) unless force; a supplied workerId that is blank or not a string is refused INVALID_INPUT. A row the qa_reject hard cap parked for human review (needsHumanReview) refuses any supplied workerId with NOT_ALLOWED; only the workerId-less human/board path unparks it. NEVER release on idle/staleness alone: a quiet worker may be mid-build. Release only for confirmed crashes (deregister banner, wrapper exit, human confirmation) or an explicit handoff. One exception to in-place routing: the 3rd release in 24h whose handoffNote.whatIsDone reports no progress ("nothing"/"none"/"n/a") parks the task to BACKLOG for human triage and returns cascadeTriggered:true (disable via settings.refusalCascadeAutoBacklog:false). To pull a task OUT of the agent pool yourself, have a human/governor use moe.set_task_status → BACKLOG.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -308,13 +308,11 @@ export function releaseTaskTool(_state: StateManager): ToolDefinition {
         // non-null past the guard above.
         const actors = releaseActors(params.workerId, previousWorkerId);
 
-        // Build the update payload. Route via the single release-routing
-        // helper (same as the auto/deregister paths): WORKING stays WORKING
-        // (unassigned = claimable by the next worker), all-steps-done → REVIEW,
-        // PLANNING/REVIEW/AWAITING_APPROVAL stay put.
+        // Like deregistration, a launch outage can release a worktree after
+        // its last step but before complete_task. It still needs a worker.
         const updates: Record<string, unknown> = {
           assignedWorkerId: null,
-          status: nextStatusForRelease(task),
+          status: nextStatusForRelease(task, 'requeue', assignedWorkspaceMode(state, task)),
           // release_task is a documented human unpark path (schema.ts): clear
           // the qa_reject-cap park so the task re-enters the QA queue.
           ...(task.needsHumanReview === true ? { needsHumanReview: false } : {}),

@@ -77,9 +77,9 @@ export async function dropBlockedResourceQueueEntry(
  *     claim it. Used by crash cleanup (startup purge, deleteWorker), graceful
  *     deregister, claim takeover of a dead owner, and manual release_task.
  *   - 'park': pull the task OUT of every agent claim pool (PLANNING, WORKING,
- *     and REVIEW all route to BACKLOG) for human triage. Used ONLY by the
- *     blocked-timeout sweep: the blocker is usually environmental (missing
- *     prereq, broken toolchain), so requeueing would make the next agent —
+ *     and REVIEW all route to BACKLOG) for human triage. Used by the refusal
+ *     cascade and blocked-timeout sweep: the blocker is usually environmental
+ *     (missing prereq, broken toolchain), so requeueing would make the next agent —
  *     whatever its role — claim it, hit the same wall, block, time out, and
  *     release again — an infinite claim-thrash loop burning tokens.
  */
@@ -100,7 +100,7 @@ export type ReleaseContext = 'requeue' | 'park';
  *                         REVIEW if every step is COMPLETED. Otherwise stay
  *                         WORKING so the next worker can claim and resume it.
  *                         Workers never claim the human-gated BACKLOG.
- * park (blocked-timeout sweep only):
+ * park (blocked-timeout sweep or refusal cascade):
  *   - PLANNING / WORKING / REVIEW → BACKLOG. Every in-flight agent column is
  *                         an agent claim pool under the claim vocabulary, and
  *                         an environmental blocker thrashes whichever pool
@@ -154,6 +154,12 @@ export function nextStatusForRelease(
   }
 }
 
+/** Read before unassignment closes the attempt. A stale owner's mode does not apply. */
+export function assignedWorkspaceMode(state: StateManager, task: Task): ExecutionAttempt['workspaceMode'] {
+  const attempt = currentAttempt(state, task.id);
+  return attempt && attempt.workerId === task.assignedWorkerId ? attempt.workspaceMode : undefined;
+}
+
 export interface ReleaseResult {
   taskId: string;
   previousStatus: TaskStatus;
@@ -178,9 +184,7 @@ export async function releaseWorkerTasks(
   for (const task of state.tasks.values()) {
     if (task.assignedWorkerId !== workerId) continue;
     const prevStatus = task.status;
-    const attempt = currentAttempt(state, task.id);
-    const workspaceMode = attempt?.workerId === workerId ? attempt.workspaceMode : undefined;
-    const nextStatus = nextStatusForRelease(task, context, workspaceMode);
+    const nextStatus = nextStatusForRelease(task, context, assignedWorkspaceMode(state, task));
     try {
       await state.updateTask(
         task.id,
