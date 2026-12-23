@@ -101,8 +101,9 @@ export function assertExecutionAuthorized(
  * evidence recorded on the strict binding's attempt under its approved revision.
  * One exception, for a landing retry (task.landingRetry): a step last completed
  * before the failed landing also counts on an earlier attempt's evidence at that
- * revision, because the completion that failed to land was accepted with it. A
- * reset clears completedAt, so a step redone since then does not qualify. All
+ * revision, if that evidence was recorded since the step's latest start. A
+ * rejection or reopen resets the step, so its redo starts later: evidence from an
+ * earlier round never vouches for a step redone since, whatever the profile. All
  * other evidence stays recorded but does not count. Malformed evidence fails
  * closed with INVALID_INPUT.
  */
@@ -110,16 +111,17 @@ export function assertCompletionEvidenceEligible(
   state: StateManager, task: Task, strict: StrictExecution, toolName: string
 ): void {
   const { attempt, planRevision } = strict;
-  const evidenced = (attempts: ExecutionAttempt[]): Set<string> => new Set(attempts
-    .flatMap((a) => readStepCompletions(a.stepCompletions))
-    .filter((e) => e.planRevision === planRevision).map((e) => e.stepId));
-  const own = evidenced([attempt]);
+  const evidence = (attempts: ExecutionAttempt[]) => attempts
+    .flatMap((a) => readStepCompletions(a.stepCompletions)).filter((e) => e.planRevision === planRevision);
+  const own = new Set(evidence([attempt]).map((e) => e.stepId));
   let missing = (task.implementationPlan ?? []).filter((s) => !own.has(s.stepId));
   // Earlier attempts are read only here: a malformed old record blocks no ordinary completion.
   if (missing.length > 0 && task.landingRetry) {
-    const failedAt = Date.parse(task.landingRetry.at); // unreadable is NaN, and nothing is <= NaN
-    const earlier = evidenced(listAttempts(state, task.id));
-    missing = missing.filter((s) => !(earlier.has(s.stepId) && Date.parse(s.completedAt ?? '') <= failedAt));
+    const ms = (iso?: string) => Date.parse(iso ?? ''); // absent or unreadable is NaN, which passes no comparison
+    const failedAt = ms(task.landingRetry.at);
+    const earlier = evidence(listAttempts(state, task.id));
+    missing = missing.filter((s) => !(ms(s.completedAt) <= failedAt
+      && earlier.some((e) => e.stepId === s.stepId && ms(e.completedAt) >= ms(s.startedAt))));
   }
   if (missing.length > 0) {
     const steps = missing.map((s) => s.stepId);
