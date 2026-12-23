@@ -11,7 +11,7 @@ Run Claude Code, Codex, Antigravity (agy), Grok Build, and GitHub Copilot CLI th
 
 **[Get started](#get-started) · [See the workflow](#how-it-works) · [Features](#what-you-get) · [Claude accounts](#run-claude-agents-across-several-accounts) · [Documentation](#documentation)**
 
-> **New on `main`: Claude account rotation.** Sign in each of your Claude subscription accounts once, and Moe moves Claude Code agents to the next account when the active one reaches 90% of a usage window. Workers switch between steps, never mid-step, and the **Accounts** tab shows every account's 5-hour and weekly usage. [See how it works](#run-claude-agents-across-several-accounts).
+> **New on `main`:** [Claude account rotation](#run-claude-agents-across-several-accounts), the [Project Toolbox](#project-toolbox), the [Excellence dashboard](#excellence-dashboard), and [VM mode](#vm-mode). These opt-in features are off until configured or started. [Build from source](#1-build-from-source) to use them before the next release.
 
 ![Moe's JetBrains board showing tasks grouped by epic across Backlog, Planning, Working, Review, and Done.](https://github.com/user-attachments/assets/cc68f17b-137f-42f3-b90c-eba0b68ba032)
 
@@ -36,8 +36,11 @@ Start with one small task. As you add agents, the same board keeps their plans, 
 | **Context that survives a session** | Keep tasks, plans, decisions, and handoffs with your project. Add [Serena](docs/MEMORY.md) for shared agent memory across sessions. |
 | **Git history tied to tasks** | Agent launchers create task-linked commits, checkpoints, and recovery refs so you can inspect what landed and investigate interrupted work. |
 | **Project rules and reusable practices** | Configure project rules (rails) and role guidance. Bundled skills cover planning, testing, debugging, and review; global required and forbidden patterns are checked in submitted plans. |
+| **Project Toolbox** | Share owner-approved project checks and tools with agents. [Learn about the Toolbox](#project-toolbox). |
+| **Excellence dashboard** | Review recurring findings from selected project runs in JetBrains. [See how to start it](#excellence-dashboard). |
+| **VM mode** | Isolate worker, QA, and required-check sessions in local virtual machines. [See VM mode](#vm-mode). |
 
-Moe's daemon and project state run locally, with workflow data stored in `.moe/`. Your coding agents use their own providers and sign-ins, and Moe never handles their credentials; with [account rotation](#run-claude-agents-across-several-accounts), it only chooses which of your signed-in Claude accounts a new session starts on. Moe is MIT licensed; provider access and usage are separate.
+Moe's daemon and project state run locally, with workflow data stored in `.moe/`. For ordinary host launches, your coding agents use their own providers and sign-ins, and Moe never handles their credentials; with [account rotation](#run-claude-agents-across-several-accounts), it only chooses which of your signed-in Claude accounts a new session starts on. VM launches use the configured VM authentication flow. Moe is MIT licensed; provider access and usage are separate.
 
 ## How it works
 
@@ -75,7 +78,7 @@ Download the plugin from the [latest GitHub Release](https://github.com/yaront11
 
 The plugins bundle their own daemon and proxy. You still need Node.js on PATH and one coding CLI (Claude Code, Codex, Antigravity (agy), Grok Build, or GitHub Copilot CLI) installed and signed in. After installing, continue at [step 2](#2-open-the-board).
 
-> JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet. [Claude account rotation](#run-claude-agents-across-several-accounts) arrived after v0.8.0; [build from source](#1-build-from-source) to use it before the next release.
+> JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet. The new features described below arrived after v0.8.0; [build from source](#1-build-from-source) to use them before the next release.
 
 ### 1. Build from source
 
@@ -244,6 +247,18 @@ One account list serves every project on the machine. Each account folder takes 
 > **Use your own accounts, within Anthropic's terms.** Rotation only chooses which of your accounts a new session starts on; it never raises a limit. Pro and Max limits [assume ordinary, individual use](https://code.claude.com/docs/en/legal-and-compliance), and logins [may not be shared](https://www.anthropic.com/legal/consumer-terms), so check that your setup fits before relying on it. If you run a large, always-on fleet, API keys or a Team or Enterprise plan are the better fit.
 
 More: [rotation rules](docs/MCP_SERVER.md#claude-account-rotation) · [environment variables](docs/CONFIGURATION.md#environment-variables) · [troubleshooting](docs/TROUBLESHOOTING.md#claude-account-rotation-issues).
+
+## Project Toolbox
+
+The Project Toolbox lets agents discover and run owner-approved project tools, including shared checks declared in `moe-toolbox.json`. It is off by default: the project owner must approve the exact tool version before it can run. Toolbox runs are advisory, never required checks; patch recipes are proposals, not commands Moe runs. Runs require the installed toolbox host and an approved VM environment. See the [Toolbox guide](docs/TOOLBOX.md) for setup and operation.
+
+## Excellence dashboard
+
+In JetBrains, open **Moe → Project Settings → Excellence → Start** to review recurring findings from selected project runs. Excellence is off until started, makes no model calls or board edits, and its drafts grant no approval. It is available in JetBrains only. See [Excellence in the Toolbox guide](docs/TOOLBOX.md#excellence).
+
+## VM mode
+
+VM mode isolates Claude or Codex worker and QA sessions in local virtual machines, with required checks in separate VMs. Legacy execution remains the default; opt in by setting `executionProfile` to `verified-local` after host certification and readiness checks. Windows x64 is tested end to end; Linux x64 certification is under WSL2 only, with no seat run; macOS is unsupported. See [certification and activation](docs/CERTIFICATION.md#activation) and [configuration](docs/CONFIGURATION.md#worktree-mode).
 
 ## Extend Moe
 
