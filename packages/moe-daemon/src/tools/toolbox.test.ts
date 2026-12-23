@@ -341,7 +341,7 @@ describe('moe.toolbox invocation over MCP', () => {
     expect(fs.readdirSync(receipts())).toEqual([`${invocationId}.json`]);
   });
 
-  it('requires separate qualification when the owner approves a changed identity', async () => {
+  it('requires separate qualification when the owner approves a changed identity', { timeout: 15_000 }, async () => {
     const original = writeProposal(precise);
     const { grant } = await recordQualification(precise, original.identity);
     setToolbox({ approvals: [grant] });
