@@ -61,14 +61,17 @@
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no skipped row, missing tool, empty output or disagreeing exit code gives a clean report; (b) the fixtures' tests fail when the parity comparison or the `--config` argument is removed; (c) only examples/native-starters changed.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T02:46:28.287Z"
+      "modifiedFiles": [],
+      "note": "Adversarial review: scoped to the three reported paths, seven cumulatively under examples/native-starters (+369/-8). No new shared state, writes, network or argv. Each run builds fresh findings; no path derived from message text. Existing pinned inputs, isolated read-only guest and process limits still apply. Exit 0 with empty stdout is valid specifically for Buf; failures with empty output, missing tools, skipped drift rows, malformed/inconsistent native data and empty oasdiff/generator output are not clean. 42 scratch replay probes: 40 incomplete and 2 mixed error streams (incl. 106 rows), no clean outcomes. Removing parity/generated comparisons or either --config independently failed corresponding focused tests, with manifest tests excluded; together with steps 1-2, all 9 mutants detected. Fresh post-review checkRefs[0] verbatim: exit 0, 30 passed, 0 failed/skipped (12121.316 ms test duration). Quality gate `bash scripts/tests/parity-check.sh && npm run lint` and git diff --check passed.",
+      "startedAt": "2026-12-23T02:46:28.287Z",
+      "completedAt": "2026-12-23T02:48:11.372Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -94,7 +97,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-23T02:46:28.287Z",
+  "updatedAt": "2026-12-23T02:49:02.011Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
@@ -104,7 +107,7 @@
     "firstClaimAt": "2026-12-22T22:25:34.536Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 11,
+    "executedStepCount": 12,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -118,7 +121,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {
@@ -164,27 +168,26 @@
   "planApprovedAt": "2026-12-22T22:41:05.878Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T02:15:33Z",
-    "at": "2026-12-23T02:37:36.352Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T02:37:22Z",
+    "at": "2026-12-23T02:49:02.011Z"
   },
   "workStartedAt": "2026-12-23T01:39:30.494Z",
-  "reviewStartedAt": "2026-12-23T02:15:19.649Z",
+  "reviewStartedAt": "2026-12-23T02:48:38.984Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && E=examples/native-starters && git archive HEAD $D | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && ! grep -rlU $'\\r' \"$S/$E\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null && node --import tsx --test ../../$E/*.test.mjs )",
     "exitCode": 0,
-    "outputTail": "✔ parity flags code-only and config-only keys on the file missing each key (3884.0052ms)\n✔ generated output compares LF-normalized bytes and marks line one without rewriting (8330.8606ms)\n✔ missing file, zero regex matches, and failed or empty generator runs count as skipped (11431.7044ms)\n✔ a definition with the fields of both shapes is never reported as checked (2507.8616ms)\n✔ a definition with an unknown field is never reported as checked (1422.7172ms)\n✔ a definition with a repeated field is never reported as checked (3419.432ms)\n✔ buf-lint: pinned argv, clean, findings and refusal cases (420.2076ms)\n✔ buf-breaking: pinned argv, clean, findings and refusal cases (466.5897ms)\n✔ oasdiff: pinned argv, clean, findings and refusal cases (767.4846ms)\n✔ manifest pins shipped check sources and leaves project baselines unapproved (2.7732ms)\n[14 native.test.mjs tests, all passed]\nℹ tests 30\nℹ suites 0\nℹ pass 30\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 37540.3403",
-    "reportedAt": "2026-12-23T02:15:19.649Z",
+    "outputTail": "✔ parity flags code-only and config-only keys on the file missing each key (1417.885ms)\n✔ generated output compares LF-normalized bytes and marks line one without rewriting (1906.1635ms)\n✔ missing file, zero regex matches, and failed, empty or out-of-scope generators count as skipped (4641.8913ms)\n✔ a definition with the fields of both shapes is never reported as checked (172.3123ms)\n✔ a definition with an unknown field is never reported as checked (550.1717ms)\n✔ a definition with a repeated field is never reported as checked (181.4374ms)\n✔ buf-lint: pinned argv, clean, findings and refusal cases (477.3525ms)\n✔ buf-breaking: pinned argv, clean, findings and refusal cases (615.3452ms)\n✔ oasdiff: pinned argv, clean, findings and refusal cases (823.78ms)\n✔ manifest pins shipped check sources and leaves project baselines unapproved (2.2387ms)\n✔ go-test: pins, clean, finding, corrupt (166.353ms)\n✔ go-vet: pins, clean, finding, corrupt (150.6505ms)\n✔ golangci-lint: pins, clean, finding, corrupt (152.1411ms)\n✔ pytest: pins, clean, finding, corrupt (154.4906ms)\n✔ ruff: pins, clean, finding, corrupt (145.2168ms)\n✔ cargo-check: pins, clean, finding, corrupt (150.0119ms)\n✔ clippy: pins, clean, finding, corrupt (166.8088ms)\n✔ rustfmt: pins, clean, finding, corrupt (147.008ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (199.5953ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (509.9045ms)\n✔ Go requires closed package and test results, not just exit 0 (472.2438ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (473.2489ms)\n✔ cargo-check: library evidence, final status and diagnostic spans (796.5296ms)\n✔ clippy: library evidence, final status and diagnostic spans (800.6532ms)\nℹ tests 30\nℹ suites 0\nℹ pass 30\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 12121.316",
+    "reportedAt": "2026-12-23T02:48:38.984Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "examples/native-starters/drift.mjs",
     "examples/native-starters/contracts.test.mjs",
+    "examples/native-starters/contracts.py",
     "examples/native-starters/moe-toolbox.json"
   ],
-  "completionSummary": "Rework of QA rejection 1. Reproduced first: SHOP_KEY parity plus stale generated output in one drift.json row gave exit 0, checked=1, skipped=0.\n\nFix (drift.mjs): a row must hold exactly the fields of one declared shape (id,left,right or id,generator,inputs,output), and each side exactly path,pattern. Any other row takes the existing skipped-warning path: exit 2, skipped=1, not clean. drift.mjs is re-pinned in moe-toolbox.json.\n\nProbing for siblings found the same false clean for one stray generated field, a misspelled key and an unknown field on a side (all closed by the shape check), and for a repeated JSON key: JSON.parse keeps the last one, so two rows fused by a lost brace pair ran as one with checked=1. A repeated key now makes the report incomplete.\n\nTests: 3 cases added (both shapes, as QA described; unknown field; repeated field), each red before the fix with 0 !== 2. Removing a guard fails only its own case plus the digest pin test. Removing the parity comparison, generated comparison, buf --config or oasdiff --config fails the matching fixture tests.\n\ncheckRefs[0] verbatim, Git Bash, task worktree, Node 24.16.0, after the last edit: exit 0, 30 passed, 0 failed, 0 skipped. The same 30 pass on top of target d9e1877b. parity-check.sh && npm run lint: exit 0.\n\nThree files changed this round, all in examples/native-starters; whole task 345 net lines. contracts.py, native.py and drift.json are unchanged this round. As before, Buf and oasdiff are tested by replaying captured tool output, not in a live guest, and owners must supply and pin both baselines.",
+  "completionSummary": "Fixed both round-2 QA issues. A pathless FILE_NO_DELETE beside FIELD_SAME_TYPE reproduced exit 3 / checked 0. Now only buf-breaking FILE_NO_DELETE may omit path. It yields an error at 1:1 without a fabricated path, retaining the other findings: exit 1, checked 1. A present invalid path (including null), a pathless type change, or a pathless lint row still fails incomplete (3). Updated the three contracts.py entry digests only.\n \nThe failed and out-of-scope generators now emit the committed text if run. No drift.mjs changes. Both check-removal mutants passed before and now fail independently. All 9 scratch mutants detected, including parity/generated comparisons and both --config overrides. 42 extra replay probes: 40 incomplete, 2 mixed error streams, no clean outcomes.\n\nReal Linux buf 1.76.0 built offline from local cache, tested under WSL with BIN redirected in memory. Deletion alone and mixed deletion/type change produced native 100 -> adapter 1. All 60 upstream breaking case pairs agreed with native exit class, rule, path and start location: 1,942 findings, 52 rules, 8 deletion cases including a 105-row run. Source bytes unchanged. oasdiff tested by replay; no guest certification or baseline approval.\n\nPost-review checkRefs[0] verbatim in Git Bash worktree, Node 24.16.0, seat-temp archive: exit 0, 30/30 passed, none skipped. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Only examples/native-starters: 3 files this round (+26/-10), 361 net lines for the whole task.",
   "commits": [
     {
       "sha": "db462c52485b27c7d8cdcff65a6d59f355c80518",
@@ -219,6 +222,22 @@
       ],
       "recordedBy": "worker-ec076262",
       "recordedAt": "2026-12-23T02:15:38.881Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "ef156dc8fa3bd4b53d6509e686ac789497d690d0",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T02:37:22Z",
+      "paths": [
+        "examples/native-starters/contracts.py",
+        "examples/native-starters/contracts.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T02:49:02.011Z",
       "status": "REVIEW",
       "pushed": true
     }
