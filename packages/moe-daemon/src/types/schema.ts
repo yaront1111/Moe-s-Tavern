@@ -403,7 +403,7 @@ export const MAX_REOPENS_DEFAULT = 3;
  */
 export const MAX_CRITIQUE_BLOCKS_DEFAULT = 2;
 
-export type TeamRole = 'architect' | 'worker' | 'qa' | 'governor';
+export type TeamRole = 'architect' | 'worker' | 'qa' | 'governor' | 'excellence';
 
 export interface Team {
   id: string;

@@ -11,6 +11,7 @@ const ID_PREFIX_ROLES: ReadonlyArray<readonly [string, TeamRole]> = Object.freez
   ['governor-', 'governor'],
   ['worker-', 'worker'],
   ['qa-', 'qa'],
+  ['excellence-', 'excellence'],
 ] as const);
 
 /** The role a worker id declares by its prefix, or null when it declares none. */

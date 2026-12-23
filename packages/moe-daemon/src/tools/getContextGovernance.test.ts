@@ -67,6 +67,25 @@ describe('get_context governance guidance', () => {
     expect(result.nextAction).toMatchObject({ tool: 'moe.chat_wait', args: { workerId: 'governor-context' } });
   });
 
+  it.each(['PLANNING', 'WORKING', 'REVIEW'] as const)('omits guidance for Excellence on %s', async (status) => {
+    const workerId = 'excellence-1a2b3c4d';
+    h.setupMoeFolder();
+    h.createEpic();
+    h.createWorker({ id: workerId });
+    h.createWorker({ id: 'worker-owner', currentTaskId: 'task-1' });
+    h.createTask({ status, assignedWorkerId: 'worker-owner', implementationPlan: [
+      { stepId: 'step-1', description: 'Owned work', status: status === 'REVIEW' ? 'COMPLETED' : 'PENDING' },
+    ] });
+    await h.state.load();
+    const team = await h.state.createTeam({ name: 'Excellence' });
+    await h.state.addTeamMember(team.id, workerId);
+
+    const result = await getContextTool(h.state).handler({ taskId: 'task-1', workerId }, h.state);
+
+    expect(result).toMatchObject({ task: { id: 'task-1', status, assignedWorkerId: 'worker-owner' } });
+    expect(result).not.toHaveProperty('nextAction');
+  });
+
   it('lets an explicit QA team override a governor-shaped id without changing QA guidance', async () => {
     h.setupMoeFolder();
     h.createEpic();

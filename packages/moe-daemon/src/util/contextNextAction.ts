@@ -9,7 +9,9 @@ const codeQuality = 'Reuse sound code. Migrate callers and remove dead code in t
 
 /** Reading a peer's task is oversight, not a claim or a change of role. */
 export function contextNextAction(state: StateManager, task: Task | null, workerId: string) {
-  if (resolveWorkerRole(state, workerId) === 'governor') {
+  const role = resolveWorkerRole(state, workerId);
+  if (role === 'excellence') return undefined;
+  if (role === 'governor') {
     const watchedNames = new Set(['general', 'architects', 'workers', 'qa', 'governors']);
     const channels = [...state.channels.values()]
       .filter(channel => watchedNames.has(channel.name))

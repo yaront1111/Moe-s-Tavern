@@ -55,6 +55,16 @@ describe('util/workerRole', () => {
     expect(workerHasRole(h.state, 'governor-3', 'governor')).toBe(true);
   });
 
+  it.each([
+    { team: 'no team', teamRole: undefined, expected: 'excellence' },
+    { team: 'a role-less team', teamRole: null, expected: 'excellence' },
+    { team: 'an architect team', teamRole: 'architect' as const, expected: 'architect' },
+  ])('resolves an excellence-prefixed seat on $team as $expected', async ({ teamRole, expected }) => {
+    const workerId = 'excellence-1a2b3c4d';
+    await addWorker(workerId, teamRole);
+    expect(resolveWorkerRole(h.state, workerId)).toBe(expected);
+  });
+
   it('resolves nothing for an unprefixed id without a roled team, or no id', async () => {
     await addWorker('claude-4', null);
     expect(resolveWorkerRole(h.state, 'claude-4')).toBeNull();
