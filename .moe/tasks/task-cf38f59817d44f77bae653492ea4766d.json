@@ -1,0 +1,31 @@
+{
+  "id": "task-cf38f59817d44f77bae653492ea4766d",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "test: pin the comparison guards that no test covers, and log refused automatic checks",
+  "description": "Optional follow-ups from the QA of EX-13, EX-23 and EX-23b (comments on task-496a811f), left out of EX-24 because it was at its size cap. The code is correct today; the gap is that a later edit could break it unnoticed.\n\nMeasured on 2026-12-23 at f3bb6601 plus EX-24: each of these edits to scripts/baseline-comparison.mjs leaves `node --test scripts/tests/usage-report.test.mjs` green.\n1. `ids.size !== pairs.length` changed to `ids.size === 0`: one matched pair then hides an unmatched one.\n2. `project.unattributed.length === 0` removed: a usage row without a taskId no longer makes the arm incomplete.\n3. Tool time (diagnosticTools.durationMs) added to the arm's token totals.\nThese guards stop the report from claiming a saving that did not happen, so do this before any paid pilot.\n\nTwo smaller points:\n- No test covers the comparison-only guard on the loss note in observe() (packages/moe-daemon/src/benchmarks/baselineRun.ts).\n- pass() in packages/moe-daemon/src/toolbox/milestones.ts drops a `refused` result silently. With approved automatic tools but no approved environment, nothing runs, nothing is posted and nothing is logged.",
+  "definitionOfDone": [
+    "Each of the three edits named in the description fails a case in scripts/tests/usage-report.test.mjs, using its comparisonFixture",
+    "A test in baselineRun.test.ts fails when the comparison-only guard in observe() is removed",
+    "pass() writes one debug log line naming the task and the tool when a check is refused, and still posts nothing to the seat"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-496a811f8ea54790bddfaa408c138dcb"
+  ],
+  "priority": "LOW",
+  "order": 549.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:01:29.023Z",
+  "updatedAt": "2026-12-23T18:01:29.023Z"
+}

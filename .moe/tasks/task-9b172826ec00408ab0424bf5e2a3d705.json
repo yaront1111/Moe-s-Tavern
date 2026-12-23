@@ -72,19 +72,26 @@
     {
       "stepId": "step-5",
       "description": "Verify from the Windows-drive task root in WSL with executionContract.checkRefs[0]. Record the original launcher failures and fresh gate output, including the three engine cases, parity, local-runner and daemon results.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T17:19:47.650Z"
+      "modifiedFiles": [],
+      "note": "Verified both recovered checkpoints (ee0c0c9a, 59dd3dbd). Fresh RED on git archive ee0c0c9a, node --test --test-name-pattern=fsmonitor scripts/tests/agent-git-guard.test.mjs: WSL and PS5.1 wrapper/CLI true/true/true, PS5.1 both watchers live; pwsh 7 also failed (restored missing variables as empty). Cleanup left 0 Windows fixture roots. checkRefs[0] from the task root via WSL passed, exit 0 in 403s: guard 31/31 Bash + 34/34 Windows (0 skips, all three fsmonitor rows incl. both real Windows controls), A5/A6/E2/E7/E8 5/5, archived daemon requiredChecks.snapshot 66/66; bash -n, both ParseFile, parity 3/3, lint OK. Separate qualityGate bash scripts/tests/parity-check.sh && npm run lint passed. Native prompt-cache-launcher 'every kind of codex command' Git guard 2/2. No files changed in this verification step.",
+      "startedAt": "2026-12-23T17:19:47.650Z",
+      "completedAt": "2026-12-23T18:08:36.688Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: would a CLI-only override or a failed watcher probe pass? Check repeated seats/reloads, simultaneous launches, malformed counts and PowerShell error exits for leaks or lost operator entries.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review: no further code change. A CLI-only mutant in the archived pre-fix Bash harness returned CLI false/false but failed the Trace2 wrapper assertion (true). Direct probes of the test helpers rejected 7 failed/ambiguous watcher replies and verified sid/last-value matching. Real helper slices on Bash, PS 5.1 and pwsh 7.7 each rejected 15 malformed counts unchanged and accepted the max safe value. Bash exec + three reloads and three CLI launches retained the operator pair and one override. Both PS engines restored absent slots and displaced values over three passes and nested CLI/postflight throws. Gate concurrency, guard refusal and cleanup cases passed on both hosts (31/31 + 34/34, plus runner 5/5, daemon 66/66). Process env only, no shared writes. Tests stop only their own disposable watchers. An explicit per-command Git override or intentionally discarded env is outside this inheritance guarantee. git diff --check clean.",
+      "startedAt": "2026-12-23T18:08:36.727Z",
+      "completedAt": "2026-12-23T18:11:48.751Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -97,16 +104,17 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T15:59:30.078Z",
-  "updatedAt": "2026-12-23T17:23:52.914Z",
+  "updatedAt": "2026-12-23T18:12:45.833Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T15:59:48.596Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-69e55210"
+    "worker-69e55210",
+    "worker-0208be19"
   ],
   "dependsOn": [
     "task-56d6620a33fa45de84f7c16f2647dd1f"
@@ -119,7 +127,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T16:06:01.020Z",
@@ -143,9 +153,9 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "worker-69e55210@2026-12-23T16:58:23Z",
-    "at": "2026-12-23T17:12:31.689Z"
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T18:00:15Z",
+    "at": "2026-12-23T18:12:45.832Z"
   },
   "workStartedAt": "2026-12-23T16:59:18.731Z",
   "commits": [
@@ -163,10 +173,56 @@
       "treeId": "dd22ecbd62e920a5ece519d6b4ba51c4fbd80aa3",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "59dd3dbd0e03e8a214a7c15f59a85946b3115b12",
+      "ref": "refs/heads/moe/task/task-9b172826ec00408ab0424bf5e2a3d705",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:00:15Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T18:00:28.506Z",
+      "treeId": "07f27d4fc8f7cde201ee3925a14c349f4be277b1",
+      "status": "WORKING",
+      "pushed": true
+    },
+    {
+      "sha": "054690b4da6dae199b90a84134d48b0c2d5025fa",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:00:15Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/agent-git-guard.test.mjs"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T18:12:45.832Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "scripts/tests/agent-git-guard.test.mjs"
+    "scripts/tests/agent-git-guard.test.mjs",
+    "scripts/moe-agent.sh",
+    "scripts/moe-agent.ps1",
+    "docs/TROUBLESHOOTING.md"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-23T18:12:18.733Z",
+  "verification": {
+    "command": "timeout 1200 bash -o pipefail -c 'unset ${!MOE_*} ${!CLAUDE*} ${!FAKE_*}; export PATH=$HOME/.nvm/versions/node/v24.21.0/bin:$PATH; w(){ /init \"$(command -v \"$1.exe\")\" \"$@\"; }; d=packages/moe-daemon; r=0; (s=$(mktemp -d) && w git archive HEAD $d | tar xf - -C \"$s\" && cd \"$s/$d\" && npm ci --no-audit --no-fund && npm test -- requiredChecks.snapshot) & a=$!; cd scripts/tests||exit 1; n=\"--test agent-git-guard.test.mjs\"; node $n & b=$!; (t=$(mktemp -d ${PWD:0:6}/moe-scratch/fsmon.XXXXXX) && TEMP=$t TMP=$t WSLENV=TEMP/p:TMP/p w node $n) & c=$!; node --test --test-name-pattern=\"^(A[56]|E[278]) \" local-runner{,-snapshot}.test.mjs || r=1; bash -n ../moe-agent.sh && bash parity-check.sh && npm run lint || r=1; for e in powershell pwsh; do w $e -nop -ep Bypass -c \"\\$x=\\$null;[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path ../moe-agent.ps1),[ref]\\$null,[ref]\\$x);if(\\$x){throw \\$x};./parity-check.ps1\" || r=1; done; for p in $a $b $c; do wait $p || r=1; done; exit $r'",
+    "exitCode": 0,
+    "outputTail": "✔ PS7 custom headless plumbing completion refuses failed-cd commit and push before wrapper landing (11820.9199ms)\n✔ PS5.1 gemini headless plumbing completion non-ASCII temp refuses failed-cd commit and push before wrapper landing (10972.2265ms)\n✔ PS5.1 grok headless plumbing completion non-ASCII temp refuses failed-cd commit and push before wrapper landing (10777.6253ms)\n✔ PS5.1 custom headless plumbing completion spaced temp refuses failed-cd commit and push before wrapper landing (11802.2879ms)\n✔ powershell.exe disables fsmonitor for wrapper, task worktree and fresh scratch repo (13284.0945ms)\n✔ powershell.exe routes agent temp and protected hooks into the project scratch directory (11094.5711ms)\n✔ pwsh.exe disables fsmonitor for wrapper, task worktree and fresh scratch repo (14268.367ms)\n✔ pwsh.exe routes agent temp and protected hooks into the project scratch directory (12687.0364ms)\n✔ both wrappers embed one guard program, and it keeps PSModulePath from its powershell.exe child (1.6328ms)\n✔ full temporary storage explains the guard refusal without exposing paths or leaving hooks behind (1238.4513ms)\n✔ bypass is explicit and fail-closed (14987.6603ms)\n✔ notification is explicit and fail-closed (12737.5755ms)\n✔ non-git is explicit and fail-closed (11734.1622ms)\n✔ precedence is explicit and fail-closed (11412.1509ms)\n✔ invalid-count is explicit and fail-closed (3895.9373ms)\n✔ hook-directory is explicit and fail-closed (11019.1359ms)\n✔ launch-failure is explicit and fail-closed (12408.5296ms)\n✔ hook-spaces is explicit and fail-closed (16086.4109ms)\n✔ lowercase-count is explicit and fail-closed (13953.1954ms)\n✔ invalid-gitdir is explicit and fail-closed (8030.566ms)\n✔ broken-gitdir is explicit and fail-closed (8096.0615ms)\n✔ hook-control is explicit and fail-closed (9276.3992ms)\n✔ concurrent seats keep distinct guard files until their own exit (19817.5337ms)\nℹ tests 34\nℹ suites 0\nℹ pass 34\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 402640.3271",
+    "reportedAt": "2026-12-23T18:12:18.733Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "Both launchers apply core.fsmonitor=false in process before worktree provisioning, through postflight and rescue. Operator entries survive; the conditional hooks remain CLI-only. Bash reloads reuse the last matching pair; PowerShell restores both layers in finally, including absent variables. Troubleshooting covers relaunch and checking/stopping one confirmed idle watcher. No global edits or stops of existing watchers.\n\nRechecked ee0c0c9a RED: PS5.1 left both test watchers live, Bash and PS5.1 wrapper/CLI values true, pwsh restored missing vars as empty. A CLI-only mutant still failed the Trace2 wrapper check. Fresh checkRefs[0] in WSL on 59dd3dbd: exit 0 in 403s. 136/136: Bash guard 31, native Windows guard 34 (all three fsmonitor rows, unwrapped Windows positive controls, both paths not watched, no skips), local-runner A5/A6/E2/E7/E8 5, archived daemon requiredChecks.snapshot 66. Parity 3/3, bash -n, PS parse x2, lint, separate qualityGate and diff --check passed. Extra native Codex Git guard 2/2; reload, malformed-count, PS throw/restoration and failed watcher probe checks passed. QA: use a Windows-drive root via WSL, with /init and private Windows TEMP outside any Git repo as in checkRef."
 }
