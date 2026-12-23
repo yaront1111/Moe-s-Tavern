@@ -14,80 +14,55 @@
     {
       "stepId": "step-1",
       "description": "Create the adapter as one self-contained script: Node built-ins only, because a toolbox run can import only pinned files. CLI: `typescript|eslint [--target=<path>] [--fixable=<rule>,<rule>]`, target relative to cwd (defaults tsconfig.json and `.`). Any other argument: usage on stderr, exit 2. Stdout is exactly one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `typescript` or `eslint`.\n- Find the `tsc` or `eslint` command in the nearest node_modules/.bin from the target up to cwd: never above, never PATH, never an install. Do not resolve the `typescript` package: in moe-vscode that alias is not what `tsc` runs. The entry is a link on Linux, and on Windows or under pnpm a sh shim naming the script after `$basedir/`. Spawn that script with process.execPath in the nearest package.json's folder; pass the child's stderr on.\n- Exit 1: the tool reported an error. Exit 2: nothing was checked, or the tool could not run, with complete:false and one error finding, `tool-unavailable` (naming the command, or x from the child's `Cannot find package|module 'x'`) or `tool-failed` (also when child exit and findings disagree). Else 0.\nTests run the script on temp projects whose node_modules is a junction to moe-vscode's (unlink it before deleting the folder), and read stdout with the daemon's own parseDiagnosticReport, bundled by moe-vscode's esbuild. Rows: each command missing, a missing ESLint plugin, no ESLint config, a target outside cwd, bad arguments.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "note": "Reopen: verified the landed CLI and path guards from 514af115. Added tests for a target leaving through the node_modules junction and POSIX PWD set to a symlink to the package. No product change needed for either. WSL Ubuntu Node 20.20.2, node --test --test-name-pattern='junction|PWD' scripts/tests/compiler-lint.test.mjs: both pass; removing the realpath check alone fails the former (TS5081), removing PWD: cwd alone fails the latter (tsc checked no file). Windows also caught the removed guard.",
-      "startedAt": "2026-12-22T23:25:00.261Z",
-      "completedAt": "2026-12-22T23:29:13.750Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "TypeScript. Run `tsc -p <target> --noEmit --pretty false --listFiles --incremental --tsBuildInfoFile <private temp file>`, and always delete the temp folder. The last two flags stop an incremental or composite project from writing its build info into the source; tsc 6 and 7 accept them. Parse the text, not an API: tsc 7 has no stable one. Lines are `file(line,col): error TSn: text`, the same without a place, indented continuations (append to the message), and listed files. checked = listed files under cwd outside node_modules.\nFor both tools a finding has:\n- a path relative to cwd, or none when outside it, and no host path in the message (tsc prints absolute config paths; the message is in the fingerprint)\n- a range only from positions of 1 or more\n- symbol = the identifier or member chain at that place in the source, such as `db.save`, and none for a keyword (tsc points at `return`)\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut.\nTests: a type-error fixture (exact finding, exit 1, and decideRepair on that code-failure answers `repair`); the same source passes once its own tsconfig turns the option off; an incremental project gains no file; a missing tsconfig shows no host path; a report over the cap keeps errors and is incomplete.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/compiler-lint.mjs",
-        "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "note": "Fixed QA's false complete report. The existing fresh --tsBuildInfoFile lists unchecked files as changeFileSet (tsc 6) or bare IDs in semanticDiagnosticsPerFile (tsc 7), and marks noCheck as checkPending. Read that private JSON, not error numbers or durations: in 6/10 fast TS1308 probes tsc 7 omitted Check time even though it ran. Missing/unreadable metadata preserves findings as incomplete. Windows RED on the landed script: TS17002, TS8010 and noCheck each returned complete; GREEN 8/8 selected TypeScript tests. Ran the five QA examples with the real parseDiagnosticReport + compareReports on both 7.0.2 and 6.0.3: 10/10 report candidate incomplete, TS2322 unknown and nothing resolved. TS1308 alone complete on both; noCheck incomplete. All 8 missing, malformed or pending build-record probes kept TS2322 incomplete. WSL link rows rechecked against both mutants after fixture cleanup: each fails its own guard deletion only.",
-      "startedAt": "2026-12-22T23:29:13.774Z",
-      "completedAt": "2026-12-22T23:39:15.326Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "ESLint. Run `eslint --format json <target>` with no rule, config or --fix flag, so the project's config decides. severity 2 = error, 1 = warning; a fatal message without a rule is `parse-error`. ESLint reports an ignored file as a non-fatal message with no rule and no line: count it in skipped, not as a finding. An unused disable directive also has no rule but has a line: it is a finding.\nOnly for a rule in --fixable, add `actual` (the source text in fix.range; strip a BOM first, the offsets do too) and `expected` (fix.text). The adapter never writes a file; applying is EX-12's.\nTests: a floating-promise fixture with typescript-eslint's typed rule (exact finding, exit 1, decideRepair `repair`); the same source with that rule set to warn exits 0 and isCleanReport holds; an edit appears only for the allowlisted rule although another has a fix, and the file is unchanged; an ignored target is skipped, exit 2.\nIn ci.yml add a step after `Test VS Code daemon startup` running `node --test scripts/tests/compiler-lint.test.mjs`; ci-workflows.test.mjs R7 requires it.\nIn the script's header show one required check for this repo and what it must declare: configs = the package-lock.json, tsconfig.json and ESLint config, scripts = the adapter. Without the configs, a loosened one compares as fixed (mem:decision-diagnostic-comparison). Also say a toolbox tool id must be `typescript` or `eslint`, with --fixable in its literal args.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
       "newFiles": [
         "scripts/toolbox/compiler-lint.mjs",
         "scripts/tests/compiler-lint.test.mjs"
-      ],
-      "modifiedFiles": [],
-      "note": "Reopen: the header, ESLint behavior and CI hook following VS Code startup are already present in 514af115; no need to re-land them. Four selected ESLint checks passed (floating promise + repair, configured warning, allowlist, ignored target). Both adapters checked 22 real moe-vscode files each, clean. Confirmed net 246 adapter + 300 tests + 4 CI = 550, including this round +10/+10/0. Submitted the exact QA-requested EPIC size proposal prop-763da36986d64f67b3c24747980edb7b for human review and notified #governors.",
-      "startedAt": "2026-12-22T23:39:15.366Z",
-      "completedAt": "2026-12-22T23:39:53.743Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash, from the task worktree. Pass = exit 0, no `not ok` line. It takes about 20 s on Windows and needs Node 22.22 or later first on PATH. Submit that run as the complete_task verification.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Fresh checkRefs[0] verbatim from the task worktree (Git Bash, Windows Node 24.16.0), 44.8 s: exit 0, no `not ok`, 43 tests, 40 passed, 0 failed, 3 skipped (POSIX PWD, SIGTERM, existing ci-workflows skip). WSL Ubuntu 24.04 Node 20.20.2 archive: NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs, exit 0, 34/34 passed including PWD and SIGTERM. bash scripts/tests/parity-check.sh && npm run lint passed in worktree; git diff --check exit 0.",
-      "startedAt": "2026-12-22T23:39:53.771Z",
-      "completedAt": "2026-12-22T23:41:05.581Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Adversarial review of the landed adapter, CI and reopen diff. No new shell, dependency or second compiler run: one internal build-info read under the per-invocation temp path, inside the existing finally. In a scratch project three concurrent checks on the same target containing spaces, a leading -- and punctuation returned TS2322; parent and linked missing targets returned tool-failed/2; files unchanged, temp empty. Gate covers crashes, inconsistent/empty output and partial installs; SIGTERM cleanup passed on WSL. Removing changeFileSet detection failed the tsc 6 JS row; removing bare-ID detection failed the tsc 7 syntax, JSX and missing-types rows. Limit: build info fields are compiler internals; verify on upgrades. SIGKILL of the adapter cannot run finally. No changes after checkRefs[0] (40 passed, 3 skipped, 0 failed) and WSL (34/34), parity/lint and diff checks passed.",
-      "startedAt": "2026-12-22T23:41:05.600Z",
-      "completedAt": "2026-12-22T23:42:28.823Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "All four DoD items hold as written on commit 514af115, and the gate re-ran green (Windows 36 passed, 0 failed; WSL adapter suite 29 of 29; parity-check and lint exit 0). Failed DoD items: none. Two things block approval.\n\n1. A proven defect. After a JSX syntax error, or TypeScript syntax in a .js file, tsc skips its type check, but the report says complete:true. compareReports then lists the hidden type errors as resolved with no gap. That is the case the comment at compiler-lint.mjs:132 says it prevents, and the epic rail asks to fail closed. The cause is line 134: it treats every code outside TS1xxx as proof that the type check ran, but the parser also reports TS2657, TS17002, TS17008 and TS8xxx.\n\n2. Size. The commit is 530 net lines (script 236, tests 290, ci.yml 4), over the 400 limit. No project or epic rail waives it for this task, and no proposal is filed. I found nothing to cut, so do not split or re-land the bytes.\n\nTo pass:\na. Fix line 134, with a test row that fails before the fix.\nb. Add the two missing test rows in the issues below. The code they cover is correct; no change is needed there.\nc. Then file the EPIC ADD_RAIL size waiver with moe.propose_rail, using the text in comment-7d1852aa and the final line counts. A human decides it.\nd. Run checkRefs[0] again, and the adapter suite on WSL, then call complete_task. You can do that while the proposal is still pending.\n\nExact inputs, outputs and the mutant list are in comment-7d1852aa.",
+  "reopenCount": 2,
+  "reopenReason": "All four DoD items hold on commit 576fdd15, the round 1 defect is fixed, and the gate re-ran green. Failed DoD items: none. One defect blocks approval.\n\nThe test suite this task added to CI runs out of memory on a machine the size of GitHub's macos-latest runner (3 CPUs, 7 GB). Under those limits, with Node 24 as in CI, `node --test scripts/tests/compiler-lint.test.mjs` ended with `FATAL ERROR: Reached heap limit` in 4 of 4 runs. The test's `snapshot` helper follows the node_modules link on Node 22 and 24, so it reads all of moe-vscode/node_modules (149 MB) twice per run. The Build (macos-latest) job would then fail on the next pull request to main. I have no macOS machine, so that last step is inferred; I reproduced the crash on Linux under the same limits. Round 1's suite already crashed in 1 of 4 runs, and I missed it.\n\nTo pass:\na. Make `snapshot` not enter links. With only that change, the suite passed 3 of 3 runs under the same limits, in 3 s with 350 MB.\nb. Add the three small checks in the issues below. The code they cover is correct.\nc. Add one header line about TypeScript 5.5 and older.\nd. Run checkRefs[0] again, and the adapter suite in WSL on Node 24 under the 7 GB limit, then call complete_task.\n\nSize: leave prop-763da369 as it is. Its text already allows growth by fixes QA requires, so file no new proposal, and do not split or re-land the bytes.\n\nCommands, numbers and the rows I tried are in comment-6822049b.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -108,11 +83,17 @@
       "author": "qa-d3526356",
       "content": "QA round 1 evidence, commit 514af115.\n\nGreen: checkRefs[0] as written on Windows, Node 24.16: exit 0, 27 s, 36 passed, 0 failed, 2 skipped. Adapter suite on WSL, Node 20.18: 29 of 29, SIGTERM row included. parity-check, npm run lint and git diff --check exit 0. 20 mutants of the script: 18 killed, 2 survived (listed below).\n\nDefect to fix. Project: tsconfig strict, types [], jsx preserve, include src. src/bad.ts is `export const n: number = \"s\";`. Alone it gives TS2322, complete. Add src/a.tsx and TS2322 disappears from the output, because tsc skips the type check, yet the report still says complete:true. Same result on tsc 7 and tsc 6 for each of these:\n- `export const a = <div></span>;` gives only TS17002\n- `export const a = <div>;` gives TS17008 and TS1005\n- `export const a = <a/><b/>;` gives only TS2657\n- with allowJs, src/a.js `export const a: number = 1;` gives only TS8010, and `interface A {}` gives only TS8006\ncompareReports(before, after) for the TS17002 case: gaps [], resolved [TS2322 src/bad.ts]. For `export const a = ;` (TS1109) it correctly gives a gap and TS2322 unknown.\nMeasured, in case it helps: with `--diagnostics`, a skipped type check prints no `Check time` line on tsc 7 and `Check time: 0.00s` on tsc 6; a real one printed 0.161s and 0.50s. A list of codes would also do if it covers the cases above. Your choice.\n\nSurviving mutants:\n- line 176, the realpath half of the target check removed: no row has a target that reaches outside through a link. The code itself is right (I ran it).\n- line 110, `PWD: cwd` removed: with the working directory entered through a link on Linux, tsc 7 then prints link paths and the adapter answers `tsc checked no file`. With the code as landed it reports TS2322 correctly.\n\nSize: 530 net (script 236, tests 290, ci.yml 4). No rail waives it and no proposal exists. After the fix is final, file moe.propose_rail, EPIC ADD_RAIL, with the final numbers in place of <...>:\n\"EX-09 size exception. EX-09 (task-8b59846a7c844de1a7644c6ae2bcd661), the compiler and lint adapter, as landed in completion 514af115 plus the QA-required fix on moe/work-2026-10-24, may retain <total> net changed lines (git diff --numstat summed over its completions) across exactly these 3 files: scripts/toolbox/compiler-lint.mjs <n>, scripts/tests/compiler-lint.test.mjs <n>, .github/workflows/ci.yml 4. This waives size only: every DoD item, the project and epic rails, independent QA and fresh verification still apply. Grow it only by fixes QA requires. Do not re-slice or re-land the bytes. It covers no other task.\"",
       "timestamp": "2026-12-22T23:23:51.378Z"
+    },
+    {
+      "id": "comment-6822049b78ac41c3962718e04f609788",
+      "author": "qa-d3526356",
+      "content": "QA round 2 evidence, commit 576fdd15.\n\nGreen:\n- The test files of checkRefs[0] on an archive of the exact commit, Windows, Node 24.16: exit 0, 32 s, 40 passed, 0 failed, 3 skipped.\n- Adapter suite on WSL (ext4): 34 of 34 on Node 20.20.2 and on 24.21.0.\n- parity-check, role-doc lint and git diff --check: exit 0.\n- The round 1 defect is fixed. The five syntax inputs and noCheck give an incomplete report, and compareReports resolves nothing, on tsc 7.1.2, 7.0.2, 6.0.3, 5.9, 5.8, 5.7 and 5.6.\n- Both round 1 mutants are now killed.\n- This repo's four packages: tsc reports are complete and clean (222, 13, 4 and 22 files), and a TS2322 planted in moe-daemon is found.\n\nDEFECT TO FIX: the suite runs out of memory on a machine the size of a macOS runner.\n- Cause: `snapshot` (compiler-lint.test.mjs:25). On Node 22 and 24, readdirSync with recursive and withFileTypes also walks into links. Each run therefore reads the linked moe-vscode/node_modules twice (10,901 files, 149 MB). Node 20 does not do this.\n- Reproduce in WSL, Node 24.21.0: `systemd-run --user --scope -q -p MemoryMax=7G -p MemorySwapMax=0 -p CPUQuota=300% node --test scripts/tests/compiler-lint.test.mjs`. Those are the limits GitHub documents for macos-latest (3 CPUs, 7 GB). Node's default heap is then 2.2 GB.\n- This commit: 4 of 4 runs end with `FATAL ERROR: Reached heap limit`, exit 1. Commit 514af115: 1 of 4. So the fault was there in round 1 and I missed it, because I ran Linux only on Node 20.\n- With 16 GB it passes, but peaks at 3.5 GB (Linux) and 3.6 GB (Windows) of a 4.3 GB heap.\n- I have no macOS machine, so the macOS failure itself is inferred: Node's walk has no platform check, and the CI step this task added runs on macos-latest with Node 24. CI has not run on this commit yet.\n- Trial fix: a snapshot that recurses only where entry.isDirectory() (false for a link). With no other change it passed 3 of 3 under the same limits, in 3 s with 350 MB.\n\nMISSING CHECKS. Each one below passed on the landed adapter and failed on its mutant when I tried it:\n- `catch { return false; }` changed to true survives. Row: a fake tsc that prints a type error and its file, exits 1 and writes no build record. Expect exit 1 and incomplete.\n- Removing the `info.fileNames` check survives. Row: the same fake tsc, but it writes {\"program\":{\"fileNames\":[\"a.ts\"]}} to its --tsBuildInfoFile. That is the shape tsc 5.5 and older write.\n- Removing '--incremental' survives, because every row that checks for a complete report uses a composite project. A plain project would then never get one. In `findings carry no host path`, whose project is plain, assert report.status 'complete' next to exit 1.\n\nHEADER LINE: with tsc 5.5 or older the report is now always incomplete, even for a clean project, and nothing says why. Failing closed is right: that build record holds diagnostics for files whose errors were never printed, so it cannot show a skipped check. Say so in the header.\n\nNOT REQUIRED:\n- `!info.checkPending` is redundant. With noCheck, tsc 5.6 to 7.1 also leaves bare IDs, so the last condition already catches it. Keep it or drop it.\n- With `declaration: true`, tsc looks for declaration errors such as TS4094 only when there is no type error. A candidate with a new TS2322 therefore shows a base TS4094 as resolved, with no gap. Marking all those reports incomplete would cost the comparison more than it saves, so I recorded it as a limit in mem:decision-compiler-lint-adapter.\n\nSIZE: prop-763da369 is still pending. Leave it as it is: its text already allows growth by fixes QA requires. Do not file another one.",
+      "timestamp": "2026-12-23T00:47:40.314Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-22T23:58:08.446Z",
+  "updatedAt": "2026-12-23T00:48:30.172Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -123,24 +104,17 @@
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 10,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "worker-79284a81",
     "qa-d3526356"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
   "executionContract": {
@@ -173,8 +147,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T23:43:22Z",
-    "at": "2026-12-22T23:58:08.446Z"
+    "sessionId": "qa-d3526356@2026-12-22T23:58:16Z",
+    "at": "2026-12-23T00:48:30.171Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -241,33 +215,67 @@
     "source": "agent-reported"
   },
   "completionSummary": "EX-09 QA reopen: fixed false complete reports after skipped TypeScript checks. Instead of guessing from TS numbers, read the fresh private incremental JSON tsc already writes. Unchecked files appear in changeFileSet (6) or as bare IDs in semanticDiagnosticsPerFile (7); noCheck sets checkPending. No second invocation. Retest these internal fields on compiler upgrades. Timing was unreliable: 6/10 fast TS1308 runs omitted Check time despite a real check.\n\nRED on 514af115: mismatched JSX, type syntax in JS, and noCheck all falsely complete. GREEN on the revision: all 5 QA examples on both tsc 7.0.2 and 6.0.3 through the daemon's compareReports: TS2322 unknown, no resolutions, candidate incomplete. TS1308 alone and TS2322 alone complete. New junction and POSIX PWD tests caught both surviving mutants; separate deletion of either compiler-specific check was also caught.\n\nFresh checkRefs[0] verbatim, Windows Git Bash Node 24.16.0: exit 0 in 44.8 s, 40 passed, 0 failed, 3 skipped (PWD, SIGTERM, existing CI skip). WSL Ubuntu Node 20.20.2 adapter suite: 34/34 passed. Parity, npm run lint, node --check and git diff --check passed. Both tools checked 22 files clean on real moe-vscode. Structured diagnostics, repair routing, missing tools and allowlisted fixes remain covered.\n\nSize: 514af115 plus +10 net adapter, +10 tests, no CI re-edit = 246 + 300 + 4 = 550. Filed QA's exact EPIC ADD_RAIL as prop-763da36986d64f67b3c24747980edb7b for human review; confirm approval before QA approval. EX-06d/EX-14 integration limits unchanged.",
-  "reviewCompletedAt": "2026-12-22T23:24:06.203Z",
+  "reviewCompletedAt": "2026-12-23T00:48:23.832Z",
   "rejectionDetails": {
     "issues": [
       {
+        "type": "test_failure",
+        "file": "scripts/tests/compiler-lint.test.mjs",
+        "line": 25,
+        "description": "`snapshot` enters the node_modules link on Node 22 and 24, so each run reads 10,901 files (149 MB) twice. Under macos-latest's limits (3 CPUs, 7 GB, so a 2.2 GB heap) the suite ends with `JavaScript heap out of memory` in 4 of 4 runs; with 16 GB it peaks at 3.5 GB of a 4.3 GB heap. Expected: the helper reads the project's own files and does not enter links. The command to reproduce it is in the comment."
+      },
+      {
+        "type": "other",
+        "file": "scripts/tests/compiler-lint.test.mjs",
+        "line": 186,
+        "description": "No row covers a missing or unknown build record. Changing `catch { return false; }` to true (compiler-lint.mjs:132) or removing the `info.fileNames` check (line 130) leaves every test green. Add two rows to the `hides the type errors` table, with a fake tsc that prints a type error and its file and exits 1: one writes no record, one writes {\"program\":{\"fileNames\":[\"a.ts\"]}}, the shape of tsc 5.5 and older. Expect exit 1 and incomplete."
+      },
+      {
+        "type": "other",
+        "file": "scripts/tests/compiler-lint.test.mjs",
+        "line": 173,
+        "description": "No test checks for a complete report on a plain project, one that is neither composite nor incremental. Removing `'--incremental'` (compiler-lint.mjs:121) leaves every test green, although a plain project then never gets a complete report. In the `findings carry no host path` test, whose project is plain, assert report.status 'complete' next to exit 1."
+      },
+      {
         "type": "other",
         "file": "scripts/toolbox/compiler-lint.mjs",
-        "line": 134,
-        "description": "False complete report. With a TS2322 in src/bad.ts, adding src/a.tsx `export const a = <div></span>;` leaves only TS17002, because tsc skips the type check, yet complete is true. Same for TS17008, TS2657 and, with allowJs, TS8010 and TS8006, on tsc 7 and 6. compareReports then says TS2322 is resolved, gaps []. Expected: complete:false whenever tsc skipped the type check. Add a JSX row and an allowJs row to the `hides the type errors` table."
-      },
-      {
-        "type": "other",
-        "file": "scripts/tests/compiler-lint.test.mjs",
-        "line": 107,
-        "description": "No row covers a target that leaves the working directory through a link. Removing `|| inside(realpathSync.native(real)) === undefined` (compiler-lint.mjs:176) leaves every test green. Add a row where the target is inside the working directory by name but goes through a junction or symlink to a folder outside it, and expect tool-failed, exit 2."
-      },
-      {
-        "type": "other",
-        "file": "scripts/tests/compiler-lint.test.mjs",
-        "description": "No row covers `PWD: cwd` (compiler-lint.mjs:110). Removing it leaves every test green on Windows and WSL, but on Linux, with the working directory entered through a symlink and PWD set to that link path, tsc 7 prints link paths and the adapter answers `tsc checked no file`. Add one POSIX row that runs that way and expects the normal type-error finding."
-      },
-      {
-        "type": "other",
-        "description": "Size: 530 net changed lines (compiler-lint.mjs 236, compiler-lint.test.mjs 290, ci.yml 4), over 400, with no rail for this task and no pending proposal. After the fix is final, file moe.propose_rail as an EPIC ADD_RAIL with the text in comment-7d1852aa and the final per-file counts. Do not split, trim or re-land the bytes for size."
+        "line": 8,
+        "description": "With TypeScript 5.5 or older the report is now always incomplete, even for a clean project, and nothing says why. Failing closed is right, because that compiler's build record cannot show a skipped check. Add one header line that says so."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "All four DoD items hold on commit 576fdd15, the round 1 defect is fixed, and the gate re-ran green. Failed DoD items: none. One defect blocks approval.\n\nThe test suite this task added to CI runs out of memory on a machine the size of GitHub's macos-latest runner (3 CPUs, 7 GB). Under those limits, with Node 24 as in CI, `node --test scripts/tests/compiler-lint.test.mjs` ended with `FATAL ERROR: Reached heap limit` in 4 of 4 runs. The test's `snapshot` helper follows the node_modules link on Node 22 and 24, so it reads all of moe-vscode/node_modules (149 MB) twice per run. The Build (macos-latest) job would then fail on the next pull request to main. I have no macOS machine, so that last step is inferred; I reproduced the crash on Linux under the same limits. Round 1's suite already crashed in 1 of 4 runs, and I missed it.\n\nTo pass:\na. Make `snapshot` not enter links. With only that change, the suite passed 3 of 3 runs under the same limits, in 3 s with 350 MB.\nb. Add the three small checks in the issues below. The code they cover is correct.\nc. Add one header line about TypeScript 5.5 and older.\nd. Run checkRefs[0] again, and the adapter suite in WSL on Node 24 under the 7 GB limit, then call complete_task.\n\nSize: leave prop-763da369 as it is. Its text already allows growth by fixes QA requires, so file no new proposal, and do not split or re-land the bytes.\n\nCommands, numbers and the rows I tried are in comment-6822049b.",
+      "rejectedAt": "2026-12-23T00:48:23.832Z",
+      "reopenCount": 2,
+      "issues": [
+        {
+          "type": "test_failure",
+          "file": "scripts/tests/compiler-lint.test.mjs",
+          "line": 25,
+          "description": "`snapshot` enters the node_modules link on Node 22 and 24, so each run reads 10,901 files (149 MB) twice. Under macos-latest's limits (3 CPUs, 7 GB, so a 2.2 GB heap) the suite ends with `JavaScript heap out of memory` in 4 of 4 runs; with 16 GB it peaks at 3.5 GB of a 4.3 GB heap. Expected: the helper reads the project's own files and does not enter links. The command to reproduce it is in the comment."
+        },
+        {
+          "type": "other",
+          "file": "scripts/tests/compiler-lint.test.mjs",
+          "line": 186,
+          "description": "No row covers a missing or unknown build record. Changing `catch { return false; }` to true (compiler-lint.mjs:132) or removing the `info.fileNames` check (line 130) leaves every test green. Add two rows to the `hides the type errors` table, with a fake tsc that prints a type error and its file and exits 1: one writes no record, one writes {\"program\":{\"fileNames\":[\"a.ts\"]}}, the shape of tsc 5.5 and older. Expect exit 1 and incomplete."
+        },
+        {
+          "type": "other",
+          "file": "scripts/tests/compiler-lint.test.mjs",
+          "line": 173,
+          "description": "No test checks for a complete report on a plain project, one that is neither composite nor incremental. Removing `'--incremental'` (compiler-lint.mjs:121) leaves every test green, although a plain project then never gets a complete report. In the `findings carry no host path` test, whose project is plain, assert report.status 'complete' next to exit 1."
+        },
+        {
+          "type": "other",
+          "file": "scripts/toolbox/compiler-lint.mjs",
+          "line": 8,
+          "description": "With TypeScript 5.5 or older the report is now always incomplete, even for a clean project, and nothing says why. Failing closed is right, because that compiler's build record cannot show a skipped check. Add one header line that says so."
+        }
+      ]
+    },
     {
       "reason": "All four DoD items hold as written on commit 514af115, and the gate re-ran green (Windows 36 passed, 0 failed; WSL adapter suite 29 of 29; parity-check and lint exit 0). Failed DoD items: none. Two things block approval.\n\n1. A proven defect. After a JSX syntax error, or TypeScript syntax in a .js file, tsc skips its type check, but the report says complete:true. compareReports then lists the hidden type errors as resolved with no gap. That is the case the comment at compiler-lint.mjs:132 says it prevents, and the epic rail asks to fail closed. The cause is line 134: it treats every code outside TS1xxx as proof that the type check ran, but the parser also reports TS2657, TS17002, TS17008 and TS8xxx.\n\n2. Size. The commit is 530 net lines (script 236, tests 290, ci.yml 4), over the 400 limit. No project or epic rail waives it for this task, and no proposal is filed. I found nothing to cut, so do not split or re-land the bytes.\n\nTo pass:\na. Fix line 134, with a test row that fails before the fix.\nb. Add the two missing test rows in the issues below. The code they cover is correct; no change is needed there.\nc. Then file the EPIC ADD_RAIL size waiver with moe.propose_rail, using the text in comment-7d1852aa and the final line counts. A human decides it.\nd. Run checkRefs[0] again, and the adapter suite on WSL, then call complete_task. You can do that while the proposal is still pending.\n\nExact inputs, outputs and the mutant list are in comment-7d1852aa.",
       "rejectedAt": "2026-12-22T23:24:06.203Z",

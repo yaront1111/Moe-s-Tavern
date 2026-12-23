@@ -97,26 +97,38 @@
     {
       "stepId": "step-6",
       "description": "Finish the copyable protocol-1 moe-toolbox.json in the example only. Give each check its own on-demand diagnostics entry with python3 runtime, actual native.py SHA, native version plus literal id/version args, minimal read roots, no writes or caller options. In the script header show how to copy just the desired entries, adjust scope and re-pin for owner approval per EX-17; explain unavailable exits. Test parseToolboxManifest, all eight IDs, pins, hash and argv against the fixture runs. Do not register tools in Moe itself.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.py",
         "examples/native-starters/native.test.mjs",
         "examples/native-starters/moe-toolbox.json"
       ],
-      "startedAt": "2026-12-23T00:40:55.949Z"
+      "modifiedFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ],
+      "note": "Added eight opt-in linux-x64 on-demand diagnostics entries under examples/native-starters only, pinned to LF bytes and literal versions. No caller options, writes, registration or extra dependencies. The native.py header covers scope, re-pinning, owner approval and exits. Manifest test RED (absent), then 13/13 groups GREEN with per-ID manifest/argv/hash assertions via node --import tsx --test in the archive. Shared replay also places the pinned script directory on sys.path for sibling imports.",
+      "startedAt": "2026-12-23T00:40:55.949Z",
+      "completedAt": "2026-12-23T00:45:26.714Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify from the worktree in Bash (Git Bash on Windows): run executionContract.checkRefs[0] verbatim. Require exit 0 and all eight fixture groups passing without skips; use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim from the task worktree in Git Bash, isolated daemon git archive plus three template files, Node 24.16.0 and Python 3.14.5. Exit 0, all 13 tests passed, including all eight per-ID groups, 0 skipped/cancelled. Worktree qualityGate (bash scripts/tests/parity-check.sh && npm run lint) exit 0.",
+      "startedAt": "2026-12-23T00:45:26.746Z",
+      "completedAt": "2026-12-23T00:45:59.811Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: can a version probe trigger a download, concurrent runs share a stale report, or an empty, partial or conflicting native result look clean?",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T00:45:59.831Z"
     }
   ],
   "planRevision": 1,
@@ -145,7 +157,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T00:40:55.949Z",
+  "updatedAt": "2026-12-23T00:45:59.831Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -155,7 +167,7 @@
     "firstClaimAt": "2026-12-22T22:17:40.336Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -170,7 +182,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:25:39.898Z",
