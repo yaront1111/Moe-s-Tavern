@@ -48,15 +48,19 @@
     {
       "stepId": "step-3",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. A pass is exit 0 with a clean typecheck and all three suites green.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T03:39:36.515Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim from the task worktree in Git Bash, Node v24: exit 0 in 11 s, scoped tsc clean, 3 files / 115 tests passed (47 invocation, 68 comparison + toolbox). Project quality gate also green: parity-check.sh exit 0, npm run lint exit 0; git diff --check exit 0. sha256 of the three files is identical before and after the run.",
+      "startedAt": "2026-12-23T03:39:36.515Z",
+      "completedAt": "2026-12-23T03:41:43.742Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff: an await left between the last measurement and the return, a preview or tool edit at each post-save await, an abort during the second measurement (must be cancelled, after the child exits), and a lstat failure on a deleted tool file (must be refused, with no path in the reply). State the cumulative net line count in the completion summary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T03:41:43.759Z"
     }
   ],
   "planRevision": 2,
@@ -85,12 +89,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T03:39:36.515Z",
+  "updatedAt": "2026-12-23T03:41:43.759Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 18,
+    "executedStepCount": 19,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -105,7 +109,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T03:11:23.389Z",
