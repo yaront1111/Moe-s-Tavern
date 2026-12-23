@@ -96,7 +96,8 @@ const STUB_WRAPPER = [
 
 /** An extension dir whose bundled/ holds the stub wrapper (both names), a daemon and a proxy. */
 function extension() {
-    const dir = tempDir();
+    // The stub prints ID-like paths before the actual worker ID argument.
+    const dir = path.join(tempDir(), 'worker-deadbeef');
     for (const file of ['scripts/moe-agent.sh', 'scripts/moe-agent.ps1']) { write(path.join(dir, 'bundled', file), STUB_WRAPPER); }
     for (const file of ['daemon/index.js', 'proxy/index.js']) { write(path.join(dir, 'bundled', file), '// installed'); }
     return dir;
@@ -180,7 +181,9 @@ test('X2 every shell on this host runs the typed agent and Accounts lines with t
                 const f = loadLauncher(dir, process.platform);
                 const readiness = async () => ({ answered: { profile: 'verified-local', ready: true, missingCapabilities: [], evaluatedAt: null } });
                 await f.launcher.launchAgent('worker', 'claude', ext, { teamName: names.team, readiness });
-                const got = typeInto(shell, flags, sentLine(f), dir, home).replace(/worker-[0-9a-f]{8}/, 'worker-ID');
+                const stdout = typeInto(shell, flags, sentLine(f), dir, home);
+                const got = stdout.replace(/^(arg --worker-id\narg worker-)[0-9a-f]{8}$/m, '$1ID');
+                assert.notEqual(got, stdout, 'expected the worker ID line immediately after its flag');
                 const expected = [path.join(bundled, 'daemon', 'index.js'), path.join(bundled, 'proxy', 'index.js'), profile ? '1' : 'unset']
                     .map(value => `env ${value}`)
                     .concat(['--role', 'worker', '--project', dir, '--worker-id', 'worker-ID', '--command', 'claude', '--team', names.team].map(arg => `arg ${arg}`));

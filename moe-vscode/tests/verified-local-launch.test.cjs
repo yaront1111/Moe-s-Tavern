@@ -190,7 +190,8 @@ const ROLES = Object.keys(NAMES);
 
 /** An extension dir whose bundled/ holds the installed wrapper, daemon and proxy. */
 function extension() {
-    const dir = tempDir();
+    // A seat's temp path can contain a role ID unrelated to the launched agent.
+    const dir = path.join(tempDir(), 'qa-deadbeef');
     for (const file of ['scripts/moe-agent.sh', 'scripts/moe-agent.ps1', 'daemon/index.js', 'proxy/index.js']) {
         write(path.join(dir, 'bundled', file), '// installed');
     }
@@ -216,9 +217,12 @@ function expectedCommand(role, ext, dir, marker, command = 'claude', win = WIN) 
         `${marker ? shQuote(interp()) : 'bash'} ${shQuote(wrapper)} --role ${role} --project ${shQuote(dir)} --worker-id '${role}-ID' --command '${command}'`;
 }
 
-const decode = text => text
-    .replace(/-EncodedCommand (\S+)$/, (_, b64) => `-EncodedCommand [${Buffer.from(b64, 'base64').toString('utf16le')}]`)
-    .replace(/(architect|worker|qa|governor)-[0-9a-f]{8}/, '$1-ID');
+function decode(text) {
+    const command = text.replace(/-EncodedCommand (\S+)$/, (_, b64) => `-EncodedCommand [${Buffer.from(b64, 'base64').toString('utf16le')}]`);
+    const normalized = command.replace(/( (?:-WorkerId|--worker-id) '(?:architect|worker|qa|governor)-)[0-9a-f]{8}(?=' )/, '$1ID');
+    assert.notEqual(normalized, command, 'expected a quoted role ID after its flag');
+    return normalized;
+}
 
 /**
  * The launcher over a fake terminal API; setTimeout only records, so a test fires the staggers itself. `platform` (default:

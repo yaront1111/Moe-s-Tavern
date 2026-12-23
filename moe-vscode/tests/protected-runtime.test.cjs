@@ -82,7 +82,8 @@ function project(projectJson, decoys = false) {
 
 /** An extension dir whose bundled/ holds `files`. */
 function extension(files = RUNTIME_FILES) {
-    const dir = tempDir();
+    // A seat's temp path can contain a worker ID before the actual argument.
+    const dir = path.join(tempDir(), 'worker-deadbeef');
     files.forEach(file => write(path.join(dir, 'bundled', file)));
     return dir;
 }
@@ -210,9 +211,11 @@ const psQuote = value => `'${value.replace(/'/g, "''")}'`;
 function launchedCommand(f, projectPath) {
     assert.deepEqual(f.errors, []);
     assert.deepEqual(f.terminals.map(terminal => [terminal.options.cwd, terminal.texts.length]), [[projectPath, 1]]);
-    return f.terminals[0].texts[0]
-        .replace(/-EncodedCommand (\S+)$/, (_, b64) => `-EncodedCommand [${Buffer.from(b64, 'base64').toString('utf16le')}]`)
-        .replace(/worker-[0-9a-f]{8}/, 'worker-ID');
+    const command = f.terminals[0].texts[0]
+        .replace(/-EncodedCommand (\S+)$/, (_, b64) => `-EncodedCommand [${Buffer.from(b64, 'base64').toString('utf16le')}]`);
+    const normalized = command.replace(/( (?:-WorkerId|--worker-id) 'worker-)[0-9a-f]{8}(?=' )/, '$1ID');
+    assert.notEqual(normalized, command, 'expected a quoted worker ID after its flag');
+    return normalized;
 }
 
 const interp = () => fs.realpathSync.native(WIN
