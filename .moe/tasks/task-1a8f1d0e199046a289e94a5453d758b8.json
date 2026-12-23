@@ -71,8 +71,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -281,7 +281,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-11-14T14:34:00.635Z",
+  "updatedAt": "2026-12-23T09:48:58.722Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -301,7 +301,8 @@
     "architect-fe831cde",
     "governor-a42b7613",
     "governor-f24f6a2b",
-    "worker-a2195d10"
+    "worker-a2195d10",
+    "worker-79284a81"
   ],
   "commits": [
     {
@@ -373,13 +374,11 @@
     "sessionId": "worker-a2195d10@2026-11-14T14:31:30Z",
     "at": "2026-11-14T14:34:00.635Z"
   },
-  "blockedReason": "Step 3 is in its failed-run branch. Windows DoD 8 run 1 FAILED (comment-c77b268e: no node/npm in the agent job, exit 127), and its bug row task-7d154d34 has not landed. Once it lands, the governor should re-run Windows on a plugin built at cfb2b395 or later (supervisor pin 8a917937…). Post the full E1-E10 outcome on this row, plus the human's promotion decision. An optional Linux WSL addendum on the same build is welcome. See comment-82f78174. No promotion has been recorded.",
-  "blockedOnTaskIds": [
-    "task-7d154d34faf2414490a72af1379d0472"
-  ],
+  "blockedReason": null,
+  "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-11-14T14:33:52.715Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-5",

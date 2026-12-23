@@ -73,7 +73,7 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -177,12 +177,14 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-11-06T06:41:38.227Z",
-  "updatedAt": "2026-12-23T09:44:44.315Z",
+  "updatedAt": "2026-12-23T09:49:15.378Z",
   "metrics": {
     "firstClaimAt": "2026-11-06T06:41:53.129Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-23T09:48:38.842Z",
+    "wallClockMs": 4072005713
   },
   "contextFetchedBy": [
     "architect-a8e13516",
@@ -195,7 +197,8 @@
     "worker-d0c2b4d5",
     "governor-ca2cf6e0",
     "architect-81b5b197",
-    "worker-69e55210"
+    "worker-69e55210",
+    "qa-a19b17a1"
   ],
   "dependsOn": [
     "task-ccbff5c686c44501a376539bc9e54804"
@@ -237,10 +240,11 @@
   "planApprovedAt": "2026-12-22T18:09:50.242Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T09:34:49Z",
-    "at": "2026-12-23T09:44:44.315Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T09:44:59Z",
+    "at": "2026-12-23T09:49:15.377Z"
   },
   "workStartedAt": "2026-11-06T08:37:04.570Z",
   "blockedReason": null,
@@ -340,5 +344,9 @@
     "reportedAt": "2026-12-23T09:44:11.330Z",
     "source": "agent-reported"
   },
-  "completionSummary": "1. Worker/QA toolchain PATH and export behavior: QA-approved task-ccbff5c6 landed as cfb2b395 (J3–J5, X8/X9); PR #318 Linux CI green on the same supervisor blob (https://github.com/yaront1111/Moe-s-Tavern/pull/318/checks).\n2, 5. R-dod8 comment-cd8645cc8be14f83b5ea0ef6924eb752: Windows worker ran npm ci from registry.npmjs.org (is-number@7.0.0) and npm test (2 passed), both exit 0. Both steps completed, complete_task accepted, and the two candidate paths excluded node_modules.\n3. R-win comment-749ceb14038e45249c4cf12816495e0e and R-wsl comment-f838238c920b4c1e961edc27a4472a9e: native x64, 13/13 each, built from 41cf9496. Embedded report lines and table match the governor's records and digests; both match the existing adee5b3d pin. No change to readiness or activation.\n4. Architecture and role docs describe seat egress, pinned tools, the real untracked node_modules directory skip, worker admission and QA refusal of nonempty exports. initFiles.ts generator byte-compare passed; only the two role entries and SHA lists changed.\nBoth checkRefs passed verbatim in Git Bash: R0 OK, 6 files, 143 pass/1 skip. For QA replay use fresh Windows TEMP/TMP for small fixtures on the OS home drive; keep project TMPDIR for clones. Initial cross-drive TEMP run hit the pre-existing :224 assertion (also reproduced on base); filed task-1f897f27fb26483fb4fad6d140e7c05d. WSL/DrvFS attempt stopped before tests on tsx socket ENOTSUP. Parity and role lint passed."
+  "completionSummary": "1. Worker/QA toolchain PATH and export behavior: QA-approved task-ccbff5c6 landed as cfb2b395 (J3–J5, X8/X9); PR #318 Linux CI green on the same supervisor blob (https://github.com/yaront1111/Moe-s-Tavern/pull/318/checks).\n2, 5. R-dod8 comment-cd8645cc8be14f83b5ea0ef6924eb752: Windows worker ran npm ci from registry.npmjs.org (is-number@7.0.0) and npm test (2 passed), both exit 0. Both steps completed, complete_task accepted, and the two candidate paths excluded node_modules.\n3. R-win comment-749ceb14038e45249c4cf12816495e0e and R-wsl comment-f838238c920b4c1e961edc27a4472a9e: native x64, 13/13 each, built from 41cf9496. Embedded report lines and table match the governor's records and digests; both match the existing adee5b3d pin. No change to readiness or activation.\n4. Architecture and role docs describe seat egress, pinned tools, the real untracked node_modules directory skip, worker admission and QA refusal of nonempty exports. initFiles.ts generator byte-compare passed; only the two role entries and SHA lists changed.\nBoth checkRefs passed verbatim in Git Bash: R0 OK, 6 files, 143 pass/1 skip. For QA replay use fresh Windows TEMP/TMP for small fixtures on the OS home drive; keep project TMPDIR for clones. Initial cross-drive TEMP run hit the pre-existing :224 assertion (also reproduced on base); filed task-1f897f27fb26483fb4fad6d140e7c05d. WSL/DrvFS attempt stopped before tests on tsx socket ENOTSUP. Parity and role lint passed.",
+  "completedAt": "2026-12-23T09:48:38.842Z",
+  "reviewCompletedAt": "2026-12-23T09:48:38.842Z",
+  "reviewSummary": "Reviewed completion 8d621b724cf14c7336186a541ab62547617305dc on moe/work-2026-10-24 and origin; tree matches the candidate. Five planned docs/generated files only (+41/-19). Re-ran stored task.verification verbatim (checkRefs[0] and [1]) in Git Bash on an exact-SHA scratch clone: R0 OK adee5b3d…, generated initFiles.ts byte-compared, 6 Vitest files / 143 passed / 1 skipped. Also passed bash scripts/tests/parity-check.sh, npm run lint and git diff --check. DoD 1: audited landed start_job and J3–J5/X8–X9 from the QA-approved dependency cfb2b395 and confirmed PR #318 Linux CI green at the same supervisor blob; no separate VM run required. DoD 2/5: governor comment-cd8645cc records Windows VM registry npm ci (is-number 7.0.0), npm test (2 pass), both steps and accepted complete_task, with no node_modules export. DoD 3: governor comment-749ceb14 and comment-f838238c each record native x64 certify 13/13 at the exact current pin; both JSON lines, filenames, table fields and digests match; readiness rejects mismatched pins. DoD 4: architecture and shipped role guidance match seat PATH/egress and worker admission versus QA refusal of nonempty exports. This does not certify full E1–E10 or approve rollout.",
+  "requiredCheckAtDone": null
 }

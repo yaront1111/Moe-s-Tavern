@@ -26,28 +26,40 @@
     {
       "stepId": "step-2",
       "description": "Add one end-to-end project-scope moe.toolbox run → result test in host.test.ts. Reuse fixture(), gitAt, ToolTestHarness and McpAdapter (import the state graph dynamically after locate() because node:url is mocked). Commit src/data, src/package.json and a scoped, config-pinned src/package-lock.json. Approve the tool and only the fixture’s no-dependency environment. Stub dependencies (matching digest and tree.digest) and installDependencies in simulatedVM, not runTool or IPC. Poll with a deadline: advisory unavailable, exact checkEnvironment ID for that digest, null exit/source, no tool output or session. Approve that ID in the fixture and prove a fresh invocation completes once with that environment.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.test.ts"
       ],
-      "startedAt": "2026-12-23T09:43:56.787Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Added project-scope MCP regression test using ToolTestHarness and the existing createMcpCaller (real McpAdapter, dynamic after locate). It goes through Git export, real child IPC/runTool and simulated VM with dependency cache/transfer stubs. Checks exact receipt, unchanged approval set, no guest session, replay conflict and one session after explicit approval under a fresh ID. RED: npx vitest run src/toolbox/host.test.ts -t 'moe.toolbox reports' in the archive → 1 failed as expected, 89 filtered; advisory unavailable returned null rather than checkEnvironment's digest-bound moe-local-vm-v1:edcb…9fd9.",
+      "startedAt": "2026-12-23T09:43:56.787Z",
+      "completedAt": "2026-12-23T09:45:53.566Z"
     },
     {
       "stepId": "step-3",
       "description": "In tool-host.mjs invoke, forward environment only for unavailable with failure TOOL_ENVIRONMENT_NOT_APPROVED in addition to the existing completed path. Keep the non-completed envelope: measured source for host checks, null stdout/exitCode, no failure text or tail.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "note": "Both the on-demand and milestone child handlers share invoke. Only unavailable + TOOL_ENVIRONMENT_NOT_APPROVED now sets environment in its redacted non-completed reply; no failure text, output, tail or exit code crosses the boundary. node --check scripts/local-runner/tool-host.mjs passed. In the disposable archive, npx vitest run src/toolbox/host.test.ts --fsModuleCache=false -t 'scratch: raw refusal' → 1 passed, 90 filtered: a direct real-child exchange returned exactly the measured source and computed ID, failed removal returned failed with null ID, and neither ran the session.",
+      "startedAt": "2026-12-23T09:45:53.596Z",
+      "completedAt": "2026-12-23T09:46:39.746Z"
     },
     {
       "stepId": "step-4",
       "description": "In host.ts parseReply and invocation.ts perform, share one check from host.ts for a non-null unavailable ID: use text from manifest.ts with the exact check-dispatch.mjs pattern ^moe-local-vm-v1:[0-9a-f]{64}$ and require it outside the pinned approvals. Reject malformed replies through existing error paths. Persist only the validated environment alongside the usual redacted unavailable fields; readToolInvocation already projects them. Preserve null/no-ID, other outcomes and completed checks, including opaque approved IDs.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/invocation.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T09:46:39.939Z"
     },
     {
       "stepId": "step-5",
@@ -87,7 +99,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:30:49.363Z",
-  "updatedAt": "2026-12-23T09:43:56.787Z",
+  "updatedAt": "2026-12-23T09:46:39.939Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:35:52.841Z",
@@ -97,7 +109,7 @@
     "firstClaimAt": "2026-12-23T09:36:03.513Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -108,7 +120,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:41:04.737Z",

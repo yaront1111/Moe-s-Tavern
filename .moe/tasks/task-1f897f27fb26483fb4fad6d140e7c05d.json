@@ -12,7 +12,7 @@
   "implementationPlan": [],
   "planRevision": 0,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -24,10 +24,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:40:52.413Z",
-  "updatedAt": "2026-12-23T09:42:06.919Z",
+  "updatedAt": "2026-12-23T09:47:59.136Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:06.919Z",
     "seq": 1
-  }
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T09:47:53.865Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }

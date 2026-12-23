@@ -10,10 +10,58 @@
     "scripts/local-runner/guest-supervisor.py does not change, or the plan says why it must."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first: extend AE1’s worker fake CLI with a moe.complete_task call through real seatForward, session, supervisor and shim. Use the existing loopback fixture (set daemon.json projectPath to PROJECT, not '/p') and a scripted WebSocketImpl returning a matching McpAdapter error. Assert the exact MCP id, -32004, message 'Moe refused the tool call: EXECUTION_EVIDENCE_INELIGIBLE.' and data {code: 'EXECUTION_EVIDENCE_INELIGIBLE'}. Keep the secret checks and pin the same format with BRIDGE_UPSTREAM_FAILED in AE1 and SH5.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "scripts/tests/local-runner-bridge.test.mjs",
+        "scripts/tests/local-runner-agents.test.mjs"
+      ],
+      "startedAt": "2026-12-23T09:47:58.720Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Reuse the scripted socket with fakeProvider/openSession and exchange in a portable host test. Assert exact code-only frames for 1- and 64-character names; missing, non-string (including array), lowercase, trailing newline, path-like, 65-character names and error plus result must yield BRIDGE_UPSTREAM_FAILED. Include a closed socket, a seat timeout shorter than the session deadline and an ordinary throw bearing a plausible codeName. Check no daemon text, argument, path or key marker reaches reply bytes. SF2/SF4 already cover seat cleanup and missing daemon.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/local-runner-bridge.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Keep forwardFailed’s fixed SEAT_FORWARD_FAILED code and message. Only a matching JSON-RPC 2.0 error without result (integer code, string message) may add error.data.codeName: require a primitive string passing agent-seat’s existing CODE, without coercion or trimming. Use a dedicated rejection type exported by guest-session and imported by agent-seat so seatForward’s outer catch preserves only this sanitized refusal. In reply pass its name to refusal(request.id, …); never reflect arbitrary throws. Keep transport/isError fallback, session TIMEOUT, cleanup and success paths intact. Correct the fixed-only comments.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/agent-seat.mjs",
+        "scripts/local-runner/guest-session.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "In _reply format REFUSED as 'Moe refused the tool call: <CODE>.' using only the code already checked by take_frames. Keep data.code, -32004 and all other replies unchanged. Update the error-text comment. The frame stays error: {code}; leave guest-supervisor.py and certification pins untouched.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/local-runner/guest-mcp-shim.py"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review: check wrong-id or late replies cannot relabel another failure, and malformed replies cannot leak host data or break the next call.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "From the worktree root on non-root Linux/WSL (Node 24, Python 3.11+; Windows skips the shim), run node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs and record fresh totals with AE1 and SH5 executed.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,11 +73,47 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T09:42:10.642Z",
+  "updatedAt": "2026-12-23T09:47:58.720Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T09:42:07.543Z"
+    "firstClaimAt": "2026-12-23T09:42:07.543Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-69e55210"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T09:46:43.116Z",
+  "executionContract": {
+    "checkRefs": [
+      "node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8d621b724cf14c7336186a541ab62547617305dc",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T09:46:43.253Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T09:42:03Z",
+    "at": "2026-12-23T09:47:12.606Z"
+  },
+  "workStartedAt": "2026-12-23T09:47:58.720Z"
 }
