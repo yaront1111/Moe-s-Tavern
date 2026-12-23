@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import type { ProtectedCheckDefinition, RequiredCheckSnapshot, Task } from '../types/schema.js';
 import { validateExecutionContract } from '../state/validators.js';
-import { normalizeAffectedFile } from '../util/affectedFiles.js';
+import { normalizeAffectedFile, pathKey } from '../util/affectedFiles.js';
 import { openProjectGit, runGit } from '../util/cachedPlanPaths.js';
 import { invalidInput } from '../util/errors.js';
 
@@ -62,6 +62,19 @@ const OID = /^[0-9a-f]{40}$/;
 export const requiredCheckGit = { run: runGit };
 const comparePaths = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 const covers = (root: string, file: string) => file === root || file.startsWith(`${root}/`);
+
+/** Compare normalized step files using host path rules, without changing Git snapshot comparisons. */
+export function protectedPlanConflicts(defs: readonly ProtectedCheckDefinition[], files: readonly string[]): string[] {
+  const roots = protectedPaths(defs).map(root => ({ ...root, key: pathKey(root.path) }));
+  const conflicts = new Map<string, string>();
+  for (const file of files) {
+    const key = pathKey(file);
+    if (conflicts.has(key)) continue;
+    const root = roots.find(r => covers(r.key, key));
+    if (root) conflicts.set(key, `${file} (${root.kind}: ${root.path})`);
+  }
+  return [...conflicts.values()];
+}
 
 function normalizedPath(value: unknown): value is string {
   try {

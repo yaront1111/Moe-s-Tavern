@@ -83,7 +83,7 @@ beforeEach(async () => {
   await h.state.load();
   settings({ executionProfile: 'verified-local', deliveryPolicy: 'local-branch', approvalMode: 'TURBO', checkEnvironments: [ENV] });
   git('init', '-q'); git('add', 'file.ts'); git('commit', '-qm', 'fixture'); tree = git('rev-parse', 'HEAD^{tree}');
-  await submitPlanTool(h.state).handler({ taskId: 'task-1', steps: [{ description: 'implement and test', affectedFiles: ['file.ts'] }],
+  await submitPlanTool(h.state).handler({ taskId: 'task-1', steps: [{ description: 'implement and test', newFiles: ['app.ts'] }],
     executionContract: { requiredChecks: [{ id: 'acc', command: UNIT, configs: ['file.ts'] }] } }, h.state);
   cand = candidate(); await pass(); review(); patch({ status: 'DONE' });
 });

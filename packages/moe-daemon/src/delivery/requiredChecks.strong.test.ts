@@ -112,6 +112,74 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.restoreAllMocks(); h.state.clearEmitter(); h.cleanup(); });
 
+describe('submit_plan protected paths', () => {
+  const addition = { description: 'add a test', newFiles: ['tests/new.test.ts'] };
+
+  it.each([
+    ['newFiles', 'tests/new.test.ts', 'assertionRoots: tests'],
+    ['affectedFiles', 'tests/a.test.ts', 'assertionRoots: tests'],
+    ['affectedFiles', 'cfg/vitest.json', 'configs: cfg/vitest.json'],
+    ['affectedFiles', 'scripts/lint.sh', 'scripts: scripts/lint.sh'],
+  ])('refuses %s: %s without writing the plan', async (field, file, protection) => {
+    await h.state.updateTask('task-1', { status: 'PLANNING' });
+    const before = structuredClone(task());
+    const bytes = () => fs.readFileSync(path.join(h.moePath, 'tasks/task-1.json'), 'utf8');
+    const stored = bytes();
+    await expect(approve({ steps: [{ description: 'implement and test', [field]: [file] }] })).rejects.toMatchObject({
+      code: MoeErrorCode.INVALID_INPUT,
+      context: { field: 'executionContract.requiredChecks', reason: expect.stringContaining(`${file} (${protection})`) },
+      message: expect.stringMatching(/qa_approve.*protected-check-changed.*never a folder/),
+    });
+    expect(task()).toEqual(before);
+    expect(bytes()).toBe(stored);
+  });
+
+  it('lists ten distinct conflicts across steps even with an explicit measurement revision', async () => {
+    settings({ taskSizing: { maxDistinctFiles: 12 } });
+    const files = Array.from({ length: 12 }, (_, i) => `tests/${i}.ts`);
+    const steps = [
+      { description: 'add tests', newFiles: files.slice(0, 6) },
+      { description: 'edit and add tests', affectedFiles: [files[0]], newFiles: files.slice(6) },
+    ];
+    const result = approve({ steps, requiredCheckRevision: tree1 });
+    await expect(result).rejects.toThrow(/tests\/0\.ts.*tests\/9\.ts.*\+2 more/);
+    await expect(result).rejects.not.toThrow('tests/10.ts');
+  });
+
+  it('matches path segments, not sibling directory prefixes', async () => {
+    await approve({ steps: [{ ...addition, newFiles: ['tests-old/x.ts'] }] });
+    expect(task().status).toBe('WORKING');
+  });
+
+  it('compares normalized step paths using host case rules', async () => {
+    const result = approve({ steps: [{ ...addition, newFiles: ['./Tests\\new.test.ts'] }] });
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      await expect(result).rejects.toThrow('Tests/new.test.ts (assertionRoots: tests)');
+    } else {
+      await expect(result).resolves.toBeUndefined();
+    }
+  });
+
+  it('allows a new test beside a protected test but still detects unplanned changes to the latter', async () => {
+    await approve({ steps: [addition] }, [{ ...defs[0], assertionRoots: ['tests/a.test.ts'] }, defs[1]]);
+    for (const [files, expected] of [
+      [{ 'tests/new.test.ts': 'new\n' }, []],
+      [{ 'tests/a.test.ts': 'changed\n' }, ['protected-check-changed:tests/a.test.ts']],
+    ] as const) {
+      cand = candidate(commit(files));
+      await pass(UNIT, 'acc');
+      await pass(LINT, 'lint');
+      expect(missing()).toEqual(expected);
+    }
+  });
+
+  it.each(['legacy', 'observe'])('accepts overlapping plans under %s', async (name) => {
+    profile(name);
+    await approve({ steps: [addition] });
+    expect(task().status).toBe('WORKING');
+  });
+});
+
 describe('verified-local required checks (CQ-V04)', () => {
   it('keeps production readiness unconditional: only this file mocks it', async () => {
     const actual = await vi.importActual<typeof import('./executionProfile.js')>('./executionProfile.js');

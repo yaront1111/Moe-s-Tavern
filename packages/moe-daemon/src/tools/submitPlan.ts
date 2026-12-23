@@ -20,12 +20,18 @@ import {
 } from '../util/routing.js';
 import { ACCEPTS_ACCOUNT_SWITCH, accountSwitchFor, accountSwitchReply } from '../state/accountStore.js';
 import { decodeStoredPlanRevision, updateTask } from '../state/taskStore.js';
-import { definitionDigest, measureRequiredCheckSnapshot } from '../delivery/requiredChecks.js';
+import { definitionDigest, measureRequiredCheckSnapshot, protectedPlanConflicts } from '../delivery/requiredChecks.js';
+import { isVerifiedLocal } from '../delivery/policy.js';
 import { readExecutionPolicySnapshot } from '../delivery/executionProfile.js';
 import { capturePlanSourceBasis } from '../context/planReuseState.js';
 import { isWorkerAlive } from '../util/workerLiveness.js';
 import { activeChatWaiters } from './chatWait.js';
 import { activeWaiters } from './waitForTask.js';
+
+function summarizePaths(paths: string[]): string {
+  const shown = paths.slice(0, 10).join(', ');
+  return paths.length > 10 ? `${shown} (+${paths.length - 10} more)` : shown;
+}
 
 /**
  * The affected-path refusal. `cachedRefMiss` says why the configured cached
@@ -33,11 +39,9 @@ import { activeWaiters } from './waitForTask.js';
  * from a daemon that cannot read it.
  */
 function missingPathsError(projectRoot: string, missingPaths: string[], cachedRefMiss?: string): MoeError {
-  const shown = missingPaths.slice(0, 10).join(', ');
-  const extra = missingPaths.length > 10 ? ` (+${missingPaths.length - 10} more)` : '';
   return new MoeError(
     MoeErrorCode.INVALID_INPUT,
-    `Plan cites affectedFiles that do not exist under the project root ${projectRoot}: ${shown}${extra}. ` +
+    `Plan cites affectedFiles that do not exist under the project root ${projectRoot}: ${summarizePaths(missingPaths)}. ` +
       (cachedRefMiss ? `Cached origin ref check: ${cachedRefMiss}. ` : '') +
       `If an existing file is absent from this checkout and the configured cached origin ref, provide a current source checkout or ask the operator to bind this task via settings.planPathSources. Never omit the path. ` +
       `(1) Check that affectedFiles paths are relative to the PROJECT ROOT, ` +
@@ -250,7 +254,7 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
             checkRefs: { type: 'array', maxItems: MAX_CONTRACT_LIST_ITEMS, items: { type: 'string', maxLength: MAX_CONTRACT_ITEM_CHARS }, description: 'Required verification commands, exactly as run.' },
             requiredChecks: {
               type: 'array', maxItems: MAX_REQUIRED_CHECKS,
-              description: 'Protected required checks: approved commands plus the config/script files and assertion roots whose content defines them; changes advance planRevision.',
+              description: 'Protected required checks: approved commands plus the config/script files and assertion roots whose content defines them; changes advance planRevision. Under verified-local, no affectedFiles or newFiles may be at or under these protected paths.',
               items: {
                 type: 'object', additionalProperties: false, required: ['id', 'command'],
                 properties: {
@@ -431,10 +435,8 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
         // Count newFiles toward the distinct-file total too (the Set inside
         // countDistinctAffectedFiles dedupes a path listed in both), so the
         // exemption can't be used to dodge the sizing cap either.
-        const planSize = assessPlanSize(
-          normalizedSteps.map((step) => ({ affectedFiles: [...step.affectedFiles, ...step.newFiles] })),
-          project.settings
-        );
+        const stepFiles = normalizedSteps.map(step => ({ affectedFiles: [...step.affectedFiles, ...step.newFiles] }));
+        const planSize = assessPlanSize(stepFiles, project.settings);
         if (planSize.violation) {
           throw new MoeError(
             MoeErrorCode.CONSTRAINT_VIOLATION,
@@ -453,6 +455,16 @@ export function submitPlanTool(_state: StateManager): ToolDefinition {
             },
             'CONSTRAINT_VIOLATION'
           );
+        }
+
+        if (executionContract?.requiredChecks && isVerifiedLocal(state, task)) {
+          const conflicts = protectedPlanConflicts(executionContract.requiredChecks, stepFiles.flatMap(step => step.affectedFiles));
+          if (conflicts.length) {
+            throw invalidInput('executionContract.requiredChecks',
+              `Plan steps name protected files: ${summarizePaths(conflicts)}. qa_approve would refuse the landed work as protected-check-changed. ` +
+              'Protect only files the task leaves alone, never a folder it writes to. ' +
+              'If the measured revision already contains the final bytes of a file, leave it out of the steps.');
+          }
         }
 
         // Affected-path existence gate. Runs AFTER the size gate so a cheap
