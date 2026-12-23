@@ -91,8 +91,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -111,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T14:20:21.160Z",
+  "updatedAt": "2026-12-23T14:22:36.251Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.171Z",
@@ -121,7 +121,9 @@
     "firstClaimAt": "2026-12-23T14:08:07.454Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T14:22:18.552Z",
+    "wallClockMs": 851098
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -161,10 +163,11 @@
   "planApprovedAt": "2026-12-23T14:12:35.298Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T14:12:19Z",
-    "at": "2026-12-23T14:20:08.603Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T14:20:14Z",
+    "at": "2026-12-23T14:22:36.251Z"
   },
   "workStartedAt": "2026-12-23T14:13:24.485Z",
   "reviewStartedAt": "2026-12-23T14:19:37.771Z",
@@ -199,5 +202,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T14:22:18.552Z",
+  "reviewCompletedAt": "2026-12-23T14:22:18.552Z",
+  "reviewSummary": "Reviewed completion 84b444d2 (3 test files, +20/-10, no production code); git ls-remote shows it as the tip of origin/moe/work-2026-10-24.\nGate: re-ran checkRefs[0] verbatim at 84b444d2, exit 0. For both the plain and the worker-deadbeef TEMP: Windows 71 pass / 0 fail / 8 skipped, WSL 77 pass / 0 fail / 12 skipped. X2 ran real sh, bash and dash in WSL; csh, tcsh, fish, ksh, mksh, zsh and pwsh are not installed there, so those X2 cases were skipped. parity-check.sh and npm run lint exit 0.\nDoD 1 (passes with and without worker-<hex> in TEMP): the gate above. Also ran in git-archive snapshots under this QA seat's own TEMP (contains qa-<hex>): the parent commit fails 7 tests (V1, V2, V4, V7 x4) on Windows and on WSL; 84b444d2 fails 0.\nDoD 2 (id still checked at its argument position): four AgentLauncher.ts mutants in scratch snapshots, each applied to both command builders. Flag removed: 12 fail on Windows, 16 on WSL. Flag and id moved before the project: 12 / 16. Literal role-ID: 11 / 15. 7-digit id: 11 / 15. Every mutant fails L1, L4, L6, L7, V1, V2, V4 and V7 x4, plus X2 (sh, bash, dash) on WSL.\nNo assertion was weakened: the full-command and ordered stub-output comparisons are unchanged, and the added notEqual checks stop a literal placeholder from passing. Not run: the full moe-vscode npm test, which is outside this task's scoped gate.",
+  "requiredCheckAtDone": null
 }
