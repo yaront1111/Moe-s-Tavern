@@ -7,10 +7,33 @@
     "unblock_worker without retryTask leaves an all-done WORKING row WORKING and unassigned when its assignee's newest attempt is pinned to a worktree; shared or absent mode without a landingRetry still goes to REVIEW, and BLOCKED rows stay BLOCKED. A daemon test covers the worktree case and fails without the fix."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-eef8457c",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Test first. In src/state/attemptHandback.test.ts add 'unblock_worker' to the describe.each loss list of \"worker lost after the last step, before complete_task\", with its own branch in loseSeat() that walks the real path: another task holds a resource, report_blocked with that resourceId parks task-W (granted false), set_task_status returns it to WORKING, then unblock_worker without retryTask. Before the unblock, assert that the row is WORKING and still assigned and that the worker is still BLOCKED. Seed the holder task in REVIEW: the worktree row's next claim is by WORKING status only and must not be able to take the holder. Also let the \"attempt has no workspace mode\" row run for this loss, without adding it to `cleanups` (those expect the worker record to be gone). Only the new worktree row fails before the fix; the shared and absent-mode rows already pass. BLOCKED staying BLOCKED is already covered in unblockWorker.test.ts.\n\nFix: in src/tools/unblockWorker.ts pass 'requeue' and assignedWorkspaceMode(state, owned) to nextStatusForRelease, as releaseTask.ts does for an assigned row. The resolveBlocks arm does not change.\n\nDoc: in packages/moe-daemon/CLAUDE.md, Release routing, add `unblock_worker` to the callers for which `assignedWorkspaceMode` reads the newest attempt (\"for deregistration, an assigned `release_task`, ...\"). docs/MCP_SERVER.md stays as it is: its unblock_worker notes remain true.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/unblockWorker.ts",
+        "packages/moe-daemon/src/state/attemptHandback.test.ts",
+        "packages/moe-daemon/CLAUDE.md"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify: run checkRefs[0] from Git Bash. It archives HEAD, overlays the three files, and runs tsc and three test files side by side in the snapshot (about 30 s). Pass: exit 0 with no failed test.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Self-review this task's diff. Check that the mode is read before updateTask clears the assignee (afterwards it no longer matches), and that the new worktree row fails when only the unblockWorker.ts change is reverted.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,16 +48,55 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:56:35.155Z",
-  "updatedAt": "2026-12-23T21:24:54.407Z",
+  "updatedAt": "2026-12-23T21:28:48.741Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:04.137Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:24:51.783Z"
+    "firstClaimAt": "2026-12-23T21:24:51.783Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-eef8457c"
-  ]
+    "architect-eef8457c",
+    "worker-82ddd80a"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:28:13.705Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/unblockWorker.ts: the non-resolveBlocks release arm calls nextStatusForRelease(owned) with no mode",
+      "packages/moe-daemon/src/state/workerLifecycle.ts: assignedWorkspaceMode returns the newest attempt's mode only while that attempt's worker is the assignee"
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d \"${TMPDIR:?}/w.XXXXXX\"); D=packages/moe-daemon; F=(\"$D\"/CLAUDE.md \"$D\"/src/tools/unblockWorker.ts \"$D\"/src/state/attemptHandback.test.ts); git archive HEAD | tar -x -C \"$S\"; cp --parents \"${F[@]}\" \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; npx tsc --noEmit & T=$!; NO_COLOR=1 npx vitest run src/state/attemptHandback.test.ts src/tools/unblockWorker.test.ts src/util/daemonGitDocs.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24; wait $T)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8f871b2f4fd8ee533f063443d9f05552900308ba",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:28:13.744Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T21:24:49Z",
+    "at": "2026-12-23T21:28:38.445Z"
+  }
 }

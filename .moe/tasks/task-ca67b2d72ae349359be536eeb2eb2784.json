@@ -51,8 +51,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -64,7 +64,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:10.781Z",
-  "updatedAt": "2026-12-23T21:25:41.030Z",
+  "updatedAt": "2026-12-23T21:29:01.602Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:03.134Z",
@@ -74,7 +74,9 @@
     "firstClaimAt": "2026-12-23T21:17:49.872Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:28:46.471Z",
+    "wallClockMs": 656599
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -115,10 +117,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-23T21:22:15.341Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-23T21:21:14Z",
-    "at": "2026-12-23T21:25:22.023Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T21:25:36Z",
+    "at": "2026-12-23T21:29:01.602Z"
   },
   "reviewStartedAt": "2026-12-23T21:24:54.782Z",
   "verification": {
@@ -152,5 +155,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:28:46.471Z",
+  "reviewCompletedAt": "2026-12-23T21:28:46.471Z",
+  "reviewSummary": "Approved 8f871b2f (tree = candidate tree 244e7aeb, on origin/moe/work-2026-10-24). 3 test/config files, +50/-1, no src change.\nRe-ran checkRefs[0] verbatim (Windows, Node 24.16, Vitest 5.1.0): 64/64 with seat TEMP and default temp, exit 0, 35s.\nDoD1: own harness, outer fake project: 64 passed, 0 connections, temp empty. globalSetup unwired: 7 failed, 4 connections.\nDoD2: default temp green; subfolder test fails with search cut to 1.\nGuard: 3 levels, or search grown to 14, exits 1 in teardown (4 connections). isolateTemp.ts type-checks.\nNot run: Linux/WSL.\nOutside this task (lockfile unchanged): npm audit in the plugin shows vite 8.3.x critical (transitive) and ws &lt;=8.22.2 high (direct dev dependency).",
+  "requiredCheckAtDone": null
 }

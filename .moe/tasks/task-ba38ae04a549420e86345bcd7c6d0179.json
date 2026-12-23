@@ -12,14 +12,15 @@
     {
       "stepId": "step-1",
       "description": "VS Code view. task-37e85c26 lands the JetBrains half first; this step uses the same two sentences.\n\nIn `src/util/ManagedVm.ts` delete `strongProfile`, and drop it from the import and `getChildren` in `ManagedVmTreeProvider.ts`; keep the live `Profile:` line. vm-control always reports executionReady and verified as false, so also change the two negative texts in `readiness()` to exactly:\n- `Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.`\n- `Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.`\nBring the file's header comment in line. Do not add a readiness request to the view: Start Agent already asks the daemon.\n\nTests:\n- `managed-vm.test.cjs`: update `EXEC_NO` and `VERIFIED_NO`; replace the 'strong profile is blocked' test with one that no report (undefined, normal, both flags true, malformed) renders text matching /unavailable|certified/i, or naming verified-local as ready or available.\n- `managed-vm-verdicts.test.cjs`: drop `BLOCKED` and the `strongProfile` field; the corpus JSON stays as it is.\n- `managed-vm-runtime.test.cjs`: one test of the whole view. With `client.currentState` settings `executionProfile: 'verified-local'`, the labels from `getChildren()` hold `Profile: verified-local` and nothing that calls it unavailable or not certified. Set `f.provider.status` from `f.provider.execute('status', signal)` first, because `getChildren()` otherwise starts a refresh the fake vscode cannot run.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-vscode/src/util/ManagedVm.ts",
         "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
         "moe-vscode/tests/managed-vm.test.cjs",
         "moe-vscode/tests/managed-vm-verdicts.test.cjs",
         "moe-vscode/tests/managed-vm-runtime.test.cjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:27:04.438Z"
     },
     {
       "stepId": "step-2",
@@ -45,7 +46,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-9ed3085a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -64,7 +65,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T21:15:11.092Z",
+  "updatedAt": "2026-12-23T21:27:04.438Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:55.666Z",
@@ -76,7 +77,8 @@
     "plannedDistinctFileCount": 7
   },
   "contextFetchedBy": [
-    "architect-eef8457c"
+    "architect-eef8457c",
+    "worker-9ed3085a"
   ],
   "dependsOn": [
     "task-37e85c26ce524df18c8a8d53e2755c4d"
@@ -107,5 +109,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-eef8457c@2026-12-23T21:11:02Z",
     "at": "2026-12-23T21:15:11.092Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T21:27:04.438Z"
 }

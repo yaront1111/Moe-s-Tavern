@@ -103,8 +103,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -150,7 +150,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T21:09:54.561Z",
+  "updatedAt": "2026-12-23T21:28:40.144Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -162,7 +162,9 @@
     "plannedDistinctFileCount": 7,
     "executedStepCount": 18,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T21:28:40.141Z",
+    "wallClockMs": 8681948
   },
   "contextFetchedBy": [
     "qa-1833b315",
@@ -298,7 +300,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T20:01:21.697Z",
+  "reviewCompletedAt": "2026-12-23T21:28:40.141Z",
   "rejectionDetails": {
     "failedDodItems": [
       "In a fixture project, a job that passes and a job that fails print the right word, the duration, at most `lines` lines (default 40) and the path of a log that holds the full output. The exit code is the exit code of the job."
@@ -373,5 +375,8 @@
   "blockedResourceId": null,
   "blockedFromStatus": null,
   "blockedAt": null,
-  "priorBlockedReason": "QA round 3 on commit f0177a98: all six DoD items hold and the round 2 defect is fixed. Only the size rail is missing. The row is 585 net changed lines against QA's limit of 400, no rail waives that yet, and only the owner can decide the exception prop-d82605329a6341b597d7a23aa52672c6. Its text allows the growth from 543, because those 42 lines are fixes that QA required.\n\nIf the owner approves: set this row to REVIEW. QA then checks the rail, runs checkRefs[0] again and approves.\nIf the owner refuses: set this row to PLANNING.\n\nI found one small defect and did not reject for it. XA-14's architect was asked to fix it in that task. If you want it fixed here instead, set this row to WORKING. The evidence and the reasons are in comment-61015161 on this row."
+  "priorBlockedReason": "QA round 3 on commit f0177a98: all six DoD items hold and the round 2 defect is fixed. Only the size rail is missing. The row is 585 net changed lines against QA's limit of 400, no rail waives that yet, and only the owner can decide the exception prop-d82605329a6341b597d7a23aa52672c6. Its text allows the growth from 543, because those 42 lines are fixes that QA required.\n\nIf the owner approves: set this row to REVIEW. QA then checks the rail, runs checkRefs[0] again and approves.\nIf the owner refuses: set this row to PLANNING.\n\nI found one small defect and did not reject for it. XA-14's architect was asked to fix it in that task. If you want it fixed here instead, set this row to WORKING. The evidence and the reasons are in comment-61015161 on this row.",
+  "completedAt": "2026-12-23T21:28:40.141Z",
+  "reviewSummary": "Approved f0177a98 (candidate cand-334ef72f, tree 21f94faa). All three completions are on origin/moe/work-2026-10-24. The size rail that this row was parked for is now in the epic rails.\n\nRE-RUN: checkRefs[0] verbatim in a clean clone on Windows: exit 0 in 60 s (type check clean, 103 manifest tests, 41 Node tests passed, 3 skipped for the other system). moe-tool tests in WSL on Node 18, 20, 22 and 24: 17 passed, 2 skipped each time. Daemon toolbox tests: 179 passed. moe-call and serena-ignore tests, parity-check and lint: exit 0.\n\nDoD: all six items hold. 1 to 3: tests, and by hand in a clone of this repository with a worktree, on both systems. 4: manifest tests. 5: the ci.yml step has no condition and runs on Ubuntu, Windows and macOS, and the program is in the bundle manifest. There is no CI run for this commit yet, and macOS was not tested. 6: see above.\n\nSIZE: 585 net lines. The rail allows 543 plus fixes that QA required: 16 after round 1 and 26 after round 2.\n\nTESTS: 42 of 44 faults that I put into the runner were caught. Not caught: the commit left out of the source hash, and the quote check for appended arguments. The code is right in both places.\n\nHANDED TO XA-14 (comment-1d4d44ce on task-8a1b9744). No DoD item fails, and no result is reused before XA-14.\n- When a project's first two calls start at once, one can report local changes.\n- A top-level file named HEAD makes Git refuse every call.\n- On Windows, a placeholder directly after a backslash or beside a quoted string gives a wrong argument instead of a refusal.\n- A test that a new commit changes the source.\nThe folder and file swap from round 3 is already in XA-14's plan.\n\nCOMPLEXITY PASS: nothing to cut. net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
