@@ -26,7 +26,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -39,16 +39,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:10:23.925Z",
-  "updatedAt": "2026-12-23T13:16:36.980Z",
+  "updatedAt": "2026-12-23T13:31:47.067Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T13:10:58.715Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T13:30:59.495Z",
+    "wallClockMs": 1200780
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-dda2780b"
+    "worker-dda2780b",
+    "qa-a19b17a1"
   ],
   "tier": "light",
   "effort": "medium",
@@ -83,10 +86,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-23T13:14:16.109Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T13:13:53Z",
-    "at": "2026-12-23T13:16:36.980Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T13:25:36Z",
+    "at": "2026-12-23T13:31:47.067Z"
   },
   "reviewStartedAt": "2026-12-23T13:16:06.801Z",
   "verification": {
@@ -116,5 +120,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T13:30:59.495Z",
+  "reviewCompletedAt": "2026-12-23T13:30:59.495Z",
+  "reviewSummary": "Approved completion 89688209aa2e8a346c7aa0108a9d307d492a7762 after reviewing its exact diff and confirming it is on refs/heads/moe/work-2026-10-24: only the two U3 assessment budgets (30_000) and U3 test timeout (90_000) changed; assertions, both value.mjs-only checks, production timeout/config, and POSIX timeout remain untouched. Re-ran task.verification verbatim in a fresh full-repo archive using native Windows Git Bash/Node v24.16.0 (win32): exit 0, focused file 25 passed/18 skipped, and three consecutive batches of six U3 copies 6/6 each (18/18; slowest 10.773 s). Net changed LOC 0; all DoD items satisfied.",
+  "requiredCheckAtDone": null
 }

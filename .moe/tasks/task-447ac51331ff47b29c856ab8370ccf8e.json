@@ -14,37 +14,55 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. Read the landed EX-22c retry first and reuse its modal fixture where possible. In ModalDialogDispatchTest run MoeProjectService(project) with its own messageDispatcher, never invokeLaterForTests. Use real headless dialogs on the EDT as LaterInvocator.enterModal entities; the headless peer alone creates no modality. Prove a nonModal sentinel waits until leaveModal while an any sentinel runs. See the handoff for the isolated SDK setup. Bound waits, propagate failures, and restore the application, leave modality, drain and dispose even on failure.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
       ],
-      "startedAt": "2026-12-23T13:21:58.643Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ],
+      "note": "Read EX-22c 57f76cd5: only status has any modality; the private MoeProjectConnectionTest proxy gates accepts() but discards blocked work. Adapted its proxy pattern for ApplicationEx + the real SDK flush queue, isolated in one child with targeted opens, bounded process/queue waits, uncaught error propagation, sentinel checks and finally cleanup. Real CreateTaskDialog listener with MoeProjectService(project), no scheduling override. Jar resources come from plugin codeSource. Under jetbrains-gradle, cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest passed 1/1 in 28s (fixture control: any ran; nonModal held then resumed); lease released.",
+      "startedAt": "2026-12-23T13:21:58.643Z",
+      "completedAt": "2026-12-23T13:27:01.240Z"
     },
     {
       "stepId": "step-2",
       "description": "Exercise Plan Review’s actual Approve action with a cached AWAITING_APPROVAL task and recording socket as in PlanApprovalContractTest. From off EDT, in separate pending cases, feed a same-revision WORKING snapshot (closes OK), a matching APPROVE_TASK ERROR with context.taskId (refusal shown, stays open), or service.disconnect() (connection-lost notice, stays open). Assert before releasing modality, not after disposal. Likewise check a changed step renders in Task Detail and a newly added epic is selected in Create Task with pendingNewEpicSelection set. Show the modal regression red on the unfixed dispatch.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ],
+      "note": "Added five pre-leaveModal cases including three separate sends with PENDING and expectedPlanRevision=7 checked. RED as expected on unmodified dispatch: cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest exit 1 in 30s. Real OK-close absent, refusal label empty, Task Detail still renders '1. Before', new epic unselected. Disconnect passed (EX-22c any-modality status). Used planContainer because the headless peer doesn't expose live content via contentPanel; reinstated the proxy after leave on the same EDT turn so deferred frames drain before disposal. No uncaught SDK/fixture failures. Lease released.",
+      "startedAt": "2026-12-23T13:27:01.267Z",
+      "completedAt": "2026-12-23T13:30:14.342Z"
     },
     {
       "stepId": "step-3",
       "description": "Record callbacks through that same service both with and without modality. Hold the EDT briefly while a background producer queues two distinct STATE_SNAPSHOT frames separated by ERROR, then disconnect. After draining, require exactly state A → onError → onDaemonError → state B → disconnected, all on EDT, no later duplicates after leaving. This exposes a second state enqueue even without a dialog.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ],
+      "note": "Held EDT until one off-EDT producer finished 2 snapshots split by ERROR then disconnect. Recorder checks callback thread, exact order before close, and same list after release and drain. RED before production edit, cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest exit 1, 23s: modal [false:Disconnected], nonmodal [error:Denied, daemon:Denied, false:Disconnected, A, B] instead of [A, error:Denied, daemon:Denied, B, false:Disconnected]. Six of seven child cases reproduced on status-only baseline; disconnect-only remained green. Lease released.",
+      "startedAt": "2026-12-23T13:30:14.371Z",
+      "completedAt": "2026-12-23T13:31:10.776Z"
     },
     {
       "stepId": "step-4",
       "description": "Generalize the landed status fix into one asynchronous Application.invokeLater(action, ModalityState.any()) path in MoeProjectService for all dispatcher work. Fold away any separate status scheduling rather than adding a second route. Keep the test override, disposal checks and socket-bound reply handling. Document the no-IDE-writes constraint at the scheduler; recheck EX-22c against the listener audit in planningNotes.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T13:31:10.797Z"
     },
     {
       "stepId": "step-5",
@@ -91,11 +109,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T13:21:58.643Z",
+  "updatedAt": "2026-12-23T13:31:10.797Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T12:06:11.935Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -105,7 +124,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:17:44.557Z",
   "executionContract": {
