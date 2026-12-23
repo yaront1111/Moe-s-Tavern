@@ -34,8 +34,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -47,7 +47,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:01:03.073Z",
-  "updatedAt": "2026-12-23T21:17:30.722Z",
+  "updatedAt": "2026-12-23T21:23:41.505Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:59.925Z",
@@ -57,7 +57,9 @@
     "firstClaimAt": "2026-12-23T21:12:08.405Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T21:23:24.259Z",
+    "wallClockMs": 675854
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -99,10 +101,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-23T21:15:23.602Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-23T21:15:00Z",
-    "at": "2026-12-23T21:17:24.518Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T21:17:26Z",
+    "at": "2026-12-23T21:23:41.505Z"
   },
   "reviewStartedAt": "2026-12-23T21:16:53.217Z",
   "verification": {
@@ -132,5 +135,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:23:24.259Z",
+  "reviewCompletedAt": "2026-12-23T21:23:24.259Z",
+  "reviewSummary": "Reviewed completion a425bc37 (1 file, +1/-9; tree e61b59ff = candidate; on moe/work-2026-10-24). DoD met: the flaky wrapper test is gone. Coverage kept: ci.yml job test-typescript runs examples/toolbox/tools.test.mjs directly, in the same ubuntu job as the proxy tests, and R8 passed. Other CI jobs only build the proxy, so no OS loses coverage. No other spawnSync user; `examples` is still used.\nRe-ran task.verification verbatim from the control checkout (Git Bash, Windows). Run 1 EXIT=1: proxy 2/3; \"runs project-authored tools through approved reloads\" got outcome failed, source null (31 s). The change does not touch that test. That file alone: 3/3 (test took 17 s). Run 2 verbatim: EXIT=0, 100 s, proxy 3/3, node --test 27 pass, 1 skip, 0 fail.\nNot blocking: (1) that one-off failure looks load-related, cause not determined; worth a bug if seen again. (2) scripts/tests/toolbox-final-gate.sh ran the example suite only through the deleted test.",
+  "requiredCheckAtDone": null
 }

@@ -12,7 +12,7 @@
     {
       "stepId": "step-1",
       "description": "Isolate the plugin's tests with one Vitest globalSetup; src/ does not change. New packages/moe-claude-plugin/tests/isolateTemp.ts, wired as `globalSetup: './tests/isolateTemp.ts'` in vitest.config.ts. Setup: mkdtemp a root under os.tmpdir(), create a folder 12 levels below it, write root/.moe/daemon.json naming root and the port of a net server it listens with on 127.0.0.1:0, then point process.env TEMP, TMP and TMPDIR at the deep folder (workers inherit it). findDaemonInfo looks in 12 folders including the first, so a test project never reaches root, and if the search grows it meets this fake daemon, never a real one. Say that in a short comment. Count connections; teardown closes the server, removes root, and throws if the count is not 0 (Vitest 5.1 then exits 1 with 'error during close').\n\nIn tests/daemonClient.test.ts:\n- Add a findDaemonInfo test that a project's daemon is found from a subfolder two levels down (port and projectPath). Only the mismatch case covers a subfolder today.\n- 'closes the descriptor and stays not-found when the read throws' pads daemon.json to 200 bytes, which the longer temp path overruns (RangeError: Invalid count value). Use 4096; the size does not matter there.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-claude-plugin/vitest.config.ts",
         "packages/moe-claude-plugin/tests/daemonClient.test.ts"
@@ -20,19 +20,31 @@
       "newFiles": [
         "packages/moe-claude-plugin/tests/isolateTemp.ts"
       ],
-      "startedAt": "2026-12-23T21:22:15.341Z"
+      "modifiedFiles": [
+        "packages/moe-claude-plugin/tests/isolateTemp.ts",
+        "packages/moe-claude-plugin/vitest.config.ts",
+        "packages/moe-claude-plugin/tests/daemonClient.test.ts"
+      ],
+      "note": "Added tests/isolateTemp.ts (globalSetup), wired it, added the two-levels-down subfolder test, padded the read-throws fixture to 4096. src/ untouched. Runs happen in step 2.",
+      "startedAt": "2026-12-23T21:22:15.341Z",
+      "completedAt": "2026-12-23T21:22:34.521Z"
     },
     {
       "stepId": "step-2",
       "description": "Verify from the root of your checkout, in Git Bash or WSL with Node 24, with this one command (about 30 s): `S=$(mktemp -d) && tar --exclude=node_modules --exclude=dist -cf - packages/moe-claude-plugin packages/moe-proxy | tar -xf - -C \"$S\" && (cd \"$S/packages/moe-proxy\" && npm ci --ignore-scripts) && cd \"$S/packages/moe-claude-plugin\" && npm ci && npx vitest run && D=\"${LOCALAPPDATA:+$LOCALAPPDATA/Temp}\" && D=\"${D:-/tmp}\" && TEMP=\"$D\" TMP=\"$D\" TMPDIR=\"$D\" npx vitest run`. The first run uses the seat's temp folder, the second the default one. Pass: 64 tests pass in both, exit 0. moe-proxy is in the snapshot because daemonIdentity.test.ts imports its source.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran the step's command (Node 24.16, Vitest 5.1.0, Windows Git Bash), snapshot under the seat's .scratch: 64/64 passed with the seat temp folder and again with the default one, exit 0.",
+      "startedAt": "2026-12-23T21:22:34.578Z",
+      "completedAt": "2026-12-23T21:22:57.253Z"
     },
     {
       "stepId": "step-3",
       "description": "Self-review this diff. In the snapshot, prove the guard: with 3 levels instead of 12, the run must fail the 7 tests from the description and report connections in teardown. Then prove the first DoD item from outside: a scratch script that listens as a fake daemon, names it in <folder>/.moe/daemon.json, and runs the suite with TEMP, TMP and TMPDIR in a subfolder of <folder> must see 64 passed, 0 connections and an empty temp folder afterwards. Update the first section of mem:gotcha-claude-plugin-host-hermetic-tests, which tells seats to run this suite only where no parent folder holds a .moe.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:22:57.272Z"
     }
   ],
   "planRevision": 1,
@@ -49,7 +61,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:10.781Z",
-  "updatedAt": "2026-12-23T21:22:15.341Z",
+  "updatedAt": "2026-12-23T21:22:57.272Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:03.134Z",
@@ -58,7 +70,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T21:17:49.872Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -68,7 +81,10 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:21:47.463Z",
   "executionContract": {
