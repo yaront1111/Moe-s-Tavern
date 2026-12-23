@@ -90,7 +90,7 @@
   ],
   "planRevision": 2,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -413,7 +413,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T18:35:11.676Z",
+  "updatedAt": "2026-12-23T18:38:14.268Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -437,7 +437,8 @@
     "worker-79284a81",
     "worker-69e55210",
     "worker-26ae7953",
-    "worker-9ed3085a"
+    "worker-9ed3085a",
+    "qa-ea1df29e"
   ],
   "commits": [
     {
@@ -550,7 +551,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-9ed3085a@2026-12-23T18:00:12Z",
-    "at": "2026-12-23T18:35:11.676Z"
+    "at": "2026-12-23T18:35:15.862Z"
   },
   "blockedReason": null,
   "blockedOnTaskIds": null,

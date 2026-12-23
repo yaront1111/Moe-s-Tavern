@@ -91,8 +91,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -104,12 +104,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T15:59:30.078Z",
-  "updatedAt": "2026-12-23T18:13:03.310Z",
+  "updatedAt": "2026-12-23T18:40:25.754Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T15:59:48.596Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-23T18:40:02.504Z",
+    "wallClockMs": 9613908
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -153,10 +155,11 @@
   "planApprovedAt": "2026-12-23T16:06:01.133Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-23T18:00:15Z",
-    "at": "2026-12-23T18:12:45.832Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T18:12:57Z",
+    "at": "2026-12-23T18:40:25.754Z"
   },
   "workStartedAt": "2026-12-23T16:59:18.731Z",
   "commits": [
@@ -225,5 +228,9 @@
     "reportedAt": "2026-12-23T18:12:18.733Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Both launchers apply core.fsmonitor=false in process before worktree provisioning, through postflight and rescue. Operator entries survive; the conditional hooks remain CLI-only. Bash reloads reuse the last matching pair; PowerShell restores both layers in finally, including absent variables. Troubleshooting covers relaunch and checking/stopping one confirmed idle watcher. No global edits or stops of existing watchers.\n\nRechecked ee0c0c9a RED: PS5.1 left both test watchers live, Bash and PS5.1 wrapper/CLI values true, pwsh restored missing vars as empty. A CLI-only mutant still failed the Trace2 wrapper check. Fresh checkRefs[0] in WSL on 59dd3dbd: exit 0 in 403s. 136/136: Bash guard 31, native Windows guard 34 (all three fsmonitor rows, unwrapped Windows positive controls, both paths not watched, no skips), local-runner A5/A6/E2/E7/E8 5, archived daemon requiredChecks.snapshot 66. Parity 3/3, bash -n, PS parse x2, lint, separate qualityGate and diff --check passed. Extra native Codex Git guard 2/2; reload, malformed-count, PS throw/restoration and failed watcher probe checks passed. QA: use a Windows-drive root via WSL, with /init and private Windows TEMP outside any Git repo as in checkRef."
+  "completionSummary": "Both launchers apply core.fsmonitor=false in process before worktree provisioning, through postflight and rescue. Operator entries survive; the conditional hooks remain CLI-only. Bash reloads reuse the last matching pair; PowerShell restores both layers in finally, including absent variables. Troubleshooting covers relaunch and checking/stopping one confirmed idle watcher. No global edits or stops of existing watchers.\n\nRechecked ee0c0c9a RED: PS5.1 left both test watchers live, Bash and PS5.1 wrapper/CLI values true, pwsh restored missing vars as empty. A CLI-only mutant still failed the Trace2 wrapper check. Fresh checkRefs[0] in WSL on 59dd3dbd: exit 0 in 403s. 136/136: Bash guard 31, native Windows guard 34 (all three fsmonitor rows, unwrapped Windows positive controls, both paths not watched, no skips), local-runner A5/A6/E2/E7/E8 5, archived daemon requiredChecks.snapshot 66. Parity 3/3, bash -n, PS parse x2, lint, separate qualityGate and diff --check passed. Extra native Codex Git guard 2/2; reload, malformed-count, PS throw/restoration and failed watcher probe checks passed. QA: use a Windows-drive root via WSL, with /init and private Windows TEMP outside any Git repo as in checkRef.",
+  "completedAt": "2026-12-23T18:40:02.504Z",
+  "reviewCompletedAt": "2026-12-23T18:40:02.504Z",
+  "reviewSummary": "Approved on landed 054690b4 (pushed; tree c2c02396 = candidate; 4 files, +158/-16). Later landings do not touch these files.\n\nGATE: checkRefs[0] verbatim from the task worktree (same tree), WSL started from PowerShell: exit 0 in 429 s, 136/136, 0 skipped; parity on 3 shells and lint OK. A first run started from Git Bash was red on 16 Windows rows: `where git` then returns mingw64\\bin first and the fixture looks for a bash.exe that is not there. The parent commit fails the same way, so this task did not cause it.\n\nDoD 1: the new test is red on the parent's launchers on all 3 engines. Live check in this QA seat, which runs the landed ps1: with a private global fsmonitor=true, git status in a new repo and a linked worktree started no watcher; without the overlay it did.\nDoD 2: a CLI-only mutant is red on all 3 engines; no launcher Git call I found drops the overlay.\nDoD 3: operator pairs kept and pinned; test edits only tighten assertions. With the runner's own core.fsmonitor=false removed, A5/A6/E2/E8 fail the same with and without the new seat env.\nDoD 4: 24 inherited counts plus reload and nested cases answer identically on WSL bash, Git Bash, PS 5.1 and pwsh 7. The documented steps match a real watcher.\nEXTRA: usage-launcher, prompt-cache-launcher, account-wait-attempt, moe-account-lease: Windows 297 and WSL 127 passed, 0 failed.\n\nNOTES, not blocking: (1) WSL Git has no watcher daemon, so the Bash row proves only the setting here. The landed Bash function started no watcher with Git 2.54; the whole sh launcher was not run on such a Git. (2) Pair reuse on a Bash reload has no committed test; I probed it by hand. (3) ~/.gitconfig was set to fsmonitor=false at 17:51:06Z, when no session held this task. The tests use their own global file. (4) Restore-MoeGitEnv repeats the loop in Restore-MoeAccountEnv.",
+  "requiredCheckAtDone": null
 }
