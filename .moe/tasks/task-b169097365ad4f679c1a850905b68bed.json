@@ -25,8 +25,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -38,7 +38,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T11:52:39.228Z",
-  "updatedAt": "2026-12-23T13:02:36.053Z",
+  "updatedAt": "2026-12-23T13:11:09.335Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T12:09:22.390Z",
@@ -51,7 +51,9 @@
     "firstClaimAt": "2026-12-23T12:19:18.719Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T13:10:32.722Z",
+    "wallClockMs": 3074003
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -87,10 +89,11 @@
   "planApprovedAt": "2026-12-23T12:20:29.351Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T12:58:46Z",
-    "at": "2026-12-23T13:01:52.516Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T13:02:25Z",
+    "at": "2026-12-23T13:11:09.335Z"
   },
   "workStartedAt": "2026-12-23T12:59:28.492Z",
   "reviewStartedAt": "2026-12-23T13:01:12.069Z",
@@ -121,5 +124,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T13:10:32.722Z",
+  "reviewCompletedAt": "2026-12-23T13:10:32.722Z",
+  "reviewSummary": "Approved with one known remaining limit, filed as task-ce2bbdc5.\n\nReviewed 2613b6cd (parent e7140240): 1 file, +1/-1, adds a 10_000 ms Vitest timeout to the held-out U3 test only. Tree matches the candidate (033c9f3e); commit is on local and fetched origin moe/work-2026-10-24.\n\nDoD 1, met: 10 s covers the two 3000 ms budgets plus 4 s overhead. baselineRun.ts, vitest.config.ts and all skips are unchanged.\nDoD 2, met: exitCode 1/fail, exitCode 0/pass and both value.mjs-only directory checks are unchanged. Verified on native Windows (win32, Node 24.16.0, Git Bash).\n\ncheckRefs[0] verbatim, in a git archive of 2613b6cd under this seat's .scratch temp:\n- Run 1: exit 1 (24 passed, 1 failed, 18 skipped). U3 failed at line 109, exitCode null, because the first assessment outlasted its own 3000 ms budget. It was not a Vitest timeout.\n- Run 2: exit 0 (25 passed, 18 skipped), U3 808 ms.\nU3 alone, serial: 6/6 failed the same way in the busy spell, then 12/12 passed (823-2616 ms).\n\nParent vs landed, 6 concurrent copies per batch: the parent reproduced the reported bug (Vitest 5 s timeout in 4 of 6 copies of one batch). A landed batch passed 6/6 with copies at 5133-5619 ms, which the old limit would have failed. No landed copy hit the Vitest timeout. The inner 3000 ms budget expired in batches of both versions, so this commit did not cause it.\n\nWhy not a reject: the DoD takes the two assessment budgets as given and the approved plan says to keep them at 3000 ms. U3 can still fail on a busy Windows host until task-ce2bbdc5 lands.\n\nNot run: the full daemon suite (one-line test-only change) and POSIX.",
+  "requiredCheckAtDone": null
 }

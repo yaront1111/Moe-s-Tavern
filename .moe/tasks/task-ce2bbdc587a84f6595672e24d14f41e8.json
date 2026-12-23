@@ -1,0 +1,34 @@
+{
+  "id": "task-ce2bbdc587a84f6595672e24d14f41e8",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: baselineRun.test.ts held-out U3 fails on a busy Windows host when one assessment outlasts the test's own 3000 ms budget",
+  "description": "Found in QA of task-b1690973 (landed 2613b6cd, which bounds only the outer Vitest limit at 10 s). `U3 assesses a separate held-out snapshot…` passes timeoutMs: 3000 to both runAssessment calls. On native Windows (Node 24.16.0, 32 cores, about 30% CPU) the exact focused gate failed once with exit 1, then U3 alone failed 6/6 serial runs: `expected { ran: true, exitCode: null } to match { exitCode: 1 }` (line 109), once at line 111 for exitCode 0. A quieter spell then passed 12/12 at 823-2616 ms, and the gate passed. With 6 concurrent copies the inner budget also expired on the parent's file, so 2613b6cd did not cause it.\nCause: a bare `node -e 0` took 0.17-2.3 s and one `node --test` 0.4-3.6 s, so 3000 ms leaves no margin. On win32 terminateTree cannot signal the group, so the child finishes but the result is still marked timed out.\nThe 3000 is a test argument; production passes 60_000 (baselineRun.ts:547). EX-24 (task-496a811f) also edits this file.",
+  "definitionOfDone": [
+    "The two runAssessment calls in the held-out U3 test get a per-assessment budget with margin for a loaded Windows host, and that test's Vitest timeout stays above both budgets plus fixture overhead. Production timeouts, vitest.config.ts and the separate POSIX timeout test (timeoutMs: 100) are unchanged.",
+    "The test still asserts exitCode 1 with fail, then exitCode 0 with pass, and both value.mjs-only directory checks.",
+    "Native Windows evidence: the focused file passes, and 6 concurrent copies of the held-out U3 test pass in 3 consecutive batches."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 555.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T13:10:23.925Z",
+  "updatedAt": "2026-12-23T13:11:08.665Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T13:10:58.715Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

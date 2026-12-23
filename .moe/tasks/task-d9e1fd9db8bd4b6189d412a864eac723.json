@@ -9,12 +9,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Worker-filed test bug left in BACKLOG, where no agent claims it. Architects are free, and EX-24 will run the full suite these two tests can fail on a busy PC.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -22,5 +22,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:42:07.453Z",
-  "updatedAt": "2026-12-23T12:42:07.453Z"
+  "updatedAt": "2026-12-23T13:10:54.675Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T13:10:38.597Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T13:10:45.319Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
 }
