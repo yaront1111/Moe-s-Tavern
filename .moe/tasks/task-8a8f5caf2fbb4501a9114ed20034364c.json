@@ -14,37 +14,58 @@
     {
       "stepId": "step-1",
       "description": "Address both QA rejections test-first (test-driven-development). Keep the rejection → observe redo regression. In the landing-retry fixture reproduce the partial write via real handlers: observe plan, activate verified-local, VM A starts step-1; fail only the tasks write of complete_step after its attempt append. Assert the entry persisted but the step stayed IN_PROGRESS. Deregister A (terminal_closed); B under observe completes that same step WITHOUT restarting it, then completes the task and finalizes unlanded/gate. Reactivate verified-local. C's fresh verification must still hit refused(...): EXECUTION_EVIDENCE_INELIGIBLE naming step-1, no writes, WORKING/running. See mem:gotcha-landing-retry-partial-step-write.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "note": "Reproduced QA’s three-worker handoff with submit/approve, updateSettings, VM claims, terminal_closed, observe completion of the in-progress step, and unlanded/gate. Only heldReadiness and the one task write mocked. Scratch clone at 1de77c87 + test overlay, npm ci --prefer-offline, npx vitest run src/tools/completionAuthorization.test.ts: RED as expected, 1 failed (retry succeeded instead of EXECUTION_EVIDENCE_INELIGIBLE), 39 passed including the rejection/observe control. No production edits yet.",
+      "startedAt": "2026-12-23T11:29:06.763Z",
+      "completedAt": "2026-12-23T11:31:00.155Z"
     },
     {
       "stepId": "step-2",
       "description": "Test the link lifecycle. After task-write failure a strict retry links the second append, not the orphan; a non-strict finish on that same attempt gives no strict proof. Reload between genuine consecutive landing retries; both still reach REVIEW with VM tools only. Refuse unlinked old progress, wrong generation, dangling index and a redo in the same clock tick as the failed landing. An ordinary updateTask echo preserves links, but replaying the saved COMPLETED plan and links after a same-revision reset must not restore them. In the cross-step test substitute step-2 at index 0 rather than shifting step-2's own entry. Keep the no-retry, revision, malformed-evidence and legacy controls.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "note": "Extended the real-handler fixture for a successful second append, same-attempt observe finish, source identity/index/count checks, stale echo after reset, completion replacement and equal clocks. The success case now reloads between consecutive retries; the cross-step case changes only index 0. Scratch npx vitest run src/tools/completionAuthorization.test.ts: 14 failed as expected before implementation (no links, orphan/replay accepted or unrelated history decoded), 40 passed incl. older controls.",
+      "startedAt": "2026-12-23T11:31:00.171Z",
+      "completedAt": "2026-12-23T11:32:57.001Z"
     },
     {
       "stepId": "step-3",
       "description": "Bind progress to the exact append. Add optional Task.stepCompletionSources, one link per strictly completed step: stepId, attemptId, generation, zero-based entryIndex and landingCount (landingRetry.count at completion, otherwise 0). Leave ImplementationStep and StepCompletionEvidence shapes unchanged. In completeStep keep recordStepCompletion first; use the returned array length to pass the new link only on a strict STEP_COMPLETED through taskStore.updateTask's internal daemonOwned argument, as submitPlan does. Publish it in the SAME fresh task image as COMPLETED, never by mutating stored state or writing a second time. No migration or inference from old timestamps.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/tools/completeStep.ts",
         "packages/moe-daemon/src/state/taskStore.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts",
+        "packages/moe-daemon/src/state/taskStore.ts"
+      ],
+      "note": "Added optional Task.stepCompletionSources without changing either step wire shape. Strict complete_step uses recordStepCompletion’s returned length to link precisely that append via taskStore’s daemonOwned argument, in the same new task image. Scratch Vitest: 5/5 targeted write, retry, shape and legacy controls passed; completeStep.test.ts 25/25 passed. Remaining RED cases in completionAuthorization are expected until source retention (step 4) and read-side eligibility (step 5).",
+      "startedAt": "2026-12-23T11:32:57.017Z",
+      "completedAt": "2026-12-23T11:34:01.550Z"
     },
     {
       "stepId": "step-4",
       "description": "Own the links in taskStore. Strip caller values (also add the field to WebSocketServer's UPDATE_TASK_DENYLIST). Preserve existing links only for unchanged COMPLETED steps at the same revision; reuse sameSanitizedSurface on sanitized steps. Drop them on reset, removal, replacement or revision change. Only the trusted strict transition adds a link; observe/legacy never do. Omit the empty field. A stale client plan patch cannot restore a dropped link, and progressing another step cannot erase a valid one.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/state/taskStore.ts",
         "packages/moe-daemon/src/server/WebSocketServer.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:34:01.568Z"
     },
     {
       "stepId": "step-5",
@@ -99,12 +120,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:28:12.643Z",
+  "updatedAt": "2026-12-23T11:34:01.568Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 8,
+    "executedStepCount": 11,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -121,7 +142,11 @@
   "planSizeWarnings": [
     "Plan touches 10 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T11:17:57.644Z",
   "executionContract": {
