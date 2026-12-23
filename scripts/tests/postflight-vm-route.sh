@@ -1364,14 +1364,30 @@ SGU_C="$(git -C "$SGU/project" rev-parse HEAD)"
 printf '{"id":"cand-sgu","taskId":"task-sgu","treeSha":"%s","createdAt":"2026-11-04T00:00:00.000Z"}\n' \
   "$(git -C "$SGU/project" rev-parse 'HEAD^{tree}')" > "$SGU/project/.moe/candidates/cand-sgu.json"
 # The bundled path under SCRIPT_DIR: an ESM stub that runs the same fake, so its row's entry names the stub.
-printf '%s\n' "import { createRequire } from 'node:module';" 'createRequire(import.meta.url)(process.env.SGU_FAKE);' > "$SGU_STUB"
+# The hang modes (U5, U7) start the fake 1.5 s late, past those rows' 1 s bound (task-c837a18e).
+printf '%s\n' "import { createRequire } from 'node:module';" \
+  'if (/^hang/.test(process.env.FAKE_CHECK_DISPATCH)) await new Promise(r => setTimeout(r, 1500));' \
+  'createRequire(import.meta.url)(process.env.SGU_FAKE);' > "$SGU_STUB"
 { printf '%s\n' 'set -e' 'CHECK_DISPATCH_GRACE_SEC="${SGU_GRACE:-120}"'
+  # run_check_dispatch counts its bound in its own sleeps, so a hang row's first sleep starts only
+  # once the fake logged its start (or after 30 s) and records that time. Marked held before the
+  # wait, so a sleep from the EXIT trap never waits again.
+  cat <<'SH'
+sleep() {
+  if [[ "${FAKE_CHECK_DISPATCH:-}" == hang* ]] && [ -z "${SGU_HELD:-}" ]; then
+    SGU_HELD=1; local end=$((SECONDS + 30))
+    until grep -q '"tool":"check-dispatch"' "$PROJECT/.moe/evidence-rpcs.jsonl" 2>/dev/null || [ "$SECONDS" -ge "$end" ]; do command sleep 0.1; done
+    date +%s > "$SGU_STARTED"
+  fi
+  command sleep "$@"
+}
+SH
   vmc_slice resolve_check_dispatch_cli run_check_dispatch stop_check_dispatch check_dispatch_verdict heartbeat_sidecar_running land_lease_budget
   # The wrapper's own traps: INT and TERM exit 0, and the EXIT trap (cleanup_temp) stops a running dispatch.
   printf '%s\n' "trap 'exit 0' INT TERM" "trap 'stop_check_dispatch || true' EXIT" \
     'resolve_check_dispatch_cli; rc=0; run_check_dispatch || rc=$?; echo "rc=$rc code=$CHECK_DISPATCH_CODE"'; } > "$SGU_DRIVER"
 SGU_ENV=(PYTHON_CMD="$PY" NODE_CMD="$NODE" PROJECT="$SGU/project" LAND_TASK_ID=task-sgu FROZEN_COMMIT="$SGU_C" FROZEN_CANDIDATE_ID=cand-sgu
-  SCRIPT_DIR="$SGU/scripts" SECURE_TEMP_DIR="$SGU/sec" RUNTIME_PROTECTED=0 MOE_REL= BLUE= GREEN= NC= SGU_FAKE="$SG_FAKE")
+  SCRIPT_DIR="$SGU/scripts" SECURE_TEMP_DIR="$SGU/sec" RUNTIME_PROTECTED=0 MOE_REL= BLUE= GREEN= NC= SGU_FAKE="$SG_FAKE" SGU_STARTED="$SGU/started")
 # sgu ROW EXPECTED [VAR=VALUE...] -- one driver run (its output in $SGU/out); the last line must be EXPECTED.
 sgu() {
   local row="$1" want="$2" got; shift 2
@@ -1410,9 +1426,9 @@ for bound in 0 -1 abc 86401 1.0001; do
   sgu "U4 $bound" 'rc=1 code=MOE_CHECK_DISPATCH_TIMEOUT_INVALID' MOE_CHECK_DISPATCH_TIMEOUT_SEC="$bound" FAKE_CHECK_DISPATCH=pass
   [ ! -e "$SGU_EV" ] || vmc_fail "U4 $bound" 'the dispatch ran'
 done
-SECONDS=0
 sgu U5 'rc=1 code=MOE_CHECK_DISPATCH_TIMEOUT' SGU_GRACE=1 MOE_CHECK_DISPATCH_TIMEOUT_SEC=1 FAKE_CHECK_DISPATCH=hang-hard
-sgu_dead U5 "$(sgu_pid)"; [ "$SECONDS" -le 15 ] || vmc_fail U5 "the TERM-ignoring dispatch took ${SECONDS}s to stop"
+n=$(($(date +%s) - $(cat "$SGU/started")))
+sgu_dead U5 "$(sgu_pid)"; [ "$n" -le 15 ] || vmc_fail U5 "the TERM-ignoring dispatch took ${n}s from its start to stop"
 [ "$(sgu_terms)" = 1 ] || vmc_fail U5 "got $(sgu_terms) TERMs, expected one before the KILL"
 # U7: TERM the wrapper (the driver) during the timeout's grace. Its EXIT trap still
 # finishes the stop: no second TERM (check-dispatch.mjs handles one, and a second
@@ -1424,6 +1440,7 @@ n=0; until [ "$(sgu_terms 2>/dev/null)" = 1 ]; do n=$((n + 1)); [ "$n" -lt "$POS
 kill -TERM "$SGU_BG" 2>/dev/null || true; rc=0; wait "$SGU_BG" || rc=$?
 kill "$SGU_WATCH" 2>/dev/null || true; wait "$SGU_WATCH" 2>/dev/null || true
 sgu_dead U7 "$(sgu_pid)"
+! grep -q '^rc=' "$SGU/out" || vmc_fail U7 "the driver finished its stop before our TERM: $(cat "$SGU/out")"
 [ "$rc" = 0 ] && [ "$(sgu_terms)" = 1 ] || vmc_fail U7 "exit $rc and $(sgu_terms) TERMs, expected exit 0 and one: $(cat "$SGU/out")"
 sgu U6 'rc=1 code=MOE_WORKTREE_PROJECT_NOT_TOP' MOE_REL=sub FAKE_CHECK_DISPATCH=pass
 [ ! -e "$SGU_EV" ] || vmc_fail U6 'the dispatch ran'
