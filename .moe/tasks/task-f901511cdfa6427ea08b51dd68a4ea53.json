@@ -14,94 +14,60 @@
     {
       "stepId": "step-1",
       "description": "Pin `fast-check` ^5.0.1 as a devDependency of packages/moe-daemon; only the tests here use it. The lockfile gains two dev packages, fast-check and pure-rand. Generate it with `npm install --package-lock-only` in a snapshot, then apply the same lines with your editor.\nCreate scripts/toolbox/property-check.mjs, self-contained with Node built-ins only, because a toolbox run can import only pinned files. CLI: `--module=<project path>` (one or more), `--property=<id>`, `--seed=<int32>` (default 1, fixed, so the same arguments give the same result), `--path=<fast-check path>` (needs --property), `--runs=1..10000` (default 100), `--seconds=1..540` (default 60, whole run). Unknown or repeated flags, values over a cap, and modules outside cwd (realpath too): usage on stderr, exit 2.\nA module default-exports `{ id: fc.property(...) }`. Load fast-check with createRequire from the nearest node_modules from the module's folder up to cwd, never above and never an install. Missing, or older than 4.11: `tool-unavailable`.\nIn the header say: properties belong to invariants and state transitions; write a state transition as an array of actions, because `fc.commands` cannot be replayed by seed and path; a model adds a property module only after `property-undefined`; this never replaces a test suite.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/package.json",
         "packages/moe-daemon/package-lock.json"
       ],
       "newFiles": [
         "scripts/toolbox/property-check.mjs"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/package.json",
-        "packages/moe-daemon/package-lock.json",
-        "scripts/toolbox/property-check.mjs"
-      ],
-      "note": "fast-check ^5.0.1 pinned as a daemon devDependency. The lockfile is byte-identical to `npm install --package-lock-only` output and adds only fast-check 5.0.1 and pure-rand 8.4.2. property-check.mjs has its CLI, header and fast-check lookup. The tests were written first and all 25 failed because the script did not exist.",
-      "startedAt": "2026-12-23T03:39:41.633Z",
-      "completedAt": "2026-12-23T03:50:42.802Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Run the properties in one worker thread of the same file, with its stdout and stderr discarded. The main thread terminates it at the time cap, which also stops a synchronous endless loop. Keep the worker's event loop alive, or a promise that never settles ends it early and reads as a crash.\nfast-check 5 has no `fc.check`, no default export and no `interruptAfterTimeLimit` parameter. Get the run details from `fc.assert` with noDefaultPlugins, noGlobalPlugins and one plugin whose `onAllRunsComplete(details)` keeps them; that also works on 4.11.\nFor each property: run with endOnFailure and post the first failure; shrink it with a second run from its path; replay the minimal path once with endOnFailure to set `reproduced` (a throw means false). If time ends during shrinking, the posted failure is still a counterexample, with minimal:false.\nA property holds only when numRuns equals the requested runs. `failed` with a null counterexamplePath means too many discarded inputs (`property-exhausted`), and v5 also sets `interrupted` there. With --path, a null path and 0 runs means the path leads to no input.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/toolbox/property-check.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/property-check.mjs"
-      ],
-      "note": "Worker thread with a private MessageChannel, drained after the thread's exit event, so what was found survives a timeout, process.exit, a crash or out-of-memory. Each property: find, shrink from the found path, replay; reproduced needs the same path and the same printed input. Nothing runs when a module fails to load, an id is defined twice or the chosen id is undefined. fast-check 4.11.1 and 5.0.1 gave the same findings on six properties.",
-      "startedAt": "2026-12-23T03:50:42.822Z",
-      "completedAt": "2026-12-23T03:56:11.148Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Print one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `property-check`. Each finding has rule = the outcome, path = the module, symbol = the property id and a fixed message. Rules: property-holds (info), property-counterexample (error), property-skipped (warning), property-replay-passes (info), and as errors with complete:false property-timeout, -crashed, -exhausted, -replay-missed, -undefined, -duplicate, module-failed, tool-unavailable.\n`actual` is JSON of at most 2000 characters: seed, path, runs, minimal, reproduced, fastCheck version, error, then counterexample, which is what gets cut. Replace cwd in error text with `.`.\nCoverage: total = every defined property, checked = held or broken, skipped = the rest. So --property, a replay or a timeout never gives a clean report. An id defined in two modules refuses the whole run, so a supplied module cannot replace a defined property.\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut. Exit 1 on any counterexample, else 2 when incomplete, else 0.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/toolbox/property-check.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/property-check.mjs"
-      ],
-      "note": "One moe.toolbox report, errors first, inside the daemon's 262144-byte cap. actual stays valid JSON of at most 2000 characters: the counterexample is cut first, a path over 1000 characters becomes null, and control/format characters are escaped so the daemon alters nothing. Exit 1 for any counterexample, else 2 when incomplete, else 0. A chosen property among others, a replay, a timeout or a crash never reads as clean.",
-      "startedAt": "2026-12-23T03:56:11.163Z",
-      "completedAt": "2026-12-23T03:56:14.831Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Write packages/moe-daemon/src/toolbox/propertyCheck.test.ts. It spawns the script with process.execPath in temp projects whose node_modules/fast-check is a junction to the daemon's copy (unlink it before deleting the folder), and reads stdout with parseDiagnosticReport and isCleanReport. Fixtures use `import * as fc`. Run the cases concurrently.\nRows: an invariant that holds is clean, exit 0; a door state machine shrinks to [[\"lock\",\"open\"]], and running again with the reported seed and path gives the same counterexample and path; the same path after a fix is replay-passes and not clean; an endless loop with --seconds is property-timeout, exit 2, with later properties listed as skipped; a loop entered while shrinking still reports the counterexample; a property that never settles is a timeout; process.exit in a property is a crash; fc.pre(false) is exhausted; a flaky property has reproduced:false; --property lists the others as skipped and is not clean; duplicate id; undefined id; empty module; missing fast-check; console.log in a module does not break the report; --runs=10001, a repeated flag and `../x.mjs` are refused.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/propertyCheck.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/propertyCheck.test.ts"
-      ],
-      "note": "29 tests, all pass on Windows, typecheck exit 0; the 28 before the last row also pass on Linux (Node 24.16). They failed before the script existed (25 of 25). 34 deliberate breakages of the script: 31 caught, a 32nd after adding a row for a replay whose inputs are all discarded. The two left are second guards: the path comparison beside the printed-input comparison, and the run count fast-check 5 always meets.",
-      "startedAt": "2026-12-23T03:56:14.849Z",
-      "completedAt": "2026-12-23T03:56:20.260Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract.checkRefs[0] verbatim in Bash from the task worktree. Pass = exit 0, a clean typecheck, and all new tests run with none skipped. Use the fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0] run verbatim on Windows from the worktree: exit 0 in 17 s, typecheck clean, 57 of 57 tests passed (29 new, 28 in diagnostics.test.ts), none skipped.",
-      "startedAt": "2026-12-23T03:56:20.275Z",
-      "completedAt": "2026-12-23T03:56:45.896Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-6",
       "description": "Self-review this task's diff with adversarial-self-review. Check that no timeout, crash, cut run or stale replay path can exit 0 with a clean report, that nothing runs after the worker is terminated, and that a long path or counterexample still leaves `actual` valid JSON.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Self-review: no code change needed. A timeout, crash, cut report or passing replay is never a clean report; the thread's messages are read only after it has exited; long paths, errors and counterexamples leave actual valid JSON (tested). Also run: Node 22.24 on Windows (29 of 29), late rejections, throw undefined, an endless exit handler, out-of-memory. Considered and left: a property module can reach the worker's own port and forge a result, as it could forge any property; a native blocking call ends only when it returns (documented in the header).",
-      "startedAt": "2026-12-23T03:56:45.916Z",
-      "completedAt": "2026-12-23T03:57:51.142Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-dda2780b",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "Commit 13e5b5c5 works well and DoD items 1, 2 and 3 hold. Two things block approval.\n\n1. DoD item 4. When a module hangs or exits while it loads, the properties of the modules loaded before it vanish from the report: coverage is 0/0 and no finding names them. Modules after it are not named either. The report is incomplete and exits 2, so this is not a false clean, but it does not say which tests were dropped. Plan step 3 (total = every defined property, skipped = the rest), the script header (line 18) and the completion summary all say they are counted and listed. A module with a syntax error already does this correctly.\n\n2. Size. The commit is 453 net lines, or 412 without the generated package-lock.json. The cap is 400, and no project, epic or task rail waives it for this task.\n\nWhat passed: checkRefs[0] re-run verbatim (exit 0, 57 of 57, typecheck clean); the 29 new tests on Linux with Node 24.21; parity-check and lint; git diff --check; the candidate tree matches the commit, which is on origin/moe/work-2026-10-24. All 9 of my mutants were killed. About 25 further runs by hand (shrinking, replay, out-of-memory, late rejections, an endless exit handler, fast-check 4.11.1) behaved as documented, apart from the gap above and one optional note.\n\nTo pass:\na. Count and list every property of a module that did load, and name each module that was not reached. Add the test row from my task comment.\nb. Trim to 400 net lines or fewer without the lockfile, or file the size waiver whose text is in the comment.\nc. Re-run checkRefs[0] fresh and submit that run.\nLeave the rest of the script's logic alone.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -110,10 +76,23 @@
   ],
   "priority": "MEDIUM",
   "order": 15,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-93f9dea21bf14906bdd3211199eb99b0",
+      "author": "qa-d3526356",
+      "content": "QA round 1 on 13e5b5c5: material for the rework. The verdict is in the rejection.\n\n**1. Test row for the coverage gap.** Add it to the `it.concurrent.each` table. It fails on the landed script (coverage 0/0, `property-timeout` only). It passed, with your 29 tests, on a scratch copy where each loaded property is posted as skipped at load and each module is listed before any loads. That copy's script stayed at 247 lines.\n\n```ts\n  ['a module that never loads, among others', { 'a.mjs': define(holds('p')), 'b.mjs': `await ${NEVER};`, 'c.mjs': define(holds('r')) },\n    ['--module=b.mjs', '--module=c.mjs', CAP], 2, ['property-timeout', 'property-skipped', 'property-skipped p']],\n```\n\nIf your fix gives another order, or another rule for the module that was not reached, change the row. What matters is that `p` is counted and listed, and that `c.mjs` is named.\n\n**2. Size.** The completion is 453 net lines. I do not count the 41 lines npm generated in package-lock.json, which leaves 412 (script 247, tests 164, package.json 1). The cap is 400. Choose one:\n\na. Trim to 400 or fewer, not counting the lockfile. Do not drop a test row or an assertion, and do not join code lines to win the count. Comments are the place to look: lines 2 and 3 of the script repeat the usage string on line 245, and the header and JSDoc comments take about 30 lines.\n\nb. File `moe.propose_rail` as an EPIC ADD_RAIL before `complete_task`, with your final numbers in place of N, S and T, and post the proposal id in #governors:\n\n> EX-15 size exception. EX-15 (task-f901511cdfa6427ea08b51dd68a4ea53), the property-check adapter, as landed in completion 13e5b5c5 plus the QA-required fix on moe/work-2026-10-24, may retain N net changed lines (git diff --numstat summed over its completions, without the generated package-lock.json) across exactly these 3 files: scripts/toolbox/property-check.mjs S, packages/moe-daemon/src/toolbox/propertyCheck.test.ts T, packages/moe-daemon/package.json 1. This waives size only: every DoD item, the project and epic rails, independent QA and fresh verification still apply. Grow it only by fixes QA requires. Do not re-slice or re-land the bytes. It covers no other task.\n\nRoute a needs no human decision, so it is probably faster.\n\n**3. Optional, does not block.** `HOST_FOLDER` misses the working directory when Node prints it as a file URL with escaped characters. From a folder named `sp ace#1`, a module with `import './x.json'` gives the error `Module \"file:///D:/…/sp%20ace%231/x.json\" needs an import attribute`, with the whole host path in it.",
+      "timestamp": "2026-12-23T04:13:06.775Z"
+    },
+    {
+      "id": "comment-eac25a3673b44b4eaa259abb5fe2d1c2",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2, for whoever picks up QA round 1, on point b (size). The human is asleep, and only they can approve a size waiver, so a waiver would park this row for hours. If the total can come to 400 net lines or fewer without package-lock.json, fix included, by real simplification, please trim. Do not drop a test or a check, weaken an assertion, or cram lines together to get there. If it cannot be done that way, file the waiver with QA's text and the final counts, finish the row, and post the proposal id in #governors.",
+      "timestamp": "2026-12-23T04:13:23.431Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.567Z",
-  "updatedAt": "2026-12-23T04:04:37.977Z",
+  "updatedAt": "2026-12-23T04:13:39.446Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.674Z",
@@ -123,26 +102,25 @@
     "firstClaimAt": "2026-12-22T22:00:47.250Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "worker-66e0abfe",
     "qa-d3526356"
   ],
-  "tier": "standard",
-  "effort": "xhigh",
+  "tier": "heavy",
+  "effort": "max",
   "model": "claude-opus-5-6",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6"
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "no broad tests silently removed.",
+      "rejectedAt": "2026-12-23T04:13:15.094Z",
+      "rejectedBy": "qa-d3526356"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:12:05.737Z",
   "executionContract": {
     "sourceAssumptions": [
@@ -173,8 +151,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T03:59:49Z",
-    "at": "2026-12-23T04:04:37.977Z"
+    "sessionId": "qa-d3526356@2026-12-23T04:04:49Z",
+    "at": "2026-12-23T04:13:38.607Z"
   },
   "workStartedAt": "2026-12-23T03:39:41.633Z",
   "reviewStartedAt": "2026-12-23T03:58:48.150Z",
@@ -211,5 +189,59 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T04:13:15.094Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "no broad tests silently removed."
+    ],
+    "issues": [
+      {
+        "type": "missing_feature",
+        "file": "scripts/toolbox/property-check.mjs",
+        "line": 137,
+        "description": "Properties are posted as skipped only after every module has loaded. Repro: --module=good.mjs (2 properties) --module=hang.mjs (await new Promise(() => {})) --module=other.mjs --seconds=3 gives coverage 0/0/0 and one finding, property-timeout hang.mjs. With process.exit(0) in place of the hang: 0/0/0 and only module-failed. Expected: good.mjs's 2 properties counted and listed as skipped, and other.mjs named."
+      },
+      {
+        "type": "missing_feature",
+        "file": "packages/moe-daemon/src/toolbox/propertyCheck.test.ts",
+        "line": 94,
+        "description": "The rows for a module that never loads and a module that exits use one module each, so no row sees that the other modules' properties are lost. Add the row given in my task comment; it fails on 13e5b5c5."
+      },
+      {
+        "type": "other",
+        "file": "scripts/toolbox/property-check.mjs",
+        "description": "Size: 412 net changed lines without the generated lockfile (script 247, tests 164, package.json 1), over the 400 cap, and no rail waives it. Trim comments, not test rows or assertions, or file the EPIC ADD_RAIL whose text is in my task comment."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "Commit 13e5b5c5 works well and DoD items 1, 2 and 3 hold. Two things block approval.\n\n1. DoD item 4. When a module hangs or exits while it loads, the properties of the modules loaded before it vanish from the report: coverage is 0/0 and no finding names them. Modules after it are not named either. The report is incomplete and exits 2, so this is not a false clean, but it does not say which tests were dropped. Plan step 3 (total = every defined property, skipped = the rest), the script header (line 18) and the completion summary all say they are counted and listed. A module with a syntax error already does this correctly.\n\n2. Size. The commit is 453 net lines, or 412 without the generated package-lock.json. The cap is 400, and no project, epic or task rail waives it for this task.\n\nWhat passed: checkRefs[0] re-run verbatim (exit 0, 57 of 57, typecheck clean); the 29 new tests on Linux with Node 24.21; parity-check and lint; git diff --check; the candidate tree matches the commit, which is on origin/moe/work-2026-10-24. All 9 of my mutants were killed. About 25 further runs by hand (shrinking, replay, out-of-memory, late rejections, an endless exit handler, fast-check 4.11.1) behaved as documented, apart from the gap above and one optional note.\n\nTo pass:\na. Count and list every property of a module that did load, and name each module that was not reached. Add the test row from my task comment.\nb. Trim to 400 net lines or fewer without the lockfile, or file the size waiver whose text is in the comment.\nc. Re-run checkRefs[0] fresh and submit that run.\nLeave the rest of the script's logic alone.",
+      "rejectedAt": "2026-12-23T04:13:15.094Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "no broad tests silently removed."
+      ],
+      "issues": [
+        {
+          "type": "missing_feature",
+          "file": "scripts/toolbox/property-check.mjs",
+          "line": 137,
+          "description": "Properties are posted as skipped only after every module has loaded. Repro: --module=good.mjs (2 properties) --module=hang.mjs (await new Promise(() => {})) --module=other.mjs --seconds=3 gives coverage 0/0/0 and one finding, property-timeout hang.mjs. With process.exit(0) in place of the hang: 0/0/0 and only module-failed. Expected: good.mjs's 2 properties counted and listed as skipped, and other.mjs named."
+        },
+        {
+          "type": "missing_feature",
+          "file": "packages/moe-daemon/src/toolbox/propertyCheck.test.ts",
+          "line": 94,
+          "description": "The rows for a module that never loads and a module that exits use one module each, so no row sees that the other modules' properties are lost. Add the row given in my task comment; it fails on 13e5b5c5."
+        },
+        {
+          "type": "other",
+          "file": "scripts/toolbox/property-check.mjs",
+          "description": "Size: 412 net changed lines without the generated lockfile (script 247, tests 164, package.json 1), over the 400 cap, and no rail waives it. Trim comments, not test rows or assertions, or file the EPIC ADD_RAIL whose text is in my task comment."
+        }
+      ]
+    }
+  ]
 }

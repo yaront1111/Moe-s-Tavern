@@ -14,38 +14,52 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development) with two candidate commits in a tiny Git fixture. Under EX16_REAL=1 the EX-06 executor fixture must run the actual guest script on committed bytes under pair/ in the archive. Change one line to export const positive = (n: number) => n > 0; leave a second mutable line unchanged. A nested Vitest check of positive(1) leaves n >= 0 alive; adding positive(0) is false kills that mutant. Assert both candidate IDs, exact mutant and covering/killing test locations, no other line mutated, and unchanged checkout/index.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/mutation.test.ts"
       ],
-      "startedAt": "2026-12-23T04:09:18.474Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ],
+      "note": "Reopened a3cf7173: matched QA against current code. Kept the real positive(1) and stronger boundary test, added a candidate with positive(-1).toBeFalsy() and assertions for both the covered warning and static survivor without fabricated locations. RED in disposable Git Bash archive with offline 10.2.0/5.1.2 pair, EX16_REAL=1 vitest run src/toolbox/mutation.test.ts -t \"boundary assertion\": failed 1 as expected, report null. A separate native run exited 0 with 5 mutants, including >= covered by test 0 and static ArrowFunction surviving with testsCompleted=1, coveredBy=[]. Fix at evidence step.",
+      "startedAt": "2026-12-23T04:09:18.474Z",
+      "completedAt": "2026-12-23T04:12:26.883Z"
     },
     {
       "stepId": "step-2",
       "description": "Add runMutation(state, candidateId, job, execute) at EX-06’s admitted executor boundary using its landed types. Match the request’s stored candidate to the task, attempt and bound tree, never a preview. Require a pinned on-demand Node diagnostics tool stryker with just target (path) and line (integer). Read one portable src/<simple-stem>.ts and its sibling .test.ts within scope using readRepositorySource at the captured commit. Require complete files. Via openProjectGit use bounded diff-tree -r -p -U0 --no-ext-diff --no-textconv --no-renames on the literal target from full baseRevision to that commit. Require a line ≤512 bytes within a nonempty added-side hunk. Test no launch for wrong binding, unsafe/test paths, unchanged/deleted line or incomplete reads.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Rechecked the already landed EX-06 boundary: binding checks the current owner, attempt, candidate and tree. changedLine validates the pin, scoped complete sources, line bounds and the literal zero-context Git diff. No change needed here; QA failures occur after execution. In the offline archive: vitest run src/toolbox/mutation.test.ts -t \"never launches|delegates\" passed all 16 selected cases.",
+      "startedAt": "2026-12-23T04:12:26.898Z",
+      "completedAt": "2026-12-23T04:12:39.640Z"
     },
     {
       "stepId": "step-3",
       "description": "Add the guest-only Node entry. Accept only --line=N and --target=path. Require approved project-local @stryker-mutator/core and @stryker-mutator/vitest-runner 10.2.0 with Vitest 5.1.2; missing or incompatible → exit 2, no install or fallback. Stage only those two regular files and fixed JSON config in a fresh directory under the disposable source root. Run node_modules/@stryker-mutator/core/bin/stryker.js via process.execPath and argv run <config>, Vitest plugin only, mutate [target:N-N], concurrency 1, inPlace/incremental/symlinkNodeModules false. Suppress child logs. Forward only fresh bounded native JSON privately on success, other failures exit 3. Clean in finally; EX-03 limits the whole process tree and removes the VM.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/stryker.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Reverified the existing guest against the archived offline pair; the real native report includes all 9 job.json settings unchanged (plus Stryker defaults). Scratch Node probes: missing or incompatible local toolchain → 2, unexpected args or missing input → 3, all silent with no new entries. No script change needed: the drift defect is that the host accepts contradictory evidence, not that the guest requests these settings.",
+      "startedAt": "2026-12-23T04:12:39.659Z",
+      "completedAt": "2026-12-23T04:13:04.506Z"
     },
     {
       "stepId": "step-4",
       "description": "Execute the unchanged job once. Only after completion with matching measured commit/tree and approved environment attach the stored candidateId to the advisory report. Validate schema 1.0, StrykerJS version, exact files and source bytes, and 1–64 unique in-range mutants. Join coveredBy/killedBy to testFiles[path].tests by ID. Emit EX-04 findings with mutator + replacement digest, one-based source span and bounded test path:line:column references in actual. Survived is a review warning (possibly equivalent), never proof of a bug; Killed is info. Return {result, report}; only normalized result goes to EX-06. No raw sources, test names or errors in either.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T04:13:04.525Z"
     },
     {
       "stepId": "step-5",
@@ -88,7 +102,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T04:09:18.474Z",
+  "updatedAt": "2026-12-23T04:13:04.525Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
@@ -98,7 +112,7 @@
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -110,7 +124,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [
     {
       "item": "Known weak test yields survivor, strong test kills it",

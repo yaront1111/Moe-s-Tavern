@@ -14,33 +14,54 @@
     {
       "stepId": "step-1",
       "description": "In `packages/moe-daemon/src/state/FileWatcher.ts` `start()`, choose the watch mode from the filesystem: when `process.platform === 'linux'` and `fs.statfsSync(root).type` is the v9fs magic `0x01021997`, watch only `<root>/project.json` with `usePolling: true`. Everywhere else keep today's call unchanged (whole root, no polling). Keep chokidar's default 100 ms interval: a self-write's ignore token expires after 500 ms, so a slower poll would reload the store on the daemon's own writes. Do not poll the whole root. On a copy of this board (about 1,150 tasks) that used 74% of a core and slowed ordinary async reads to over 1 s; `project.json` alone used 0.7%. Say that reason in a short comment.\n\nTests in `FileWatcher.paths.test.ts` (chokidar is mocked there; stub `fs.statfsSync` and the platform): v9fs on linux polls `project.json`; another type (ext4 `0xef53`) on linux watches the root without polling; win32 and darwin watch the root without polling. Tests in `FileWatcher.test.ts` with real chokidar and the mode forced to polling: an in-place edit, a replace by rename, and an edit after `project.json` was deleted and recreated each reach `onChange`; a write announced with `ignorePath` does not.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/FileWatcher.ts",
         "packages/moe-daemon/src/state/FileWatcher.paths.test.ts",
         "packages/moe-daemon/src/state/FileWatcher.test.ts"
       ],
-      "startedAt": "2026-12-23T04:08:10.449Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/FileWatcher.ts",
+        "packages/moe-daemon/src/state/FileWatcher.paths.test.ts",
+        "packages/moe-daemon/src/state/FileWatcher.test.ts"
+      ],
+      "note": "Selects the canonical project.json path and default polling only for Linux v9fs; keeps existing native options. Windows RED with the selection test and original code: 2 expected failures (no filesystem probe), 8 passes. WSL focused run with the fix: 5/5 polling cases passed (write, rename, delete/recreate/edit, ignored self-write, close). Replaced overlapping older lifecycle/filter assertions; final named gate and native suite run in step 3.",
+      "startedAt": "2026-12-23T04:08:10.449Z",
+      "completedAt": "2026-12-23T04:11:20.412Z"
     },
     {
       "stepId": "step-2",
       "description": "In the WSL section of `docs/DEVELOPMENT.md`, state the behavior: a daemon running inside WSL on a project under `/mnt/<drive>` gets no change events from that mount, so it polls `.moe/project.json`, and a hand edit there (toolbox approvals and revocations included) applies without a restart. Other `.moe/` files edited outside the daemon are read at the next reload or restart. Native filesystems, and a Windows daemon used by WSL agents, keep event-based watching.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/DEVELOPMENT.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/DEVELOPMENT.md"
+      ],
+      "note": "WSL guide now identifies v9fs, the live project.json reload for manual approvals/revocations, when other .moe files are read, and the unchanged native/Windows-daemon mode.",
+      "startedAt": "2026-12-23T04:11:20.423Z",
+      "completedAt": "2026-12-23T04:11:35.580Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify once, inside WSL, from the root of a `git archive` snapshot of your commit on the Linux filesystem, with Node 24 first on PATH (the distro default 20.18 is too old; `~/.nvm/versions/node/v24.21.0/bin` exists) and Linux `node_modules` in both packages (mem:gotcha-linux-vitest-reuse-native-node-modules). Command: `(cd packages/moe-daemon && npx vitest run src/state/FileWatcher) && mkdir -p /mnt/d/projexts/moes/.scratch/wsl-watch && (cd packages/moe-proxy && npm run build && TMPDIR=/mnt/d/projexts/moes/.scratch/wsl-watch npx vitest run src/toolbox.integration.test.ts)`. `toolbox.integration.test.ts` must stay unmodified, and `CHOKIDAR_USEPOLLING` must be unset, because it overrides the mode being tested. Also run the `src/state/FileWatcher` test files once under native Windows Node from a snapshot, for the event-based path.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Exact checkRefs[0] passed (exit 0) under WSL Ubuntu 24.04/Node 24.21.0: FileWatcher 36/36, proxy build/typecheck, unchanged toolbox integration 3/3 (42.20s), TMPDIR confirmed v9fs; CHOKIDAR_USEPOLLING and CHOKIDAR_INTERVAL unset. Native Windows Node 24.16.0 also passed FileWatcher 36/36. Both snapshots used git archive of task HEAD b18c776c plus the four byte-matched working changes (wrapper owns commits), with lockfile installs isolated from the live checkout. WSL sources on the Linux filesystem. Quality gate parity-check.sh + npm run lint exited 0.",
+      "startedAt": "2026-12-23T04:11:35.596Z",
+      "completedAt": "2026-12-23T04:13:06.249Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff. Check that no non-v9fs path changed its chokidar options, that a daemon self-write of `project.json` in polling mode does not trigger a reload, and that `stop()` still closes the watcher in polling mode.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed all four changed paths. Non-v9fs still supplies the same canonical root, depth, filter, ignoreInitial and write-stability options; non-Linux skips statfs. The v9fs branch shares the existing event/suppression/close path, leaves Chokidar's 100 ms interval, and opens no second watcher. The test observes Chokidar emit the change for an atomic self-write and confirms no reload callback after debounce; separate polling test observes closed after stop(). No change to the proxy integration, and git diff --check is clean.",
+      "startedAt": "2026-12-23T04:13:06.268Z",
+      "completedAt": "2026-12-23T04:13:19.027Z"
     }
   ],
   "planRevision": 1,
@@ -57,11 +78,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:02:00.921Z",
-  "updatedAt": "2026-12-23T04:08:10.449Z",
+  "updatedAt": "2026-12-23T04:13:19.027Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T04:02:15.929Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 4
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -71,7 +93,12 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:07:38.386Z",
   "executionContract": {
