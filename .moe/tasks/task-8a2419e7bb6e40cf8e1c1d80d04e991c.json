@@ -14,30 +14,44 @@
     {
       "stepId": "step-1",
       "description": "In docsLiteralReplace.ts, let a second recipe kind reuse what prepareDocsPatch and assessPostpatch already do, instead of copying it. Take the kind and its bytes-producing function as parameters for: the bound instance and committed definition, the digest guards, regenerating the contract with its scope and check-snapshot comparison, and the post-commit rule (exactly one changed path, mode 100644, expected sha256). Edit in place and export; do not move code to another file. prepareDocsPatch keeps its signature, and every docs-replace-* reason stays the same. docsLiteralReplace.test.ts is the guard: it passes unedited.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/context/recipes/docsLiteralReplace.ts"
+      ],
+      "note": "Shared prepareBoundPatch, committed text reads and exact post-commit validation in place; preparation checks regenerated scope, contract and protected snapshot before calling a producer. prepareDocsPatch signature and existing docs test file unchanged. Git Bash offline HEAD archive: scratch-only probe failed for missing prepareBoundPatch; npx tsc -p tt.json and npx vitest run src/context/recipes/docsLiteralReplace.test.ts green (96 existing + 1 probe, 97/97).",
+      "startedAt": "2026-12-23T01:50:42.182Z",
+      "completedAt": "2026-12-23T01:54:21.857Z"
     },
     {
       "stepId": "step-2",
       "description": "Test first. New formatImportPatch.ts registers two recipe kinds, format-file and import-replace. The committed definition carries everything and the request's inputs must be {}, so no agent supplies any part of an edit.\n- format-file params, exactly: path, originalSha256, expectedSha256, tool, identity (the toolbox tool's id and its sha256: identity).\n- import-replace params: the same plus before and after, each one line that starts with import, export or from.\n- Equal hashes, unknown keys, a non-canonical path or one under .moe are refused.\n- assessSource: the committed 100644 text at path must hash to originalSha256. It runs no tool.\n- instantiate: one step and contract like the docs kind's, scope [path], naming the expected hash and the tool identity.\nTests in formatImportPatch.test.ts through instantiateRecipe on a real temporary repo: both kinds instantiate; each refusal above falls back to ordinary planning; once the expected bytes are committed, the same recipe is refused (the no-op case).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
         "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
+        "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
+      ],
+      "note": "Registered format-file and import-replace with exact definition schemas, empty inputs, a read-only committed text preimage check, and a one-path contract naming the tool, identity and expected bytes. Real Git + instantiateRecipe in the offline archive: npx vitest run src/toolbox/formatImportPatch.test.ts red 18/18 (recipe-kind-unknown), then green 18/18 including post-commit refusal. npx tsc -p tt.json exit 0.",
+      "startedAt": "2026-12-23T01:54:21.876Z",
+      "completedAt": "2026-12-23T01:56:00.299Z"
     },
     {
       "stepId": "step-3",
       "description": "Add the preparation for both kinds on step 1's shared function.\n- Tool: parse moe-toolbox.json from the bound commit with readRepositorySource and parseToolboxManifest, then pinTool against the project root. The pin's identity must equal params.identity. This needs the owner's normal tool approval, separate from the recipe's.\n- Run it once through host.ts createToolExecutor with EX-06's execute input: bound commit, stored workspace and owner, args {}, approvedCheckEnvironments. Do not use runToolInvocation: it refuses patch tools and returns before the run ends. Require completed, exit 0, an approved environment and the bound commit as source.\n- format-file: the pin must have outcome patch and scope.write exactly [path]. Its stdout is the whole new file.\n- import-replace: runStructuralRule returns the preview. Its path, commit, rule tool identity, before, after and both hashes must equal the definition's. Splice after into the committed bytes at the preview's byte span.\n- Either way the bytes are used only if they hash to expectedSha256. Refusals are fixed codes with no tool text.\nTests, with a stand-in executor: exact bytes for both kinds (one file with BOM, CRLF and Unicode); the import literal also in a comment; two real matches; unapproved, disabled, missing or drifted tool; another identity; wrong stdout; exit 1; timeout; wrong source commit; a preview for another path. Every refusal returns no bytes, and pin refusals never reach the executor.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/formatImportPatch.ts",
         "packages/moe-daemon/src/toolbox/formatImportPatch.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:56:00.337Z"
     },
     {
       "stepId": "step-4",
@@ -80,11 +94,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:50.403Z",
-  "updatedAt": "2026-12-23T01:50:01.008Z",
+  "updatedAt": "2026-12-23T01:56:00.337Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:46:01.542Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -94,7 +109,10 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:52:50.677Z",
   "executionContract": {
@@ -129,5 +147,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T21:45:58Z",
     "at": "2026-12-22T21:53:39.368Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:50:42.182Z"
 }

@@ -84,7 +84,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -101,16 +101,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:41:17.231Z",
+  "updatedAt": "2026-12-23T01:58:33.955Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T01:58:03.020Z",
+    "wallClockMs": 14624323
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-79284a81"
+    "worker-79284a81",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -150,10 +153,11 @@
   "planApprovedAt": "2026-12-22T21:59:32.292Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T01:14:55Z",
-    "at": "2026-12-23T01:41:17.231Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T01:50:58Z",
+    "at": "2026-12-23T01:58:33.955Z"
   },
   "workStartedAt": "2026-12-23T01:16:19.020Z",
   "reviewStartedAt": "2026-12-23T01:40:55.368Z",
@@ -190,5 +194,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T01:58:03.020Z",
+  "reviewCompletedAt": "2026-12-23T01:58:03.020Z",
+  "reviewSummary": "Reviewed git show 6cb68709cdd998d0e3f65e06ba13b7315748ad65 and git branch --contains: on moe/work-2026-10-24; parent 99c8617e and tree 8537db07 match candidate. Four planned files +443/-72 (net +371). Re-ran task.verification = checkRefs[0] verbatim in Git Bash on a clean detached clone of that commit, fresh archives, exit 0: Windows Node 24.16 and Ubuntu 24.04 WSL Node 24.21 npx tsc -p tt.json clean, npx vitest run src/toolbox/host.test.ts 79/79 each, node --test scripts/tests/local-runner-{snapshot,dispatch}.test.mjs 67 passed/2 POSIX-only skips Windows, 69/69 WSL. Windows npx vitest run src/toolbox/invocation.test.ts src/tools/toolbox.test.ts src/toolbox/approvedPatch.test.ts 95/95. git diff --check, node --check both scripts, bash scripts/tests/parity-check.sh && npm run lint clean. Verified registered project/branch and HEAD before and after export, commit/tree/merged digest remeasurement before scoped execution, no shared dirt or candidate overlays, disjoint handlers, no Git changes, fixed refusals, pre-abort no fork, in-flight disconnect holding capacity through cleanup/exit and rejecting late success. Compiled host smoke with real pinTool and resolveAttemptWorkspace also passed on both systems: concurrent sparse-worktree preview and candidate with staged/unstaged edits, binary addition and deletion, same Git bytes and no leftover abort listeners; also SHA-256 Git on WSL. Simulated VM only. Private transport for EX-13b, no MCP or protected evidence changes.",
+  "requiredCheckAtDone": null
 }

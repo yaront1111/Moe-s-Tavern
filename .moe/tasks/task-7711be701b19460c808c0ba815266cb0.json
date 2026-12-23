@@ -14,34 +14,53 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development): extend ToolTestHarness with a parsed proposal and a legacy DONE task in its project. Use openAttempt with a revision snapshot, recordCandidate, recordReview, recordCheckDispatch and recordCheckObservation, not mocked policy. In the scratch project protect a tiny test-owned script that verifies pinned bytes, a positive hit and zero hits on unrelated input. Run only this fixture from the test (Node argv, no shell); bind its result to its own identity. Assert exact lookup and pinned bytes for the precise adapter and refusal for a separately pinned overbroad one that fails only the unrelated case.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ],
+      "note": "Added two parsed, separately pinned proposal fixtures in the existing ToolTestHarness. Each runs only test-owned Node argv, checking entry/config bytes and a positive hit before the unrelated-input case; the broad adapter exits 2 on that case. Real attempt, candidate, dispatch, observation and review stores. RED: Git Bash / Node 24.16 archive + overlay, npx vitest run src/toolbox/trust.test.ts: 34 passed, 2 failed as expected, both because the current EX-02 decoder rejects reviewTaskId as INVALID_INPUT.",
+      "startedAt": "2026-12-23T01:50:47.965Z",
+      "completedAt": "2026-12-23T01:53:39.968Z"
     },
     {
       "stepId": "step-2",
       "description": "Vary one fact per case. Cover ordinary and near-miss ids, malformed grants, approval alone, split grants, disabled/drift, missing state, foreign project/epic, missing task and mixed triggers/outcomes or writes. From the passing fixture deny reopen, supersession, missing/foreign producer, stale revision, producer/Excellence review, later rejection and unmet delivery. Isolate wrong H, command, script, snapshot/entry drift, wrong tree or dispatch, no observation, reported-only success and live environment revocation. Check refusal codes, not generic throws.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts"
+      ],
+      "note": "Expanded the denial matrix, with freshly bound definitions/dispatches to isolate wrong evidence. RED: in the archive npx vitest run src/toolbox/trust.test.ts reported 47 failed / 37 passed: three-field approval incorrectly accepted, four-field grants rejected as INVALID_INPUT. Scoped tsc reports only the two absent state arguments. The approved two-file scope keeps these cases with the 219-line EX-02 suite (test file exceeds the default 300 lines); no other files changed.",
+      "startedAt": "2026-12-23T01:53:39.986Z",
+      "completedAt": "2026-12-23T01:56:17.598Z"
     },
     {
       "stepId": "step-3",
       "description": "Reserve only ^exc-[0-9a-f]{60}$. Allow an optional reviewTaskId only on those approvals (validateEntityId); an absent id decodes but cannot qualify. Add optional trailing state: StateManager to assertToolTrusted and optional state to pinTool's options; forward before copying the pin. Preserve ordinary EX-02 behavior. Proposals require a matching live project, only on-demand, only diagnostics, empty scope.write and one live approval binding project, tool, exact identity and qualification together. Keep disable precedence; refuse unqualified as TOOL_NOT_APPROVED so search omits it, without suggesting a three-field grant suffices. EX-21b wires callers.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ],
+      "note": "Added the exact reserved id rule, strict optional reviewTaskId via validateEntityId, authoritative live settings and optional state on both entry points, keeping disabled/ordinary refusals and reusing manifest TOOL_ID. Node 24 archive overlay: npx tsc -p tt.json clean; filtered npx vitest run src/toolbox/trust.test.ts passed all 51 approval/shape/ordinary cases. Full trust suite 51 passed, 33 RED as expected before evidence checks (steps 4–5). EX-21b still owns caller wiring.",
+      "startedAt": "2026-12-23T01:56:17.615Z",
+      "completedAt": "2026-12-23T01:57:44.301Z"
     },
     {
       "stepId": "step-4",
       "description": "Resolve reviewTaskId exactly via state.getTask; require DONE and state.getEpic(task.epicId).projectId matching the project. Require positive current approved plan revision, listCandidatesForTask’s last candidate and its own same-task producer via getAttempt, not the reviewer’s open attempt. Use assertReviewedCandidateCurrent for the producer revision. Require the last listReviewsForTask decision for that candidate to approve, with a nonblank reviewer distinct from the producer and not Excellence (including seat variants). Reject evidence predating the latest reopen/rejection. Require evaluateDeliveryEvidence(...).satisfied; unreadable evidence denies.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/trust.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:57:44.319Z"
     },
     {
       "stepId": "step-5",
@@ -85,11 +104,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T01:50:04.017Z",
+  "updatedAt": "2026-12-23T01:57:44.319Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -99,7 +119,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:55:35.081Z",
   "executionContract": {
@@ -126,5 +150,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T22:52:04Z",
     "at": "2026-12-22T22:55:59.535Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:50:47.965Z"
 }
