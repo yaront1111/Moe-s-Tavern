@@ -84,14 +84,17 @@
     {
       "stepId": "step-6",
       "description": "From the worktree root on non-root Linux/WSL (Node 24, Python 3.11+; Windows skips the shim), run node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs and record fresh totals with AE1 and SH5 executed.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T09:56:35.291Z"
+      "modifiedFiles": [],
+      "note": "Worktree root, WSL Ubuntu-24.04 uid 1000, Node v24.21.0, Python 3.12.3. node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs → exit 0, 135 tests, 132 passed (AE1 SH5 H10 H11 SF2 SF4 TY1 all ran), 0 failed, 3 existing skips AB12/S21/LA5 in 24.29 s. First full run: 131 pass, 1 fail TY1 only (dist absent), 3 skip. Built TY1 dependency from git archive 8d621b72 -- packages/moe-daemon under seat TEMP with npm ci --prefer-offline and npm run build (native WSL IPC, DrvFS TMPDIR breaks tsx); confirmed lock/generated hashes unchanged. Used a temporary dist junction in this worktree only, removed after each run. WSL bash scripts/tests/parity-check.sh && npm run lint exited 0; git diff --check clean. Only the five planned files differ.",
+      "startedAt": "2026-12-23T09:56:35.291Z",
+      "completedAt": "2026-12-23T10:00:23.428Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -103,12 +106,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T09:56:35.291Z",
+  "updatedAt": "2026-12-23T10:02:05.394Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:42:07.543Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 5
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -123,7 +126,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:46:43.116Z",
@@ -146,11 +150,47 @@
   "planApprovedAt": "2026-12-23T09:46:43.253Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T09:42:03Z",
-    "at": "2026-12-23T09:47:12.606Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T09:46:46Z",
+    "at": "2026-12-23T10:02:05.394Z"
   },
-  "workStartedAt": "2026-12-23T09:47:58.720Z"
+  "workStartedAt": "2026-12-23T09:47:58.720Z",
+  "reviewStartedAt": "2026-12-23T10:01:01.464Z",
+  "verification": {
+    "command": "node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs",
+    "exitCode": 0,
+    "outputTail": "✔ SF1 forward sends one tools/call over loopback /mcp and resolves the daemon's raw result object (24.213601ms)\n✔ SF2 every failure rejects with one fixed code and releases the socket, timer and abort listener (72.717493ms)\n✔ SF3 no runner key is read or sent: the constructor gets the URL alone, whatever MOE_RUNNER_KEY_DIR says (6.960764ms)\n✔ SF4 a daemon.json for another project or a non-loopback bind refuses before any socket opens (14.22117ms)\n✔ SJ1 a worker job admits exactly the guest change on the commit's tree, and nothing reaches the checkout (130.056669ms)\n✔ SJ2 the credential reaches only the job step's job object: no other step, provider, forward call, env, outcome or output (145.772556ms)\n✔ SJ3 a QA job refuses a non-empty candidate before admission; an empty one is ok with no admission (94.82681ms)\n✔ SJ4 each stage failure is its one fixed code with no later stage; only unverified VM state stops the seat (425.618112ms)\n✔ SJ5 seat-job: the credential only on stdin, job bytes relayed, one marked outcome line last; exit 0 ok, 1 failure, 2 usage (532.817613ms)\nℹ tests 135\nℹ suites 0\nℹ pass 132\nℹ fail 0\nℹ cancelled 0\nℹ skipped 3\nℹ todo 0\nℹ duration_ms 24289.108642",
+    "reportedAt": "2026-12-23T10:01:01.464Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/local-runner-bridge.test.mjs",
+    "scripts/tests/local-runner-agents.test.mjs",
+    "scripts/local-runner/agent-seat.mjs",
+    "scripts/local-runner/guest-session.mjs",
+    "scripts/local-runner/guest-mcp-shim.py"
+  ],
+  "completionSummary": "VM agents now see e.g. “Moe refused the tool call: EXECUTION_EVIDENCE_INELIGIBLE.” in the MCP message and data.code. Only a matched, well-formed daemon JSON-RPC error can supply a primitive 1–64 character code matching the original seat grammar. No upstream message, path, argument or credential is forwarded. Seat failures retain SEAT_FORWARD_FAILED; transport, malformed errors and unrelated throws keep BRIDGE_UPSTREAM_FAILED. No supervisor, certification pin or frame-shape change.\nVerified the regression RED first (AE1, SH5, H10). Fresh checkRefs[0] from the worktree root under WSL Ubuntu 24.04 uid 1000, Node 24.21.0, Python 3.12.3: exit 0, 132 passed, 0 failed, 3 existing skips AB12/S21/LA5 in 24.29s. AE1 real supervisor/shim with fake CLIs and scripted daemon, SH5, H10/H11, SF2/SF4 and TY1 ran. Focused host controls 8/8 on native Windows too. Parity + npm run lint and git diff --check passed.\nQA setup: first full run 131 passed, 1 failed (TY1 missing daemon dist), 3 skipped. Built packages/moe-daemon in a pinned 8d621b72 git archive under seat TEMP via npm ci --prefer-offline and npm run build, using native WSL IPC temp (forcing DrvFS TMPDIR gives tsx ENOTSUP); lock/generated hashes unchanged. Temporarily linked the absent worktree dist to that build for TY1, then removed the junction. No live VM run.",
+  "commits": [
+    {
+      "sha": "594ff1e89f28e5b8061ab36f20f9d114fe10ae5b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T09:46:46Z",
+      "paths": [
+        "scripts/local-runner/agent-seat.mjs",
+        "scripts/local-runner/guest-mcp-shim.py",
+        "scripts/local-runner/guest-session.mjs",
+        "scripts/tests/local-runner-agents.test.mjs",
+        "scripts/tests/local-runner-bridge.test.mjs"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T10:01:57.459Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
