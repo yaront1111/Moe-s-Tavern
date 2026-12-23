@@ -72,8 +72,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -85,7 +85,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T06:26:30.316Z",
-  "updatedAt": "2026-12-23T09:05:22.386Z",
+  "updatedAt": "2026-12-23T09:12:04.053Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T08:45:06.630Z",
@@ -95,7 +95,9 @@
     "firstClaimAt": "2026-12-23T08:45:09.130Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T09:11:39.294Z",
+    "wallClockMs": 1590164
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -138,10 +140,11 @@
   "planApprovedAt": "2026-12-23T08:57:13.339Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T08:57:10Z",
-    "at": "2026-12-23T09:04:38.408Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T09:05:03Z",
+    "at": "2026-12-23T09:12:04.053Z"
   },
   "workStartedAt": "2026-12-23T08:57:51.594Z",
   "reviewStartedAt": "2026-12-23T09:03:55.066Z",
@@ -176,5 +179,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T09:11:39.294Z",
+  "reviewCompletedAt": "2026-12-23T09:11:39.294Z",
+  "reviewSummary": "Reviewed landed e36edef0 on moe/work-2026-10-24 (candidate tree matched; 3 files, +30/-3, net +27). DoD met: Windows at 8+ CPUs defaults to 4 workers; low-core Windows and Linux/macOS defaults, original fixtures/assertions and the 5 s timeout are unchanged; troubleshooting documents contention and the override. Re-ran checkRefs[0] verbatim from a pinned scratch clone with native Windows Node 24.16.0: scoped tsc passed, config resolved 4/5000, 27 files passed including reviewBinding and excellenceReport, 1362 passed/3 skipped (206.80 s, exit 0, no retry). Explicit --maxWorkers=2 and VITEST_MAX_WORKERS=2 each resolved 2/5000. git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed.",
+  "requiredCheckAtDone": null
 }
