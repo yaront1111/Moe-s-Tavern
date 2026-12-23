@@ -14,12 +14,15 @@
     {
       "stepId": "step-1",
       "description": "Read EX-22a's landed EXCELLENCE contract at PluginMessage in packages/moe-daemon/src/server/WebSocketServer.ts first; it wins over names here. In MoeProjectService add `internal fun requestExcellence(action: String, ifRevision: String? = null, maxBatches: Int? = null, invocationIds: List<String>? = null, timeoutMs: Long = EXCELLENCE_TIMEOUT_MS): CompletableFuture<JsonObject?>`. Null means unavailable, the future never fails, and the default timeout is 10 s. EX-22c calls this signature. Send through commandSender.sendMessage, without ensureConnected, so a refused call publishes no status. requestId is a UUID without dashes; omit unset keys. Refuse without sending: an unknown action, a change with no ifRevision, any extra argument on status, maxBatches or invocationIds on stop, and values outside the DoD limits.\nTests in MoeProjectConnectionTest: exact payload for each action, distinct ids across calls, limits 1/32 against 0/33, 8 against 9 ids, duplicate and uppercase ids, and each refused combination sending no frame. No EXCELLENCE frame after connect and the next 3 s GET_STATE refresh.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
       ],
+      "modifiedFiles": [],
+      "note": "Reopen audit: the existing requestExcellence signature, UUID hex payload, action validation, no-connect send and boundary/board-poll loopback tests match step 1; the JetBrains subtree has no diff from df6f9e55. EX-22a is not landed; using amend-1's requestId contract. No wire change needed. Both QA findings confirmed: cleanup owns the stage returned to callers (fix in step 2); messageQueue has only a declaration and poll, and the private wrapper only that drain (remove in step 3). Full suite in step 4.",
       "startedAt": "2026-12-23T11:05:21.035Z",
+      "completedAt": "2026-12-23T11:05:51.083Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -34,33 +37,54 @@
     {
       "stepId": "step-2",
       "description": "Keep pending calls in a map from requestId to its WebSocketClient and future. Check the connection, register and send under wsLock, so a change never goes out on a socket that replaced the one checked. Complete futures outside the lock. Every completion, timeout included, removes the entry.\nFail pending calls by client, not all at once as failPendingReadiness does: onClose, onError and disconnect() clean up after releasing wsLock, when a successor may already have calls. openClient also needs it for the oldClient it swaps out, because that client's onClose is then ignored as stale. dispose() is covered by disconnect().\nTests: never connected, send refusal, client error, server close, disconnect and dispose each give null and leave the map empty. Swapping the client with fixture.startConnection while a call is pending resolves that call. A retired client's onClose, or its onMessage carrying the successor's id, leaves the successor pending until its own reply.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "QA DoD 3: added a live unanswered request that cancels the public future, waits for zero pending entries under wsLock, and checks the original socket is still open. cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --tests com.moe.services.MoeProjectConnectionTest.cancelling*Excellence* (Git Bash/JDK 21, jetbrains-gradle) failed 1/1 with 'Cancelled request remained pending after timeout' before the fix, passed 1/1 after. Return a CompletableFuture.copy() of the cleanup stage; cancellation or independent caller completion can no longer suppress the exact-entry removal. The source timeout and all result publication stay outside wsLock. Released lease, no Java process left.",
+      "startedAt": "2026-12-23T11:05:51.106Z",
+      "completedAt": "2026-12-23T11:08:12.597Z"
     },
     {
       "stepId": "step-3",
       "description": "In MoeMessageDispatcher add a defaulted callback `onExcellence: (requestId: String, payload: JsonObject?) -> Unit` (five test classes construct the dispatcher). EXCELLENCE_STATUS takes the id from its object payload and passes that payload on unparsed; EX-22c owns field checks. ERROR with operation EXCELLENCE takes the top-level id and passes null. Test for it before isReadinessError, whose message match could otherwise claim it. Also consume an ERROR with no operation whose message is exactly `Unknown message type: EXCELLENCE`. Read ids with stringOrNull. Never log or publish the error text.\nDecision: a frame with no usable id, the legacy error included, completes nothing. Its call ends as unavailable at its timeout.\nTests: two concurrent calls answered in reverse order each get their own payload; a call times out, then its late reply leaves the retry pending; untagged, wrong-id, numeric-id and array-payload frames followed by the right reply on the same socket (frame order avoids a sleep); a tagged error gives null at once; the legacy error gives null after a short timeout. In the error cases onError and onDaemonError stay silent, a later STATE_SNAPSHOT still applies, a GET_STATE error still reaches listeners, and a pending readiness call is unaffected. With two fixtures, one service's reply never completes the other's call.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
+      ],
+      "note": "QA dead path: git grep confirmed no producer or external user of the private messageQueue; its reconnect drain was the private handleMessage wrapper's only caller. Removed all three and the obsolete queue comment. The sole live path still captures its source socket in messageDispatcher.handle, and direct dispatcher calls retain the default callback. Verified dispatch order for tagged and legacy errors, readiness and snapshots; ConcurrentLinkedQueue remains in use by pendingReadiness. git diff --check passed. The existing loopback/dispatcher cases run with the next full gate.",
+      "startedAt": "2026-12-23T11:08:12.743Z",
+      "completedAt": "2026-12-23T11:08:41.205Z"
     },
     {
       "stepId": "step-4",
       "description": "Verify once from the task worktree root in Bash (Git Bash on Windows, JDK 21), holding the jetbrains-gradle lease (mem:convention-jetbrains-gradle-lease): `cd moe-jetbrains && ./gradlew test --rerun`. Require exit 0 with the new MoeProjectConnectionTest cases in build/test-results. Release the lease even on failure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh cd moe-jetbrains && ./gradlew test --rerun from worktree in Git Bash, JDK 21.0.11, jetbrains-gradle lease held and released. Set GRADLE_OPTS='-Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process' for the no-daemon/in-process Kotlin settings without changing checkRefs[0]. Exit 0, BUILD SUCCESSFUL in 1m 15s. JUnit XML: 770 total, 764 passed, 6 skipped, 0 failures/errors. All 35 MoeProjectConnectionTest cases passed, including the new cancellation case. No Java process left after the build. Worktree quality gate 'bash scripts/tests/parity-check.sh && npm run lint' also exited 0.",
+      "startedAt": "2026-12-23T11:08:41.379Z",
+      "completedAt": "2026-12-23T11:10:41.417Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this task's diff: a disconnect landing between register and send, a delayed cleanup of the old socket after a new one opened, and a consumer callback that calls the service again. Confirm no completion runs under wsLock and no path sends a change twice.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review of the reopen and cumulative diff: one EXCELLENCE send site, serialized with registration and socket replacement; no retry on refusal/disconnect. Matching uses the actual frame source, current client and id. Retirement filters by client and timeout removal matches the exact entry, so delayed cleanup cannot clear successors. Futures complete after unlocking; the service-owned cleanup precedes publication to the copy, including on cancellation and reentrant callbacks. Untagged errors remain private. git diff --check passed; only service + connection test changed in this repair (+18/-15). Fresh cd moe-jetbrains && ./gradlew test --rerun: 764 passed, 6 skipped, 0 failed/errors, including 35/35 connection tests. Parity + lint exit 0.",
+      "startedAt": "2026-12-23T11:10:41.443Z",
+      "completedAt": "2026-12-23T11:11:10.119Z"
     }
   ],
   "planRevision": 2,
@@ -97,12 +121,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T11:05:21.035Z",
+  "updatedAt": "2026-12-23T11:11:10.120Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -114,7 +138,13 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [
     {
       "item": "Deliver only matched EXCELLENCE_STATUS payloads to the internal consumer for allowlisted rendering in EX-22c. Send refusal, disconnect, dispose, timeout, malformed envelope and EXCELLENCE error resolve unavailable, without automatic retry or retaining pending calls.",

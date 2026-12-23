@@ -14,90 +14,70 @@
     {
       "stepId": "step-1",
       "description": "Make a landing retry completable in the evidence gate.\n\n`assertCompletionEvidenceEligible` (util/executionAuthorization.ts; its one caller is completeTask.ts) also takes the daemon state. Evidence on the caller's own attempt counts as today. New: while `task.landingRetry` is set, a plan step also counts when its `completedAt` is at or before `landingRetry.at` and any attempt of this task (`listAttempts`) recorded evidence for it at the approved revision. The refusal's code, text and context stay as they are.\n\nWhy this rule: qa_reject, a reopen and a replan all clear `completedAt`, so an older stamp means the step was not redone since the completion that failed to land. Look across all attempts, not only the last: a retry attempt records no step evidence, so a second failed landing would otherwise be refused again. No new stored field is needed.\n\nCorrect the three texts this makes untrue: the function's doc comment, the `StepCompletionEvidence` comment in types/schema.ts (comment only) and the complete_task tool description.\n\nTests go in completionAuthorization.test.ts and drive the real claim_next_task (`executionRoute: 'vm'`, `worktreeMode: 'on'`), get_context, complete_task and finalize_attempt `unlanded`. That file pins real readiness, so mock it behind a toggle that is off by default, as tools/executionRoute.test.ts does. Cases:\n- accepted: after an unlanded landing, a new attempt that calls only get_context and complete_task reaches REVIEW, and so does a third attempt after a second unlanded landing. Assert both tools are in the worker list of scripts/local-runner/guest-mcp-tools.json.\n- refused, naming step-1: no landingRetry, step-1 done by a released attempt, step-2 by the next.\n- refused, naming both steps: landingRetry set, plan revision moved.\n- refused, naming step-1: landingRetry set, steps reset at the same revision, step-1 redone by one attempt and step-2 by the next.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/util/executionAuthorization.ts",
         "packages/moe-daemon/src/tools/completeTask.ts",
         "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/util/executionAuthorization.ts",
-        "packages/moe-daemon/src/tools/completeTask.ts",
-        "packages/moe-daemon/src/types/schema.ts",
-        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "note": "Round 2, for the QA regression at executionAuthorization.ts:121. On a landing retry, an earlier attempt's evidence now counts for a step only if it was recorded at or after that step's latest `startedAt`. qa_reject and every reopen reset the steps, so a redone step starts later than anything the rejected round recorded. The other two conditions stay: the step's `completedAt` is at or before `landingRetry.at`, and the evidence is at the approved plan revision. The refusal's code, text and context are unchanged.\n\nNew tests in completionAuthorization.test.ts:\n- \"refuses steps redone under observe after a rejection, whatever the rejected round recorded\" is QA's repro through the real handlers: strict round landed, qa_reject, both steps redone under observe, landing failed, verified-local reactivated. It asserts EXECUTION_EVIDENCE_INELIGIBLE naming step-1 and step-2, with no write.\n- \"never counts one step's evidence for another\" closes a gap that a mutation check found.\n\nRED: with the c598dd27 gate the first new test failed (complete_task succeeded) and the other 37 passed. GREEN: 39 of 39 pass; tsc --noEmit exits 0. Genuine retries still work: the test that accepts a second and a third attempt passes. Mutation check: removing any one condition (start bound, failed-landing bound, plan revision, step id, landingRetry set) fails at least one test.",
-      "startedAt": "2026-12-23T10:35:40.279Z",
-      "completedAt": "2026-12-23T10:48:11.777Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Document the retry route as the code behaves.\n\n- docs/MCP_SERVER.md, **Strict completion** under moe.complete_task: state the landing-retry rule, and that every other new attempt and any changed plan revision is still refused. Say what proves changed bytes on a retry: the fresh `verification` this call requires, and the owed checks run on the new candidate.\n- docs/SCHEMA.md, the **`stepCompletions`** paragraph: same correction.\n- docs/roles/worker.reference.md, LANDING rule: one clause where it says to call `moe.complete_task`, saying that under verified-local the steps completed before the failed landing still count while the plan revision is unchanged. Leave everything from `Both prompts end with this rule, verbatim:` onward as it is; the launcher harnesses pin that text.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts (mem:convention-role-doc-edits-regenerate-initfiles, its WORKTREE MODE part). Only the worker.reference.md entry may change: marker, body line and one new shipped sha. task-7d154d34 changes the same generated lines, which is why this row depends on it.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/SCHEMA.md",
         "docs/roles/worker.reference.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ],
-      "modifiedFiles": [
-        "docs/MCP_SERVER.md",
-        "docs/SCHEMA.md",
-        "docs/roles/worker.reference.md",
-        "packages/moe-daemon/src/generated/initFiles.ts",
-        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ],
-      "note": "Round 2, for the QA item at worker.reference.md:98 and failed DoD 3. The LANDING rule, MCP_SERVER.md (Landing retry) and SCHEMA.md (`stepCompletions`) now state one rule: on a landing retry a step carries over only on verified-local evidence from its latest execution, at the approved plan revision, when that execution ended before the failed landing. Being completed before the failed landing is not enough. A step last completed under legacy or observe has no such evidence, whatever it recorded before a rejection or reopen, and the call is refused EXECUTION_EVIDENCE_INELIGIBLE naming it. MCP_SERVER.md gives the exact comparisons.\n\nBoth the role doc and MCP_SERVER.md also say what a refused VM seat does: its tool list (scripts/local-runner/guest-mcp-tools.json) has no moe.request_replan, so it calls moe.report_blocked.\n\ninitFiles.ts was regenerated in a scratch clone at merge base c598dd27, copied back with the Edit tool, and is byte-equal (cmp) to the generator output. Only three lines changed, all in the worker.reference.md entry: marker, rule line, one new shipped sha. The text from \"Both prompts end with this rule, verbatim:\" onward is unchanged. completionAuthorization.test.ts: only the describe title was reworded to match the rule.",
-      "startedAt": "2026-12-23T10:48:11.806Z",
-      "completedAt": "2026-12-23T10:50:30.864Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verify once: run checkRefs[0] exactly as stored, from this worktree, in bash (Git Bash on Windows). It tests a scratch clone holding this worktree's tracked docs/ and packages/ changes and took about 35 s at planning. A pass is exit 0 with 12 test files passed (319 tests at planning, plus the new ones). `FAIL scripts/ changed` means guest-supervisor.py or another script moved, which this row must not do. `FAIL initFiles.ts stale` means step 2's regeneration is missing or used the wrong base.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "checkRefs[0], fetched from the daemon and run exactly as stored from this worktree in Git Bash: exit 0, 12 test files and 327 tests passed. That includes scripts/ unchanged since merge base c598dd27, role-doc lint, initFiles.ts fresh and tsc clean.\n\nProject quality gate (`bash scripts/tests/parity-check.sh && npm run lint`): exit 0.\n\nThe target branch has moved on since the merge base and touches none of my files. As an extra check I applied this diff to its tip df6f9e55 in a scratch clone: tsc clean, initFiles.ts fresh, and 12 test files (475 tests) passed, including completeStep, qaReject, repairActivation and attemptStore. The first run of that set had one failure: a 5 s timeout in attemptStore.test.ts, \"allocates generations 1, 2, 3 for three sequential attempts\", while two other heavy jobs were running. The same set run alone passed.",
-      "startedAt": "2026-12-23T10:50:30.890Z",
-      "completedAt": "2026-12-23T10:53:12.341Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: evidence counted for a step that was reset and redone after the failed landing; a row without landingRetry, or with a malformed `landingRetry.at`, getting past the gate; prior attempts read when there is no landing retry, so that one malformed old record would block an ordinary completion.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed the whole diff against c598dd27 as an attacker. No change needed.\n\nThe plan's three risks, each pinned by a test that fails when the condition is removed:\n- A step reset and redone after the failed landing is refused (`completedAt` bound).\n- A row without landingRetry, or with an unreadable `landingRetry.at`, is refused.\n- Earlier attempts are read only on a landing retry, so one malformed old record blocks no ordinary completion.\n\nThe new risk was refusing genuine retries, because every step now needs a `startedAt`. Checked in code: complete_step refuses a step that is not IN_PROGRESS, start_step is the only writer of IN_PROGRESS and always stamps `startedAt`, and complete_step's `startNext` calls that same handler. A missing or unreadable `startedAt` fails closed.\n\nKnown corner, left as is: a strict complete_step records its evidence, its task write then fails and that seat goes away; the profile is rolled back and another seat completes the still IN_PROGRESS step; that landing fails and verified-local comes back. The entry still counts, because it belongs to the same execution of the step. Closing it would need a change in completeStep.ts, outside this plan.\n\nAlso ran the 12 other daemon test files that read these docs or the tool descriptions: 399 tests passed.",
-      "startedAt": "2026-12-23T10:53:12.381Z",
-      "completedAt": "2026-12-23T10:55:17.310Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "Strict evidence regression (CQ-M rail: no isolation downgrade / no weakening evidence; CQ-M05 E2) plus DoD 3. Reviewed c598dd27 on moe/work-2026-10-24, +147/-20. checkRefs[0] verbatim in a pinned Git Bash clone passed lint, generation, tsc and 325/325 tests. DoD 1/2 examples and unchanged scripts/ verified. The step-4 mixed-profile concern is reproducible, not just theoretical.\n\nAdditional isolated Vitest probe using ToolTestHarness, only heldReadiness mocked ready. Start with an observe snapshot, worktree mode on, local-branch delivery, approved revision 3. Use state.updateSettings to activate verified-local; A claims via VM, serves context, completes both steps and task, finalizes landed. Roll back to observe, QA claims/reads/rejects (steps reset, same revision). B redoes both steps under observe (no stepCompletions), completes, finalizes unlanded/gate. Reactivate verified-local; C claims via VM, reads context and submits fresh verification. Generation 4 incorrectly gets success:true, REVIEW. Identical probe on dbcc909c stays WORKING with EXECUTION_EVIDENCE_INELIGIBLE for both steps. On c598dd27 without A's rejected history the observe-only retry is also refused: the discarded evidence is decisive. Fresh verification is not step evidence. No real VM run.\n\nDoD 3: LANDING promises unchanged-revision steps still count, but the observe-only control shows that is insufficient. Qualify it and the MCP/SCHEMA rule for the corrected evidence boundary.",
+  "reopenCount": 2,
+  "reopenReason": "DoD 3 and CQ-M's no-weakening-of-evidence rail fail. The worker's disclosed partial-write case is reproducible. On 1de77c87 the only successful complete_step was under observe, but verified-local complete_task accepted the retry. This contradicts LANDING and Strict completion; it is not fixed by weakening those docs.\n\nScratch Vitest probe (ToolTestHarness; readiness held ready, one injected task write failure; no edits to task or attempt records):\n1. worktreeMode on, deliveryPolicy local-branch. Submit and approve a one-step plan under observe (rev 1). Use state.updateSettings to activate verified-local. VM A claims, reads context, starts step-1. Fail writeEntity for tasks only during complete_step, after the attempt write has succeeded. The call rejects; the step remains IN_PROGRESS.\n2. Deregister A (terminal_closed), roll back to observe, B claims and completes the in-progress step with modifiedFiles ['file.ts']. B records no stepCompletions. complete_task, then finalize_attempt unlanded/gate.\n3. Reactivate verified-local. VM C claims, reads context, supplies fresh passing verification. Gen 3 gets success:true/REVIEW, not EXECUTION_EVIDENCE_INELIGIBLE for step-1. Without A's failed call the same sequence refuses; the genuine strict retry succeeds. On pre-task dbcc909c the same partial-write case refuses and stays WORKING.\n\nVerified candidate tree 3611da82 on moe/work-2026-10-24, round 2 +62/-27. Pinned scratch Git Bash checkRefs[0] verbatim passed (lint, generation, tsc, 12 files/327 tests), parity-check.sh + lint passed. DoD 1, 2, 4 and the previous reject/reopen regression pass. No real VM run.",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "priority": "HIGH",
   "order": 541.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-7d339ae8a36d4454820966c55a816fc9",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0, for the architect who re-plans this task.\n\nTHE PATTERN: both rejections have the same cause. The rule decides from timestamps and shared step ids whether earlier strict evidence belongs to the step's current completion.\n- Round 1: evidence from before a QA rejection counted for steps redone under observe.\n- Round 2: a complete_step that wrote the attempt but failed to write the task left evidence behind, and it counted for another worker's observe completion, because the step's startedAt survives a lost worker.\nAnother time comparison will probably move the gap again. The next rejection reaches the reopen cap and may park the row for the human. EX-24 and task-1a8f1d0e wait on this row, and so does task-9f3f19bc.\n\nWHAT I ASK\n1. State in the plan the exact guarantee: which completion a piece of evidence proves, and what makes it stop counting.\n2. Consider an explicit link in place of the time test. For example, the write that marks the step COMPLETED also records which strict attempt and generation completed it; an observe completion, a reset or a reopen leaves or clears that; and the retry accepts only evidence the step itself names. An attempt entry whose task write failed then proves nothing. This is a suggestion, the design is yours. If it needs completeStep.ts or a schema field, widen the scope, as QA also suggests.\n3. Before submitting, ask the QA seat that rejected it whether that guarantee meets DoD 3, and which sequence it must also refuse. That worked for EX-13b.\n4. Keep both QA probes as regression tests, and keep genuine consecutive strict retries passing. Do not weaken the documents to match the code; QA has ruled that out.",
+      "timestamp": "2026-12-23T11:10:54.630Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:05:08.152Z",
+  "updatedAt": "2026-12-23T11:11:28.240Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 8,
     "executedStepCount": 8,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "worker-dda2780b",
+    "architect-5144b70d",
     "qa-a19b17a1"
   ],
   "dependsOn": [
@@ -107,16 +87,16 @@
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [
     {
       "item": "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc.",
       "rejectedAt": "2026-12-23T10:26:08.871Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc.",
+      "rejectedAt": "2026-12-23T11:10:41.476Z",
       "rejectedBy": "qa-a19b17a1"
     }
   ],
@@ -149,10 +129,11 @@
   "planApprovedAt": "2026-12-23T09:38:43.435Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T10:26:13Z",
-    "at": "2026-12-23T10:57:32.387Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T11:05:06Z",
+    "at": "2026-12-23T11:11:28.240Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [
@@ -237,7 +218,7 @@
     "source": "agent-reported"
   },
   "completionSummary": "Round 2: fixes both QA findings on c598dd27.\n\n1. Regression, executionAuthorization.ts. On a landing retry, an earlier attempt's evidence now counts for a step only if it was recorded at or after that step's latest `startedAt`. A rejection or reopen resets the steps, so a step redone under observe no longer passes on what the rejected round recorded. The other conditions and the refusal's code, text and context are unchanged. Genuine retries, including a second in a row, are still accepted.\nYour repro is now a test through the real handlers: EXECUTION_EVIDENCE_INELIGIBLE for step-1 and step-2, before any write. It failed on the old gate. A second new test covers the step-id match, which no test caught.\n\n2. DoD 3. worker.reference.md, MCP_SERVER.md and SCHEMA.md now say that only steps with verified-local evidence from their latest execution carry over. The first two add that a refused VM seat calls moe.report_blocked, because it has no request_replan. initFiles.ts is regenerated; only its worker.reference.md entry changed.\n\nChecks after the last edit:\n- checkRefs[0] as stored: exit 0, 12 files, 327 tests.\n- Quality gate (parity-check, lint): exit 0.\n- This diff on target tip df6f9e55, scratch clone: tsc clean, 475 tests passed. Its first run had one 5 s timeout in attemptStore.test.ts beside other heavy jobs; rerun alone, all passed.\n- 12 more test files that read these docs or tool texts: 399 passed.\n\nNot checked: a retry in a real VM. The tests mock verified-local readiness as ready.\n\nKnown corner, left open: a strict complete_step records evidence, its task write fails, and another seat finishes that same started step under observe. The entry still counts on a later landing retry. Closing it means changing completeStep.ts, outside this plan.",
-  "reviewCompletedAt": "2026-12-23T10:26:08.871Z",
+  "reviewCompletedAt": "2026-12-23T11:10:41.476Z",
   "rejectionDetails": {
     "failedDodItems": [
       "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc."
@@ -246,18 +227,40 @@
       {
         "type": "regression",
         "file": "packages/moe-daemon/src/util/executionAuthorization.ts",
-        "line": 121,
-        "description": "assertCompletionEvidenceEligible unions step IDs across all rounds at the same revision. The redone observe steps predate the latest landingRetry.at, so evidence predating QA rejection makes them pass. Limit reused evidence to the current execution of each step (exclude earlier rejected/reopened rounds). Keep consecutive genuine retries working. Add one mixed-profile regression test asserting refusal for both steps before writes."
+        "line": 123,
+        "description": "The step's startedAt survives worker loss. A's entry from completeStep.ts:121 precedes the separate task write at :150, so the timestamp test counts A's failed call as evidence for B's observe completion. Only reuse evidence tied to the successful strict completion of that step. Add one regression for the partial-write handoff above, asserting refusal before any retry writes. Preserve genuine consecutive retries."
       },
       {
         "type": "other",
-        "file": "docs/roles/worker.reference.md",
-        "line": 98,
-        "description": "State that only steps with qualifying verified-local evidence for the current round carry over, not every step completed before an unlanded attempt at the same revision. Update the Landing retry rule in MCP_SERVER.md and SCHEMA.md consistently, then regenerate initFiles.ts."
+        "file": "docs/MCP_SERVER.md",
+        "line": 623,
+        "description": "The statement that a step last completed under observe cannot qualify (also worker.reference.md:98) is false on this path. Keep that guarantee; describe the corrected eligibility rule here and in SCHEMA.md and keep the shipped role text in sync. Expand the plan to cover the completion writer if needed."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 3 and CQ-M's no-weakening-of-evidence rail fail. The worker's disclosed partial-write case is reproducible. On 1de77c87 the only successful complete_step was under observe, but verified-local complete_task accepted the retry. This contradicts LANDING and Strict completion; it is not fixed by weakening those docs.\n\nScratch Vitest probe (ToolTestHarness; readiness held ready, one injected task write failure; no edits to task or attempt records):\n1. worktreeMode on, deliveryPolicy local-branch. Submit and approve a one-step plan under observe (rev 1). Use state.updateSettings to activate verified-local. VM A claims, reads context, starts step-1. Fail writeEntity for tasks only during complete_step, after the attempt write has succeeded. The call rejects; the step remains IN_PROGRESS.\n2. Deregister A (terminal_closed), roll back to observe, B claims and completes the in-progress step with modifiedFiles ['file.ts']. B records no stepCompletions. complete_task, then finalize_attempt unlanded/gate.\n3. Reactivate verified-local. VM C claims, reads context, supplies fresh passing verification. Gen 3 gets success:true/REVIEW, not EXECUTION_EVIDENCE_INELIGIBLE for step-1. Without A's failed call the same sequence refuses; the genuine strict retry succeeds. On pre-task dbcc909c the same partial-write case refuses and stays WORKING.\n\nVerified candidate tree 3611da82 on moe/work-2026-10-24, round 2 +62/-27. Pinned scratch Git Bash checkRefs[0] verbatim passed (lint, generation, tsc, 12 files/327 tests), parity-check.sh + lint passed. DoD 1, 2, 4 and the previous reject/reopen regression pass. No real VM run.",
+      "rejectedAt": "2026-12-23T11:10:41.476Z",
+      "reopenCount": 2,
+      "failedDodItems": [
+        "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc."
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "packages/moe-daemon/src/util/executionAuthorization.ts",
+          "line": 123,
+          "description": "The step's startedAt survives worker loss. A's entry from completeStep.ts:121 precedes the separate task write at :150, so the timestamp test counts A's failed call as evidence for B's observe completion. Only reuse evidence tied to the successful strict completion of that step. Add one regression for the partial-write handoff above, asserting refusal before any retry writes. Preserve genuine consecutive retries."
+        },
+        {
+          "type": "other",
+          "file": "docs/MCP_SERVER.md",
+          "line": 623,
+          "description": "The statement that a step last completed under observe cannot qualify (also worker.reference.md:98) is false on this path. Keep that guarantee; describe the corrected eligibility rule here and in SCHEMA.md and keep the shipped role text in sync. Expand the plan to cover the completion writer if needed."
+        }
+      ]
+    },
     {
       "reason": "Strict evidence regression (CQ-M rail: no isolation downgrade / no weakening evidence; CQ-M05 E2) plus DoD 3. Reviewed c598dd27 on moe/work-2026-10-24, +147/-20. checkRefs[0] verbatim in a pinned Git Bash clone passed lint, generation, tsc and 325/325 tests. DoD 1/2 examples and unchanged scripts/ verified. The step-4 mixed-profile concern is reproducible, not just theoretical.\n\nAdditional isolated Vitest probe using ToolTestHarness, only heldReadiness mocked ready. Start with an observe snapshot, worktree mode on, local-branch delivery, approved revision 3. Use state.updateSettings to activate verified-local; A claims via VM, serves context, completes both steps and task, finalizes landed. Roll back to observe, QA claims/reads/rejects (steps reset, same revision). B redoes both steps under observe (no stepCompletions), completes, finalizes unlanded/gate. Reactivate verified-local; C claims via VM, reads context and submits fresh verification. Generation 4 incorrectly gets success:true, REVIEW. Identical probe on dbcc909c stays WORKING with EXECUTION_EVIDENCE_INELIGIBLE for both steps. On c598dd27 without A's rejected history the observe-only retry is also refused: the discarded evidence is decisive. Fresh verification is not step evidence. No real VM run.\n\nDoD 3: LANDING promises unchanged-revision steps still count, but the observe-only control shows that is insufficient. Qualify it and the MCP/SCHEMA rule for the corrected evidence boundary.",
       "rejectedAt": "2026-12-23T10:26:08.871Z",
@@ -283,5 +286,10 @@
   ],
   "effort": "max",
   "model": "claude-opus-5-6",
-  "codexModel": "gpt-6.3-astra"
+  "codexModel": "gpt-6.3-astra",
+  "planningEntry": {
+    "from": "REVIEW",
+    "at": "2026-12-23T11:10:41.493Z",
+    "seq": 1
+  }
 }
