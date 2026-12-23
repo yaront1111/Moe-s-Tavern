@@ -8,10 +8,49 @@
     "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In scripts/tests/ci-workflows.test.mjs add row R8: every examples/**/*.test.mjs (recursive readdirSync, backslashes turned to /) must be named by a ci.yml `node --test` step. It has no SKIP list. Like R7, assert the listing holds a known file (examples/native-starters/native.test.mjs), so a wrong directory fails. Move R7's `named` set to module level and share it: it must also accept lines that start with `node --import tsx --test `, and resolve each word against the step's working-directory (have steps() return it, join with path.posix), so a step in the wrong folder does not count. R7 keeps its behavior. Add R8 to the file's header comment. Run it before the ci.yml edit: R8 must fail naming four files, the three starters and examples/toolbox/tools.test.mjs. Note that red run.\n\nThen in .github/workflows/ci.yml, job test-typescript, after 'Upload daemon coverage', add an unguarded step 'Test the example toolbox tools' with working-directory packages/moe-daemon: one single-line `run: node --import tsx --test` naming those four files as ../../examples/... (no glob, R8 matches names). tools.test.mjs already runs inside moe-proxy's integration test; it is named here because the DoD wants every examples file named by a step. Keep it to this Ubuntu job: tsx is installed there, and python3, which the starters spawn, is on the image.\n\nIn CLAUDE.md, extend the sentence 'A new `scripts/tests/*.test.mjs` must be named by ...' with one clause: an `examples/**/*.test.mjs` must be named by such a step too, with no SKIP.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/tests/ci-workflows.test.mjs",
+        ".github/workflows/ci.yml",
+        "CLAUDE.md"
+      ],
+      "modifiedFiles": [
+        "scripts/tests/ci-workflows.test.mjs",
+        ".github/workflows/ci.yml",
+        "CLAUDE.md"
+      ],
+      "note": "RED before the CI edit: node --test scripts/tests/ci-workflows.test.mjs exited 1 with R8 alone failing (8 passed, 1 skipped); it named all three native-starters tests and toolbox/tools.test.mjs. Added the unguarded Ubuntu step naming all four, with packages/moe-daemon as its working directory, and documented the no-SKIP rule.",
+      "startedAt": "2026-12-23T16:37:42.620Z",
+      "completedAt": "2026-12-23T16:38:46.161Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify once with Git Bash from the worktree root (about 40 s, no install needed): `node --test scripts/tests/ci-workflows.test.mjs && L=$(grep -o 'node --import tsx --test .*' .github/workflows/ci.yml) && (cd packages/moe-daemon && ${L/ tsx / file:///D:/projexts/moes/packages/moe-daemon/node_modules/tsx/dist/loader.mjs })`. The second half runs the new ci.yml line itself from its own folder; only tsx is loaded, read-only, from the control checkout, because a worktree has no node_modules. Pass: exit 0, first run 9 passed and 1 skipped (the Linux-only Gradle row, on Windows), second run 48 passed and 0 skipped.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim from the worktree in Git Bash, exit 0. CI workflows: 9 passed, 1 skipped (Linux-only Gradle row), 0 failed. Extracted CI example command: 48 passed, 0 failed/skipped. No install or build in the control checkout.",
+      "startedAt": "2026-12-23T16:38:46.171Z",
+      "completedAt": "2026-12-23T16:39:48.397Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this diff. In a scratch copy, check that R8 fails for a new examples/zz/new.test.mjs and for the new step with another working-directory, and that R7 still fails for an unnamed scripts/tests/*.test.mjs.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the full diff and checked three independent scratch copies: adding examples/zz/new.test.mjs fails R8 only and names the new file; changing the example step's working-directory to packages fails R8 only and names all four files; adding scripts/tests/zz-unwired.test.mjs fails R7 only and names the new file. Each mutant exited 1 as expected. git diff --check and the configured quality gate (bash scripts/tests/parity-check.sh && npm run lint) exited 0.",
+      "startedAt": "2026-12-23T16:39:48.419Z",
+      "completedAt": "2026-12-23T16:40:42.070Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -23,16 +62,89 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:29:56.518Z",
-  "updatedAt": "2026-12-23T16:31:59.490Z",
+  "updatedAt": "2026-12-23T16:41:44.348Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T16:31:47.274Z",
     "seq": 2
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T16:31:56.064Z"
+    "firstClaimAt": "2026-12-23T16:31:56.064Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
-  ]
+    "architect-81b5b197",
+    "worker-79284a81"
+  ],
+  "tier": "standard",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T16:36:55.511Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/toolbox/manifest.ts and diagnostics.ts import only node: builtins and daemon sources with .js specifiers, so the tests need tsx but no other package."
+    ],
+    "checkRefs": [
+      "node --test scripts/tests/ci-workflows.test.mjs && L=$(grep -o 'node --import tsx --test .*' .github/workflows/ci.yml) && (cd packages/moe-daemon && ${L/ tsx / file:///D:/projexts/moes/packages/moe-daemon/node_modules/tsx/dist/loader.mjs })"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "2457897e391e221d6a78900a9d98d6dda2aa7986",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T16:36:55.548Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T16:36:52Z",
+    "at": "2026-12-23T16:41:44.348Z"
+  },
+  "workStartedAt": "2026-12-23T16:37:42.620Z",
+  "reviewStartedAt": "2026-12-23T16:41:05.184Z",
+  "verification": {
+    "command": "node --test scripts/tests/ci-workflows.test.mjs && L=$(grep -o 'node --import tsx --test .*' .github/workflows/ci.yml) && (cd packages/moe-daemon && ${L/ tsx / file:///D:/projexts/moes/packages/moe-daemon/node_modules/tsx/dist/loader.mjs })",
+    "exitCode": 0,
+    "outputTail": "n, finding, corrupt (340.7524ms)\n✔ pytest: pins, clean, finding, corrupt (197.7522ms)\n✔ ruff: pins, clean, finding, corrupt (195.7512ms)\n✔ cargo-check: pins, clean, finding, corrupt (201.7262ms)\n✔ clippy: pins, clean, finding, corrupt (175.1581ms)\n✔ rustfmt: pins, clean, finding, corrupt (176.1934ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (249.2183ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (580.2246ms)\n✔ Go requires closed package and test results, not just exit 0 (472.6208ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (504.3327ms)\n✔ cargo-check: library evidence, final status and diagnostic spans (951.5459ms)\n✔ clippy: library evidence, final status and diagnostic spans (907.9796ms)\n✔ TAP findings include nested failures but not SKIP or TODO (4715.1148ms)\n✔ a complete passing TAP log exits zero (222.5884ms)\n✔ a file import failure can repeat a TAP result number in a complete run (2227.8671ms)\n✔ TAP text inside a diagnostic block is not a result (1889.5625ms)\n✔ incomplete TAP: no test results (1003.2513ms)\n✔ incomplete TAP: zero plan (1518.1899ms)\n✔ incomplete TAP: missing plan (2502.5058ms)\n✔ incomplete TAP: short log (1714.6939ms)\n✔ incomplete TAP: short nested plan (1818.4625ms)\n✔ incomplete TAP: missing nested plan (3451.457ms)\n✔ incomplete TAP: misplaced plan (1179.5349ms)\n✔ incomplete TAP: duplicate plan (2113.8004ms)\n✔ order checker reports field type errors at the record index (3024.3416ms)\n✔ a null order breaks every pinned rule (3157.9235ms)\n✔ order checker rejects not json without a report (1235.7139ms)\n✔ order checker rejects {} without a report (3145.1727ms)\n✔ a sibling of a scope.read root is not copied (1618.3187ms)\n✔ a stale config pin names the refused file (3.5562ms)\nℹ tests 48\nℹ suites 0\nℹ pass 48\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 39197.1398\n",
+    "reportedAt": "2026-12-23T16:41:05.184Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/ci-workflows.test.mjs",
+    ".github/workflows/ci.yml",
+    "CLAUDE.md"
+  ],
+  "completionSummary": "The Ubuntu Test TypeScript job now runs all four example tests on pull requests and pushes to main, including the three native starters. R8 requires each recursive examples/**/*.test.mjs file to be named directly; R7 and R8 resolve explicit Node test arguments against each step’s working directory. CLAUDE.md documents the no-SKIP rule. Windows Git Bash checkRefs[0]: exit 0 (workflow checks 9 passed, 1 Linux-only skip; extracted CI example command 48 passed, no skips). Three scratch mutants failed the intended rows. Parity, role-doc lint and git diff --check passed. No hosted Actions run was performed.",
+  "commits": [
+    {
+      "sha": "56c7ea45b0b1a15599ca92376fbe206d33c70877",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T16:36:52Z",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "CLAUDE.md",
+        "scripts/tests/ci-workflows.test.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T16:41:44.348Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
