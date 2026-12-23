@@ -63,15 +63,19 @@
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract.checkRefs[0] verbatim once from the task worktree in Bash (Git Bash on Windows, Node 24). On Windows it runs the same checks in Windows and in Ubuntu-24.04 WSL at the same time. Pass = exit 0, no tsc output, and host.test.ts plus both local-runner suites green on each system. It extends the description's command with EX-12b's dispatch suite, because approved-patch.mjs changes. Submit that output with complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:34:15.137Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim from this worktree in Git Bash: fresh git archive d6ebb3fa plus the four overlays, Windows Node 24.16 and WSL Ubuntu-24.04 Node 24.21 concurrently, exit 0, npx tsc -p tt.json silent on both. host.test.ts 79/79 on each (77.85s Win, 13.91s WSL); node --test local-runner-{snapshot,dispatch} 67/69 Win with 2 existing POSIX-only skips S5 and E6, 69/69 WSL. Worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint exit 0.",
+      "startedAt": "2026-12-23T01:34:15.137Z",
+      "completedAt": "2026-12-23T01:36:07.035Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this diff: can an edit or commit between the guard and the export reach the VM unmeasured; can a promise settle while its child or VM is alive, or never settle after an abort; can a preview be taken for a candidate's tree; does splitting the guard weaken EX-12b's clean-checkout check.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T01:36:07.057Z"
     }
   ],
   "planRevision": 1,
@@ -92,12 +96,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:34:15.137Z",
+  "updatedAt": "2026-12-23T01:36:07.057Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -110,7 +114,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:59:32.258Z",

@@ -123,14 +123,17 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: supersede the attempt between awaits, swap the staged commit and replay a passing report. Confirm none can release an unchecked tree, alter the checkout or approve delivery.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:34:37.406Z"
+      "modifiedFiles": [],
+      "note": "Read the full diff and reviewed concurrency, inputs, failure paths and side effects. Archived Vitest private-probe.test.ts: 10/10 passed. Replaced the running attempt after each of prepare, stage, postmeasurement and dispatch; swapped the returned commit and protected pins; replayed two genuine passes from a prior candidate with the same tree; checked malformed and inherited requests. Real EX-12b dispatch through the three daemon handlers with simulated VM: two authenticated passes or refusal on unconfirmed deletion, channel closed. No unauthorized checkout, ref, index, review or receipt changes. These are boundary checks, not a cross-process lock; publication/CAS remains with the wrapper. No further edits; verified bytes unchanged (fresh checkRefs 256/256, tsc and worktree parity/lint green).",
+      "startedAt": "2026-12-23T01:34:37.406Z",
+      "completedAt": "2026-12-23T01:37:26.847Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -164,7 +167,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-23T01:34:37.406Z",
+  "updatedAt": "2026-12-23T01:37:57.424Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
@@ -174,7 +177,7 @@
     "firstClaimAt": "2026-12-22T21:27:56.791Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -191,7 +194,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:36:55.126Z",
@@ -222,11 +226,43 @@
   "planApprovedAt": "2026-12-22T21:36:55.158Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:27:54Z",
-    "at": "2026-12-22T21:37:22.527Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T01:14:54Z",
+    "at": "2026-12-23T01:37:57.424Z"
   },
-  "workStartedAt": "2026-12-23T01:16:22.554Z"
+  "workStartedAt": "2026-12-23T01:16:22.554Z",
+  "reviewStartedAt": "2026-12-23T01:37:37.517Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/approvedPatch{,.test}.ts $P/src/delivery/policy.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/approvedPatch*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/approvedPatch.test.ts src/context/recipes src/delivery/requiredChecks.strong.test.ts src/tools/recordCandidate.test.ts )",
+    "exitCode": 0,
+    "outputTail": "ema migrations applied\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"from\":1,\"to\":6,\"msg\":\"Running schema migrations\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"migration\":\"Add schemaVersion field to project.json\",\"msg\":\"Applying migration\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"migration\":\"Add teams support\",\"msg\":\"Applying migration\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"migration\":\"Add columnLimits to project settings\",\"msg\":\"Applying migration\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"migration\":\"Add chat channels and messages\",\"msg\":\"Applying migration\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"migration\":\"Replace per-task/epic auto-channels with role-based channels\",\"msg\":\"Applying migration\"}\n{\"level\":\"info\",\"time\":\"2026-12-23T01:34:26.019Z\",\"pid\":55608,\"hostname\":\"Yaron-PC\",\"from\":1,\"to\":6,\"migrations\":[\"Add schemaVersion field to project.json\",\"Add teams support\",\"Add columnLimits to project settings\",\"Add chat channels and messages\",\"Replace per-task/epic auto-channels with role-based channels\"],\"msg\":\"Schema migrations applied\"}\n\n Test Files  5 passed (5)\n      Tests  256 passed (256)\n   Start at  03:33:32\n   Duration  53.58s (tests 98%, transform 2%)\n\n",
+    "reportedAt": "2026-12-23T01:37:37.517Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+    "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+    "packages/moe-daemon/src/delivery/policy.ts"
+  ],
+  "completionSummary": "EX-12 implements internal applyApprovedPatch(state, request) for docs-literal-replace. It requires the active worktree attempt, current served session and approved revision, profile readiness, separate owner approval for the definition digest, single-file scope and protected checks. EX-12a derives exact bytes and checks the detached child. EX-12c stages and dispatches outside the mutex. The daemon independently measures the tree and protected pins, revalidates authority and currency, records one candidate per attempt, then requires trustedPassedOn for every owed check. Dispatch failure leaves evidence intact. Only success returns candidateId/commit/baseTree/tree for the wrapper. No checkout edits, ref publication, step completion, delivery receipt, QA shortcut or new MCP action. Formatter/import fixes remain EX-12d.\n\nFresh checkRefs[0] verbatim in Git Bash -c, Node 24.16.0, offline archive + overlay: exit 0, scoped tsc clean, 5 files / 256 tests passed, 0 failed or skipped (34 new). Worktree bash scripts/tests/parity-check.sh && npm run lint and whitespace checks passed. Three files, 378 net lines. Ten additional scratch probes passed: supersession across four awaits, commit/pin swaps, genuine same-tree pass replay, malformed inputs and real EX-12b check dispatch via daemon handlers with simulated VM success or failed cleanup. No live VM certification. Call outside the state mutex; wrapper retains publication and CAS.",
+  "commits": [
+    {
+      "sha": "99c8617eaf1ad2317ad8f15d890cc715119f9643",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T01:14:54Z",
+      "paths": [
+        "packages/moe-daemon/src/delivery/policy.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T01:37:57.424Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
