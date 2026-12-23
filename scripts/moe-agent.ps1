@@ -622,7 +622,8 @@ function Find-MoeProtectedFile([string]$Name, [string[]]$Extensions, [string]$Se
             }
         } catch { continue }
     }
-    return
+    # A named miss must unset the env var in pwsh 7.5+. A listing must not append a null.
+    if ($Name) { return $null }
 }
 function Resolve-MoeProtectedCli([string]$Name) {
     # PowerShell's own order: .ps1 first, then PATHEXT on Windows.
@@ -10016,17 +10017,22 @@ function Stop-MoeCopilot([string]$Message) {
     exit 1
 }
 
+# A 5.1 seat that inherits pwsh's PSModulePath cannot load Get-Acl or Set-Acl.
+function Set-MoePrivateDirectoryAcl([string]$Directory) {
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+        [Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    if ($PSVersionTable.PSVersion.Major -ge 6) { [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]::new($Directory), $acl) }
+    else { [IO.Directory]::SetAccessControl($Directory, $acl) }
+}
+
 function New-MoeCopilotLog {
     if (-not $script:CopilotLogRoot) {
         $root = Join-Path $env:TEMP ('moe-copilot-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
         $script:CopilotLogRoot = $root # Cleanup owns it only after creation succeeds.
-        # Direct .NET avoids Security module autoload under a redirected USERPROFILE (5.1).
-        $acl = [Security.AccessControl.DirectorySecurity]::new()
-        $acl.SetAccessRuleProtection($true, $false)
-        $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
-        if ($PSVersionTable.PSVersion.Major -ge 6) { [IO.FileSystemAclExtensions]::SetAccessControl([IO.DirectoryInfo]::new($script:CopilotLogRoot), $acl) }
-        else { [IO.Directory]::SetAccessControl($script:CopilotLogRoot, $acl) }
+        Set-MoePrivateDirectoryAcl $root
     }
     $dir = Join-Path $script:CopilotLogRoot ('copilot-log.' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir -ErrorAction Stop | Out-Null
@@ -10122,11 +10128,7 @@ function Initialize-MoeToolShell {
         $script:MoeToolShellDir = $dir
         $windows = $PSVersionTable.PSEdition -ne 'Core' -or $IsWindows
         if ($windows) {
-            $acl = Get-Acl -LiteralPath $dir -ErrorAction Stop
-            $acl.SetAccessRuleProtection($true, $false)
-            $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
-                [Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
-            Set-Acl -LiteralPath $dir -AclObject $acl -ErrorAction Stop
+            Set-MoePrivateDirectoryAcl $dir
         } else {
             & chmod 700 $dir
             if ($LASTEXITCODE -ne 0) { throw 'cannot restrict the start directory' }

@@ -121,6 +121,11 @@ async function launch(f, engine, row) {
   } else {
     const driver = path.join(f.root, 'launch.ps1');
     Object.assign(f.env, { FAKE_LAUNCHER: path.join(scripts, 'moe-agent.ps1'), FAKE_CLI: row.protected ? 'claude' : cli });
+    if (engine === 'powershell.exe' && row.role === 'qa') {
+      // moe-team.ps1 under pwsh starts 5.1 with pwsh's modules ahead of its own.
+      f.env.PSModulePath = execFileSync('pwsh.exe', ['-NoProfile', '-Command', '"$PSHOME\\Modules;$env:PSModulePath"'],
+        { env: clean, encoding: 'utf8' }).trim();
+    }
     fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'
 & $env:FAKE_LAUNCHER -Role ${row.role} -Project . -Command $env:FAKE_CLI -NoStartDaemon -NoLoop -Interactive:$false${row.codex ? ' -CodexExec' : ''}
 exit $LASTEXITCODE
@@ -188,11 +193,30 @@ else describe('moe-tool in agent shells', { concurrency: 2 }, () => {
         if (row.fail) assert.match(stdout, /CLI exited 7/);
         if (row.codex) assert.doesNotMatch(stdout, /CLI exit guard is off/);
         if (row.unavailable) assert.match(stdout + stderr, /MOE_TOOL_SHELL_UNAVAILABLE: no usable temporary directory/);
-        else checkCommands(f, trace[at], engine, row);
+        else {
+          assert.doesNotMatch(stdout + stderr, /MOE_TOOL_SHELL_UNAVAILABLE/);
+          checkCommands(f, trace[at], engine, row);
+        }
         checkPath(f, trace[at - 1], trace[at], trace.slice(at + 1), row);
       });
     }
   }
+  if (win) test('pwsh: missing protected git clears a stale pin rather than leaving it empty', t => {
+    const f = fixture(t, { protected: true });
+    // A PATH with node only reaches the git lookup, then stops before launching any CLI.
+    fs.writeFileSync(path.join(f.root, 'node.exe'), '');
+    const cmd = `
+$env:PATH = Split-Path $env:MOE_PROXY_PATH
+& $env:FAKE_LAUNCHER -Project . -NoStartDaemon -NoLoop
+Test-Path Env:MOE_PROTECTED_GIT`;
+    const result = spawnSync('pwsh.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], {
+      cwd: f.project, encoding: 'utf8', timeout: 20_000,
+      env: { ...f.env, FAKE_LAUNCHER: path.join(scripts, 'moe-agent.ps1'), MOE_PROTECTED_GIT: 'stale' },
+    });
+    assert.equal(result.status, 0, result.error?.message || result.stderr);
+    assert.match(result.stderr, /MOE_PROTECTED_AGENT_CLI_NOT_FOUND/);
+    assert.equal(result.stdout.trim().split('\n').at(-1), 'False');
+  });
   test('both launchers report unavailable start files without refusing launch', () => {
     const warning = /\[WARN\] MOE_TOOL_SHELL_UNAVAILABLE:[^\r\n]+; this CLI starts without the moe-tool command/;
     for (const name of ['moe-agent.sh', 'moe-agent.ps1']) {
