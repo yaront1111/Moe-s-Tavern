@@ -25,7 +25,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -45,7 +45,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T08:58:09.227Z",
-  "updatedAt": "2026-12-23T09:16:58.526Z",
+  "updatedAt": "2026-12-23T09:21:36.909Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:01:57.226Z",
@@ -55,11 +55,14 @@
     "firstClaimAt": "2026-12-23T09:02:16.606Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T09:21:18.355Z",
+    "wallClockMs": 1141749
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-dda2780b"
+    "worker-dda2780b",
+    "qa-d3526356"
   ],
   "dependsOn": [
     "task-2eb19654ffe34e4cb4fd7c53231f67a5"
@@ -97,10 +100,11 @@
   "planApprovedAt": "2026-12-23T09:10:17.128Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T09:11:38Z",
-    "at": "2026-12-23T09:16:58.526Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T09:17:06Z",
+    "at": "2026-12-23T09:21:36.909Z"
   },
   "workStartedAt": "2026-12-23T09:12:02.498Z",
   "reviewStartedAt": "2026-12-23T09:16:38.035Z",
@@ -131,5 +135,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T09:21:18.355Z",
+  "reviewCompletedAt": "2026-12-23T09:21:18.355Z",
+  "reviewSummary": "Reviewed completion 4abf5e5a (parent 99ac5199, tree 3757b9fb = candidate tree; on origin/moe/work-2026-10-24 by ls-remote). Diff: 1 file, +1/-1, only { timeout: 15_000 } on the changed-identity test in packages/moe-daemon/src/tools/toolbox.test.ts, as planned.\n\nDoD 1 (five passes in a row beside src/toolbox): re-ran checkRefs[0] verbatim in Git Bash, native Windows Node 24.16.0, exit 0. Five consecutive full-file passes, 53/53 each; target case 2641, 2623, 4026, 1083, 1115 ms. Background suites 18 files, 867 passed, 1 skipped, 181.68 s; tsc exit 0. No EPERM or timeout in any log. The gate starts a run only while the background suites are still going, so all five began beside them; tsc is not shown to have overlapped all five.\n\nDoD 2 (no assertion removed or weakened): confirmed from the diff. Both real qualifications, the 5 s child limit and afterEach are unchanged.\n\nNone of my five runs passed 5 s, so I also ran a scratch probe on the target case alone, delaying each qualification by 2550 ms: without the option it failed (Test timed out in 5000ms), with it it passed in 6217 ms. The probe did not reproduce the EPERM from the report.\n\nNot run by me: the project quality gate (parity-check, lint); the worker reports exit 0. Remaining note, not a defect here: the other cases that call recordQualification once keep the 5 s default; the slowest in my runs was 2692 ms.",
+  "requiredCheckAtDone": null
 }
