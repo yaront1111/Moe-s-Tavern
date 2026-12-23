@@ -1,0 +1,26 @@
+{
+  "id": "task-67c26d783eed4cdd8d673b0923b66148",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "bug: mixed-case PowerShell role names mint IDs the daemon cannot classify",
+  "description": "For existing seats, PowerShell ValidateSet accepts -Role Architect or -Role QA with the caller's spelling. Without -WorkerId, scripts/moe-agent.ps1 uses that spelling in its generated ID; roleFromWorkerId in packages/moe-daemon/src/util/workerRole.ts matches only lower-case prefixes on a role-less team.\nQA/architect launches may therefore lose their role. XA-8 keeps existing launch behavior and handles only the new Excellence role.",
+  "definitionOfDone": [
+    "Task completed as described"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 14,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:43:29.542Z",
+  "updatedAt": "2026-12-23T21:43:29.542Z"
+}

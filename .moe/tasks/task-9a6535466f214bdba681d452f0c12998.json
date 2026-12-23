@@ -30,25 +30,38 @@
     {
       "stepId": "step-2",
       "description": "Say in every place that describes the docs/tests-only exception that low and medium apply to the Claude launch only, and that a Codex launch of the same task still gets the tier minimum or more:\n- `routing.ts`, `routingInfo` → `lowEffort.note`;\n- `submitPlan.ts`, the `effort` parameter description (\"has no tier minimum\" is now true for Claude only);\n- `docs/MCP_SERVER.md`: the `routing` paragraph under get_context, the `effort?` comment in the submit_plan parameters, the **Launch effort and models** bullet, and the `launch.codex` line in the claim_next_task response;\n- `docs/CONFIGURATION.md`, the `routing` row.\n\nA Copilot seat also reads `launch.effort`, so it follows the Claude value. Say that once, in the **Launch effort and models** bullet; Copilot's behavior does not change here.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/util/routing.ts",
         "packages/moe-daemon/src/tools/submitPlan.ts",
         "docs/MCP_SERVER.md",
         "docs/CONFIGURATION.md"
       ],
-      "startedAt": "2026-12-23T21:43:03.750Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/routing.ts",
+        "packages/moe-daemon/src/tools/submitPlan.ts",
+        "docs/MCP_SERVER.md",
+        "docs/CONFIGURATION.md",
+        "packages/moe-daemon/src/tools/submitPlan.effortFloor.test.ts"
+      ],
+      "note": "Text updated in the listed places. One file outside the plan: submitPlan.effortFloor.test.ts, comment lines only (they said a docs/tests-only row has no minimum, without saying Claude). Also updated the effortFloor() doc comment in routing.ts.",
+      "startedAt": "2026-12-23T21:43:03.750Z",
+      "completedAt": "2026-12-23T21:43:41.255Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify in the task worktree or a whole-repo snapshot, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/routing.test.ts src/tools/submitPlan.test.ts src/tools/submitPlan.effortFloor.test.ts src/tools/getContext.test.ts src/tools/qaReject.test.ts src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. At 9a90d226 these 9 files pass (282 tests) in about 40 seconds, install included.\n\nThen review this task's diff. Check that an omitted effort still gives both CLIs the tier default, that a custom `settings.routing.efforts` without `high` gives Codex the same level an ordinary plan gets, and that no text still says a docs/tests-only plan has no minimum for every CLI.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh run in the task worktree: npm ci, tsc --noEmit, 9 test files, 283/283 pass. parity-check.sh and npm run lint exit 0. Diff reviewed: an omitted effort still gives both CLIs the tier default (same code path); Codex uses exactly the ordinary-plan resolution, so custom routing.efforts behave the same; QA floor applies to both.",
+      "startedAt": "2026-12-23T21:43:41.274Z",
+      "completedAt": "2026-12-23T21:44:47.411Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-f7e5d48e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -60,12 +73,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:30:36.170Z",
-  "updatedAt": "2026-12-23T21:43:03.750Z",
+  "updatedAt": "2026-12-23T21:45:51.862Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:33:14.762Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -79,7 +92,9 @@
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:35:58.049Z",
@@ -103,11 +118,49 @@
   "planApprovedAt": "2026-12-23T21:35:58.088Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T21:33:05Z",
-    "at": "2026-12-23T21:36:32.127Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-f7e5d48e@2026-12-23T21:39:48Z",
+    "at": "2026-12-23T21:45:51.861Z"
   },
-  "workStartedAt": "2026-12-23T21:41:14.071Z"
+  "workStartedAt": "2026-12-23T21:41:14.071Z",
+  "reviewStartedAt": "2026-12-23T21:44:54.030Z",
+  "verification": {
+    "command": "cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/routing.test.ts src/tools/submitPlan.test.ts src/tools/submitPlan.effortFloor.test.ts src/tools/getContext.test.ts src/tools/qaReject.test.ts src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts",
+    "exitCode": 0,
+    "outputTail": "added 77 packages in 4s\n Test Files  9 passed (9)\n      Tests  283 passed (283)\n   Duration  14.36s",
+    "reportedAt": "2026-12-23T21:44:54.030Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/util/routing.ts",
+    "packages/moe-daemon/src/util/routing.test.ts",
+    "packages/moe-daemon/src/tools/submitPlan.ts",
+    "docs/MCP_SERVER.md",
+    "docs/CONFIGURATION.md",
+    "packages/moe-daemon/src/tools/submitPlan.effortFloor.test.ts"
+  ],
+  "completionSummary": "A docs/tests-only plan at low or medium now lowers only the Claude launch. resolveLaunch (util/routing.ts) resolves the effort twice: launch.effort honours lowEffortEligible; launch.codex.effort is resolved like an ordinary plan (allowed levels + tier minimum; the QA floor applies to both). It is decided at launch, so rows already stored with low/medium are covered. No launcher change. Text updated: routing.lowEffort note, submit_plan effort description, docs/MCP_SERVER.md, docs/CONFIGURATION.md.\n\nTests: new table test in routing.test.ts (failed before the fix, Codex got 'low'). Plan gate in the worktree: tsc clean, 9 files, 283/283. parity-check.sh and npm run lint exit 0.\n\nNotes: Copilot seats read launch.effort, so they follow the Claude value (documented, unchanged). Outside the plan: two comment lines in submitPlan.effortFloor.test.ts. The live daemon applies the fix only after its dist is rebuilt and restarted, so architects should keep avoiding low/medium until then.",
+  "commits": [
+    {
+      "sha": "c01ee8c8b731352de8f4ac349ac4a24b9d182c94",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-f7e5d48e@2026-12-23T21:39:48Z",
+      "paths": [
+        "docs/CONFIGURATION.md",
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/submitPlan.effortFloor.test.ts",
+        "packages/moe-daemon/src/tools/submitPlan.ts",
+        "packages/moe-daemon/src/util/routing.test.ts",
+        "packages/moe-daemon/src/util/routing.ts"
+      ],
+      "recordedBy": "worker-f7e5d48e",
+      "recordedAt": "2026-12-23T21:45:51.861Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

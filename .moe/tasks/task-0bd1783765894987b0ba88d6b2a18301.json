@@ -44,15 +44,19 @@
     {
       "stepId": "step-3",
       "description": "Verify on the Windows host in Git Bash (WSL would skip the new test), about 2 minutes:\n\n(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test --test-name-pattern='[Cc]odex' scripts/tests/moe-account-lease.test.mjs scripts/tests/account-trust-docs.test.mjs & P=$!; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - scripts/codex-account.mjs \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/accountStore.test.ts src/accounts/cli.test.ts 2>&1 | tail -n 14; wait $P)\n\nA pass is exit 0 with the new codex.cmd test listed as passed, not skipped.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:39:22.785Z"
+      "modifiedFiles": [],
+      "note": "Plan command verbatim: exit 0 (node 8/8 with the codex.cmd hang test run, not skipped; tsc clean; vitest 54/54). Also: rest of moe-account-lease.test.mjs 71 passed, 2 skipped; account-trust-docs 6/6; parity-check.sh and npm run lint exit 0. usage-launcher.test.mjs [Cc]odex: 21 passed, 2 pwsh tests hit the test's own 20 s limit; rerun side by side, the same test fails the same way on the unchanged HEAD, so it is not from this change.",
+      "startedAt": "2026-12-23T21:39:22.785Z",
+      "completedAt": "2026-12-23T21:45:47.773Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Check that a codex that failed to start (no pid) or already exited never reaches taskkill, that a normal answer still stores its sample when Codex runs through a codex.cmd, and that nothing still refers to the removed daemon kill.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:45:47.825Z"
     }
   ],
   "planRevision": 1,
@@ -72,7 +76,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:39:22.785Z",
+  "updatedAt": "2026-12-23T21:45:47.825Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -82,7 +86,7 @@
     "firstClaimAt": "2026-12-23T21:28:00.858Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -94,7 +98,8 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:35:51.163Z",
