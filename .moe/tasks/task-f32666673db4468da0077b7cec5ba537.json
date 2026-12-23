@@ -79,8 +79,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -102,7 +102,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:11.802Z",
-  "updatedAt": "2026-12-23T19:08:54.484Z",
+  "updatedAt": "2026-12-23T19:14:00.344Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.271Z",
@@ -112,7 +112,9 @@
     "firstClaimAt": "2026-12-23T18:48:34.230Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T19:13:38.717Z",
+    "wallClockMs": 1504487
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -157,10 +159,11 @@
   "planApprovedAt": "2026-12-23T18:55:14.767Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-23T19:01:32Z",
-    "at": "2026-12-23T19:08:10.358Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T19:08:43Z",
+    "at": "2026-12-23T19:14:00.344Z"
   },
   "workStartedAt": "2026-12-23T19:02:38.624Z",
   "reviewStartedAt": "2026-12-23T19:07:22.532Z",
@@ -199,5 +202,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:13:38.717Z",
+  "reviewCompletedAt": "2026-12-23T19:13:38.717Z",
+  "reviewSummary": "Reviewed b8dae838 (tree a27e5906, the current candidate; on moe/work-2026-10-24). task.verification re-run verbatim: exit 0, 3 files, 65/65 tests, tsc clean. On a git archive of b8dae838: 39 files covering McpAdapter dispatch and the Excellence tests, 1040 passed, 8 skipped. With the new gate disabled, 11 of the new tests fail.\nDoD 1-6 met: tools/list gives exactly the 14 calls of contract 2; only those 14 rows gained excellence; the 10 named calls get NOT_ALLOWED before the handler, also in a batch; the wrapper calls, create_team, join_team, unblock_worker and leave_team dispatch; other roles and role-less callers are unchanged. The proxy stamps workerId on tools/list and tools/call (not on get_activity_log, which the role may call). Diff +150/-25, about 65 changed lines outside tests.\nNon-blocking: (1) the new daemon CLAUDE.md line states XA-5's create_task cap, which is not in the code until XA-5 lands (planned in amend-1). (2) docs/MCP_SERVER.md:96 still says tools/call serves every tool; that file is in XA-11. (3) Comments in deleteEpic.ts:35, deleteTask.ts:26 and setTaskStatus.ts:101 say TOOL_AUDIENCE only filters tools/list, which no longer holds for Excellence.",
+  "requiredCheckAtDone": null
 }

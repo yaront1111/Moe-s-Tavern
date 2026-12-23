@@ -59,14 +59,17 @@
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that a run cannot start between the holding check and the reservation (both must stay in the same `runExclusive`), that no seat id reaches the receipt key in project scope, and that `taskBinding` and the milestone path are unchanged.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:13:17.415Z"
+      "modifiedFiles": [],
+      "note": "Reviewed all five diffs and passed git diff --check. prepare/admit and reserve share the same runExclusive; receipt keys still omit seat ids in project scope. Task scope still rejects candidateId on result and taskBinding/milestones are untouched. Pin, approvals, profiles, host execution and proxy stamping are unchanged. Worktree quality gate (parity-check.sh && npm run lint) exited 0.",
+      "startedAt": "2026-12-23T19:13:17.415Z",
+      "completedAt": "2026-12-23T19:13:32.047Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -78,7 +81,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:13:17.415Z",
+  "updatedAt": "2026-12-23T19:13:39.406Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -88,7 +91,7 @@
     "firstClaimAt": "2026-12-23T18:56:21.995Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -104,7 +107,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:04:15.124Z",
@@ -140,5 +144,21 @@
     "sessionId": "architect-3d3fe1bb@2026-12-23T18:56:15Z",
     "at": "2026-12-23T19:04:49.398Z"
   },
-  "workStartedAt": "2026-12-23T19:08:51.108Z"
+  "workStartedAt": "2026-12-23T19:08:51.108Z",
+  "reviewStartedAt": "2026-12-23T19:13:39.404Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; P=packages/moe-proxy; git archive HEAD $D $P examples scripts docs | tar -x -C \"$S\"; cp --parents $D/src/{toolbox/invocation,tools/toolbox}{,.test}.ts $P/src/toolbox.integration.test.ts \"$S\"; cd \"$S\"; export NO_COLOR=1; (cd $D; npm ci --no-audit --no-fund --loglevel=error) & N=$!; (cd $P; npm ci --no-audit --no-fund --loglevel=error; npm run build); wait $N; R=0; (cd $D; npx tsc --noEmit -p .) & T=$!; (cd $P; npx vitest run src/toolbox.integration.test.ts) & I=$!; (cd $D; npx vitest run src/toolbox/invocation.test.ts src/tools/toolbox.test.ts) || R=1; wait $T || R=1; wait $I || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": "Test Files  2 passed (2)\r\n      Tests  132 passed (132)\r\n   Start at  21:11:33\r\n   Duration  18.12s (tests 93%, transform 6%, import 1%)\r\n\r\n\r\n Test Files  1 passed (1)\r\n      Tests  4 passed (4)\r\n   Start at  21:11:33\r\n   Duration  97.09s (tests 100%)\r\n\r\nSECS=138 EXIT=0",
+    "reportedAt": "2026-12-23T19:13:39.404Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/invocation.ts",
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/tools/toolbox.test.ts",
+    "packages/moe-proxy/src/toolbox.integration.test.ts",
+    "packages/moe-proxy/README.md"
+  ],
+  "completionSummary": "Taskless seats can now start approved project-scope VM tools. Admission checks the daemon's active assignments inside the same lock as receipt reservation, not the worker record. The check is run-only: project receipts keep their original seat-free binding, so they remain readable after the seat takes a task and by standalone callers. Project scope still rejects all four task/candidate fields; a proxy session that stamps a pinned attempt still cannot use this scope. Task and milestone execution are unchanged.\n\nAdded MCP coverage for governor and Excellence seats and updated the real-proxy integration test so a stamped seat and a standalone caller launch separate invocations and cross-read both receipts. Identity substitution remains refused. checkRefs[0] passed verbatim in a Git Bash scratch snapshot: 132 daemon tests, 4 proxy tests, clean proxy build and daemon typecheck, SECS=138 EXIT=0. The worktree parity/lint gate also exited 0. XA-11 owns central MCP docs."
 }

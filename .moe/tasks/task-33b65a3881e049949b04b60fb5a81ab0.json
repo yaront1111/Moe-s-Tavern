@@ -10,10 +10,35 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3c03da39",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add the role `excellence` to the IDE launch.\n- `TerminalAgentLauncher.kt`: tab name \"Moe Excellence\" in `roleTabNames`. `shouldLaunchClaudeInteractive` is also true for `excellence`; add the reason to its KDoc list (the owner asks questions after the report). Move the local `roles` list of `startAgents` to `internal val ALL_AGENTS_ROLES`, with the same four roles in the same order, and use it there.\n- `MoeToolWindowPanel.kt`: after the Governor entry, `buildProviderMenu(MoeBundle.message(\"moe.panel.agentsMenu.excellence\"), \"excellence\")`. `MoeBundle.properties`: that key, with the text `Excellence`.\n- `MoeProjectInitializer.kt`: `excellence` in `ROLE_NAMES`. A unit test cannot reach this fallback, so it gets none.\n\nTeam Mode passes the project's team name for this role as for the others. Without Team Mode the launcher picks the team Excellence (XA-8), so the IDE passes no team.\n\nTests in `TerminalAgentLauncherTest.kt`:\n- On each of `AGENT_ROUTES`, `copilotWords(\"excellence\", kind, wsl, codexExec = false, agentCommand = \"claude\")` holds the role flag followed by `excellence`, and `-Interactive` or `--interactive`. With `codexExec = true` it holds the role but not the interactive flag.\n- `ALL_AGENTS_ROLES` equals architect, worker, qa, governor.\n- The bundle has the text `Excellence` for the new key.\nLeave `PINNED_LEGACY` and its count of 16 as they are: those rows are captured commands of the four older roles.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/util/TerminalAgentLauncher.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeToolWindowPanel.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/main/kotlin/com/moe/util/MoeProjectInitializer.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/util/TerminalAgentLauncherTest.kt"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification, under the `jetbrains-gradle` lease, from the task worktree: `cd moe-jetbrains && ./gradlew test --tests \"com.moe.util.TerminalAgentLauncherTest\" --tests \"com.moe.util.MoeProjectInitializerTest\" --rerun`. It exits 0 and `:test` is not UP-TO-DATE. It needs JDK 21; from WSL use the Windows wrapper (mem:convention-jetbrains-gradle-lease).",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this task's diff. Look for: All Agents starting a fifth seat, a changed command for one of the four older roles, and a menu key that differs from the bundle key.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -28,16 +53,44 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:18.451Z",
-  "updatedAt": "2026-12-23T19:11:36.715Z",
+  "updatedAt": "2026-12-23T19:13:48.504Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:27.346Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T19:11:34.267Z"
+    "firstClaimAt": "2026-12-23T19:11:34.267Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-3c03da39"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T19:13:48.467Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "moe-jetbrains/src/main/kotlin/com/moe/util/VerifiedLocalLaunch.kt: isVmSeat is true only for worker and qa, so an excellence seat takes the host route with no change there.",
+      "scripts/bundle-manifest.json copies the whole docs/roles folder, so the plugin bundles docs/roles/excellence.md (XA-6) with no change here."
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "cca6331096dfab85d2ce0546c9a2a526388c43c6",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T19:13:48.503Z",
+  "approvedPlanRevision": 1
 }
