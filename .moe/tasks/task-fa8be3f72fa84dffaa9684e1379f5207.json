@@ -120,7 +120,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -144,14 +144,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-23T00:13:40.689Z",
+  "updatedAt": "2026-12-23T00:22:53.149Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 16,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T00:22:21.082Z",
+    "wallClockMs": 9665574
   },
   "contextFetchedBy": [
     "worker-1a17a7fd",
@@ -211,10 +213,11 @@
   "planApprovedAt": "2026-12-22T21:45:25.514Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-22T23:58:30Z",
-    "at": "2026-12-23T00:13:40.689Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:16:21Z",
+    "at": "2026-12-23T00:22:53.149Z"
   },
   "workStartedAt": "2026-12-22T23:18:19.856Z",
   "reviewStartedAt": "2026-12-23T00:13:21.580Z",
@@ -264,7 +267,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T23:58:36.330Z",
+  "reviewCompletedAt": "2026-12-23T00:22:21.082Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Stage only on the expected clean linked moe/task/<taskId> workspace in this repo at the exact approved commit and base tree. Wrong/dirty worktree, merge, staged or untracked change, stale hash, wrong mode, link, control path, extra entry or tampered buffer refuses.",
@@ -311,5 +314,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T00:22:21.082Z",
+  "reviewSummary": "EX-12b: all five DoD items verified. git show and git branch --contains for 958eaa20 and 29ed55b601b3207e292c5acd9d31faeefa6ea55d on moe/work-2026-10-24; parent 7759ec6c and tree 33bcfc1a match the reviewed candidate. Reopen +25/-25, cumulative +405/-5 = 400 net across the three owned paths. node --test scripts/tests/local-runner-snapshot.test.mjs scripts/tests/local-runner-dispatch.test.mjs in the pinned archive exited 0 on Windows Node 24.16 (67 passed, S5 signal and E6 POSIX file skips) and WSL Ubuntu Node 24.21 (69 passed); all 14 AP cases ran on both. WSL parent code + new tests: AP1 and AP7 failed as expected, AP2 passed. Both regressions fixed: equivalent daemon roots work without relaxing workspace validation, and Git proofs follow the awaited context refresh. Verified clean registered worktree, exact base/hash/mode, detached one-file import, private-index cleanup and unsigned child without checkout/index/ref changes or hooks. Checked recorded owner/revision/candidate binding, immutable no-overlay input, literal host recipe pin and retained guest pins/evidence, cancellation, downgrade, failure and cleanup refusal. Existing dispatch unchanged except two exports. Six extra node --input-type=module cases per OS passed, including late recipe blob and child loss, distinct concurrent edits, reconnect replay, pin drift, abort and new dirt. node --check all three paths, git diff --check, bash scripts/tests/parity-check.sh && npm run lint passed. Real Git and scripted sessions only; no activation or VM certification. ponytail-review: Lean already. Ship. net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }

@@ -14,28 +14,43 @@
     {
       "stepId": "step-1",
       "description": "Write docs/TOOLBOX.md, the tool author's guide, from the landed code (about 110 lines). Link to the moe.toolbox section of docs/MCP_SERVER.md for parameters and refusals instead of repeating them.\n- First tool, start to finish: one complete tool in the file's only `js` code block (step 2's test runs that block as the third tool), its manifest entry, commit, the owner's approval, run, result.\n- Author contract: working directory, ../tool/, argument tokens, no host environment, no outside network, no node_modules until EX-06d, the report format with its 256 KiB cap, exit codes. Scope roots are real folders, never `.`. A run reads one commit, so an uncommitted log or data file is not there.\n- What `result` returns. If EX-06 landed as planned it holds fingerprints and counts, not finding text; then say to run the tool locally to read the text.\n- Local tests: copy examples/toolbox/tools.test.mjs. Pinned files need `eol=lf` in .gitattributes, or a Windows checkout gives TOOL_SOURCE_DRIFT.\n- Changes: a new commit is a new identity that only the owner approves, in .moe/project.json; the next call sees it with no restart; a run in flight keeps its pin; going back to an approved version needs no new approval; `disabled`. Moe reads the manifest from the daemon's project root, so a worktree change counts only after it lands there.\nIn docs/SCHEMA.md add `toolbox?` to ProjectSettings after `repairPolicy` (decoder: readToolboxTrust in toolbox/trust.ts). In docs/MCP_SERVER.md add one link to the guide under `## Project Toolbox`.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/SCHEMA.md",
         "docs/MCP_SERVER.md"
       ],
       "newFiles": [
         "docs/TOOLBOX.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/TOOLBOX.md",
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md"
+      ],
+      "note": "Added a self-contained orders-present author walkthrough, pinned-manifest and report contracts, local test/reload guidance, and ProjectSettings.toolbox with cross-links. Checked guide against manifest/trust, invocation, and runner source; git diff --check clean. Runtime verification is in steps 2–3.",
+      "startedAt": "2026-12-23T00:15:52.405Z",
+      "completedAt": "2026-12-23T00:17:16.646Z"
     },
     {
       "stepId": "step-2",
       "description": "In toolbox.integration.test.ts add one end-to-end test beside EX-06c's, reusing its helpers and scratch Moe install. The project is a copy of examples/toolbox in its own git repo with a committed log and data file; the session has no seat env and uses project scope. Use the real host child and the real runTool; only the VM is replaced, with the code in mem:pattern-toolbox-local-vm-stand-in.\nRows, in one open session:\n- Both example tools are refused until the owner adds the entry from the refusal; then each result is a complete report with the expected counts.\n- Hold runs. Start tap-summary V1, commit a V2 whose finding message differs, approve it, start V2. orders-schema keeps its identity and runs with no new approval. Release: V1's result has V1's identity and the fingerprint of the first run; V2's has its own identity and another fingerprint.\n- A committed, approved version that prints plain text gives a malformed report with no findings, and the reply does not contain that text.\n- The third tool is the `js` block read from docs/TOOLBOX.md, added with a manifest entry and an approval, and it runs.\n- At the end: same daemon pid and startedAt, proxy alive, tools/list unchanged.\nAdd a second small test that runs `node --test examples/toolbox/tools.test.mjs` and expects exit 0; that is how CI runs the example's own tests.\nKeep the task's whole diff at or under 380 net lines, docs included: QA rejects over 400. If a row fails because of a defect in the daemon or runner, report it instead of changing source here.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/toolbox.integration.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "note": "Added one standalone MCP lifecycle test using the real installed host child, Git export and runTool with only its VM boundary replaced. Holds both TAP versions, checks pin and committed input together, verifies unchanged orders approval, rejects malformed output without text leakage, and runs the guide's source and manifest entry. Added node --test invocation for the author harness. Review currently net +317 lines including docs; execution is the explicit next step.",
+      "startedAt": "2026-12-23T00:17:16.664Z",
+      "completedAt": "2026-12-23T00:19:06.613Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree, on Node 24. Pass = exit 0 with both new tests run. A dry run on today's branch took 37 s; `no git history` lines from the daemon build are expected in a snapshot.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T00:19:06.628Z"
     },
     {
       "stepId": "step-4",
@@ -74,7 +89,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.214Z",
-  "updatedAt": "2026-12-23T00:15:24.280Z",
+  "updatedAt": "2026-12-23T00:19:06.628Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.751Z",
@@ -83,7 +98,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T22:13:09.485Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 4
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -94,7 +110,10 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:19:38.470Z",
   "executionContract": {
@@ -130,5 +149,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T22:13:07Z",
     "at": "2026-12-22T22:19:53.375Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T00:15:52.406Z"
 }

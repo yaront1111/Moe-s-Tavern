@@ -15,44 +15,70 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development in the plugin endpoint suite. Start with connectAndCollect with two clients and a second loaded project (same project id, different root). Both begin stopped. Race starts, reconnect, replay start/stop/restart and send an old revision after replacement. Assert one analysis per effective start, independent results and budgets, and no cross-project effect on stop or shutdown. Include a real EX-20a board summary with a known reject count.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts"
+      ],
+      "note": "Added endpoint tests using two simultaneous clients, reconnect, replay/stale revisions and a loaded copy with the same project ID. Assert independent 3 vs 0 rejects, budget/stop/shutdown isolation and one EX-20a read per effective enable. RED in inherited-temp git archive + npm ci --prefer-offline, NO_COLOR=1 npx vitest run src/server/WebSocketServer.test.ts -t EXCELLENCE: 2 failed exactly as intended (ERROR instead of EXCELLENCE_STATUS), 129 unrelated skipped.",
+      "startedAt": "2026-12-23T00:16:10.518Z",
+      "completedAt": "2026-12-23T00:18:27.784Z"
     },
     {
       "stepId": "step-2",
       "description": "Implement Excellence as one in-memory service per project's MoeWebSocketServer, not a team, Worker or resourceStore lease. Start stopped with an opaque fresh revision. status reads only. start, stop and restart require ifRevision; change revision only on an effective transition. Mismatch, start while already enabled and stop while stopped return current status unchanged. Restart grants a fresh lease once; stop clears the report. Only start/restart accept optional invocationIds via EX-20a parseExcellenceSources and maxBatches (integer 1–32, default 16). Validate before changing anything.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/server/excellence.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "note": "Implemented the seatless, in-memory Excellence control state. Reused generateId, fields/oneOf/text/integer and parseExcellenceSources. Fully validates before checking a revision; only an effective mutation replaces it. Isolated overlay: npx tsc -p tt.json and node --import tsx control probes passed for missing/malformed/stale input, validation atomicity, duplicate starts/restarts, stop and budget. Plugin tests await steps 3–4.",
+      "startedAt": "2026-12-23T00:18:27.800Z",
+      "completedAt": "2026-12-23T00:20:12.594Z"
     },
     {
       "stepId": "step-3",
       "description": "On enable queue one batch, then wake only on task create/update/delete via state.subscribe. Coalesce bursts with one unref'd 150 ms timer armed via state.detachFromMutexContext. Allow one active read across replacements and one pending refresh. Debit before EX-20a's readExcellenceReport(state, ids, signal); failures count. Never await it inside the control reply or board lock. Publish only the current project's current lease result or a fixed unavailable indication. At the cap retain the last outcome, unsubscribe and mark exhausted until explicit restart or stop. Observe-only: hard limit zero model calls, no provider or tool launch, idle tick or automatic retry.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "note": "One detached unref'd 150 ms timer, one active EX-20a read per service and at most one pending refresh on the current lease. Task events only; debit and unsubscribe at cap before reading. Failures publish only unavailable; no interval, automatic retry, tool launch or model path. Scratch overlay npx tsc -p tt.json and real-timer node --import tsx probe passed: two 100-event bursts around a held mutex produced one waiting read plus one refresh; final aggregate failure spent batch 3 and remained exhausted. Project-change hook and /ws lifecycle follow in step 4.",
+      "startedAt": "2026-12-23T00:20:12.620Z",
+      "completedAt": "2026-12-23T00:21:22.218Z"
     },
     {
       "stepId": "step-4",
       "description": "Wire plugin /ws only: EXCELLENCE payload action status/start/stop/restart; reply only to requester with EXCELLENCE_STATUS {role: \"excellence\", revision, status: stopped/running/exhausted, budget: {maxBatches,batchesUsed,maxModelCalls:0}, report, unavailable} in payload. Strictly allowlist keys by action; return fixed ERROR without echo. No MCP, runner or snapshot additions. On stop/replacement or server close unsubscribe, cancel timer, abort and fence late callbacks. Invalidate on project identity change, including watcher reload via broadcastStateSnapshot; client disconnect alone is not stop. Document the contract at PluginMessage.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/server/excellence.ts",
         "packages/moe-daemon/src/server/WebSocketServer.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/server/excellence.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts"
+      ],
+      "note": "Wired EXCELLENCE solely to /ws (not the generic plugin fallback, MCP or runner). Per-server ownership, strict envelope and action keys, fixed requester-only error/status, project id/root checks on events, reads, controls and watcher snapshot, synchronous reset on close. No task/state mutation or snapshot additions. GREEN: scratch overlay npx tsc -p tt.json and NO_COLOR=1 npx vitest run src/server/WebSocketServer.test.ts -t EXCELLENCE passed both previously red endpoint tests, 129 unrelated skipped. git diff --check clean.",
+      "startedAt": "2026-12-23T00:21:22.233Z",
+      "completedAt": "2026-12-23T00:22:25.220Z"
     },
     {
       "stepId": "step-5",
       "description": "With fake time and a deferred EX-20a read, prove idle/status/worker events cost nothing, a burst queues one refresh, an error spends budget without leaking text, and stale success/failure after stop, project replacement, restart or close cannot publish, overlap or clear a successor. Test budget edges, malformed sources, seat/task/role, spend and mutation fields, and no MCP control. Snapshot a held WORKING task, worker, attempt and delivery data across actions: no ownership, approval, evidence or resource changes. Assert no new seat, maxModelCalls remains zero and shutdown leaves no wakeup. A fresh daemon stays stopped.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/server/WebSocketServer.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T00:22:25.248Z"
     },
     {
       "stepId": "step-6",
@@ -94,7 +120,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.329Z",
-  "updatedAt": "2026-12-23T00:15:26.578Z",
+  "updatedAt": "2026-12-23T00:22:25.248Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.843Z",
@@ -103,7 +129,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T22:26:29.930Z",
     "plannedStepCount": 7,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -113,7 +140,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:37:32.900Z",
   "executionContract": {
@@ -147,5 +179,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T22:26:28Z",
     "at": "2026-12-22T22:38:05.428Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T00:16:10.518Z"
 }
