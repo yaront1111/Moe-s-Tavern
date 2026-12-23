@@ -10,10 +10,37 @@
     "The routing.lowEffort note in get_context, the effort text of moe.submit_plan and docs/MCP_SERVER.md say that the lower efforts apply to Claude only"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-eef8457c",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `packages/moe-daemon/src/util/routing.ts`, `resolveLaunch`: resolve the effort twice from the same stored `task.effort`. The Claude `effort` stays as it is (`lowEffortEligible` honoured). `codex.effort` is resolved as if the row were not eligible, so it gets the normal allowed levels and the tier minimum. The QA floor applies to both. Fixing it at launch also covers rows already stored with low or medium, so what submit_plan and qa_reject store does not change. Correct the two comments that this makes false: `ResolvedLaunch.codex` (\"same effort as the claude side\") and the one above the stored-effort floor.\n\nTests in `routing.test.ts`, each asserting `effort` and `codex.effort` together:\n- a docs/tests-only WORKING row at low and at medium, on light, standard and heavy: Claude keeps the pick, Codex gets high, high and xhigh;\n- the same kind of row stored at max: max for both;\n- a qa seat on a low row: xhigh for both.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/util/routing.ts",
+        "packages/moe-daemon/src/util/routing.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Say in every place that describes the docs/tests-only exception that low and medium apply to the Claude launch only, and that a Codex launch of the same task still gets the tier minimum or more:\n- `routing.ts`, `routingInfo` → `lowEffort.note`;\n- `submitPlan.ts`, the `effort` parameter description (\"has no tier minimum\" is now true for Claude only);\n- `docs/MCP_SERVER.md`: the `routing` paragraph under get_context, the `effort?` comment in the submit_plan parameters, the **Launch effort and models** bullet, and the `launch.codex` line in the claim_next_task response;\n- `docs/CONFIGURATION.md`, the `routing` row.\n\nA Copilot seat also reads `launch.effort`, so it follows the Claude value. Say that once, in the **Launch effort and models** bullet; Copilot's behavior does not change here.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/util/routing.ts",
+        "packages/moe-daemon/src/tools/submitPlan.ts",
+        "docs/MCP_SERVER.md",
+        "docs/CONFIGURATION.md"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verify in the task worktree or a whole-repo snapshot, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/routing.test.ts src/tools/submitPlan.test.ts src/tools/submitPlan.effortFloor.test.ts src/tools/getContext.test.ts src/tools/qaReject.test.ts src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. At 9a90d226 these 9 files pass (282 tests) in about 40 seconds, install included.\n\nThen review this task's diff. Check that an omitted effort still gives both CLIs the tier default, that a custom `settings.routing.efforts` without `high` gives Codex the same level an ordinary plan gets, and that no text still says a docs/tests-only plan has no minimum for every CLI.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -25,14 +52,49 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:30:36.170Z",
-  "updatedAt": "2026-12-23T21:35:45.021Z",
+  "updatedAt": "2026-12-23T21:36:32.127Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:33:14.762Z"
+    "firstClaimAt": "2026-12-23T21:33:14.762Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-eef8457c"
   ],
   "dependsOn": [
     "task-8867404c7a014e92b82c1c77dd1fd583"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:35:58.049Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "Both launchers already read launch.codex.effort separately from launch.effort (scripts/moe-agent.sh TASK_LAUNCH_CODEX_EFFORT, scripts/moe-agent.ps1 $taskLaunchCodexEffort), so no launcher change is needed.",
+      "resolveLaunch in packages/moe-daemon/src/util/routing.ts is the only producer of the launch hint; claimNextTask.ts and submitPlan.ts call it."
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "1abd84ed30d2ad0829d34ef3b0e36601be5d8c3b",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:35:58.088Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T21:33:05Z",
+    "at": "2026-12-23T21:36:32.127Z"
+  }
 }

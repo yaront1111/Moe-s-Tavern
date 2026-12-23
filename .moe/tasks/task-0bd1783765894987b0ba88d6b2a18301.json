@@ -8,10 +8,42 @@
     "The daemon's own tree kill in spawnAccountsCli is removed if the helper makes it redundant, or its reason to stay is stated"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In scripts/codex-account.mjs `snapshot`, make `finish` end the child's whole process tree on Windows, on every outcome and not only the 8 s timeout: a Codex that answers but ignores the end of its stdin hangs the helper the same way. When the child has a pid and has not exited, run `%SystemRoot%\\System32\\taskkill.exe /PID <child.pid> /T /F` with spawnSync, before `resolve`. Do this for every Windows launch, so the `!plan.shell` condition goes away (a codex.js launch also starts a native codex below it). Other platforms keep `child.kill()`. `child.unref()` in place of the kill does not work: the open stdout pipe still holds the helper.\n\nTest in scripts/tests/moe-account-lease.test.mjs, Windows only, next to the npm-style claude.cmd test and with the same kind of folder (a space in its name, found through PATH), with `odex` in its name so the verification command selects it: `codex-sample` against a fake codex.cmd whose node child writes its pid and never answers. Assert exit 0, stdout `unknown`, no sample file, and that the fake's pid is gone (poll briefly for ESRCH). Give the helper run a 30 s limit and let the fake end itself only after about 60 s, so the fake's own end cannot make the test pass and a red run leaves nothing for good. See it fail on the current code first (it reaches the 30 s limit).",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/tests/moe-account-lease.test.mjs"
+      ],
+      "startedAt": "2026-12-23T21:37:00.423Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In packages/moe-daemon/src/state/accountStore.ts, remove the daemon's own tree kill, which step 1 makes redundant: the taskkill timer in `spawnAccountsCli`, `CODEX_TREE_TIMEOUT_MS`, the `script` parameter that only its test used, and the export if nothing else needs it. What stays is the plain execFile of the accounts CLI with `CODEX_MEASURE_TIMEOUT_MS`; correct the comments to match. Delete the Windows test 'ends a codex.cmd that hangs below the accounts CLI, so none is left over per interval' and its import: the step 1 test covers that behavior now. scripts/tests/account-trust-docs.test.mjs pins a sentence in accountStore.ts, so leave the header comment alone. Then correct the two passages about the 45 s tree kill in mem:decision-codex-usage-remeasure.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/accountStore.ts",
+        "packages/moe-daemon/src/state/accountStore.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verify on the Windows host in Git Bash (WSL would skip the new test), about 2 minutes:\n\n(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test --test-name-pattern='[Cc]odex' scripts/tests/moe-account-lease.test.mjs scripts/tests/account-trust-docs.test.mjs & P=$!; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - scripts/codex-account.mjs \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/accountStore.test.ts src/accounts/cli.test.ts 2>&1 | tail -n 14; wait $P)\n\nA pass is exit 0 with the new codex.cmd test listed as passed, not skipped.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this task's diff. Check that a codex that failed to start (no pid) or already exited never reaches taskkill, that a normal answer still stores its sample when Codex runs through a codex.cmd, and that nothing still refers to the removed daemon kill.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -26,16 +58,50 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:28:03.948Z",
+  "updatedAt": "2026-12-23T21:37:00.423Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:28:00.858Z"
+    "firstClaimAt": "2026-12-23T21:28:00.858Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 4
   },
   "contextFetchedBy": [
-    "architect-1e17afb8"
-  ]
+    "architect-1e17afb8",
+    "worker-82ddd80a"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:35:51.163Z",
+  "planningNotes": {
+    "codebaseInsights": "Measured on this host 2026-12-23 with a fake codex.cmd that never exits: the current helper was still running at a 25 s limit and the fake outlived it; with the tree kill in `finish` it returned in 9.2 s, exit 0, and the fake was gone."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "1abd84ed30d2ad0829d34ef3b0e36601be5d8c3b",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:35:51.201Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T21:27:53Z",
+    "at": "2026-12-23T21:36:17.226Z"
+  },
+  "workStartedAt": "2026-12-23T21:37:00.423Z"
 }

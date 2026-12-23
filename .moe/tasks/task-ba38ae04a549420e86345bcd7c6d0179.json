@@ -60,14 +60,19 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this diff: `git grep -n -i -E 'strongProfile|strong profile' -- moe-vscode moe-jetbrains/src` finds no code or text that still claims a state for verified-local, and the two sentences match the JetBrains bundle word for word.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:32:53.924Z"
+      "modifiedFiles": [
+        "moe-vscode/tests/managed-vm-runtime.test.cjs"
+      ],
+      "note": "Self-review found one gap, now closed. In a scratch copy, two mutants in which the VIEW adds \"Strong profile (verified-local) is ready.\" survived every test, because V2 only reads readiness() and notes(). R5 now checks both report claims (false and true) and pins what the view adds after the readiness lines. All 6 mutants are killed by assertion; the final tests against the original source fail 3 of 45 (V1, V2, R5).\n\nGrep: the 3 hits left (TerminalAgentLauncher.kt comment, plugin.xml, README.md) claim no state for the profile. Both sentences match MoeBundle.properties word for word.\n\nConsidered and left: VS Code's node-missing, script-missing and no-project notes say \"Managed VM control unavailable\". That is the control script, not the profile.\n\nRe-run after this edit: plan gate exit 0 (863 tests, 848 pass, 0 fail, 15 skipped); qualityGate (parity-check.sh and npm run lint) exit 0.",
+      "startedAt": "2026-12-23T21:32:53.924Z",
+      "completedAt": "2026-12-23T21:36:05.525Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-9ed3085a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -86,7 +91,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T21:32:53.924Z",
+  "updatedAt": "2026-12-23T21:37:00.990Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:55.666Z",
@@ -96,7 +101,7 @@
     "firstClaimAt": "2026-12-23T21:11:04.563Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -112,7 +117,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:14:54.442Z",
@@ -130,11 +136,51 @@
   "planApprovedAt": "2026-12-23T21:14:54.505Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T21:11:02Z",
-    "at": "2026-12-23T21:15:11.092Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-23T21:26:17Z",
+    "at": "2026-12-23T21:37:00.990Z"
   },
-  "workStartedAt": "2026-12-23T21:27:04.438Z"
+  "workStartedAt": "2026-12-23T21:27:04.438Z",
+  "reviewStartedAt": "2026-12-23T21:36:32.254Z",
+  "verification": {
+    "command": "cd moe-vscode && npm ci --no-audit --no-fund && npm run lint && npm run compile && npm test",
+    "exitCode": 0,
+    "outputTail": "✔ V2: no report calls verified-local unavailable, uncertified, ready or available (0.3519ms)\n✔ R5 the whole view of a verified-local project shows that profile and never says whether it is ready (4.2952ms)\nℹ tests 863\nℹ suites 0\nℹ pass 848\nℹ fail 0\nℹ cancelled 0\nℹ skipped 15\nℹ todo 0\nℹ duration_ms 26461.0002",
+    "reportedAt": "2026-12-23T21:36:32.254Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-vscode/src/util/ManagedVm.ts",
+    "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
+    "moe-vscode/tests/managed-vm.test.cjs",
+    "moe-vscode/tests/managed-vm-verdicts.test.cjs",
+    "moe-vscode/tests/managed-vm-runtime.test.cjs",
+    "docs/DEVELOPMENT.md",
+    "moe-vscode/README.md"
+  ],
+  "completionSummary": "The VS Code Managed VMs view no longer says verified-local is unavailable or not certified. With the JetBrains half (task-37e85c26, landed), both IDEs now show the same two sentences, which speak only for the VM report and say the daemon decides readiness.\n\nCode: `strongProfile` is deleted from ManagedVm.ts and the view; the live `Profile:` line stays. The two negative readiness() texts equal MoeBundle.properties word for word. No readiness request was added.\n\nTests: V2 (managed-vm.test.cjs) checks that no report's text calls the profile unavailable, uncertified, ready or available. R5 (managed-vm-runtime.test.cjs) checks the whole view of a verified-local project. Against the original source, 3 of 45 fail by assertion (V1, V2, R5).\n\nR5 goes a little past the plan: self-review mutants showed the view itself could add \"verified-local is ready\" from the report with every test green, so R5 checks both report claims and pins what the view adds. All 6 mutants are now killed.\n\nDocs: the DEVELOPMENT.md row and README bullet state the new rule. The row also cites readinessHolder.test.ts, because executionProfile.test.ts only pins the refusal.\n\nGates, rerun after the last edit: the plan's command exits 0 (863 tests, 848 pass, 0 fail, 15 platform skips, Windows, Node v24.16.0); qualityGate exits 0.\n\nLeft as is: VS Code's node-missing, script-missing and no-project notes say \"Managed VM control unavailable\", which is the control script, not the profile. The other docs and headers in comment-2793214d are task-8867404c and task-60d3cb62.\n\nNot verified: the view in a running VS Code.",
+  "commits": [
+    {
+      "sha": "d9feb0e79177e6c7f3e56c5bc3b97033edd798a8",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-23T21:26:17Z",
+      "paths": [
+        "docs/DEVELOPMENT.md",
+        "moe-vscode/README.md",
+        "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
+        "moe-vscode/src/util/ManagedVm.ts",
+        "moe-vscode/tests/managed-vm-runtime.test.cjs",
+        "moe-vscode/tests/managed-vm-verdicts.test.cjs",
+        "moe-vscode/tests/managed-vm.test.cjs"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-23T21:37:00.990Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
