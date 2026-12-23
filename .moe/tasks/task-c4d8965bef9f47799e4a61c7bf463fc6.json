@@ -122,14 +122,20 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T02:12:31.544Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Scratch probes found and fixed two internal misuse cases: awaiting a detached finalizer from inside the board lock could deadlock, and a missing signal threw instead of refusing. Added regressions, tightened revision and persisted-source assertions, reused a single latest candidate read, checked final eligibility under the short lock. 14/14 scratch probes passed including 20 simultaneous auto retries versus public ids in both orders, abort and owner changes on both writes, replacement and deferred measurement cleanup. One daemon per project as EX-06 assumes. Fixed a test-only replay type narrowing found on rerun. Final fresh checkRefs[0] verbatim Node 24.16.0 exit 0, tsc clean and 105 passed / 3 files. Worktree matches archive byte for byte, git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed. Net +395. Serena handoff and gotcha updated.",
+      "startedAt": "2026-12-23T02:12:31.544Z",
+      "completedAt": "2026-12-23T02:19:19.866Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -153,12 +159,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T02:12:31.544Z",
+  "updatedAt": "2026-12-23T02:20:16.335Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -175,7 +181,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:58:41.307Z",
@@ -201,11 +208,43 @@
   "planApprovedAt": "2026-12-22T21:58:41.344Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T21:54:46Z",
-    "at": "2026-12-22T21:59:11.407Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T01:58:09Z",
+    "at": "2026-12-23T02:20:16.335Z"
   },
-  "workStartedAt": "2026-12-23T01:59:05.517Z"
+  "workStartedAt": "2026-12-23T01:59:05.517Z",
+  "reviewStartedAt": "2026-12-23T02:19:34.840Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)",
+    "exitCode": 0,
+    "outputTail": "\n Test Files  3 passed (3)\n      Tests  105 passed (105)\n   Start at  04:18:20\n   Duration  3.24s (tests 60%, transform 33%, import 6%)\n\n",
+    "reportedAt": "2026-12-23T02:19:34.840Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/invocation.test.ts",
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/toolbox/invocation.ts"
+  ],
+  "completionSummary": "EX-13b: exported readManifest and added the internal awaitable runMilestoneInvocation. It shares EX-06 admission, reservation, projection, finalization and owner readback. Automatic keys bind the candidate or isolated preview, approved tool, arguments, revision and environments, not the step or trigger. Only a newly persisted, still-authorized terminal run returns {state:'fresh',receipt,hints}. Fresh does not mean passed: use receipt.result.outcome and invocationSide(receipt). No new MCP action, hook, notification, polling or gate credit. Public runs stay detached.\n\nEX-13 callers must detach before scheduling; a held board lock is refused. Capture candidate as the latest task {id,tree:treeSha} or null. The host and remeasurement run outside the lock. Duplicate or interrupted ids never relaunch. Numeric hints use 1-based plan/file ordinals and optional line, keyed severity:fingerprint. See Serena handoff for API.\n\nFinal checkRefs[0] verbatim in Windows Git Bash Node 24.16.0: fresh archive, offline npm ci, scoped tsc clean, 3 files / 105 passed, exit 0. All 3 overlays byte-identical, +395 net. git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed. 14/14 supplemental scratch probes including 20 concurrent requests against public ids both ways, replacement, ownership and abort races during writes, cleanup and a reentrant-lock regression. Deferred host; no live VM certification.",
+  "commits": [
+    {
+      "sha": "8e8a08a307d6ffc6a34c3a25e781faae26b5bea3",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T01:58:09Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T02:20:16.335Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
