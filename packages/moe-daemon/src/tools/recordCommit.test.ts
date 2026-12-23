@@ -172,16 +172,20 @@ describe('moe.record_commit', () => {
   });
 
   it(`caps the ledger at MAX_COMMITS_PER_TASK (${MAX_COMMITS_PER_TASK}), newest kept`, async () => {
-    await seed();
+    const shaFor = (n: number) => n.toString(16).padStart(8, '0') + 'abcdef01';
+    const seeded: TaskCommit[] = Array.from({ length: MAX_COMMITS_PER_TASK }, (_, i) => ({
+      sha: shaFor(i + 1), kind: 'checkpoint', role: 'worker',
+      ref: 'refs/heads/main', pushed: true, paths: [], sessionId: base.sessionId,
+      recordedBy: base.workerId, recordedAt: new Date(0).toISOString(),
+    }));
+    await seed({ commits: seeded });
     const total = MAX_COMMITS_PER_TASK + 2;
-    for (let i = 0; i < total; i++) {
-      const sha = (i + 1).toString(16).padStart(8, '0') + 'abcdef01';
-      await record({ sha, kind: 'checkpoint', paths: [] });
-    }
+    await record({ sha: shaFor(MAX_COMMITS_PER_TASK + 1), kind: 'checkpoint', paths: [] });
+    await record({ sha: shaFor(MAX_COMMITS_PER_TASK + 2), kind: 'checkpoint', paths: [] });
     const commits = h.state.getTask('task-1')!.commits!;
     expect(commits).toHaveLength(MAX_COMMITS_PER_TASK);
-    expect(commits[0].sha).toBe((3).toString(16).padStart(8, '0') + 'abcdef01');
-    expect(commits[commits.length - 1].sha).toBe(total.toString(16).padStart(8, '0') + 'abcdef01');
+    expect(commits[0].sha).toBe(shaFor(3));
+    expect(commits[commits.length - 1].sha).toBe(shaFor(total));
   });
 
   it('records lastCommitOutcome for refused/failed/nothing without appending a commit', async () => {
