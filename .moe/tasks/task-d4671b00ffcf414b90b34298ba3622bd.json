@@ -62,14 +62,17 @@
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: a legacy or observe plan refused that was accepted before; a sibling path such as tests-old/x matched by the root tests; a refusal that still wrote something to the task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:07:24.506Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the seven-file diff. Inside the existing mutex the guard uses the revalidated contract and effective task profile after sizing, before path lookups or writes. The matcher compares normalized file keys for equality or a slash boundary, not arbitrary prefixes; tests-old/x.ts stays allowed. Verified that refusals leave both memory and task JSON untouched, explicit revisions cannot bypass the gate, and legacy/observe accept overlapping plans. Existing snapshot validation, including missing config/script blob refusals, still runs first. Delivery policy unchanged. git diff --check clean and cmp matched scratch files. Fresh checkRefs[0] exit 0, 14 suites, 561 passed/2 skipped; parity/lint exit 0.",
+      "startedAt": "2026-12-23T10:07:24.506Z",
+      "completedAt": "2026-12-23T10:07:57.218Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -81,12 +84,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:38:30.183Z",
-  "updatedAt": "2026-12-23T10:07:24.507Z",
+  "updatedAt": "2026-12-23T10:09:20.728Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:40:03.780Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -102,7 +105,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:00:24.553Z",
@@ -130,11 +134,51 @@
   "planApprovedAt": "2026-12-23T10:00:24.635Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T09:40:02Z",
-    "at": "2026-12-23T10:00:49.871Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T10:00:22Z",
+    "at": "2026-12-23T10:09:20.728Z"
   },
-  "workStartedAt": "2026-12-23T10:01:25.784Z"
+  "workStartedAt": "2026-12-23T10:01:25.784Z",
+  "reviewStartedAt": "2026-12-23T10:08:15.305Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\";G=src/generated/initFiles.ts;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&git diff --binary $B -- docs packages >$S/p&&{ [ ! -s $S/p ]||git -C $S/r apply --index $S/p;}&&cd $S/r/packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL initFiles.ts stale\";exit 1;};}&&npx tsc --noEmit&&npx vitest run src/delivery/requiredChecks{,.delivery,.snapshot,.strong}.test.ts src/state/dependencyReadiness.strict.test.ts src/tools/submitPlan{,.effortFloor,.intakeBounds}.test.ts src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs,executionContractDocs}.test.ts)",
+    "exitCode": 0,
+    "outputTail": " Test Files  14 passed (14)\n      Tests  561 passed | 2 skipped (563)\n   Start at  12:06:30\n   Duration  43.57s (tests 95%, transform 3%, import 1%)",
+    "reportedAt": "2026-12-23T10:08:15.305Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/delivery/requiredChecks.ts",
+    "packages/moe-daemon/src/tools/submitPlan.ts",
+    "packages/moe-daemon/src/delivery/requiredChecks.strong.test.ts",
+    "packages/moe-daemon/src/state/dependencyReadiness.strict.test.ts",
+    "docs/roles/architect.reference.md",
+    "docs/MCP_SERVER.md",
+    "packages/moe-daemon/src/generated/initFiles.ts"
+  ],
+  "completionSummary": "Verified-local submit_plan now refuses step files covered by requiredChecks before writing the plan, including with an explicit requiredCheckRevision. INVALID_INPUT names up to ten conflicting files and their protecting paths and explains how to correct the plan. Updated architect and MCP guidance and regenerated only the architect.reference.md entry in initFiles.ts. Approval policy unchanged: a passing candidate adding a test beside a protected test is accepted by the evidence check, but an unplanned edit to the protected test still yields protected-check-changed. Legacy and observe still accept overlaps. Focused regression: six failures before, ten cases passing after. Fresh checkRefs[0] on Windows Git Bash exited 0: initFiles freshness, tsc --noEmit, 14 test files passed (561 passed, 2 skipped). Project parity-check and lint passed; git diff --check clean. No live VM run.",
+  "commits": [
+    {
+      "sha": "dbcc909c32dea66849be542e9761f92e22be43ef",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T10:00:22Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/roles/architect.reference.md",
+        "packages/moe-daemon/src/delivery/requiredChecks.strong.test.ts",
+        "packages/moe-daemon/src/delivery/requiredChecks.ts",
+        "packages/moe-daemon/src/generated/initFiles.ts",
+        "packages/moe-daemon/src/state/dependencyReadiness.strict.test.ts",
+        "packages/moe-daemon/src/tools/submitPlan.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T10:09:17.874Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
