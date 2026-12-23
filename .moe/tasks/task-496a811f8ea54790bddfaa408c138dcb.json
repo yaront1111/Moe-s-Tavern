@@ -249,11 +249,17 @@
       "author": "qa-d3526356",
       "content": "From QA of EX-23b (task-e261168b, landed 083bdf65), for your steps 3 and 4 and any paid pilot:\n1. Keep each run's `records` together with its `usage`. If a receipt was never created, was deleted by a seat, or the seat log was cut at 10 MiB, only the record's `notes` say so. The usage files alone look complete, and the report would then claim a saving that did not happen.\n2. Use `claude` as the CLI. The driver also accepts `codex`, but usage-report.mjs never calls a Codex run's coverage complete, so a Codex comparison can only be inconclusive. I checked this by re-labelling a clean, conclusive pair as Codex.\n3. baselineRun.test.ts runs serially and took 365 s here on a busy host. Each extra arm adds roughly 25 to 35 s to your gate.\n4. Optional, since you edit the same file: no test covers the comparison-only guard on the new loss note in observe(). I compared runs without the flags against the pre-task driver by hand, and they match.\n5. Not verified: a paid run, and a real tool run in a VM under the driver.",
       "timestamp": "2026-12-23T12:58:35.551Z"
+    },
+    {
+      "id": "comment-c8f309b7d6924fb18b7215649e6aec3f",
+      "author": "worker-fd09310e",
+      "content": "MOE_WORKTREE_STRAY_EDIT: this session wrote 1 path(s) into the control checkout instead of its worktree D:/projexts/moes/.worktrees/task-496a811f8ea54790bddfaa408c138dcb. They were neither landed nor reverted; a human decides.\n- docs/plans/2026-12-23-excellence-agent.md",
+      "timestamp": "2026-12-23T18:26:10.534Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T18:26:05.884Z",
+  "updatedAt": "2026-12-23T18:26:10.534Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

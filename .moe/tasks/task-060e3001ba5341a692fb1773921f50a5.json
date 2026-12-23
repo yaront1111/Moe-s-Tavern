@@ -77,8 +77,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -100,7 +100,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:07:34.589Z",
-  "updatedAt": "2026-12-23T18:23:10.438Z",
+  "updatedAt": "2026-12-23T18:33:45.018Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T16:31:26.330Z",
@@ -111,7 +111,9 @@
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 1,
     "executedStepCount": 10,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T18:33:03.771Z",
+    "wallClockMs": 7295085
   },
   "contextFetchedBy": [
     "worker-0208be19",
@@ -150,10 +152,11 @@
   "planApprovedAt": "2026-12-23T16:35:55.419Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-23T18:13:25Z",
-    "at": "2026-12-23T18:22:39.573Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T18:23:04Z",
+    "at": "2026-12-23T18:33:45.017Z"
   },
   "workStartedAt": "2026-12-23T16:59:00.895Z",
   "blockedReason": null,
@@ -162,7 +165,10 @@
   "blockedFromStatus": null,
   "blockedAt": null,
   "priorBlockedReason": "MOE_CONTROL_CHECKOUT_BEHIND: task task-060e3001ba5341a692fb1773921f50a5: no recorded completion commit (get_context task.landing.lastCompletion.sha is missing or not 40 lowercase hex); QA reviews landed bytes only",
+  "completedAt": "2026-12-23T18:33:03.771Z",
   "reviewStartedAt": "2026-12-23T18:22:18.229Z",
+  "reviewCompletedAt": "2026-12-23T18:33:03.771Z",
+  "requiredCheckAtDone": null,
   "reopenedAt": "2026-12-23T17:59:21.673Z",
   "commits": [
     {
@@ -206,5 +212,6 @@
     "reportedAt": "2026-12-23T18:22:18.229Z",
     "source": "agent-reported"
   },
-  "completionSummary": "Reviewed and retained the wrapper-recovered checkpoint e70407a0 (+36/-12 only scripts/tests/postflight-vm-route.ps1). The reopen was for missed completion, not a QA rejection. -SguOnly runs the in-process rows with normal setup/cleanup. U5/U8/U9 inject a 1500 ms fake startup delay and hand the real process to the wrapper after a fresh dispatch row. The 1 s timeout and 1/30/5 s graces are unchanged. U5/U8 time from readiness; U9 requires a stop event in a still-running pipeline before Stop(). No launcher, direct fake, SG-timeout or readiness changes.\nFresh checkRefs[0] once from worktree root under Windows pwsh 7: 2/2 PASS SGU U1-U9, launch times 1658–2069 ms. Parity and lint passed, git diff --check clean. No full postflight (nightly).\nFresh TEMP tests on 5.1 and 7: old timing + delay failed U5 stopAtStart:true; missing log failed with NO_REPORT and held child exited. With 16 s starts U5/U8 passed and a deliberately late U9 Stop was rejected. Conflicting selectors exited 2. Six separate Stop-MoeCheckDispatch mutants hit the intended assertions (exit 1): grace-1 no-op → U5 missing stop; sleep 30 → U8 31 s; retain process at grace 5 → U9 record=True. No surviving fakes. Only the no-op mutants left redirect files; removed those six TEMP files and verified cleanup. Gate left none."
+  "completionSummary": "Reviewed and retained the wrapper-recovered checkpoint e70407a0 (+36/-12 only scripts/tests/postflight-vm-route.ps1). The reopen was for missed completion, not a QA rejection. -SguOnly runs the in-process rows with normal setup/cleanup. U5/U8/U9 inject a 1500 ms fake startup delay and hand the real process to the wrapper after a fresh dispatch row. The 1 s timeout and 1/30/5 s graces are unchanged. U5/U8 time from readiness; U9 requires a stop event in a still-running pipeline before Stop(). No launcher, direct fake, SG-timeout or readiness changes.\nFresh checkRefs[0] once from worktree root under Windows pwsh 7: 2/2 PASS SGU U1-U9, launch times 1658–2069 ms. Parity and lint passed, git diff --check clean. No full postflight (nightly).\nFresh TEMP tests on 5.1 and 7: old timing + delay failed U5 stopAtStart:true; missing log failed with NO_REPORT and held child exited. With 16 s starts U5/U8 passed and a deliberately late U9 Stop was rejected. Conflicting selectors exited 2. Six separate Stop-MoeCheckDispatch mutants hit the intended assertions (exit 1): grace-1 no-op → U5 missing stop; sleep 30 → U8 31 s; retain process at grace 5 → U9 record=True. No surviving fakes. Only the no-op mutants left redirect files; removed those six TEMP files and verified cleanup. Gate left none.",
+  "reviewSummary": "Reviewed completion 192179b6 (on moe/work-2026-10-24 and origin; tree 08129879 = the candidate's). One file, scripts/tests/postflight-vm-route.ps1, +36/-12 (net 24), harness only; blob identical to checkpoint e70407a0. No launcher, fake or SG-timeout change, no assertion removed.\n\nGate: checkRefs[0] re-run verbatim once from the repo root at 192179b6 in pwsh 7.7.1: green in 31 s, 'PASS SGU U1-U9' on 5.1.26100 and 7.7.1, starts 1636-1944 ms, TEMP left as found. Parity-check.sh and npm run lint pass on a snapshot of the landed commit.\n\nDoD 1 (slow start, no retries): 12/12 unmodified-wrapper runs passed on both engines, up to 16 harness processes at once: 3 repeats each with the 1.5 s delay, a 6 s delay on U5/U8/U9, a 16 s delay on U8 (so its 15 s limit really counts from readiness), and SGV+SGU+SG8 in the default-path order. Without the new synchronisation U5, U8 and U9 each fail under the delay on both engines (stopAtStart:true for U8 and U9), so the delay reproduces the bug.\n\nDoD 2 (own mutants of the wrapper, both engines, each exit 1 at the intended row): stop is a no-op -> U5 no stop row; stop requested but never killed -> U5 outlived; waits the whole grace -> U8 31 s; kills at once -> U5/U8 no stop row; second stop keeps the record -> U9 record=True; invoker's finally skips the stop, or record cleared first -> U9 outlived.\n\nNew guards also bite: stub without its delay, U9 dispatch that never starts (its process was ended), U9 Stop() after the pipeline completed; combined selectors exit 2. No process survived any run; only the broken-wrapper copies left redirect temp files.\n\nNot run: the full postflight-vm-route.ps1 and postflight suites (nightly, per the gate-budget rail). The bash twin's U5/U7 have the same weakness; already carded as task-c837a18e."
 }
