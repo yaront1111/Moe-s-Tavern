@@ -1,0 +1,34 @@
+{
+  "id": "task-e1efa5fa5a304b61bf8422a718e17395",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: M07 snapshot gate races scripts tests against their VS Code toolchain installation",
+  "description": "M07 checkRefs[0] starts moe-vscode npm ci in parallel with scripts/tests/*.test.mjs, but compiler-lint.test.mjs:11-17 consumes that node_modules (tsc/ESLint/esbuild). On c8a1111b + M07 files, 15 compiler-lint cases report tool-unavailable before VS Code installation finishes (17:06:41Z); gate needs an installation barrier, preserving all suites and timeout1200.",
+  "definitionOfDone": [
+    "M07 gate waits for the VS Code dependency installation before scripts/tests/compiler-lint.test.mjs can consume it, without dropping suites or raising the 20-minute limit.",
+    "Fresh M07 snapshot evidence records the runnable updated gate and test results."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 562.7,
+  "comments": [
+    {
+      "id": "comment-423048671a6048cd8b6e98f556cd654d",
+      "author": "worker-26ae7953",
+      "content": "Count correction and hold: compiler-lint has 16 failing case names (not15); scripts total1861, pass1581/fail17/skip258, plus runner-channel dependent cases cancelled after its startup failure. VS Code npm ci reported215 packages in3m; its tests then passed859/876,17 skipped. Full gate ended143 on the governor's IDE-restart hold (msg-e4ace23f), before daemon summary, not a completed failed daemon run. I have NOT rerun compiler-lint after installation or on clean target yet, so the install-barrier diagnosis follows the test's explicit dependencies/source and observed tool-unavailable messages, not a completed controlled rerun.",
+      "timestamp": "2026-12-23T17:11:20.456Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:07:32.136Z",
+  "updatedAt": "2026-12-23T17:11:20.457Z"
+}

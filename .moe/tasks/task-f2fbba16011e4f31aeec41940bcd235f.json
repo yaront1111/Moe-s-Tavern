@@ -1,0 +1,127 @@
+{
+  "id": "task-f2fbba16011e4f31aeec41940bcd235f",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: an early Codex usage reset goes unnoticed until the stored reset date, because Moe measures Codex only after a launch and Recheck usage skips it",
+  "description": "SEEN on 2026-12-23. The human's Codex limit was reset early, but all 7 Codex seats stayed parked behind \"Every signed-in Codex account is at its usage limit\". Recheck usage in the Accounts tab only printed \"Codex usage is measured by the launcher. Use check to verify its login.\"\n- Stored reading for codex.1: seven_day 100%, resets 2026-12-26T21:55:51Z, sampled 2026-12-20.\n- Real reading at 17:09Z, through measureCodex of scripts/codex-account.mjs: 0%, resets 2026-12-30T17:08:52Z. codex.2 really was at 99%.\ngovernor-ca2cf6e0 cleared it by hand with one report_account_usage call that carried the measured value.\n\nCAUSE (paths at origin/moe/work-2026-10-24)\n1. The launcher measures Codex only after a CLI exits. With every account spent nothing launches, so nothing is measured and the stored reading holds until its resetsAt.\n2. `accounts refresh`, which the Recheck usage button runs, skips Codex accounts (packages/moe-daemon/src/accounts/cli.ts:373).\n3. mergeWindow in accounts/usageWindows.ts keeps the higher percent when resetsAt is about the same. A reset that keeps its end date would be ignored even after a new measurement. replaceSample, which refresh already uses for Claude, does not have this problem.\n\nThe measurement exists already: account/rateLimits/read through the local Codex app server (measureCodex). It starts no model turn. Reuse it; a second Codex client is not wanted.\n\nLIMITS\n- Only the sign-in classification and the usage windows may leave the helper process, as today.\n- A failed or empty measurement leaves the stored usage unchanged and says so.\n- Claude behaviour stays as it is.",
+  "definitionOfDone": [
+    "Recheck usage in the JetBrains Accounts tab, and `accounts refresh [codex.N]`, measure Codex accounts and replace the stored reading, also when the percent went down inside the same window; a test covers this and fails on the current code",
+    "While every Codex account is recorded as spent, Moe measures them again by itself at a bounded interval, so parked Codex seats resume after an early reset with no human action; a test covers this",
+    "A failed, empty or signed-out measurement leaves the stored usage unchanged and reports the reason",
+    "docs/MCP_SERVER.md and docs/TROUBLESHOOTING.md describe the new behaviour, and the message that Codex usage is only measured by the launcher is gone"
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In accounts/cli.ts make `refresh` measure Codex accounts through the existing helper command `node scripts/moe-account-lease.mjs codex-sample <id> <configDir> <sampleFile> <codex words>`. It prints the sign-in state and writes `{accountId, windows, refused}` only when Codex reported windows. No second Codex client, and no change to the helper.\n- Find the helper from this module's own path in exactly two layouts: `daemon/accounts` (IDE bundle) → `../../scripts`, and `packages/moe-daemon/{dist,src}/accounts` → `../../../../scripts`. An npm-only daemon has none: that is a reported reason.\n- Run it with runAccountCommand: this node, codexEnv, and `pinned` carried over from codexCommand(env, project) so --protected-project still holds (the helper reads a `.cmd` shell from ComSpec, so set that to pinned.cmd). Words = command.file + prefix. Use a private temp sample folder, removed in `finally`.\n- Feed the windows through parseUsageWindows and replaceSample, then write the usage file. If no live window is left after replaceSample, write nothing: an empty file would make a spent account eligible.\n- Otherwise print `MOE_ACCOUNT_USAGE_UNKNOWN` with the account, the reason (signed out, not a ChatGPT subscription, no usage reported, no answer or Codex not found, helper missing) and \"its stored usage is unchanged\", exit 1, and go on to the next account. Do not touch the stored sign-in.\nUpdate the header comment and USAGE; drop the \"measured by the launcher\" message. Claude's branch stays as it is.\nTests in cli.test.ts with a fake app server through MOE_CODEX_BIN: 100% → 0% with the same resetsAt is replaced (red on the current code), for `refresh` and `refresh codex.1`; signed-out, empty, expired-window and no-answer replies leave the file byte-identical and name the reason; both helper layouts resolve.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/accounts/cli.ts",
+        "packages/moe-daemon/src/accounts/cli.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In state/accountStore.ts let the startAccountWatch tick re-measure a spent Codex pool. When at least one Codex account has signIn `subscription` and `choose` finds none eligible, run `accounts refresh <id> --accounts-file <registryFilePath()> --protected-project <state.projectPath>` for each subscription account whose usage `updatedAt` is 10 minutes old or more. Allow one round per 10 minutes per daemon (a constant, no setting). `updatedAt` is what keeps several daemons on one machine from repeating a measurement that succeeded.\n- Start CLI_SCRIPT with async execFile (process.execPath, windowsHide, 90 s timeout), never sync: the tick runs on the daemon's event loop. On failure logger.warn the account id and the CLI's stderr. On success do nothing: the next tick sees the new file, and parked seats lease again within MOE_ACCOUNT_RETRY_SEC.\n- Make the runner an optional parameter of startAccountWatch that takes the CLI argv, so tests can pass one that calls runAccountsCli in process.\n- replaceSample also clears a stored refusal. That is intended: a refusal recorded at 100% must not outlive an early reset.\nTests in accountStore.test.ts, through startAccountWatch: two spent accounts are measured with exactly that argv, and after a lower reading leaseAccount hands one out; no second round inside 10 minutes, then one after; nothing runs while an account is eligible, for a signed-out account, for a fresh reading, or for a spent Claude pool; a failed run leaves the pool spent and is retried only at the next interval.\nThe header comment says the daemon never runs codex. Reword it: the daemon starts its own accounts CLI, which does. scripts/tests/account-trust-docs.test.mjs pins the sentence \"The daemon never runs claude and never opens a file inside a Claude config…\", so keep that one.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/state/accountStore.ts",
+        "packages/moe-daemon/src/state/accountStore.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Docs.\n- docs/MCP_SERVER.md: in **Codex account rotation**, describe both measurements (after each launch; every 10 minutes while every Codex account is spent) and the replace rule; in the CLI bullet of **Claude Account Rotation**, say what `refresh` does for Codex and add MOE_ACCOUNT_USAGE_UNKNOWN to the error tokens.\n- docs/TROUBLESHOOTING.md, `MOE_ACCOUNT_WAIT` entry: it speaks of claude seats only, and its \"measures usage only on running seats\" is now true for Claude only. Add the Codex case: seats resume by themselves within about 15 minutes of an early reset, or at once after **Recheck usage**. If they do not, the daemon log has the reason. The daemon needs codex on its own PATH, or MOE_CODEX_BIN, outside the project; with agents in WSL and the daemon on Windows, that means a Windows codex, else run `accounts refresh` inside WSL.\n- packages/moe-daemon/CLAUDE.md: correct \"It also never runs codex\" the same way as the code comment; keep the pinned Claude sentence.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/TROUBLESHOOTING.md",
+        "packages/moe-daemon/CLAUDE.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Run executionContract.checkRefs[0] verbatim in Bash from the task root (Git Bash on Windows). A pass is exit 0 with every listed test file green.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review of this diff. Look at: a measurement that ends after the account was removed or while a launcher report is being written; a codex that hangs (no child may survive its timeout in a way that piles up each interval); and that nothing but the state, the windows and fixed reason text reaches stdout, stderr or the daemon log.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 563.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:09:51.351Z",
+  "updatedAt": "2026-12-23T17:16:05.518Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T17:10:42.016Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 7
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ],
+  "dependsOn": [
+    "task-496a811f8ea54790bddfaa408c138dcb",
+    "task-9b172826ec00408ab0424bf5e2a3d705",
+    "task-1d53b025ffa94c86b524696d82767a83"
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T17:15:34.748Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "scripts/moe-account-lease.mjs `codex-sample` prints subscription, signed_out, other or unknown and exits by itself; checked on Windows with the real codex.exe and an empty CODEX_HOME (signed_out in 1.9 s).",
+      "scripts/bundle-manifest.json ships moe-account-lease.mjs and codex-account.mjs to <bundle>/scripts, next to <bundle>/daemon/accounts/cli.js.",
+      "moe-jetbrains AccountsPanel.kt: Recheck usage runs `accounts refresh` with no id, so no Kotlin change is needed.",
+      "A parked Codex seat calls moe.lease_account again at least every MOE_ACCOUNT_RETRY_SEC (default 300 s), or on its next task poll before a claim."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test scripts/tests/account-trust-docs.test.mjs; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/accounts \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/accounts src/state/accountStore.test.ts src/state/accountStore.readRetry.test.ts src/tools/accountTools.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)"
+    ]
+  },
+  "planningNotes": {
+    "approachesConsidered": "Measuring from the parked launchers was rejected: it needs a new lease reply field, a replace flag on report_account_usage and twin changes in moe-agent.sh and moe-agent.ps1, and seven seats would have to agree on who measures. Changing mergeWindow to accept lower readings was rejected too: it would alter Claude, where late samples from other seats are normal."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "c8a1111bf938c7c28b29b7f66c264f8e59d9d44e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T17:15:34.802Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-23T17:10:24Z",
+    "at": "2026-12-23T17:16:05.518Z"
+  }
+}

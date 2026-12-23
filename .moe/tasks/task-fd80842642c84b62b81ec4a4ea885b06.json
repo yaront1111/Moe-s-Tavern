@@ -12,10 +12,35 @@
     "Docs only: change README.md, and another docs file only where a link needs a missing anchor.",
     "Keep the new text short. Link to the guides instead of repeating them."
   ],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "After EX-24 and CQ-M07 land, check the claims against their merged guides and code, especially the Decision in docs/baselines/cq-m06/README.md (still non-promotion at planning). Keep one short “New on `main`” callout linking Claude rotation and the three opt-ins. Update “Install a release” to point all four to #1-build-from-source, not v0.8.0. Add a benefit-led “What you get” row per new feature linking to its short section before “Extend Moe”. Keep the existing image and rotation walkthrough.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "README.md"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Write the Project Toolbox and Excellence dashboard sections in the rotation example’s voice. Link docs/TOOLBOX.md and its landed Excellence heading. Show how to share a project check via moe-toolbox.json: off until the owner approves that version, runs need the installed toolbox host and an approved VM environment. Advisory only, never a required check; no Moe command runs patch recipes. For recurring findings from selected project runs: JetBrains only, Moe gear → Project Settings → Excellence → Start. Off until started, no model calls or board edits; drafts grant nothing. Check docs/matched-workload-corpus.md: no paid comparison, savings unknown; promise no token, cost or speed gains.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "README.md"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Add VM mode: legacy stays default. Explain isolating Claude/Codex worker and QA sessions in local VMs, with required checks in separate VMs. Link docs/CERTIFICATION.md#activation for certification, readiness and opting in via executionProfile: verified-local; verify against docs/CONFIGURATION.md. Link the rollout record: Windows x64 tested end to end, Linux x64 certification under WSL2 only (no seat run), macOS unsupported. Scope the existing blanket credential statements to ordinary host launches, not VM authentication. Review the diff for overclaims and exact link casing; run checkRefs[0] from the repo root in PowerShell 7 or Bash for the local link/anchor test and npm run lint. Record fresh output.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "README.md"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -31,11 +56,46 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T17:00:36.740Z",
+  "updatedAt": "2026-12-23T17:03:59.078Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T17:00:34.486Z"
+    "firstClaimAt": "2026-12-23T17:00:34.486Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d"
-  ]
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T17:03:15.025Z",
+  "executionContract": {
+    "checkRefs": [
+      "node -e 'const fs=require(\"fs\"),read=f=>fs.readFileSync(f,\"utf8\");for(const [,url] of read(\"README.md\").matchAll(/\\]\\((?!https?:)([^)]+)\\)/g)){const [p,a]=url.split(\"#\"),f=p||\"README.md\";if(!fs.existsSync(f)||a&&!Array.from(read(f).matchAll(/^#{1,6} +(.+)$/gm),m=>m[1].trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")).includes(a))throw Error(url);console.log(\"OK\",url)}' && npm run lint"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "c8a1111bf938c7c28b29b7f66c264f8e59d9d44e",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T17:03:15.085Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T17:00:33Z",
+    "at": "2026-12-23T17:03:59.078Z"
+  }
 }
