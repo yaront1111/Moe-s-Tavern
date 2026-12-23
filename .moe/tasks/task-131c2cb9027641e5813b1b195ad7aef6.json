@@ -14,14 +14,15 @@
     {
       "stepId": "step-1",
       "description": "Add the drift tool to examples/native-starters: drift.mjs (Node built-ins, about 50 lines), its pinned definitions drift.json, and a `drift` entry in the moe-toolbox.json that EX-18 and EX-19a leave there. A new project check is a new row in drift.json, never code. Two kinds of row:\n- parity `{id, left: {path, pattern}, right: {path, pattern}}`: compare the names each regex captures in group 1. A name on one side only is an error finding with the name as symbol, on the file that lacks it.\n- generated `{id, generator, inputs, output}`: run the pinned generator at `../tool/<generator>` with process.execPath and an empty env, and compare its stdout with the committed output. A difference is an error finding at its first line.\nA row that cannot run counts in coverage.skipped with a warning finding: missing file, failing generator, or a pattern that matches nothing (two empty sets are equal and would look clean). Compare text with LF endings. Exit 0 clean, 1 error findings, 2 only skipped rows. Ship one parity row; show a generated row in the header comment.\nTests go in a new contracts.test.mjs, run for real in the runner's layout (cwd source/, pinned files in ../tool/), with reports read by the daemon's parseDiagnosticReport and isCleanReport: the drift fixture (code reads SHOP_KEY, config/settings.env lacks it), a clean project, each skip cause, a generated file that matches and one that differs.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/drift.mjs",
         "examples/native-starters/drift.json",
         "examples/native-starters/moe-toolbox.json",
         "examples/native-starters/contracts.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:39:30.494Z"
     },
     {
       "stepId": "step-2",
@@ -75,7 +76,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-23T01:39:02.546Z",
+  "updatedAt": "2026-12-23T01:39:30.494Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
@@ -132,5 +133,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T22:25:32Z",
     "at": "2026-12-22T22:41:29.486Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:39:30.494Z"
 }

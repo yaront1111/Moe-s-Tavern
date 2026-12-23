@@ -73,14 +73,19 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this diff: can an edit or commit between the guard and the export reach the VM unmeasured; can a promise settle while its child or VM is alive, or never settle after an abort; can a preview be taken for a candidate's tree; does splitting the guard weaken EX-12b's clean-checkout check.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:36:07.057Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Reviewed the full diff. Exported bytes are sealed, candidate overlays removed before hashing, HEAD and registration rechecked after export, full measurement compared before provisioning, and only that snapshot used. Guard extraction retains patch-only mode, base-tree, merge, clean and index flag checks. A boundary check is not a workspace lock: later edits can't change those bytes; EX-13b owns attempt/candidate authorization, replay and post-run recheck. Abort supersedes even a parsed reply; only clean close accepts success; parent disconnect waits on live child exit, not close. Scratch concurrency probes passed (preview/linked/shared measurements and six immediate aborts incl 1 MiB inputs plus a failed serialization; seven PIDs gone). Promoted cross-swapped candidate/dirty-preview rejection assertions and extracted the VM fixture literal. Net +371 across four files. Fresh final checkRefs[0] exit 0: clean scoped tsc and 79/79 host each OS; snapshot+dispatch 69/69 WSL and 67 passed/2 existing skips Windows. Invocation/toolbox callers 61/61 Win; parity + lint, node --check and git diff --check passed. Real Git, simulated VM only.",
+      "startedAt": "2026-12-23T01:36:07.057Z",
+      "completedAt": "2026-12-23T01:40:18.475Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -96,12 +101,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:36:07.057Z",
+  "updatedAt": "2026-12-23T01:41:17.231Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -115,7 +120,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:59:32.258Z",
@@ -144,11 +150,45 @@
   "planApprovedAt": "2026-12-22T21:59:32.292Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T21:54:11Z",
-    "at": "2026-12-22T22:00:14.790Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T01:14:55Z",
+    "at": "2026-12-23T01:41:17.231Z"
   },
-  "workStartedAt": "2026-12-23T01:16:19.020Z"
+  "workStartedAt": "2026-12-23T01:16:19.020Z",
+  "reviewStartedAt": "2026-12-23T01:40:55.368Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && P=packages/moe-daemon && T=$(echo scripts/tests/local-runner-{snapshot,dispatch}.test.mjs) && git archive HEAD $P scripts/local-runner $T | tar -x -C \"$S\" && cp --parents $P/src/toolbox/host{,.test}.ts scripts/local-runner/{tool-host,approved-patch}.mjs \"$S\" && cd \"$S\" && echo '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host*.ts\"],\"exclude\":[]}' > $P/tt.json && tar -cf \"$S.tar\" . && R=\"[[ \\$(node -v) = v24.* ]] && cd $P && npm ci --no-audit --no-fund && { npx tsc -p tt.json & a=\\$!; npx vitest run src/toolbox/host.test.ts & b=\\$!; (cd ../.. && node --test $T) & c=\\$!; wait \\$a && wait \\$b && wait \\$c; }\" && { [ $(uname) = Linux ] || MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -e bash -c \"PATH=\\$(ls -d ~/.nvm/versions/node/v24*/bin | tail -1):/usr/bin:/bin; cd \\$(mktemp -d) && tar -x && $R\" < \"$S.tar\" & w=$!; bash -c \"$R\"; r=$?; wait $w && exit $r; } )",
+    "exitCode": 0,
+    "outputTail": " RUN  v5.1.2 /tmp/tmp.SYs0UqFMn8/packages/moe-daemon\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-79284a81/tmp-tl37z5/tmp.SJYAgk7Zkk/packages/moe-daemon\n﹣ S5: a second SIGINT or SIGTERM during the VM delete is ignored: the delete completes and the entry exits 2 with its one report line (0.097ms) # POSIX signals: on Windows child.kill() terminates the child, and node cannot send one console Ctrl+C\nℹ tests 69\nℹ suites 0\nℹ pass 69\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7947.653101\n Test Files  1 passed (1)\n      Tests  79 passed (79)\n   Start at  03:38:20\n   Duration  14.04s (tests 99%, transform 1%)\n﹣ E6 a symlink at or above a dirty path, or a non-regular one, refuses the export without reading through it (0.0835ms) # needs POSIX symlinks and FIFOs\nℹ tests 69\nℹ suites 0\nℹ pass 67\nℹ fail 0\nℹ cancelled 0\nℹ skipped 2\nℹ todo 0\nℹ duration_ms 40511.6606\n Test Files  1 passed (1)\n      Tests  79 passed (79)\n   Start at  03:38:21\n   Duration  83.84s (tests 100%)",
+    "reportedAt": "2026-12-23T01:40:55.368Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/local-runner/tool-host.mjs",
+    "scripts/local-runner/approved-patch.mjs",
+    "packages/moe-daemon/src/toolbox/host.test.ts",
+    "packages/moe-daemon/src/toolbox/host.ts"
+  ],
+  "completionSummary": "EX-13a supplies the private createMilestoneExecutor(projectPath). measure takes the stored workspace descriptor and a task owner; omit tree to preview a linked checkout. run takes EX-06 ToolExecution (workspace path string). Both verify repository, registered task branch and HEAD before and after read-only export. Only the merged digest names preview bytes. A candidate requires its exact committed tree and runs without overlays. run compares commit, tree and digest, then gives that same snapshot to runTool once. The patch path retains its additional clean-checkout guards. No MCP surface, Git writes, scheduler or evidence. EX-13b owns authorization and post-run eligibility.\n\nAbort before launch forks nothing. In flight, disconnect initiates cleanup, any reply is discarded, and the caller retains capacity until child exit even when disconnect suppresses close. measure rejects INVALID_STATE / CHECK_ABORTED on abort, otherwise TOOL_RUNNER_UNAVAILABLE on refusal. run maps abort to cancelled / CHECK_ABORTED with null stdout. Existing one-hour watchdog retained.\n\nFinal checkRefs[0] verbatim from task worktree Git Bash exit 0; all four paths byte-identical to verified overlay (+371 net). Windows Node 24.16 and Ubuntu-24.04 WSL Node 24.21: scoped tsc clean and 79/79 host tests each; snapshot + dispatch 67 pass/2 existing POSIX skips Win and 69/69 WSL. Invocation and toolbox callers 61/61 Win. parity-check.sh && npm run lint, node --check and git diff --check passed. Scratch mutants exposed post-export HEAD drift and early slot release. Concurrency/failed-send probes left no live child. Real Git and forks with simulated VM, not live VM certification.",
+  "commits": [
+    {
+      "sha": "6cb68709cdd998d0e3f65e06ba13b7315748ad65",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T01:14:55Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "scripts/local-runner/approved-patch.mjs",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T01:41:17.231Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
