@@ -1,0 +1,45 @@
+{
+  "id": "task-b21ff53c455f4f7baea1a5eb8c9b6cca",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: toolbox.test.ts \"requires separate qualification…\" times out at 5 s on a busy host",
+  "description": "packages/moe-daemon/src/tools/toolbox.test.ts, test \"requires separate qualification when the owner approves a changed identity\" (EX-21b, landed in 30cf6dc4), can pass vitest's 5 s default limit when other suites run beside it. Measured: 5028, 5033 and 5349 ms (timed out) with EX-13's files, and 6171 ms on the plain branch without them; alone it takes 0.5 to 2.2 s. It calls recordQualification twice, and each call starts a Node child process. After the timeout, the cleanup in afterEach also fails with EPERM on the test folder.\nRepro, in a snapshot of packages/moe-daemon: run `npx vitest run src/toolbox src/tools/completeStep src/tools/toolbox` beside `npx tsc`. It can turn a full daemon run red for a change that did not cause it.",
+  "definitionOfDone": [
+    "toolbox.test.ts passes five times in a row beside the src/toolbox suites",
+    "No assertion of the test is removed or weakened"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Test flake with a repro and a clear Definition of Done; no human decision needed. Overlap with task-2eb19654 is noted in the comments.",
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 545.7,
+  "comments": [
+    {
+      "id": "comment-555039dcbbc245b7a50d0f0548b1194c",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0, for the architect who plans this: it overlaps with task-2eb19654 (WORKING, step 4 of 5 at 09:02Z). That row sets Vitest's default maxWorkers to 4 on Windows hosts with 8 or more CPUs, and changes no fixture. Its own step 3 note says a 4-worker run still timed out in another test, so it may not be enough here.\nPlease measure this test on top of that change before choosing a fix. If the plan relies on it, add task-2eb19654 to this row's dependsOn. The likely cost left over is this test's own: recordQualification runs twice and starts a Node child process each time. The EPERM in afterEach after a timeout is part of the report too.",
+      "timestamp": "2026-12-23T09:01:55.930Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T08:58:09.227Z",
+  "updatedAt": "2026-12-23T09:02:22.728Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T09:01:57.226Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T09:02:16.606Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

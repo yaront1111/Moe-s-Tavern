@@ -1,0 +1,146 @@
+{
+  "id": "task-d7c81e294a7a47f3a322baa47db7b320",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: on Windows the per-VM SSH key takes its folder's inherited ACL, so ssh.exe refuses it when ~/.moe is readable by others and every guest stream fails (TRANSFER_EXIT_FAILED)",
+  "description": "Found by the governor's third Windows certify for task-7d154d34 on 2026-12-23 (comment-1a861b42 there; report certification-win32-x64-20261223T083912Z-26f979.json in C:\\moe-certify). Provision, readiness and no-mounts passed, then bridge-framing failed with TRANSFER_EXIT_FAILED.\n\nCause, in scripts/local-runner/provision.mjs writeTransportFiles (same code on moe/work-2026-10-24 at 30cf6dc4):\n- It creates ~/.moe/guest-ssh with mode 0o700 and writes <name>.key with mode 0o600. On Windows those modes set no ACL, so the key inherits the folder's.\n- On this host ~/.moe carries inherited entries its parent does not have: read for Everyone and BUILTIN\\Users, and modify for an unresolvable SID.\n- The governor reproduced it without a VM: ssh.exe reports \"UNPROTECTED PRIVATE KEY FILE\" and exits 255 for a key written this way. The same key loads once only the user, SYSTEM and Administrators have access. ssh's own message was not seen in the certify itself, because the harness discards stderr.\n\nA default Windows profile folder does not have these entries, so only hosts with a loosened ACL are hit. On such a host every VM route fails, because the seat, check, certify and canary paths all provision through provisionGuest.\n\nWanted: on Windows, Moe gives the key file or its folder a protected ACL of its own. The plan picks which.\n\nPointers:\n- scripts/moe-agent-scratch.mjs protect() already sets a protected, owner-only directory ACL through Windows PowerShell 5.1 and .NET, including the PSModulePath and SystemRoot traps. Reuse or share it rather than writing a second one.\n- The folder usually exists already, so the fix must also work on an existing guest-ssh folder. mkdir is a no-op there.\n- guest-ssh.mjs is a leaf module that starts no process and writes no file (its header). Keep it that way.\n- Tests PK1 to PK3 in scripts/tests/local-runner.test.mjs cover these files. PK1 checks modes only off Windows, so nothing covers the Windows ACL today.\n\nOut of scope: guest-supervisor.py, the host's own ACL repair (with the human), and other secrets under ~/.moe. task-7d154d34 does not wait on this row.",
+  "definitionOfDone": [
+    "On Windows, after provisionGuest writes the transport files, <name>.key grants access to no one but the current user, SYSTEM and Administrators, even when the key folder already exists and inherits read for Everyone and BUILTIN\\Users. A Windows-only test in scripts/tests/local-runner.test.mjs sets up such a folder, fails on the old code and passes on the new.",
+    "On Windows, a test shows the in-box OpenSSH client tools accept the written key from that same loosened folder (for example ssh-keygen.exe -y -f exits 0), with no VM.",
+    "The restricted ACL is in place before any private key bytes are on disk. If it cannot be set or confirmed, provisioning fails with PROVISION_TRANSPORT_FAILED, no private key bytes are written, the error carries no path or key, and the owned record stays for cleanup. A test covers this.",
+    "Linux and macOS behaviour is unchanged: PK1 to PK3 still pass, including the 0700/0600 modes and the refusal to follow or overwrite an existing key path.",
+    "docs/TROUBLESHOOTING.md says that on Windows Moe sets the key's ACL itself, and that on older builds a loosened ~/.moe ACL shows up as TRANSFER_EXIT_FAILED, with the fix.",
+    "guest-supervisor.py and CERTIFICATION_PINS.supervisorSha256 are unchanged in the diff."
+  ],
+  "taskRails": [
+    "Do not change guest-supervisor.py: its sha256 is pinned and a certify round for task-7d154d34 is in progress.",
+    "Tests use a temp key folder. Never change the ACL of the real ~/.moe or anything under it."
+  ],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Give the key FOLDER an owner-only ACL before the key is written, sharing the scratch helper's code.\n- Move the Windows PowerShell part of `protect()` in scripts/moe-agent-scratch.mjs (from the powershell path choice to the spawnSync, including the WSL `/mnt/c` path and both trap comments) into a new scripts/local-runner/owner-only.mjs exporting `restrictToOwner(dir)`: true only when the ACL was set and confirmed, else false. The scratch helper imports it from ./local-runner/ and still refuses 'permissions' on false. Its chmod and wslpath branch stays put. Do not import moe-agent-scratch.mjs itself: it runs on import. scripts/bundle-manifest.json already ships all of local-runner/, so it needs no change.\n- In provision.mjs writeTransportFiles, between the mkdir and the key write, when `process.platform === 'win32'` (not platform.id: Linux test runs use the Windows platform module), call it on `await realpath(keyDir)` and throw PROVISION_TRANSPORT_FAILED on false. The realpath matters: on a junction the ACL lands on the link, the call reports success, and the key in the target stays readable by Everyone. Add a line on this to the header comment.\n\nNew rows after PK5 in scripts/tests/local-runner.test.mjs, skipped off win32:\n- PK6, for a plain existing key folder and for a junction to one: grant *S-1-1-0 and *S-1-5-32-545 inheritable read on the temp parent with icacls, create the folder, assert it inherits both, provision. Every SID on <name>.key is the current user, S-1-5-18 or S-1-5-32-544 (compare SIDs, names are localized), and %SystemRoot%\\System32\\OpenSSH\\ssh-keygen.exe -y -f exits 0.\n- PK7: with process.env.SystemRoot pointed at an empty temp folder (restored in finally), provisioning rejects with transportQuiet PROVISION_TRANSPORT_FAILED, the key folder is empty and the ledger record is still 'owned'.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/moe-agent-scratch.mjs",
+        "scripts/local-runner/provision.mjs",
+        "scripts/tests/local-runner.test.mjs"
+      ],
+      "newFiles": [
+        "scripts/local-runner/owner-only.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/local-runner/owner-only.mjs",
+        "scripts/local-runner/provision.mjs",
+        "scripts/moe-agent-scratch.mjs",
+        "scripts/tests/local-runner.test.mjs"
+      ],
+      "note": "Shared the Windows PowerShell/.NET ACL setter, verifying the protected inheritable owner-only rule on readback. Provision resolves a junction once and uses the same target for ACL and both writes; failures retain the fixed error and owned record. On Windows, scratch-export RED: PK6×2 inherited S-1-1-0 and S-1-5-32-545; PK7 did not reject (0/3 passed). GREEN: ^PK 9/9 and agent-scratch 5/5.",
+      "startedAt": "2026-12-23T08:57:03.656Z",
+      "completedAt": "2026-12-23T08:59:26.277Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "docs/TROUBLESHOOTING.md, Local Runner Issues table.\n- PROVISION_TRANSPORT_FAILED row: on Windows Moe also sets an owner-only ACL on %USERPROFILE%\\.moe\\guest-ssh before writing a key, and reports this code when it cannot set or confirm it.\n- New TRANSFER_EXIT_FAILED row (certify's `bridge-framing`, and any other guest stream): on builds before this fix, a %USERPROFILE%\\.moe that other accounts can read passes that ACL to the key and ssh.exe refuses it. Fix: update Moe, or make guest-ssh owner-only by hand with `icacls \"%USERPROFILE%\\.moe\\guest-ssh\" /inheritance:r /grant:r \"%USERNAME%:(OI)(CI)F\"`. Say this is one cause among several: ssh exits 255 for a host-key mismatch or an unreachable guest too.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "modifiedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Documented the pre-write ACL check, the old-build TRANSFER_EXIT_FAILED symptom, upgrade and Command Prompt workaround. Clarified that SSH 255 has other causes and icacls /inheritance:r does not remove other accounts' explicit grants.",
+      "startedAt": "2026-12-23T08:59:26.298Z",
+      "completedAt": "2026-12-23T08:59:49.227Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verify from Git Bash on native Windows, at the root of your task worktree, with this one command (it runs the Windows and Linux legs together, about 1 to 2 minutes):\n\nbash -c 'node --test scripts/tests/local-runner.test.mjs scripts/tests/agent-scratch.test.mjs & w=$!; wsl.exe -e bash -c \"node --test --test-name-pattern=^PK scripts/tests/local-runner.test.mjs && node --test scripts/tests/agent-scratch.test.mjs\"; l=$?; wait $w && exit $l'\n\nPass: exit 0, with PK6 and PK7 run, not skipped, on the Windows leg. From a WSL seat, run the first leg with \"/mnt/c/Program Files/nodejs/node.exe\" and the second with plain node. Then show PK6 and PK7 fail against the old provision.mjs in a scratch export.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim on native Windows Git Bash with WSL Linux in parallel: exit 0. Windows 335 passed / 64 skipped / 0 failed (both PK6 cases and PK7 passed); WSL PK 6 passed, scratch 4 passed, 0 failed with expected skips. The pre-fix scratch git archive with only the test overlay produced 3/3 expected failures (both PK6 unexpected inherited SIDs; PK7 missing rejection). Worktree quality gate parity-check.sh and npm run lint exited 0.",
+      "startedAt": "2026-12-23T08:59:49.251Z",
+      "completedAt": "2026-12-23T09:01:41.699Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this task's diff. Look at: whether any path writes key bytes after a false result; whether an fs error or the PowerShell child can put a path or key into the error; and the scratch helper's WSL branch for a project on /mnt/<drive>, which no test covers, so run the helper once from WSL against a throwaway project there. Confirm guest-supervisor.py and CERTIFICATION_PINS are not in the diff.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T09:01:41.729Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 540.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T08:48:18.789Z",
+  "updatedAt": "2026-12-23T09:01:41.729Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T08:49:09.991Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197",
+    "worker-26ae7953"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T08:56:11.078Z",
+  "executionContract": {
+    "reuse": [
+      "scripts/moe-agent-scratch.mjs protect(): its PowerShell 5.1 and .NET directory ACL code moves to scripts/local-runner/owner-only.mjs and is used by both callers; no second copy."
+    ],
+    "sourceAssumptions": [
+      "scripts/local-runner/provision.mjs writeTransportFiles is the only writer of <name>.key; seat, check, certify and canary all reach it through provisionGuest.",
+      "scripts/bundle-manifest.json copies the whole scripts/local-runner directory into both IDE bundles, next to moe-agent-scratch.mjs."
+    ],
+    "checkRefs": [
+      "bash -c 'node --test scripts/tests/local-runner.test.mjs scripts/tests/agent-scratch.test.mjs & w=$!; wsl.exe -e bash -c \"node --test --test-name-pattern=^PK scripts/tests/local-runner.test.mjs && node --test scripts/tests/agent-scratch.test.mjs\"; l=$?; wait $w && exit $l'"
+    ]
+  },
+  "planningNotes": {
+    "approachesConsidered": "An ACL on the key file alone: the empty file would exist with the loose ACL first, so another account could open it then and read the key through that handle later. The folder ACL has no such window, and it also repairs keys already in the folder.",
+    "codebaseInsights": "The architect prototyped this in a scratch export on 2026-12-23. PK6 (both cases) and PK7 were red on the old provision.mjs and green on the new one. The step 3 command exited 0. The pinned-client, seat, vm-control and check suites also passed on Windows, so the extra call (about 0.2 s) upsets no timing row. local-runner-check.test.mjs DA5 needs packages/moe-daemon/package-lock.json in an export."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "30cf6dc44998b15598ec144d2e1654d02d67a336",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T08:56:11.115Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-23T08:49:04Z",
+    "at": "2026-12-23T08:56:40.726Z"
+  },
+  "workStartedAt": "2026-12-23T08:57:03.656Z"
+}

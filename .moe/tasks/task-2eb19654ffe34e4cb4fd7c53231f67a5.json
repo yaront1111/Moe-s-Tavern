@@ -7,10 +7,73 @@
     "Task completed as described"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Use test-driven-development in vitestEnv.test.ts. Load the actual daemon Vitest config afresh per row with os.platform and os.availableParallelism stubbed; restore spies afterwards. Expect test.maxWorkers 4 on Windows at 8 and 32, unset at 2 and 7 and on Linux/macOS at 32. Confirm the high-core cases fail first; don't assert elapsed time.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/vitestEnv.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/vitestEnv.test.ts"
+      ],
+      "note": "RED in a fresh Git archive + test overlay on native Windows Node 24.16.0: `NO_COLOR=1 npx vitest run src/vitestEnv` exited 1 (2 failed, 8 passed); exactly the 8- and 32-CPU Windows rows got undefined rather than 4. Other rows and existing isolation assertions passed.",
+      "startedAt": "2026-12-23T08:57:51.594Z",
+      "completedAt": "2026-12-23T08:58:30.088Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In vitest.config.ts use the existing os import to set only the default test.maxWorkers to 4 on win32 with at least 8 available CPUs. Below 8 leave Vitest in control so this never raises its smaller watch-mode default. Keep native overrides, test selection, isolation, retries and 5 s deadline unchanged. Neither reported fixture needs an edit.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/vitest.config.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/vitest.config.ts"
+      ],
+      "note": "GREEN on native Windows Node 24.16.0 in the isolated snapshot with fixed config: `NO_COLOR=1 npx vitest run src/vitestEnv` exited 0, 10/10 passed. The conditional only sets maxWorkers on win32 at 8+ available CPUs; no test fixtures or deadline settings changed.",
+      "startedAt": "2026-12-23T08:58:30.105Z",
+      "completedAt": "2026-12-23T08:58:59.115Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Update “Daemon tests time out on a many-core machine” with the Windows default, the manual override for other hosts and how to compare isolated vs loaded runs. Record the diagnosis and remaining variability in the step note, not machine-specific timings in the docs.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "modifiedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Documented the Windows default, manual worker override, and alone-versus-larger-selection comparison. Planning repro: with default concurrency the timeout moved to another unchanged test; a fresh 4-worker archive passed and both original targets sped up. A separate same-archive 4-worker run still timed out elsewhere, so lower concurrency reduces contention without eliminating host stalls. `git diff --check` exited 0.",
+      "startedAt": "2026-12-23T08:58:59.132Z",
+      "completedAt": "2026-12-23T08:59:16.700Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verify: run executionContract.checkRefs[0] verbatim in Git Bash with native Windows Node 24 on this host. Capture the resolved 4 / 5000, typecheck and EX-21b plus config test totals and exit for complete_task.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash using native win32 Node v24.16.0, with fresh `git archive HEAD` + planned config/test overlay in inherited temp. Scoped TypeScript check completed successfully; actual Vitest resolveConfig printed `4 5000`. Vitest 5.1.2: 27/27 files, 1362 passed, 3 skipped (including 10/10 config/env tests), 193.22 s, exit 0. Neither reported fixture timed out.",
+      "startedAt": "2026-12-23T08:59:16.719Z",
+      "completedAt": "2026-12-23T09:02:56.265Z"
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review: check a smaller explicit worker override still wins, no assertion or skip changed, and report any further timeout separately rather than masking it with a retry.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the complete three-file diff: no existing assertion, skip, selection, isolation, retry, or timeout changed; no fixture edits; production config adds only a host-aware worker default, with no state or I/O. In the gate snapshot, Vitest's `parseCLI` + `resolveConfig` gave `2 5000` with `--maxWorkers=2`, and `resolveConfig` gave `2 5000` with `VITEST_MAX_WORKERS=2`. No new timeout and no retry. `git diff --check` and `bash scripts/tests/parity-check.sh && npm run lint` exited 0.",
+      "startedAt": "2026-12-23T09:02:56.283Z",
+      "completedAt": "2026-12-23T09:03:32.185Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -22,16 +85,95 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T06:26:30.316Z",
-  "updatedAt": "2026-12-23T08:45:11.419Z",
+  "updatedAt": "2026-12-23T09:04:38.409Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T08:45:06.630Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T08:45:09.130Z"
+    "firstClaimAt": "2026-12-23T08:45:09.130Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-a1cc53b6"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T08:57:13.301Z",
+  "executionContract": {
+    "checkRefs": [
+      "( set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; unset VITEST_MAX_WORKERS; S=$(mktemp -d \"${TMPDIR:?}/v.XXXXXX\"); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/{vitest.config,src/vitestEnv.test}.ts \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"],\"rootDir\":\".\"},\"include\":[\"vitest.config.ts\",\"src/vitestEnv.test.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; node --input-type=module -e 'import {resolveConfig} from \"vitest/node\";const {test:t}=await resolveConfig({watch:false});console.log(t.maxWorkers,t.testTimeout);if(process.platform!==\"win32\"||t.maxWorkers!==4||t.testTimeout!==5000)process.exit(1)'; NO_COLOR=1 npx vitest run src/vitestEnv src/toolbox src/tools/{toolbox,recordCheckObservation} src/server/McpAdapter src/state/checkObservationStore src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "EX-21b's fresh four-worker rerun passed. On 30cf6dc4, Windows Node 24.16.0, 32 CPUs, same 26 files, reviewBinding:132 / excellenceReport:128 took 745 / 1822 ms at the default 31 workers vs 92 / 116 ms in a fresh archive at 4 (1352 passed, 3 skipped, 191s). Default instead timed out in tools/toolbox.test.ts:344. The moving failure supports contention, not an assertion bug.",
+    "risks": "A same-archive 4-worker run had a different timeout in invocation.test.ts (tool after pin), despite the two targets taking 200 / 158 ms. A cap reduces concurrency, not every host stall. Vitest 5.1.2 uses n−1 for run and floor(n/2) for watch, minimum 1."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "30cf6dc44998b15598ec144d2e1654d02d67a336",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T08:57:13.339Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T08:57:10Z",
+    "at": "2026-12-23T09:04:38.408Z"
+  },
+  "workStartedAt": "2026-12-23T08:57:51.594Z",
+  "reviewStartedAt": "2026-12-23T09:03:55.066Z",
+  "verification": {
+    "command": "( set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; unset VITEST_MAX_WORKERS; S=$(mktemp -d \"${TMPDIR:?}/v.XXXXXX\"); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; cp --parents $D/{vitest.config,src/vitestEnv.test}.ts \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"],\"rootDir\":\".\"},\"include\":[\"vitest.config.ts\",\"src/vitestEnv.test.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; node --input-type=module -e 'import {resolveConfig} from \"vitest/node\";const {test:t}=await resolveConfig({watch:false});console.log(t.maxWorkers,t.testTimeout);if(process.platform!==\"win32\"||t.maxWorkers!==4||t.testTimeout!==5000)process.exit(1)'; NO_COLOR=1 npx vitest run src/vitestEnv src/toolbox src/tools/{toolbox,recordCheckObservation} src/server/McpAdapter src/state/checkObservationStore src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )",
+    "exitCode": 0,
+    "outputTail": "win32 v24.16.0\n4 5000\nTest Files  27 passed (27)\n      Tests  1362 passed | 3 skipped (1365)\n   Start at  10:59:37\n   Duration  193.22s (tests 99%)",
+    "reportedAt": "2026-12-23T09:03:55.066Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/vitestEnv.test.ts",
+    "packages/moe-daemon/vitest.config.ts",
+    "docs/TROUBLESHOOTING.md"
+  ],
+  "completionSummary": "Default daemon Vitest runs to four workers on Windows with at least eight available CPUs, addressing process-launch contention while preserving the five-second deadline and native overrides. Added six config regression cases and updated troubleshooting; no existing fixture or assertion changed. On native Windows Node 24.16.0, a fresh archive passed the exact task check: TypeScript clean, effective workers/timeout 4/5000, 27 files passed, 1362 tests passed, 3 skipped. Smaller CLI and env overrides each resolved to two workers. Worktree quality gate and diff check passed.",
+  "commits": [
+    {
+      "sha": "e36edef0414890f7f1efc013eaface95dc54a03a",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T08:57:10Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "packages/moe-daemon/src/vitestEnv.test.ts",
+        "packages/moe-daemon/vitest.config.ts"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T09:04:38.408Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
