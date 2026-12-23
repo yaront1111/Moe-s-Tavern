@@ -1,0 +1,27 @@
+{
+  "id": "task-c43a0764c81f4a37b7c39c145ac71d84",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: usage-launcher.test.mjs real Codex launch rows for pwsh.exe hit their own 20 s limit on a busy Windows host",
+  "description": "scripts/tests/usage-launcher.test.mjs:42 gives each launcher run `timeout: 20000`; the run is then killed and the test fails with `null !== 0`.\nMeasured 2026-12-23 at 1abd84ed: \"pwsh.exe: real Codex launch records each completed turn and preserves child exit\" failed at 20.0 s in three of three runs, one of them on the unchanged commit. \"pwsh.exe: Codex operator pins override hints\" failed once at 20.0 s and passed twice at 17.7 s. Other work ran on the host each time.\nNot checked: whether it is only load, or the pwsh launch path itself is slow.",
+  "definitionOfDone": [
+    "The cause of the 18 to 20 s pwsh runs is stated with measurements",
+    "The pwsh.exe Codex rows pass repeatedly on a busy Windows host"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 573.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:45:59.958Z",
+  "updatedAt": "2026-12-23T21:45:59.958Z"
+}

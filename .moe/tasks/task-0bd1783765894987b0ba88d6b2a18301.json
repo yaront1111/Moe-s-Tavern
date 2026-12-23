@@ -54,14 +54,17 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Check that a codex that failed to start (no pid) or already exited never reaches taskkill, that a normal answer still stores its sample when Codex runs through a codex.cmd, and that nothing still refers to the removed daemon kill.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:45:47.825Z"
+      "modifiedFiles": [],
+      "note": "Self-review, no code change. endTree runs only with a pid and exitCode null, so a failed start or an exited codex never reaches taskkill (missing codex checked by hand: unknown). While exitCode is null Node still holds the process handle, so the pid cannot be reused. A codex.cmd that answers stores its sample. No reference to the removed daemon kill is left. The usage-launcher pwsh 20 s timeouts are filed as a separate bug.",
+      "startedAt": "2026-12-23T21:45:47.825Z",
+      "completedAt": "2026-12-23T21:46:06.368Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -76,7 +79,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:45:47.825Z",
+  "updatedAt": "2026-12-23T21:46:15.903Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -86,7 +89,7 @@
     "firstClaimAt": "2026-12-23T21:28:00.858Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -99,7 +102,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:35:51.163Z",
@@ -126,5 +130,20 @@
     "sessionId": "architect-1e17afb8@2026-12-23T21:27:53Z",
     "at": "2026-12-23T21:36:17.226Z"
   },
-  "workStartedAt": "2026-12-23T21:37:00.423Z"
+  "workStartedAt": "2026-12-23T21:37:00.423Z",
+  "reviewStartedAt": "2026-12-23T21:46:15.901Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test --test-name-pattern='[Cc]odex' scripts/tests/moe-account-lease.test.mjs scripts/tests/account-trust-docs.test.mjs & P=$!; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - scripts/codex-account.mjs \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/accountStore.test.ts src/accounts/cli.test.ts 2>&1 | tail -n 14; wait $P)",
+    "exitCode": 0,
+    "outputTail": "✔ codex-sample gives up on an npm-style codex.cmd that hangs, and ends everything below it (13798.8658ms)\n✔ Codex leases never accept Claude replies or honor Claude cloud overrides (1.3053ms)\n✔ Codex quota samples use only the Codex bucket and explicit provider failures (2.9979ms)\n✔ a full Codex window parks the account without retrying a successful task (4892.4631ms)\nℹ tests 8\nℹ pass 8\nℹ fail 0\nℹ skipped 0\n\n Test Files  2 passed (2)\n      Tests  54 passed (54)\n   Duration  162.05s",
+    "reportedAt": "2026-12-23T21:46:15.901Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/codex-account.mjs",
+    "scripts/tests/moe-account-lease.test.mjs",
+    "packages/moe-daemon/src/state/accountStore.ts",
+    "packages/moe-daemon/src/state/accountStore.test.ts"
+  ],
+  "completionSummary": "On Windows a hung codex.cmd no longer keeps codex-sample running. When the helper is done (answer, error or its 8 s limit) and codex is still up, it ends codex with everything below it (taskkill /T /F). Other platforms still use child.kill().\n\nDoD:\n1. New Windows test with a codex.cmd that hangs: the helper returns `unknown`, exit 0, and the fake process is gone. On the old code the helper was still running at the test's 30 s limit. The test takes 12 to 14 s, including process start and end.\n2. The daemon's own tree kill in accountStore.ts is removed as redundant, with its constant, `script` parameter, export and test. The 90 s limit on its CLI child stays.\n\nChecks: plan command exit 0 (node 8/8, new test run and not skipped; tsc clean; vitest 54/54). Rest of moe-account-lease.test.mjs: 71 passed, 2 skipped. parity-check.sh and npm run lint: exit 0. By hand: a codex.cmd that answers but never exits still stores its sample; a missing codex gives `unknown`.\n\nRed, not from this change: usage-launcher.test.mjs (Codex rows, outside the plan's gate) had 21 passed and 2 pwsh rows stopped at the test's own 20 s limit. Rerun beside the unchanged HEAD, one passed on both sides and \"real Codex launch records each completed turn\" failed on both. Filed as task-c43a0764.\n\nNot covered: macOS, a real signed-in Codex, a full launcher run against a hung codex.cmd."
 }

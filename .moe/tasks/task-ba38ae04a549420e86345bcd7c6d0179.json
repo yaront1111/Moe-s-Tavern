@@ -71,8 +71,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -91,7 +91,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T21:37:44.005Z",
+  "updatedAt": "2026-12-23T21:47:20.288Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:55.666Z",
@@ -101,7 +101,9 @@
     "firstClaimAt": "2026-12-23T21:11:04.563Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T21:46:27.610Z",
+    "wallClockMs": 2123047
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -137,10 +139,11 @@
   "planApprovedAt": "2026-12-23T21:14:54.505Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-23T21:26:17Z",
-    "at": "2026-12-23T21:37:05.123Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T21:37:27Z",
+    "at": "2026-12-23T21:47:20.288Z"
   },
   "workStartedAt": "2026-12-23T21:27:04.438Z",
   "reviewStartedAt": "2026-12-23T21:36:32.254Z",
@@ -183,5 +186,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:46:27.610Z",
+  "reviewCompletedAt": "2026-12-23T21:46:27.610Z",
+  "reviewSummary": "Reviewed d9feb0e7 on moe/work-2026-10-24 (pushed; its tree is the candidate's, c765618b). 7 planned files, +34/-22. Checked in a git-archive snapshot on Windows, Node v24.16.0.\n\nDoD 1, VS Code: `strongProfile` is gone and nothing refers to it. I rendered the real view for every kind of report it can hold, with verified-local, legacy and no settings. Only two lines name verified-local: the live Profile line and \"The Moe daemon decides whether verified-local is ready\". None calls it available, unavailable or certified. V1, V2 and R5 pin this.\nDoD 1, JetBrains: files unchanged since a556894a (task-37e85c26); P4 and the bundle-text test cover it. The execution and verification texts are the same in both clients. vm-control.mjs always reports both flags false.\nDoD 2: the DEVELOPMENT.md row and the README bullet match the code, and the managed-VM and daemon tests the row cites pass.\n\nRuns:\n- Plan gate, verbatim: exit 0; 863 tests, 848 pass, 0 fail, 15 skipped (platform or symlink privilege, none in the Managed VMs files).\n- New tests against the parent source: 3 of 45 fail (V1, V2, R5). 9 mutants of my own are all caught. Every failure is an assertion.\n- JetBrains, only the two Managed VMs classes: ManagedVmPresentationTest 9/0, ClientVerdictCorpusTest 3/0. I did not re-run the full JetBrains suite, because this commit changes no Kotlin.\n- Daemon executionProfile, readinessHolder and daemonGitDocs tests: 101 pass.\n- qualityGate (parity-check.sh and npm run lint): exit 0.\n\nR5 goes a little past the plan, for a good reason: it catches a claim added by the view itself, which V2 cannot see.\n\nNot blocking: three VS Code notes say \"Managed VM control unavailable\". They are about the control script, not the profile.\nNot verified: either view in a running IDE.",
+  "requiredCheckAtDone": null
 }
