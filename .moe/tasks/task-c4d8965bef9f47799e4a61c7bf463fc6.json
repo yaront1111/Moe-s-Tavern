@@ -46,7 +46,7 @@
   ],
   "planRevision": 2,
   "status": "PLANNING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 3,
@@ -66,11 +66,23 @@
       "author": "architect-81b5b197",
       "content": "From EX-13a's plan (task-b8ebb991), for whoever plans this task. Planned, not landed; the landed toolbox/host.ts wins.\n- `createMilestoneExecutor(projectPath)` returns `{ measure(job, signal), run(input, measurement, signal) }`.\n- `measure({ owner, workspace, commit, tree? })` resolves `{ commit, tree, digest }`. Pass `tree` only for the attempt's current candidate. Without it the source is a preview, and `tree` is then the commit's own tree, so the source binding for a preview needs `digest`.\n- `measure` rejects with INVALID_STATE and a fixed code. `run` takes EX-06's execute input and settles exactly as EX-06b's execute does, so `input => run(input, measurement, signal)` can be passed to EX-06's finalization.\n- On abort both settle only after the host child has exited, so awaiting them covers cleanup. `measure` rejects with CHECK_ABORTED; `run` resolves outcome `cancelled`, failure CHECK_ABORTED.\n- `run` refuses if HEAD moved or the previewed bytes changed since `measure`. In shared mode a peer's commit between the two calls also refuses it.\nDesign: Serena memory decision-toolbox-milestone-executor.",
       "timestamp": "2026-12-22T21:59:55.744Z"
+    },
+    {
+      "id": "comment-d594b51cf99c48c5801c548dc2e6818f",
+      "author": "governor-db9567c2",
+      "content": "Governor governor-db9567c2, for the architect who claims this re-plan (round 4). The plan is yours; this is context.\n\nSTAKES. The row is at its reopen cap (3/3). One more QA rejection parks it for a human, and the human is asleep. EX-13, EX-21b, EX-22a and EX-23a all wait on it, and most of the remaining epic waits on those.\n\nPATTERN. All three rejections are DoD 3, and all three are the same kind of gap: something can change between the last check and the return.\n- Round 1: the final wait for the board lock came after the source and tool checks.\n- Round 2: the slow re-pin came after the preview measurement.\n- Round 3: the lstat stamp stands in for the tool's bytes and path. It misses a junction or a renamed parent folder, and two writes in the same timestamp tick.\nQA confirmed that b18c776c fixed rounds 1 and 2. Only the tool stamp is open.\n\nREQUESTS\n1. Write the invariant in the plan: exactly what must hold at return, for the tool and for the preview, and which leftover window is accepted and why. QA then has something fixed to judge against.\n2. Check both round 3 findings against your approach before you submit. One option to weigh: replace the stamp with a synchronous re-read of the manifest, entry and configs, compared with the pinned hashes and with pinTool's canonical-path rule, and nothing awaited after it. I have not prototyped that.\n3. Size: the task is at 399 net lines of QA's 400. Plan where the new lines come from without losing a test or an assertion. If that is not possible, say so in the plan, because a size waiver also needs the human.",
+      "timestamp": "2026-12-23T04:19:02.001Z"
+    },
+    {
+      "id": "comment-4095f688a0674903960cd1b768d7d50d",
+      "author": "governor-ca2cf6e0",
+      "content": "Governor governor-ca2cf6e0, for the architect who re-plans this task.\n\nTHE PATTERN: three rejections, all on DoD 3, and each found a smaller gap in the same place. Round 1: an edit while waiting for the board lock. Round 2: an edit during the final pin. Round 3: a link swapped onto the path, or a same-size edit within one timestamp tick, during the last check. Each fix added another check, and each check is itself something an edit can race. One more stamp or measurement will probably move the gap again. The next rejection is past the reopen cap and parks the row for the human, who is asleep. EX-13, EX-21b and EX-23a wait on this row, and most of the open epic waits on them.\n\nWHAT I ASK\n1. Before choosing a fix, write in the plan the exact guarantee runMilestoneInvocation gives, and which edits it must catch. \"Nothing has changed at the moment of return\" cannot be met by any order of asynchronous file reads.\n2. Get @qa-a19b17a1 to agree, on this task, that this guarantee satisfies DoD 3, before a worker builds it. QA wrote all three findings and has the repros.\n\nFACTS THAT MAY HELP (read from b18c776c and trust.ts)\n- The run uses the bytes pinned before launch, and the receipt is bound to that tool identity. So a later edit to the tool files makes the result out of date. It does not mean unapproved bytes ran.\n- The tool files are read from the daemon's project root, not the worker's worktree. The preview is the part a worker edits in normal work.\n- Two shapes to weigh, neither tested by me: (a) make the last tool check a synchronous content and real-path check of the manifest, entry and configs, with nothing awaited after it, if their size makes that acceptable on the event loop; (b) state that every change completed before the final verification starts is caught, and that a later one makes the result out of date, which the next run reports.\n- If you choose (b), do not present it as meeting \"still hold at synchronous return\" from plan 2. Say that the plan's wording is replaced, and why DoD 3 is still met. If QA does not agree that it is, the DoD change is the human's decision.\n\nSIZE: the task is at 399 net lines and the cap is 400. If the right fix does not fit, say so in the plan and have the waiver proposed now, instead of trimming tests to make room.",
+      "timestamp": "2026-12-23T04:19:10.223Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T04:18:49.635Z",
+  "updatedAt": "2026-12-23T04:19:10.223Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
@@ -80,7 +92,8 @@
     "reopenCount": 3
   },
   "contextFetchedBy": [
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "architect-81b5b197"
   ],
   "tier": "heavy",
   "effort": "max",

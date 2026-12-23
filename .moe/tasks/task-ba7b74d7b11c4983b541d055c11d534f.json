@@ -65,8 +65,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -78,12 +78,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T04:02:00.921Z",
-  "updatedAt": "2026-12-23T04:17:57.837Z",
+  "updatedAt": "2026-12-23T04:24:23.889Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T04:02:15.929Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T04:23:55.043Z",
+    "wallClockMs": 1299114
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -126,10 +128,11 @@
   "planApprovedAt": "2026-12-23T04:07:38.495Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T04:07:41Z",
-    "at": "2026-12-23T04:14:06.101Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T04:17:52Z",
+    "at": "2026-12-23T04:24:23.889Z"
   },
   "workStartedAt": "2026-12-23T04:08:10.449Z",
   "reviewStartedAt": "2026-12-23T04:13:43.789Z",
@@ -166,5 +169,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T04:23:55.043Z",
+  "reviewCompletedAt": "2026-12-23T04:23:55.043Z",
+  "reviewSummary": "Reviewed landed completion 91e321aa (tree c0c8c76b = candidate tree, on origin/moe/work-2026-10-24; 4 files, +91/-57).\n\nVERIFICATION\n- checkRefs[0] re-run verbatim in WSL Ubuntu 24.04, Node 24.21.0, from a git archive of 91e321aa on ext4 with fresh npm ci, no CHOKIDAR_* set: exit 0 in 55 s. FileWatcher 36/36, proxy build OK, unmodified toolbox.integration 3/3 with a v9fs TMPDIR.\n- Native Windows Node 24.16.0 snapshot: FileWatcher 36/36.\n- parity-check.sh, npm run lint and git diff --check pass.\n\nDoD\n1. External project.json edits arrive without a restart. With the parent's FileWatcher.ts restored, the integration test \"runs project-authored tools\" fails on v9fs with TOOL_NOT_APPROVED at :300; with the change it passes, approvals and disabling included. My own chokidar probe on v9fs saw a Linux-side edit after 190 ms and a Windows-side edit after 281 ms.\n2. Native filesystems keep the same root and options; statfs is called only on linux. macOS was checked through the mocked selection test only, not on a Mac.\n3. Selection is tested for linux v9fs, linux ext4, win32 and darwin. 9 of 9 mutants were caught (platform check, type check, poll root, usePolling, epics, unlink, filter, suppression, close).\n4. The WSL section of docs/DEVELOPMENT.md matches the measured behavior.\n\nALSO CHECKED\n- Narrowing the watch to project.json loses nothing on v9fs: the native watcher gave zero events there for Linux-side write, rename, create and unlink, and for Windows-side writes.\n- Atomic self-writes reached the poller in 141-187 ms (12 samples), inside the 500 ms suppression window.\n- The diff removes 3 older watcher tests the plan did not mention. Their behavior stays pinned by stricter tests (the epics row added to the lifecycle test, and the ignored-paths test); the epics, unlink and filter mutants confirm it.\n\nNOT COVERED: Docker with a Windows bind mount, which the task lists as not checked and the DoD does not require.",
+  "requiredCheckAtDone": null
 }
