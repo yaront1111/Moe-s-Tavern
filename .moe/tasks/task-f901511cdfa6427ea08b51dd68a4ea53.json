@@ -94,8 +94,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-dda2780b",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -124,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.567Z",
-  "updatedAt": "2026-12-23T04:47:57.513Z",
+  "updatedAt": "2026-12-23T04:54:28.729Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.674Z",
@@ -188,28 +188,25 @@
   "planApprovedAt": "2026-12-22T22:12:05.800Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T04:04:49Z",
-    "at": "2026-12-23T04:13:38.607Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-dda2780b@2026-12-23T04:13:31Z",
+    "at": "2026-12-23T04:54:28.729Z"
   },
   "workStartedAt": "2026-12-23T03:39:41.633Z",
-  "reviewStartedAt": "2026-12-23T03:58:48.150Z",
+  "reviewStartedAt": "2026-12-23T04:54:08.624Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/property-check.mjs $D/package.json $D/package-lock.json $D/src/toolbox/propertyCheck.test.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/propertyCheck.test.ts\"],\"exclude\":[]}' > tt.json && { npx --no-install tsc -p tt.json & t=$!; NO_COLOR=1 npx --no-install vitest run src/toolbox/propertyCheck.test.ts src/toolbox/diagnostics.test.ts 2>&1 | tail -n 30; r=$?; wait $t && exit $r; } )",
     "exitCode": 0,
-    "outputTail": "added 77 packages in 6s\n\n RUN  v5.1.2\n\n Test Files  2 passed (2)\n      Tests  57 passed (57)\n   Start at  05:58:13\n   Duration  20.26s (tests 99%, transform 1%)",
-    "reportedAt": "2026-12-23T03:58:48.150Z",
+    "outputTail": "added 77 packages in 2s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-dda2780b/tmp-a896ic/tmp.CxyRC1B5sA/packages/moe-daemon\n\n\n Test Files  2 passed (2)\n      Tests  60 passed (60)\n   Start at  06:53:24\n   Duration  21.77s (tests 99%)\n\nEXIT 0",
+    "reportedAt": "2026-12-23T04:54:08.624Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "packages/moe-daemon/package.json",
-    "packages/moe-daemon/package-lock.json",
     "scripts/toolbox/property-check.mjs",
     "packages/moe-daemon/src/toolbox/propertyCheck.test.ts"
   ],
-  "completionSummary": "scripts/toolbox/property-check.mjs runs a project's fast-check properties and prints one moe.toolbox report. fast-check ^5.0.1 is a new daemon devDependency.\n\nDoD:\n1. Replay: a door state machine shrinks to [[\"lock\",\"open\"]]; running again with the reported seed and path gives the same finding.\n2. Caps: --runs up to 10000, --seconds up to 540 for the whole run. The properties run in a worker thread that is terminated at the cap, so an endless loop ends too.\n3. Pass and timeout are separate rules: property-holds exits 0; property-timeout exits 2 with an incomplete report.\n4. Nothing dropped silently: every defined property counts, and one that did not run is listed as skipped, so a chosen property among others or a passing replay is not a clean report. An id defined in two modules refuses the run.\n\nVerification: checkRefs[0] exit 0, typecheck clean, 57 of 57 tests (29 new). The new file also passes on Node 22.24 (Windows); on Linux (Node 24.16) its first 28 tests passed, before I added the last row. parity-check.sh and npm run lint pass. I broke the script in 34 ways: the tests catch 32. The other two are second guards: the path comparison next to the printed-input comparison, and the run-count check that fast-check 5 always meets.\n\nKnown limits:\n- Inside a moe.toolbox run it answers tool-unavailable until EX-06d (task-8af0dd2d) supplies node_modules. The runner is unchanged.\n- A blocking native call such as execFileSync ends only when it returns, so it can overrun the cap; the result is still a timeout.\n- Only the modules named on the command line count, so a check must name them all.\n- A path over 1000 characters is reported as null; replay it with the same arguments without --path.\n- fc.commands cannot be replayed by seed and path; the header says to use an array of actions.\n- The report is advisory: a property module runs as code and could forge its own result.",
+  "completionSummary": "Rework after QA round 1 on 13e5b5c5.\n\na. Coverage gap, fixed. Each property is posted as property-skipped when its module loads, and a module the run never reached is named by a new rule, module-skipped (warning). QA's repro (good, hang, other) now gives total 2, skipped 2, both properties listed, module-skipped other.mjs, exit 2. With process.exit(0) the counts are the same. QA's row is in, with that rule and order, and fails on the landed script. Every table row now also checks that coverage.total equals the number of properties listed.\n\nb. Size: 399 net lines without package-lock.json (script 242, tests 156, package.json 1), from trimming comments and test setup, so no waiver. No row or assertion was dropped. \"needs a fast-check of the project\" became two rows that also pin the error text. \"keeps actual valid JSON\" became one row, whose length check is now a stricter bound on the counterexample. 29 tests became 32.\n\nc. checkRefs[0], verbatim, after the last edit: exit 0, typecheck clean, 60 of 60 tests.\n\nOptional item 3 is fixed too: the working directory is also replaced where Node prints it as a file URL (new row).\n\nOther checks: 32 of 32 on Node 22.24 (Windows) and on Linux with Node 24.16. Parity-check and lint pass. 43 of 45 mutants caught; the other two also survive the landed version. All 512 ordered triples of 8 module kinds, read with the daemon's parser, show no gap. fast-check 4.11.1 behaves the same.\n\nNo other logic of the script changed. Limits as before: inside moe.toolbox it answers tool-unavailable until EX-06d (task-8af0dd2d); a blocking native call overruns the time cap; only the given modules count; a path over 1000 characters is null; fc.commands cannot be replayed by seed and path. The report is advisory.",
   "commits": [
     {
       "sha": "13e5b5c5158154c2dfb097baee8e1fdb0f7fe1a3",
@@ -225,6 +222,21 @@
       ],
       "recordedBy": "worker-66e0abfe",
       "recordedAt": "2026-12-23T03:59:24.542Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "ae0086d990b902ee1b3afbc5251ed23fc31d57f6",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-dda2780b@2026-12-23T04:13:31Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/propertyCheck.test.ts",
+        "scripts/toolbox/property-check.mjs"
+      ],
+      "recordedBy": "worker-dda2780b",
+      "recordedAt": "2026-12-23T04:54:28.729Z",
       "status": "REVIEW",
       "pushed": true
     }
