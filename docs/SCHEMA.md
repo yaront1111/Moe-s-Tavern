@@ -199,6 +199,13 @@ interface ProjectSettings {
   // it. Set in .moe/project.json only, like checkEnvironments.
   repairPolicy?: { maxCodeRepairs?: number; maxInfraRetries?: number };
 
+  // Owner-edited in .moe/project.json only; read live by readToolboxTrust.
+  // Absent or null approves nothing. Invalid shapes are refused.
+  toolbox?: {
+    approvals?: Array<{ project: string; tool: string; identity: string }>;
+    disabled?: string[];
+  } | null;
+
   // Branch a worker is expected to be on when it calls moe.complete_task:
   // a literal branch name or a `*` glob (e.g. "moe/work-*", what the agent
   // wrappers peel onto). Case-sensitive, anchored at both ends. Empty/unset

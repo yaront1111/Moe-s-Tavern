@@ -3342,6 +3342,8 @@ Block until this task's lease on a shared resource is granted (or the timeout fi
 
 A project can declare its own tools in a manifest, `moe-toolbox.json` in the project root, and its owner approves each exact version in `settings.toolbox` (see the `toolbox` row in `docs/CONFIGURATION.md`). `moe.toolbox` is the only way to reach them.
 
+See the [tool author's guide](TOOLBOX.md) to write, test and reload a project tool.
+
 ### moe.toolbox
 
 Every role sees this single dispatcher in `tools/list`. Use `search` to find approved tools, `describe` for an exact identity and argument contract, `run` to start a read-only invocation and `result` to poll it. **Receipts are advisory.** Even clean diagnostics at exit 0 never satisfy a required check, authorize a patch or produce delivery evidence.

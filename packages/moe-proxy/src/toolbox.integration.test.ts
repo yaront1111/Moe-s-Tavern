@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { execFileSync, spawn, type ChildProcess } from 'child_process';
-import { createHash } from 'crypto';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'child_process';
+import { createHash, randomUUID } from 'crypto';
 import { once } from 'events';
 import fs from 'fs';
 import net from 'net';
@@ -8,7 +8,6 @@ import os from 'os';
 import path from 'path';
 import { createInterface } from 'readline';
 
-// Two real daemons, two seat sessions and a standalone proxy. Only the installed host child is a stand-in.
 type Json = Record<string, unknown>;
 type Reply = { id: number; result?: Json & { content?: Array<{ text: string }> }; error?: { message: string; data?: { codeName?: string } } };
 
@@ -16,6 +15,13 @@ const children: ChildProcess[] = [];
 let scratch = '';
 const bundle = (...parts: string[]) => path.join(scratch, 'moe', ...parts);
 const release = () => fs.writeFileSync(bundle('release'), '');
+const repoRoot = path.resolve(__dirname, '../../..');
+const examples = path.join(repoRoot, 'examples/toolbox');
+
+function prepareBundle() {
+  scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'moe-toolbox-')));
+  buildBundle();
+}
 
 // The host checks the canonical path of the compiled module. Neither tsx nor the project's scripts qualify.
 function buildBundle() {
@@ -27,11 +33,13 @@ function buildBundle() {
 }
 
 afterEach(async () => {
+  if (!scratch) return;
   if (fs.existsSync(bundle())) release();
   for (const child of children.splice(0).reverse()) {
     if (child.exitCode === null && child.signalCode === null && child.kill('SIGKILL')) await once(child, 'exit');
   }
   await fs.promises.rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  scratch = '';
 }, 30_000);
 
 const readJson = (...file: string[]): Json => JSON.parse(fs.readFileSync(path.join(...file), 'utf8')) as Json;
@@ -72,7 +80,8 @@ async function openProject(tool: string, prefix: string, env: NodeJS.ProcessEnv)
 
 /** One open session over the built proxy. call answers a tool's result, or its refusal. */
 async function openProxy(dir: string, prefix: string, env: NodeJS.ProcessEnv) {
-  const { child, tail } = start([path.join(__dirname, '../dist/index.js')], { ...process.env, MOE_PROJECT_PATH: dir, ...env });
+  const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('MOE_')));
+  const { child, tail } = start([path.join(__dirname, '../dist/index.js')], { ...base, MOE_PROJECT_PATH: dir, ...env });
   const replies = new Map<number, Reply>();
   createInterface({ input: child.stdout! }).on('line', (line) => { const reply = JSON.parse(line) as Reply; replies.set(reply.id, reply); });
   let sent = 0;
@@ -101,13 +110,17 @@ function commitTool(dir: string, id: string, version: string) {
     environments: ['linux-x64'], outcomes: ['diagnostics'], triggers: ['on-demand'],
     scope: { read: ['src'], write: [] }, limits: { timeoutMs: 60_000, maxOutputBytes: 65_536, maxCpuSeconds: 60 },
   }] }));
+  return { version, source, commit: commitFiles(dir, version, 'tool.mjs', 'moe-toolbox.json') };
+}
+
+function commitFiles(dir: string, message: string, ...files: string[]) {
   const { PATH, SystemRoot } = process.env;
   const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args],
     { encoding: 'utf8', env: { PATH, SystemRoot, HOME: scratch, USERPROFILE: scratch, GIT_CONFIG_NOSYSTEM: '1' } }).trim();
   if (!fs.existsSync(path.join(dir, '.git'))) git('init', '-q');
-  git('add', 'tool.mjs', 'moe-toolbox.json');
-  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', version);
-  return { version, source, commit: git('rev-parse', 'HEAD') };
+  git('add', '--', ...files);
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', message);
+  return git('rev-parse', 'HEAD');
 }
 
 /** What the project owner does: edit settings.toolbox. Only the daemon's file watcher tells the daemon. */
@@ -138,12 +151,15 @@ process.once('message', async ({ pin, commit, environments }) => {
 type Project = Awaited<ReturnType<typeof openProject>>;
 const empty = { total: 0, tools: [] };
 
+function refusedApproval({ refused, message }: Json): Json {
+  expect(refused).toBe('TOOL_NOT_APPROVED');
+  return JSON.parse(/\{.*\}/.exec(message as string)![0]) as Json;
+}
+
 async function upgrade({ dir, tool, toolbox }: Project, approvals: Json[], major: number, standalone?: Project) {
   const snapshot = commitTool(dir, tool, `${major}.0.0`);
   expect(await toolbox('search')).toEqual(empty);
-  const { refused, message } = await toolbox('run', tool);
-  expect(refused).toBe('TOOL_NOT_APPROVED');
-  const approval = JSON.parse(/\{.*\}/.exec(message as string)![0]) as Json;
+  const approval = refusedApproval(await toolbox('run', tool));
   const { version } = snapshot, { identity } = approval;
   const invocationId = 'inv-' + String(major).repeat(32);
   const run = { action: 'run', tool, identity, args: {}, scope: 'project', invocationId };
@@ -197,8 +213,7 @@ async function exercise(project: Project, other: string, standalone?: Project) {
 }
 
 it('open sessions in two projects reach approved, upgraded and disabled tools with the same daemons and proxies', async () => {
-  scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'moe-toolbox-')));
-  buildBundle();
+  prepareBundle();
   const a = await openProject('lint-a', 'moe.', { MOE_WORKER_ID: 'worker-a' });
   const b = await openProject('lint-b', 'moe_', { MOE_WORKER_ID: 'qa-b', MOE_TOOL_NAME_STYLE: 'underscore' });
   const c = { ...a, ...await openProxy(a.dir, 'moe.', {}) };
@@ -210,3 +225,184 @@ it('open sessions in two projects reach approved, upgraded and disabled tools wi
     expect([readJson(dir, '.moe/daemon.json'), child.exitCode, await list()]).toEqual([daemon, null, listed]);
   }
 }, 120_000);
+
+// Test-only VM boundary for trusted Node fixtures. The host exports Git and runTool verifies the pin,
+// filters source, builds argv and captures output before/after this stand-in. No isolation is tested here.
+const vmStandIn = `
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { runTool as real } from './tool-run-real.mjs';
+
+const session = ({ job, onOutput }) => {
+  const [, ...argv] = JSON.parse(readFileSync(join(job, 'request.json'), 'utf8')).argv;
+  const { status, signal, stdout, stderr, error } = spawnSync(process.execPath, argv, {
+    cwd: join(job, 'source'), env: {}, timeout: 5000, windowsHide: true,
+  });
+  if (error) throw error;
+  onOutput('stderr', stderr);
+  onOutput('stdout', stdout);
+  return { outcome: status === 0 ? 'passed' : 'code-failure', exitCode: status, signal };
+};
+
+export const runTool = input => real(input, {
+  session,
+  load: async (_project, { session }) => async ({ snapshot, onReady, onCleanup, signal }) => {
+    onReady('vm');
+    if (input.pin.tool.id === 'tap-summary' && existsSync('hold')) {
+      writeFileSync('waiting-' + input.pin.tool.version, '');
+      while (existsSync('hold')) await wait(25, undefined, { signal });
+    }
+    signal.throwIfAborted();
+    const job = mkdtempSync(join(import.meta.dirname, 'job-'));
+    try {
+      for (const { path, data } of snapshot.base.entries) {
+        const dest = join(job, path);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, data);
+      }
+      return await session({ job });
+    } finally {
+      rmSync(job, { recursive: true, force: true });
+      onCleanup({ vm: 'deleted', failure: null });
+    }
+  },
+});`;
+
+const log = 'logs/run.tap', data = 'data/orders.json';
+const tapArgs = { log }, ordersArgs = { data };
+const manifestName = 'moe-toolbox.json';
+const tapId = 'tap-summary', ordersId = 'orders-schema';
+type ToolSpec = Json & { id: string; version: string; entry: { path: string; sha256: string } };
+const sha256 = (source: string) => createHash('sha256').update(source).digest('hex');
+
+function setupExamples() {
+  prepareBundle();
+  const runner = bundle('scripts/local-runner');
+  fs.cpSync(path.join(repoRoot, 'scripts/local-runner'), runner, { recursive: true });
+  fs.renameSync(path.join(runner, 'tool-run.mjs'), path.join(runner, 'tool-run-real.mjs'));
+  fs.writeFileSync(path.join(runner, 'tool-run.mjs'), vmStandIn);
+  const dir = path.join(scratch, 'examples');
+  fs.cpSync(examples, dir, { recursive: true });
+  for (const file of [log, data]) fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gitattributes'), '* text=auto eol=lf\n');
+  fs.writeFileSync(path.join(dir, log), 'not ok 1 - broken\n1..1\n');
+  fs.writeFileSync(path.join(dir, data), '[{"id":"a","total":"invalid"}]\n');
+  const commit = commitFiles(dir, 'install examples', '.');
+  return { dir, commit };
+}
+
+async function approve(project: Project, approvals: Json[], tool: string) {
+  const approval = refusedApproval(await project.toolbox('describe', tool));
+  approvals.push(approval);
+  ownerSets(project.dir, { approvals });
+  await eventually(async () => expect(await project.toolbox('describe', tool)).toMatchObject({ identity: approval.identity }));
+  return approval;
+}
+
+async function requestRun(project: Project, approval: Json, args: Json) {
+  const { tool, identity } = approval;
+  const invocationId = 'inv-' + randomUUID().replaceAll('-', '');
+  const scope = 'project';
+  expect(await project.call('toolbox', { action: 'run', invocationId, scope, tool, identity, args })).toEqual({ invocationId });
+  return () => project.call('toolbox', { action: 'result', scope, invocationId });
+}
+
+async function finishRun(read: () => Promise<Json>, approval: Json, commit: string) {
+  const result = await eventually(async () => {
+    const result = await read();
+    expect(result.outcome).not.toBe('pending');
+    return result;
+  });
+  expect(result).toMatchObject({ outcome: 'completed', advisory: true,
+    tool: approval.tool, identity: approval.identity, source: { commit } });
+  return result;
+}
+
+function expectFinding(result: Json, total: number) {
+  expect(result).toMatchObject({ exitCode: 1, report: { status: 'complete', coverage: { total, checked: total, skipped: 0 },
+    findingCount: 1, findings: [{ severity: 'error', fingerprint: expect.stringMatching(/^sha256:[a-f0-9]{64}$/) }] } });
+  return (result.report as { findings: [{ fingerprint: string }] }).findings[0].fingerprint;
+}
+
+function commitVersion(dir: string, spec: ToolSpec, source: string, ...files: string[]) {
+  const { tools } = readJson(dir, manifestName) as { tools: ToolSpec[] };
+  const { path: entry } = spec.entry;
+  fs.writeFileSync(path.join(dir, entry), source);
+  const next = { ...spec, entry: { ...spec.entry, sha256: sha256(source) } };
+  fs.writeFileSync(path.join(dir, manifestName), JSON.stringify({ protocol: 1, tools: [...tools.filter(t => t.id !== spec.id), next] }));
+  return commitFiles(dir, `${spec.id} ${spec.version}`, entry, manifestName, ...files);
+}
+
+async function verifyUpgrade(project: Project, approvals: Json[], tap: ToolSpec, v1: Json, orders: Json, baseline: string, commit: string) {
+  const hold = bundle('hold');
+  fs.writeFileSync(hold, '');
+  const waitForRun = async (version: string, read: () => Promise<Json>) => {
+    await eventually(() => expect(fs.existsSync(bundle(`waiting-${version}`))).toBe(true));
+    expect(await read()).toMatchObject({ outcome: 'pending' });
+  };
+  try {
+    const old = await requestRun(project, v1, tapArgs);
+    await waitForRun(tap.version, old);
+    const { dir } = project, version = '2.0.0';
+    const source = fs.readFileSync(path.join(dir, tap.entry.path), 'utf8').replace('Test failed', 'Test failed in V2');
+    fs.writeFileSync(path.join(dir, log), 'not ok 1 - broken\nok 2 - passes\n1..2\n');
+    const next = commitVersion(dir, { ...tap, version }, source, log);
+    const v2 = await approve(project, approvals, tapId);
+    expect(v2.identity).not.toBe(v1.identity);
+    const current = await requestRun(project, v2, tapArgs);
+    await waitForRun(version, current);
+    expectFinding(await finishRun(await requestRun(project, orders, ordersArgs), orders, next), 1);
+    fs.unlinkSync(hold);
+    expect(expectFinding(await finishRun(old, v1, commit), 1)).toBe(baseline);
+    expect(expectFinding(await finishRun(current, v2, next), 2)).not.toBe(baseline);
+  } finally {
+    fs.rmSync(hold, { force: true });
+  }
+}
+
+async function verifyGuide(project: Project, approvals: Json[]) {
+  const doc = fs.readFileSync(path.join(repoRoot, 'docs/TOOLBOX.md'), 'utf8');
+  const snippets = [...doc.matchAll(/^```js\r?\n([\s\S]*?)^```$/gm)];
+  expect(snippets).toHaveLength(1);
+  const { tools: [spec] } = JSON.parse(/^```json\r?\n([\s\S]*?)^```$/m.exec(doc)![1]) as { tools: ToolSpec[] };
+  const commit = commitVersion(project.dir, spec, snippets[0][1].replaceAll('\r\n', '\n'));
+  const approval = await approve(project, approvals, spec.id);
+  expect(await finishRun(await requestRun(project, approval, ordersArgs), approval, commit)).toMatchObject({
+    exitCode: 0, report: { status: 'complete', coverage: { total: 1, checked: 1, skipped: 0 }, findingCount: 0, findings: [] },
+  });
+}
+
+it('runs project-authored tools through approved reloads in one open MCP session', async () => {
+  const { dir, commit } = setupExamples();
+  const project = await openProject(path.basename(dir), 'moe.', {});
+  const approvals: Json[] = [];
+  const v1 = await approve(project, approvals, tapId);
+  const orders = await approve(project, approvals, ordersId);
+  const baseline = expectFinding(await finishRun(await requestRun(project, v1, tapArgs), v1, commit), 1);
+  expectFinding(await finishRun(await requestRun(project, orders, ordersArgs), orders, commit), 1);
+
+  const { tools: [tap] } = readJson(dir, manifestName) as { tools: ToolSpec[] };
+  await verifyUpgrade(project, approvals, tap, v1, orders, baseline, commit);
+  const guestText = 'not a report; private guest text';
+  const broken = commitVersion(dir, { ...tap, version: '3.0.0' }, `console.log(${JSON.stringify(guestText)});\n`);
+  const v3 = await approve(project, approvals, tapId);
+  const malformed = await finishRun(await requestRun(project, v3, tapArgs), v3, broken);
+  expect(malformed).toMatchObject({ exitCode: 0,
+    report: { status: 'malformed', coverage: null, findingCount: 0, findings: [] } });
+  expect(JSON.stringify(malformed)).not.toContain(guestText);
+
+  await verifyGuide(project, approvals);
+  expect(await project.list()).toEqual(project.listed);
+  expect(readJson(dir, '.moe/daemon.json')).toEqual(project.daemon);
+  expect([project.child.exitCode, project.child.signalCode]).toEqual([null, null]);
+}, 120_000);
+
+it('passes the example project’s local author tests', () => {
+  const result = spawnSync(process.execPath, ['--test', path.join(examples, 'tools.test.mjs')], {
+    encoding: 'utf8', timeout: 30_000, windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+}, 35_000);
