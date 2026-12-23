@@ -13,28 +13,40 @@
     {
       "stepId": "step-1",
       "description": "Prove the JetBrains controls first. In MoeProjectConnectionTest use withConnection and its reply callback with the landed ExcellencePanel and real fixture.service. Drive the Swing controls on the EDT, wait off it, dispose in finally. No Excellence traffic on connect. Exercise Refresh → Start with a two-batch limit and a project invocation id → Refresh → Stop. Echo each requestId and change the revision on transitions. Assert one start and stop with the right ifRevision, the displayed stopped/running/stopped states and budget, and no task, agent or settings writes. Allow normal GET_STATE traffic.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
       ],
-      "startedAt": "2026-12-23T13:21:34.536Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "Added one flow test to MoeProjectConnectionTest: the landed ExcellencePanel on the real fixture.service, no request override, clicks on the EDT, waits off it, dispose in finally. Refresh -> Start (2 batches) -> Refresh -> Stop. It asserts the exact EXCELLENCE payload list (one start with ifRevision r1, one stop with r2), the shown state and budget after each click, and that CLIENT_HELLO, GET_STATE and EXCELLENCE are the only frame types sent. The fixture answers under each request's own id and repeats the previous answer late, so a stale reply would show.\nI pass three invocation ids, not one: a real draft needs two complete runs, and step 2 shows 2/3 coverage.\nRun (jetbrains-gradle lease, JDK 21): ./gradlew test --rerun --tests com.moe.services.MoeProjectConnectionTest = 41 tests, 0 failures. Production code was already landed, so I proved the test by faults in a scratch copy: baseline 41/41, and it fails on all 9 (first revision reused, budget dropped, ids dropped, status on connect from the panel or the service, no status after a change, reply matched by order, constant request id, extra UPDATE_SETTINGS).",
+      "startedAt": "2026-12-23T13:21:34.536Z",
+      "completedAt": "2026-12-23T13:39:40.435Z"
     },
     {
       "stepId": "step-2",
       "description": "In that flow return a changed tool version and disabled grant alongside an older pinned diagnostic. Assert the actual panel distinguishes current trust from historical runtime, shows severity/count, coverage and a review-only draft, and leaves decisions unavailable and savings unknown. Inject markup and a secret sentinel into extra fields and an Excellence error: neither reaches visible text, tooltips or generic error listeners. Test the old daemon’s unknown-message reply: controls unavailable, next STATE_SNAPSHOT still applied. Keep EX-22b’s transport tests intact.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "Extended the step-1 flow: the mid-run Refresh returns lint 2.0.0 disabled (new pin) with a report pinned to the old one. The live section must hold only the new pin and the historical section only the old one, with 2/3 coverage, known and unknown run times, warning x2, the draft, \"review only\", decisions unavailable and savings unknown. A last Refresh gets a tagged error: exact unavailable text, all change controls off.\nEvery object in every reply carries <html>SECRET in an unknown field, and so does the error message. settled() walks the whole component tree (text and tooltips) after each click; withDashboard also requires that onError and onDaemonError stay silent.\nSeparate old-daemon test: an untagged \"Unknown message type: EXCELLENCE\" and then a STATE_SNAPSHOT on the same socket. Controls stay off and the board applies the snapshot. That refusal names no request, so the call ends at its timeout; this test passes 300 ms instead of the 10 s default.\nRun: MoeProjectConnectionTest 42 tests, 0 failures. Scratch faults: baseline 42/42, then 19 of 19 caught, 12 of them by the flow test alone (raw text in a tooltip or a new label, cached old grant, old runs shown under the new pin, invented savings or a rejection, missing severity or coverage). EX-22b tests are unchanged. After that run I only reflowed one list and edited two comments; step 4 runs the final bytes.",
+      "startedAt": "2026-12-23T13:39:40.460Z",
+      "completedAt": "2026-12-23T13:45:50.495Z"
     },
     {
       "stepId": "step-3",
       "description": "Use test-driven-development with withSettingsPage in settings-wire.test.cjs, then add a static hint outside landingPolicy in SettingsPanel.getWebviewContent: “Excellence controls and tool status are unavailable in this IDE. Use Moe Settings → Excellence in JetBrains.” Assert it appears without a project and with hostile toolbox settings, without leaking their values. No controls, probes or new page messages. Save still sends exactly the four form keys via savedPayload; leave live policy updates alone.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-vscode/tests/settings-wire.test.cjs",
         "moe-vscode/src/panels/SettingsPanel.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T13:45:50.521Z"
     },
     {
       "stepId": "step-4",
@@ -93,7 +105,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-23T13:21:34.536Z",
+  "updatedAt": "2026-12-23T13:45:50.522Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",
@@ -102,7 +114,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T22:56:33.223Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -112,7 +125,10 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:03:06.566Z",
   "executionContract": {

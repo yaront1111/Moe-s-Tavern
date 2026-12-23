@@ -57,37 +57,57 @@
     {
       "stepId": "step-4",
       "description": "Generalize the landed status fix into one asynchronous Application.invokeLater(action, ModalityState.any()) path in MoeProjectService for all dispatcher work. Fold away any separate status scheduling rather than adding a second route. Keep the test override, disposal checks and socket-bound reply handling. Document the no-IDE-writes constraint at the scheduler; recheck EX-22c against the listener audit in planningNotes.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
       ],
-      "startedAt": "2026-12-23T13:31:10.797Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+      ],
+      "note": "Replaced split status scheduler with the one async Application.invokeLater(..., ModalityState.any()) and kept test injection, disposal, correlation and socket/source fencing. Checked all 12 registrations: three dialogs, eight panels including Excellence (no-op state; status invalidates generation and clears Swing), status bar. Callbacks update UI/plugin data, notify, send requests or open account terminal; no writes to model/PSI/VFS/editor docs. File navigation is click-only. No other invokeStatusLater consumer. cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest in 32s: five dialog cases PASS, only the two expected ordering failures remain (both [error,daemon,disconnected,A,B]), exit 1. Lease released.",
+      "startedAt": "2026-12-23T13:31:10.797Z",
+      "completedAt": "2026-12-23T13:32:28.642Z"
     },
     {
       "stepId": "step-5",
       "description": "Deliver publishState directly inside the existing applyMessageOnEdt turn, after the cache/version updates. All its callers already run there; posting again lets later errors and statuses overtake state. Preserve task notifications and legacy-before-correlated error delivery. Don’t inline arbitrary EDT-originated posts or add another queue.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+      ],
+      "note": "All 15 publishState sites are already in applyMessageOnEdt following updateState and version handling. Changed only the state fan-out to notify in that turn, not any other publication. Preserved notification branches, error order and disposal guard. GREEN: cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest --tests 'com.moe.services.MoeMessageDispatcher*Test' exited 0 in 25s, 23/23 JUnit, including all seven modal/order checks. jetbrains-gradle released.",
+      "startedAt": "2026-12-23T13:32:28.664Z",
+      "completedAt": "2026-12-23T13:33:27.196Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: check for status-only bypasses, stale callbacks after close, and reentrant delivery. Confirm the tests distinguish default modality from any and catch restoring the second state hop.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review: no status-only path or inline fast path; all 15 state edges inside disposal-guarded apply; non-state publication reads listeners on delivery. No change to parsing, socket correlation or cache/version writes. In a scratch git archive c430c4ee overlaid with the three worktree files, cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ModalDialogDispatchTest exit 0 (86s, lease released). Extra probe: disconnect triggered inside onState ran only after listener exit; state matched service cache. Closed Create Task before a queued epic applied; cache updated, no callback to retired dialog/observer. Two scratch negative controls failed the intended assertions: no explicit modality left Plan Review pending; second state post gave [error,daemon,disconnect,A,B]. No gate changes. Root parity/lint exit 0.",
+      "startedAt": "2026-12-23T13:33:27.221Z",
+      "completedAt": "2026-12-23T13:44:37.477Z"
     },
     {
       "stepId": "step-7",
       "description": "Under the jetbrains-gradle lease (release in finally), run from the task root in Bash/Git Bash with JDK 21: `cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test'`. Record fresh exit code and test counts including the new class for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh checkRefs[0] in Git Bash at task root, JAVA_HOME=Temurin 21.0.11: cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test' → exit 0 (BUILD SUCCESSFUL in 27s); jetbrains-gradle released in finally. Fresh test XML: 173 passed across 13 suites, 0 failures/errors/skips. Includes ModalDialogDispatchTest 1/1 with child marker “Modal checks passed: [confirmation, refusal, disconnect, changed step, new epic, modal order, non-modal order]”. Only SDK startup/registry warnings in probe output. Worktree gate bash scripts/tests/parity-check.sh && npm run lint exit 0; git diff --check and new-file whitespace clean; three planned files only.",
+      "startedAt": "2026-12-23T13:44:37.501Z",
+      "completedAt": "2026-12-23T13:45:26.184Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -109,12 +129,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T13:31:10.797Z",
+  "updatedAt": "2026-12-23T13:46:17.607Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T12:06:11.935Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -127,7 +147,11 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:17:44.557Z",
@@ -154,11 +178,43 @@
   "planApprovedAt": "2026-12-23T12:17:44.611Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T12:06:08Z",
-    "at": "2026-12-23T12:18:38.904Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T13:20:41Z",
+    "at": "2026-12-23T13:46:17.607Z"
   },
-  "workStartedAt": "2026-12-23T13:21:58.643Z"
+  "workStartedAt": "2026-12-23T13:21:58.643Z",
+  "reviewStartedAt": "2026-12-23T13:45:52.097Z",
+  "verification": {
+    "command": "cd moe-jetbrains && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests 'com.moe.toolwindow.*Dialog*Test' --tests com.moe.toolwindow.PlanReviewApprovalStateTest --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.services.MoeProjectConnectionTest --tests com.moe.services.PlanApprovalContractTest --tests 'com.moe.services.MoeMessageDispatcher*Test'",
+    "exitCode": 0,
+    "outputTail": "BUILD SUCCESSFUL in 27s\r\n11 actionable tasks: 2 executed, 9 up-to-date\r\nConsider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html",
+    "reportedAt": "2026-12-23T13:45:52.097Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+  ],
+  "completionSummary": "Fixed JetBrains dialog event delivery. MoeProjectService uses a single asynchronous ModalityState.any() scheduler, replacing the status-only route. All 15 publishes of state notify in applyMessageOnEdt after the cache/version update, so later errors and disconnects cannot jump ahead. Other posts stay asynchronous. Retained disposal and socket/request guards. Audited all 12 registered listener implementations (including Excellence): no writes to project model, PSI, VFS or IDE documents.\n\nModalDialogDispatchTest runs seven cases in one isolated headless JVM with real dialogs, SDK LaterInvocator, modal sentinels, and the service's own dispatcher (no test scheduler). Baseline reproduced six failures; disconnect alone already worked. Scheduler fix alone left error → correlated error → disconnect → A → B in both modes. Final: A → error → correlated error → B → disconnect on EDT, no repeats after close. Scratch reversion of either fix tripped the expected assertions. Extra archive probe confirmed disconnect inside onState is deferred and a closed dialog receives no queued update.\n\nGit Bash/JDK 21, fresh checkRefs[0] exit 0 in 27s; 173/173 JUnit across 13 suites, including ModalDialogDispatchTest 1/1 with all seven cases recorded in XML. SDK early-registry/alarm warnings only in probe log. jetbrains-gradle released. Root parity-check and npm run lint exit 0; git diff --check clean. Headless, not a live IDE/daemon run.",
+  "commits": [
+    {
+      "sha": "fa8b2c1dbf54ae1158bee383b91b3e1318aca75d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T13:20:41Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T13:46:17.607Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
