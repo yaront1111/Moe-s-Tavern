@@ -7,6 +7,8 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Limit process-launch contention without raising Vitest's default on smaller hosts.
+    maxWorkers: os.platform() === 'win32' && os.availableParallelism() >= 8 ? 4 : undefined,
     // Every snapshot reads the machine's Claude account list (accounts/registry.ts):
     // point it at a file that does not exist, never at the developer's real one.
     env: {
