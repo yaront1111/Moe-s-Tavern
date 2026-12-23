@@ -69,7 +69,7 @@ const inputSchema = {
     identity: { type: 'string', description: 'run: exact tool identity returned by describe' },
     args: { type: 'object', description: 'run: declared argument values by name, or {} for none' },
     invocationId: { type: 'string', pattern: '^inv-[0-9a-f]{32}$', description: 'run and result: caller-chosen id; reuse for retries' },
-    scope: { type: 'string', enum: ['task', 'project'], description: 'run and result: project only for a standalone caller without seat fields' },
+    scope: { type: 'string', enum: ['task', 'project'], description: 'run: project only for callers without an active task; result: use the invocation scope' },
     taskId: { type: 'string', description: 'task scope: full id of the claimed task' },
     workerId: { type: 'string', description: 'Caller worker ID (auto-injected by proxy)' },
     attemptId: { type: 'string', description: 'task scope: current running attempt' },

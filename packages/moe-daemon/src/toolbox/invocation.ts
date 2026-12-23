@@ -75,7 +75,7 @@ function candidateFor(state: StateManager, owner: ToolExecution['owner'], id: un
 function admit(state: StateManager, request: unknown, pin?: ToolPin) {
   const { project } = state;
   if (!project) throw invalidState('Project', 'not loaded', 'loaded');
-  const raw = fields('invocation', request, ['scope', 'invocationId', ...SEAT, ...(pin ? ['tool', 'identity', 'args', 'candidateId'] : [])]);
+  const raw = fields('invocation', request, ['scope', 'invocationId', ...SEAT, 'candidateId', ...(pin ? ['tool', 'identity', 'args'] : [])]);
   const invocationId = text('invocationId', raw.invocationId, /^inv-[0-9a-f]{32}$/);
   const scope = oneOf('scope', raw.scope, ['task', 'project']);
   if (pin) {
@@ -86,8 +86,17 @@ function admit(state: StateManager, request: unknown, pin?: ToolPin) {
     if (!tool.triggers.includes('on-demand') || tool.outcomes.includes('patch'))
       throw new MoeError(MoeErrorCode.NOT_ALLOWED, 'Expected an on-demand advisory tool', undefined, 'TOOL_NOT_CALLABLE');
   }
-  if (scope === 'project' && [...SEAT, 'candidateId'].some(key => Object.hasOwn(raw, key)))
-    throw invalidInput('scope', 'standalone requests cannot include task or seat fields');
+  if (scope === 'project') {
+    if (['taskId', 'attemptId', 'generation', 'candidateId'].some(key => Object.hasOwn(raw, key)))
+      throw invalidInput('scope', 'project requests cannot include task, attempt or candidate fields');
+    if (Object.hasOwn(raw, 'workerId') || Object.hasOwn(raw, 'sessionId')) {
+      const workerId = validateEntityId(raw.workerId, 'scope');
+      if (pin && state.getActiveTasksAssignedToWorker(workerId).length > 0)
+        throw invalidInput('scope', 'use task scope when holding a task');
+    }
+  } else if (!pin && Object.hasOwn(raw, 'candidateId')) {
+    throw invalidInput('invocation', 'unknown key "candidateId"');
+  }
   const caller = scope === 'task' ? taskBinding(state, raw).binding
     : { owner: null, workspace: state.projectPath, policy: captureExecutionPolicySnapshot(project.settings, 0) };
   if (!caller.owner) assertExecutionProfileReady(caller.policy.profile);

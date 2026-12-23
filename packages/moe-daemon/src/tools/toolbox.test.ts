@@ -461,6 +461,37 @@ describe('moe.toolbox invocation over MCP', { timeout: 30_000 }, () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['governor-1', 'excellence-1'])('shares project receipts for taskless seat %s after it takes a task', async workerId => {
+    const caller = { workerId, sessionId: `${workerId}@session` };
+    expect(await rpc(adapter, { ...run, ...caller })).toEqual({ invocationId });
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      owner: null, workspace: h.testDir,
+    })));
+    finish({ outcome: 'completed', exitCode: 0, environment: 'vm', source: { commit, tree }, stdout: Buffer.alloc(0) });
+    const receipt = { invocationId, outcome: 'completed', exitCode: 0 };
+    await vi.waitFor(async () => expect(await rpc(adapter, { ...result, ...caller })).toMatchObject(receipt));
+
+    h.createTask({ id: 'task-held', status: 'WORKING', assignedWorkerId: workerId });
+    await h.state.load();
+    declare([spec('lint')]);
+    h.state.project!.settings.checkEnvironments = ['vm'];
+    await expect(rpc(adapter, { ...run, ...caller, invocationId: 'inv-' + 'b'.repeat(32) }))
+      .rejects.toThrow(/^\[INVALID_INPUT\].*task scope/);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(fs.readdirSync(receipts())).toEqual([`${invocationId}.json`]);
+    expect(await rpc(adapter, { ...result, ...caller })).toMatchObject(receipt);
+    expect(await rpc(adapter, result)).toMatchObject(receipt);
+  });
+
+  it.each([
+    { taskId: owner.taskId }, { attemptId: owner.attemptId }, { generation: owner.generation }, { candidateId: 'cand-1' },
+    { sessionId: 'seat' }, { workerId: 'invalid seat', sessionId: 'seat' },
+  ])('refuses invalid project scope fields %j on run and result', async change => {
+    for (const request of [run, result])
+      await expect(rpc(adapter, { ...request, ...change })).rejects.toThrow('[INVALID_INPUT]');
+    expect(fs.existsSync(receipts())).toBe(false);
+  });
+
   it('keeps the board responsive and the task receipt private and advisory even for clean diagnostics', async () => {
     const task = h.state.getTask(seat.taskId)!, requiredChecks = [{ id: 'lint', command: 'lint' }];
     task.executionContract = { requiredChecks };

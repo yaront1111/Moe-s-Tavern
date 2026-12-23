@@ -191,11 +191,10 @@ async function exercise(project: Project, other: string, standalone?: Project) {
     expect(fs.existsSync(path.join(dir, '.moe/receipts/toolbox'))).toBe(false);
     installChild(bundle(), childSource);
     expect(await call('toolbox', { ...v1.run, workerId: 'other' })).toMatchObject({ refused: 'EXECUTION_IDENTITY_SUBSTITUTED' });
-    expect(await call('toolbox', v1.run)).toMatchObject({ refused: 'INVALID_INPUT' });
     await invoke(standalone, v1);
   }
   const v2 = await upgrade(project, approvals, 2, standalone);
-  if (standalone) await invoke(standalone, v2);
+  if (standalone) await invoke(project, v2);
 
   ownerSets(dir, { approvals, disabled: [tool] });
   await eventually(async () => expect(await toolbox('search')).toEqual(empty));
@@ -203,10 +202,11 @@ async function exercise(project: Project, other: string, standalone?: Project) {
   if (standalone) {
     release();
     for (const { read, run, commit } of [v1, v2]) {
-      await eventually(async () => expect(await standalone.call('toolbox', read)).toMatchObject({
+      const receipt = {
         invocationId: run.invocationId, identity: run.identity, outcome: 'completed', source: { commit }, advisory: true,
-      }));
-      expect(await call('toolbox', read)).toMatchObject({ refused: 'INVALID_INPUT' });
+      };
+      await eventually(async () => expect(await standalone.call('toolbox', read)).toMatchObject(receipt));
+      expect(await call('toolbox', read)).toMatchObject(receipt);
     }
     expect(fs.existsSync(path.join(dir, 'scripts/local-runner/marker'))).toBe(false);
   }
@@ -221,7 +221,7 @@ async function expectSameSessions(...projects: Project[]) {
 
 it('open sessions in two projects reach approved, upgraded and disabled tools with the same daemons and proxies', async () => {
   prepareBundle();
-  const a = await openProject('lint-a', 'moe.', { MOE_WORKER_ID: 'worker-a' });
+  const a = await openProject('lint-a', 'moe.', { MOE_WORKER_ID: 'worker-a', MOE_SESSION_ID: 'worker-a@session' });
   const b = await openProject('lint-b', 'moe_', { MOE_WORKER_ID: 'qa-b', MOE_TOOL_NAME_STYLE: 'underscore' });
   const c = { ...a, ...await openProxy(a.dir, 'moe.', {}) };
   await exercise(b, a.tool);
