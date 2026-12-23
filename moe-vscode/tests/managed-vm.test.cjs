@@ -26,8 +26,8 @@ const run = (command, report) => M.decode(command, typeof report === 'string' ? 
 const unreadable = reason => ({ kind: 'unreadable', reason });
 const NONE = { refresh: true, reconcile: false, cleanup: false };
 const READY = 'VM provider: ready.';
-const EXEC_NO = 'Execution: not ready. A ready provider does not make isolated execution ready.';
-const VERIFIED_NO = 'Verification: not verified. No isolation or runner evidence is certified.';
+const EXEC_NO = 'Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.';
+const VERIFIED_NO = 'Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.';
 const UNKNOWN = code => `Unknown code ${code}: this version of Moe has no description for it.`;
 /** An execFile stand-in that records its call and answers `result` asynchronously, as execFile does. */
 const fakeExec = (...result) => {
@@ -114,10 +114,13 @@ test('V1: anything but one strict report line for the invoked command is malform
     assert.deepEqual(M.decode('status', `${'x'.repeat(65536)}\n`, 0, false), unreadable('too-large'));
 });
 
-test('V2: the strong profile is blocked whatever the report claims', () => {
-    for (const report of [undefined, run('status', status()), run('status', status({ executionReady: true, verified: true })), run('status', 'x')]) {
-        assert.equal(M.strongProfile(report), 'Strong profile (verified-local) is unavailable: protected isolation, trusted runner evidence '
-            + 'and revision-bound delivery are not certified. Moe keeps the current execution profile.');
+test('V2: no report calls verified-local unavailable, uncertified, ready or available', () => {
+    const claims = run('status', status({ executionReady: true, verified: true }));
+    for (const report of [undefined, run('status', status()), claims, run('status', 'x')]) {
+        const shown = [...M.readiness(report), ...M.notes(report)];
+        assert.deepEqual(shown.filter(label => /unavailable|certified/i.test(label)), []);
+        // Whole lines, because VERIFIED_NO contains the words "verified-local is ready".
+        assert.deepEqual(shown.filter(label => /verified-local/i.test(label)), report === claims ? [] : [VERIFIED_NO]);
     }
 });
 

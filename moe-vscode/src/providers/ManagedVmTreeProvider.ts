@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { MoeDaemonClient, protectedVmControlRuntime, runtimeProfile } from '../services/MoeDaemonClient';
-import { ManagedVmCommand, ManagedVmReport, actions, notes, readiness, rows, runVmControl, strongProfile, unreadable } from '../util/ManagedVm';
+import { ManagedVmCommand, ManagedVmReport, actions, notes, readiness, rows, runVmControl, unreadable } from '../util/ManagedVm';
 
 interface VmNode { label: string; children?: VmNode[] }
 const CLEAN_UP = 'Clean up owned';
@@ -33,7 +33,7 @@ export class ManagedVmTreeProvider implements vscode.TreeDataProvider<VmNode>, v
         const settings = this.client.currentState?.project?.settings as unknown as Record<string, unknown> | undefined;
         const shown = (value: unknown) => (!settings ? 'unknown (not connected)' : typeof value === 'string' && value !== '' ? value : 'legacy');
         const owned = rows(this.status);
-        return [...readiness(this.status), strongProfile(this.status), `Profile: ${shown(settings?.executionProfile)} · Delivery: ${shown(settings?.deliveryPolicy)}`]
+        return [...readiness(this.status), `Profile: ${shown(settings?.executionProfile)} · Delivery: ${shown(settings?.deliveryPolicy)}`]
             .map((label): VmNode => ({ label }))
             .concat({ label: `Owned VMs (${owned.length})`, children: owned.map(r => ({ label: `${r.instance} · ${r.phase} · ${r.state} · tries ${r.launchTries} · ${r.taskId}` })) },
                 [...notes(this.status), ...notes(this.outcome)].map(label => ({ label })));

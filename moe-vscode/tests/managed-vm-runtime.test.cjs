@@ -127,3 +127,17 @@ test('R4 helper edge cases: absent PATH, Windows key spelling, POSIX exact names
     assert.equal(helper(f.project, { ...base, MOE_NODE_COMMAND: write(path.join(f.project, 'node')) }, false, f.home), undefined);
     assert.equal(helper(f.project, { ...base, MOE_NODE_COMMAND: 'node' }, true, f.home), undefined);
 });
+
+test('R5 the whole view of a verified-local project shows that profile and never says whether it is ready', async t => {
+    const f = fixture(t, 'verified-local');
+    f.provider.client.currentState = { project: { settings: { executionProfile: 'verified-local' } } };
+    // Without a status, getChildren() starts a refresh, which this fake vscode cannot run.
+    const report = await f.provider.execute('status', new AbortController().signal);
+    for (const claim of [false, true]) {
+        f.provider.status = { ...report, executionReady: claim, verified: claim };
+        const labels = f.provider.getChildren().map(node => node.label);
+        assert.deepEqual(labels.filter(label => /unavailable|certified/i.test(label)), []);
+        // After the three readiness() lines (V1 and V2 in managed-vm.test.cjs) the view adds only these.
+        assert.deepEqual(labels.slice(3), ['Profile: verified-local · Delivery: legacy', 'Owned VMs (0)']);
+    }
+});

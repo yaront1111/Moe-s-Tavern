@@ -24,8 +24,6 @@ if (!Array.isArray(CORPUS.vm) || CORPUS.vm.length === 0) { throw new Error('clie
 const verdictOf = report => (report.kind === 'status' ? 'status' : report.kind === 'outcome' ? 'report'
     : report.kind === 'refused' ? `refused:${report.code}` : `unreadable:${report.reason}`);
 const READY_LINES = ['VM provider: ready.', 'Execution: the runner reports it ready.', 'Verification: the runner reports it verified.'];
-const BLOCKED = 'Strong profile (verified-local) is unavailable: protected isolation, trusted runner evidence '
-    + 'and revision-bound delivery are not certified. Moe keeps the current execution profile.';
 
 for (const row of CORPUS.vm) {
     test(`${row.id}: ${row.verdict}`, () => {
@@ -37,8 +35,7 @@ for (const row of CORPUS.vm) {
             verdict: verdictOf(report),
             readiness: M.readiness(report).map((line, i) => line === READY_LINES[i]),
             rows: M.rows(report).length,
-            actions: [actions.refresh, actions.reconcile, actions.cleanup],
-            strongProfile: M.strongProfile(report)
-        }, { verdict: row.verdict, readiness: row.readiness, rows: row.rows, actions: row.actions, strongProfile: BLOCKED });
+            actions: [actions.refresh, actions.reconcile, actions.cleanup]
+        }, { verdict: row.verdict, readiness: row.readiness, rows: row.rows, actions: row.actions });
     });
 }

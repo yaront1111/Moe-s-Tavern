@@ -17,7 +17,7 @@ JetBrains is the primary IDE for Moe's Tavern; this extension is the secondary i
 - **Real-time updates** — live sync over WebSocket; the status bar shows the daemon connection
 - **Project settings** — **Moe: Open Settings** edits the approval mode, speed-mode delay, agent command and Agent Teams (Claude Code workers only), and shows the effective landing and gate policy from `.moe/project.json` read-only. The branch and commit pattern fields are gone, because no launcher read them
 - **Worktrees stay out of the way** — per-task worktrees under `.worktrees/` are excluded from file watching and search by default (`files.watcherExclude`, `search.exclude`); they still show in the Explorer
-- **Managed VMs** — lists only the local Linux VMs Moe launched and recorded for this project; other VMs are never listed or touched. Provider readiness, execution readiness and verification are separate lines. Refresh, reconcile and cleanup run one at a time. The strong profile (`verified-local`) always shows as unavailable, and the view never changes the execution profile or delivery policy
+- **Managed VMs** — lists only the local Linux VMs Moe launched and recorded for this project; other VMs are never listed or touched. Provider readiness, execution readiness and verification are separate lines. Refresh, reconcile and cleanup run one at a time. The Moe daemon decides whether the strong profile (`verified-local`) is ready; the view does not say, and it never changes the execution profile or delivery policy
 
 ## Requirements
 

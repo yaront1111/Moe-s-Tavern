@@ -2,8 +2,7 @@
  * The Managed VMs view's contract with CQ-I03a's `scripts/local-runner/vm-control.mjs`, mirroring the JetBrains
  * ManagedVmPresentation (CQ-I03). Pure (no vscode import), so tests run it directly.
  * - Provider readiness is not execution readiness or verification: three lines, and only a literal JSON `true` counts for the last two.
- * - The extension never offers strong-profile (verified-local) activation; the daemon refuses it with
- *   EXECUTION_PROFILE_NOT_READY until isolation, runner evidence and delivery are certified.
+ * - The view never says whether verified-local is ready: the daemon's held readiness decides, and Start Agent asks for it.
  * - Ownership is the producer's R06 ledger and the extension never names an instance. A report naming anything outside
  *   the owned-name shape, or one name twice, is unreadable as a whole. Producer stdout and stderr never reach rendered text.
  */
@@ -92,13 +91,12 @@ export function readiness(report: ManagedVmReport | undefined): string[] {
     const reason = status?.providerCode ? codeText(status.providerCode) : 'No reason was given; run the local-runner doctor.';
     return [
         !status ? 'VM provider: not checked yet.' : status.providerReady ? 'VM provider: ready.' : `VM provider: not ready. ${reason}`,
-        status?.executionReady === true ? 'Execution: the runner reports it ready.' : 'Execution: not ready. A ready provider does not make isolated execution ready.',
-        status?.verified === true ? 'Verification: the runner reports it verified.' : 'Verification: not verified. No isolation or runner evidence is certified.'
+        status?.executionReady === true ? 'Execution: the runner reports it ready.'
+            : 'Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.',
+        status?.verified === true ? 'Verification: the runner reports it verified.'
+            : 'Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.'
     ];
 }
-/** Blocked whatever a report claims: activation needs certification this extension cannot check. */
-export const strongProfile: (report: ManagedVmReport | undefined) => string = () => 'Strong profile (verified-local) is unavailable: protected isolation, '
-    + 'trusted runner evidence and revision-bound delivery are not certified. Moe keeps the current execution profile.';
 export const rows = (report: ManagedVmReport | undefined): ManagedVmRow[] => (report?.kind === 'status' ? report.instances.filter(row => !HIDDEN.has(row.phase)) : []);
 export function actions(lastStatus: ManagedVmReport | undefined, running: boolean): { refresh: boolean; reconcile: boolean; cleanup: boolean } {
     const ready = !running && lastStatus?.kind === 'status' && lastStatus.providerReady;
