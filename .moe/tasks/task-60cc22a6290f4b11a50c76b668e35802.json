@@ -39,7 +39,7 @@
     {
       "stepId": "step-2",
       "description": "The prompt and the tool limits.\n\nPrompt body, the same in both launchers and for every CLI:\n`You are the Excellence agent, workerId=<id>. Follow your excellence role guide now: one pass over the last 7 days. Then print the report for the owner and end your turn. Do not end it before the report to wait for background work, which stops with a one-shot session. This session holds no task: claim none, and ignore a nextAction that tells you to work on one.`\nIt gets no `One-shot session:` text.\n\nIn sh, the Claude lines for a seat without auto-claim pass no prompt. Let this role use the auto-claim branch of the Claude launch and the `route_prompt_overflow PROMPT` call above it. The two `Starting ... with auto-claim` lines must not say that for this seat.\n\nClaude only: append `--disallowedTools` and the names, each its own argument, to `$modelArgs` / `MODEL_ARGS`. Another option follows these arrays in every Claude launch line, so the list cannot take the prompt. Names: Edit, Write, NotebookEdit, and `mcp__serena__` plus each of the 12 tools under \"Serena TOOL-tier tools\" in parity-check.sh.\n\nTests, on the launches of step 1: DoD 2 and 4. Compare the body with the same worker id in both launchers. The `# Team` block before it differs by one blank line, and Codex gets a sentence with a file path first. Neither the message nor that file names claim_next_task. For DoD 4 check the exact list and that an option follows it; for another role, cut out the block that builds the arguments, as prompt-cache-launcher.test.mjs does, and expect only `--model`.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/moe-agent.sh"
@@ -47,23 +47,39 @@
       "newFiles": [
         "scripts/tests/excellence-seat.test.mjs"
       ],
-      "startedAt": "2026-12-23T21:34:59.233Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "The same taskless seven-day directive now goes to every CLI. Bash passes it through Claude’s prompt-bearing branch without claiming. Claude’s disallow list ends at the following option; no memory tools are listed. Before the edits the seven prompt checks failed (Bash Claude had no first message, Codex got the manual claim directive). Fresh Git Bash run: node --test scripts/tests/excellence-seat.test.mjs passed 12/12 across Bash, PS 5.1 and pwsh 7, including exact arguments, Codex file content and worker argument controls.",
+      "startedAt": "2026-12-23T21:34:59.233Z",
+      "completedAt": "2026-12-23T21:38:03.785Z"
     },
     {
       "stepId": "step-3",
       "description": "Parity and docs. In parity-check.sh add the role to the loop that compares the default models. parity-check.ps1 has no such comparison today: add the same one there for all five roles, with a failure when a model is missing or differs.\n\nIn scripts/CLAUDE.md, under \"Per-CLI launch\", add one short paragraph: the seat makes one pass and never claims, its team, mode, model and prompt, the disallowed tools, that a failed start is not repeated, and that only a spent or refused account starts it again.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/parity-check.sh",
         "scripts/tests/parity-check.ps1",
         "scripts/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/parity-check.sh",
+        "scripts/tests/parity-check.ps1",
+        "scripts/CLAUDE.md"
+      ],
+      "note": "Both parity scripts now cover five role defaults, and scripts/CLAUDE.md describes the manual launch. In temporary launcher copies both checks initially missed a changed Excellence default. Both now reject it, missing defaults on one or both sides, and a case-only mismatch. Unmodified parity checks passed in WSL Bash and Windows PowerShell 5.1.",
+      "startedAt": "2026-12-23T21:38:03.806Z",
+      "completedAt": "2026-12-23T21:39:06.610Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run checkRefs[0] from the task worktree in Git Bash on the Windows host, so that both PowerShell engines run. It exits 0. Without the new test the node part took 8 min 18 s here (418 passed, 2 skipped). `usage-launcher.test.mjs` is in the command because it also cuts the Claude launch block. Then run the new test once in WSL, where only Bash runs, and put both results in the completion summary.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:39:06.629Z"
     },
     {
       "stepId": "step-5",
@@ -98,7 +114,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T21:34:59.233Z",
+  "updatedAt": "2026-12-23T21:39:06.629Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:25.340Z",
@@ -108,7 +124,7 @@
     "firstClaimAt": "2026-12-23T19:10:43.170Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -122,7 +138,9 @@
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:28:01.122Z",

@@ -26,24 +26,31 @@
     {
       "stepId": "step-2",
       "description": "Verification: from the worktree root run `wsl.exe -d Ubuntu-24.04 -e bash scripts/tests/postflight-vm-route.sh` once. A pass is exit 0, last line `PASS postflight-vm-route.sh` and no line starting SKIP (a missing tool also exits 0). It took under 10 minutes at f0177a98 and prints little for minutes at a time, so run it in the background. It must be WSL: in Git Bash Node never raises SIGTERM, so these rows cannot pass there.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.sh"
       ],
-      "startedAt": "2026-12-23T21:29:36.063Z"
+      "modifiedFiles": [],
+      "note": "Full harness in WSL on the final bytes: exit 0, 531 s, last line `PASS postflight-vm-route.sh`, 0 SKIP lines. Project qualityGate also run: parity-check exit 0, npm run lint exit 0.",
+      "startedAt": "2026-12-23T21:29:36.063Z",
+      "completedAt": "2026-12-23T21:38:43.074Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this diff. With the slice, in scratch copies run side by side, show that each stop_check_dispatch mutant still fails at its row: no TERM (U5, 0 TERMs), the CHECK_DISPATCH_TERMED guard dropped (U7, 2 TERMs), CHECK_DISPATCH_PID cleared on entry (U7, outlived its stop). Also show that a 16000 ms start delay passes. Check that the `sleep` function cannot wait a second time from the EXIT trap.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.sh"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Self-review clean; the diff did not change after these runs. Slice runs in WSL on the final bytes: no TERM -> U5 `got 0 TERMs`; guard dropped -> U7 `exit 0 and 2 TERMs`; pid cleared on entry -> U7 `outlived its stop`; 16000 ms delay -> PASS (47 s). EXIT trap: with a dispatch that ignores TERM and never logs, a TERM at 3 s (mid-hold) ends the driver at 5 s. Control with the held mark set after the wait: 35 s. Theoretical only: a start slower than 30 s still fails U5 on its TERM count, as planned.",
+      "startedAt": "2026-12-23T21:38:43.094Z",
+      "completedAt": "2026-12-23T21:38:46.785Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-f7e5d48e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -55,7 +62,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:23:32.254Z",
-  "updatedAt": "2026-12-23T21:29:36.063Z",
+  "updatedAt": "2026-12-23T21:38:53.405Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:00.979Z",
@@ -65,7 +72,7 @@
     "firstClaimAt": "2026-12-23T21:16:06.792Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -77,7 +84,9 @@
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:26:49.638Z",
@@ -106,5 +115,17 @@
     "sessionId": "architect-1e17afb8@2026-12-23T21:16:03Z",
     "at": "2026-12-23T21:27:18.783Z"
   },
-  "workStartedAt": "2026-12-23T21:27:51.505Z"
+  "workStartedAt": "2026-12-23T21:27:51.505Z",
+  "reviewStartedAt": "2026-12-23T21:38:53.403Z",
+  "verification": {
+    "command": "wsl.exe -d Ubuntu-24.04 -e bash scripts/tests/postflight-vm-route.sh",
+    "exitCode": 0,
+    "outputTail": "[strong receipt] M1, M1-replay, M2: an observe pin with a strong journal finalizes as a strong landing\n[strong receipt] ok T1, T2, T2-replay, T2-refuse, T2-running, T3, T4, T5, T5-replay, M1, M1-replay, M2\nPASS postflight-vm-route.sh",
+    "reportedAt": "2026-12-23T21:38:53.403Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/postflight-vm-route.sh"
+  ],
+  "completionSummary": "U5 and U7 of postflight-vm-route.sh no longer depend on the fake dispatcher starting within 1 s. Only that file changed (+21/-4); moe-agent.sh and the shared fake are untouched.\n- The generated stub now always starts the hang modes 1.5 s late. With only that change, U5 failed (`got  TERMs, expected one before the KILL`).\n- Fix: run_check_dispatch counts its bound in its own `sleep 1` calls, so the SGU driver defines a `sleep` whose first call in a hang mode waits (30 s at most) for the fake's check-dispatch row. The 1 s bounds, the graces and the one-TERM checks are unchanged.\n- U5's 15 s limit now counts from the fake's start. U7 also fails if the driver finished before our TERM (an `rc=` line).\nEvidence, SGU-only slice in WSL: 1.5 s delay passes in 18 s, 16 s delay in 47 s. stop_check_dispatch mutants: no TERM -> U5 0 TERMs; TERMED guard dropped -> U7 2 TERMs; pid cleared on entry -> U7 outlived its stop. Our TERM sent 12 s late -> U7 fails. The EXIT trap does not repeat the hold (5 s, against 35 s in a negative control).\nFull harness: exit 0 in 531 s, 0 SKIP lines. Project qualityGate: parity-check and lint both exit 0.\nNot covered, as the plan says: SG-timeout has a 2 s bound and by reading may have the same race."
 }

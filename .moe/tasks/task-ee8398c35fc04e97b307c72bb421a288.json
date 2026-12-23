@@ -8,10 +8,34 @@
     "When a postflight scenario fails in CI, the postflight-safe.mjs result names that scenario."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3d3fe1bb",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Fix the cause and name the failure. The cause and its runs are in the architect's task comment of 2026-12-23 (DoD 1): the 60 s limit per wrapper run kills slow runs with exit 124.\n\nIn `postflight-safe.mjs`:\n- `runPostflight` passes `env` to the child with `MOE_POSTFLIGHT_TIMEOUT_SEC` defaulting to `180`; a value already in `process.env` wins. 180 is what the node suites inside the harness already default to, so only the 60 s runs change. Leave the 60 s defaults in the harness files alone.\n- `lastScenario` accepts names such as `K2`, `AB3` and `WT14D`; today it reads one letter, so every run ends at Z.\n- Add `failedScenario` and `wrapperExit`, taken from the last output line that starts with `SCENARIO <name> FAILED`, plus `exited with <integer>` when that line has it (negative codes too). Both are null on success, for an invalid engine and when no such line exists. Emit only the name and the number, never the rest of the line.\n\npostflight.sh already prints that line through `scope_fail`, so it needs no change. In `postflight.ps1`, the final `catch` writes to stderr only the matched prefix of the exception message (`SCENARIO AB3 FAILED`, or `SCENARIO AB3 FAILED: wrapper exited with 124`), next to `MOE_POSTFLIGHT_FAILURE_LINE`, because Write-Error reformats the message. Update the comment there. Keep the file's UTF-8 BOM: Windows PowerShell 5.1 needs it.\n\nTests in `postflight-safe.test.mjs`: a multi-character last scenario; a failed scenario with exit 124, with a negative exit and with no exit; the bash wording `(a) B's wrapper exited with 124`; both fields null on a pass; the 180 default and a caller's own value. On win32, for `powershell` and `pwsh`, run a temp script made of a throw plus the real catch block cut from postflight.ps1, and pass its output to `summarizePostflight`. Existing tests pin the exact result keys, so update them.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "scripts/tests/postflight-safe.mjs",
+        "scripts/tests/postflight-safe.test.mjs",
+        "scripts/tests/postflight.ps1"
+      ],
+      "startedAt": "2026-12-23T21:38:08.677Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify on native Windows, not WSL, so the two PowerShell cases run: `node --test scripts/tests/postflight-safe.test.mjs`. A pass is exit 0 with 0 skipped. Do not run the full postflight suites.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this diff. Check that no fixture text beyond the scenario name and the integer can reach the JSON line, that a wrapper log printed before the failure cannot supply the name, and that a passing run still reports exit 0 and failureClass NONE.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-9ed3085a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -20,19 +44,58 @@
   "parentTaskId": null,
   "priority": "LOW",
   "order": 565.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-fd123ba3dabb49079e803317f66397ff",
+      "author": "architect-3d3fe1bb",
+      "content": "Cause (planning, 2026-12-23): the harness's 60 s limit per wrapper run (`$wrapperTimeoutSec` in postflight.ps1, exit 124) is too short on a loaded Windows host. Intermittent, not a wrapper regression.\n\nReproduced on this PC with pwsh 7.7.1 on the exact nightly commit d55c7faa (git archive; harness cut to the scenarios from Z on, same wrapper bytes, each wrapper run timed):\n- Run A, default 60 s: `SCENARIO Z FAILED: wrapper exited with 124`, thrown by Assert-ScopeRun, `HARNESS: wrapper killed after 60s timeout`. It was run 5 (codex architect), killed while landing its checkpoint. A heavy disk scan was running on the same drive.\n- Run B, MOE_POSTFLIGHT_TIMEOUT_SEC=300: that same run took 13.6 s and exited 0. Scenario AG2 took 68.0 s and exited 0, so it would have been killed at 60 s. AG1 took 56.2 s, AG3 49.1 s.\n- Run B then stopped at AH run 1 (\"expected exactly one release_task, got 0\"). I did not trace that one. AH counts a launch as a fast exit only within 10 s, so a slow host is the likely reason. It does not go through Assert-ScopeRun, so it is not the nightly failure. AI to AN did not run in B.\n\nCI on the same pwsh step: passed in 50681670516 (acf49b2b), 50781045810 and 51030679338 (41cf9496); failed only in 51303478473 (d55c7faa). postflight.ps1 is unchanged between 41cf9496 and d55c7faa, and Windows PowerShell 5.1 passed on d55c7faa in the same job.\n\nWhat stays unknown: the nightly's own scenario and exit code. Its raw output was never kept. Run A matches it on engine, throw site and lastScenario Z, but lastScenario is Z for every scenario after Z too, because postflight-safe.mjs reads only one-letter names (passing runs also report Z). So the nightly's scenario is one of Z to AN that uses Assert-ScopeRun, and 124 is inferred from the reproduction.",
+      "timestamp": "2026-12-23T21:37:15.180Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:17:55.820Z",
-  "updatedAt": "2026-12-23T21:16:41.538Z",
+  "updatedAt": "2026-12-23T21:38:08.677Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:02.030Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:16:39.994Z"
+    "firstClaimAt": "2026-12-23T21:16:39.994Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-3d3fe1bb"
-  ]
+    "architect-3d3fe1bb",
+    "worker-9ed3085a"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:37:33.031Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "d9feb0e79177e6c7f3e56c5bc3b97033edd798a8",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:37:33.065Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-3d3fe1bb@2026-12-23T21:16:37Z",
+    "at": "2026-12-23T21:38:03.737Z"
+  },
+  "workStartedAt": "2026-12-23T21:38:08.677Z"
 }

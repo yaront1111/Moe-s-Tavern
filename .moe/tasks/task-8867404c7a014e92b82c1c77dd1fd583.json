@@ -48,8 +48,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -61,12 +61,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:14:35.779Z",
-  "updatedAt": "2026-12-23T21:36:24.611Z",
+  "updatedAt": "2026-12-23T21:39:10.132Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:29:13.524Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T21:38:54.337Z",
+    "wallClockMs": 580813
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -100,10 +102,11 @@
   "planApprovedAt": "2026-12-23T21:32:01.586Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T21:32:12Z",
-    "at": "2026-12-23T21:35:47.822Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T21:36:04Z",
+    "at": "2026-12-23T21:39:10.132Z"
   },
   "workStartedAt": "2026-12-23T21:32:36.098Z",
   "reviewStartedAt": "2026-12-23T21:35:08.427Z",
@@ -146,5 +149,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:38:54.337Z",
+  "reviewCompletedAt": "2026-12-23T21:38:54.337Z",
+  "reviewSummary": "Reviewed completion 1abd84ed (tree 92fc447f, the current candidate's tree). It is the tip of origin/moe/work-2026-10-24. 7 files, +15/-11, exactly the planned paths.\n\nDoD 1 (wording): all seven passages now say verified-local is refused only while the daemon's held readiness is not ready. Checked against the code at that commit: assertExecutionProfileReady reads heldReadiness(); resolveTaskDeliveryPolicy calls it before reading any policy; dependencyShortfall judges a DONE prerequisite with evaluateDeliveryEvidence; requiredCheckSatisfiedFor omits the field when that throws. The MCP_SERVER.md split is right: a malformed snapshot or live profile is always INVALID_INPUT; a verified-local prerequisite is EXECUTION_PROFILE_NOT_READY only while not ready, then DEPENDENCY_EVIDENCE_MISSING if proof is lacking. The readiness evaluator does include the two isolation capabilities, as the runnerChannel comment says. The plan's stale-wording search finds nothing.\n\nDoD 2 (comments only): a filter over the .ts diff finds no changed line that is not a comment.\n\nDoD 3 (tests), run in a fresh clone of 1abd84ed under this seat's TMPDIR, not in the shared checkout's packages: the task.verification command verbatim, exit 0 (npm ci, tsc --noEmit, 4 files, 41 tests). Also verifiedLocalActivation.acceptance, workstreamComposition.e2e, getCommitScope and executionReadiness: 245 passed, 2 skipped. account-trust-docs.test.mjs: 6 passed. npm run lint: exit 0. Not re-run by QA: parity-check.sh (no script changed).\n\nOutside this task: other passages in SCHEMA.md and MCP_SERVER.md with the same problem are filed as task-c9a5e9a7, and the scripts/local-runner headers as task-60d3cb62.",
+  "requiredCheckAtDone": null
 }
