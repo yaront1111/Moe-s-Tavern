@@ -115,6 +115,16 @@ describe('writeInitFiles — sha-marker scaffold refresh', () => {
     }
   });
 
+  it('writes excellence.md in a new project and in an older one that lacks it', () => {
+    const guide = rolePath('excellence.md');
+    writeInitFiles(moeDir);
+    expect(fs.readFileSync(guide, 'utf-8')).toBe(ROLE_DOCS['excellence.md']);
+
+    fs.rmSync(guide);
+    writeInitFiles(moeDir);
+    expect(fs.readFileSync(guide, 'utf-8')).toBe(ROLE_DOCS['excellence.md']);
+  });
+
   it('upgrades a role doc whose marker sha is stale', () => {
     fs.mkdirSync(path.join(moeDir, 'roles'), { recursive: true });
     fs.writeFileSync(
