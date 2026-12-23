@@ -342,7 +342,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T14:19:30.329Z",
+  "updatedAt": "2026-12-23T14:19:49.234Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -417,6 +417,23 @@
       "treeId": "6b69609dc400458cd2cc3bbba594e316b824d42a",
       "status": "BLOCKED",
       "pushed": true
+    },
+    {
+      "sha": "b89fb6ba2153386b503f5f6af1acd023466f928e",
+      "ref": "refs/heads/moe/task/task-1a8f1d0e199046a289e94a5453d758b8",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T13:48:54Z",
+      "paths": [
+        "docs/baselines/cq-m06/README.md",
+        "packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts",
+        "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T14:19:49.234Z",
+      "treeId": "3dfa28b3b1e16015581e5d448b68d661d20cf73b",
+      "status": "BLOCKED",
+      "pushed": true
     }
   ],
   "filesModified": [
@@ -426,15 +443,16 @@
     ".moe/tasks/task-81bb2dddbf944a4297c2a87734f3bb44.json",
     ".moe/tasks/task-f4811a729f9e436ba129a65c12d348c1.json",
     ".moe/tasks/task-fd196d137c44497188d2639f149e259b.json",
-    "packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts"
+    "packages/moe-daemon/src/__acceptance__/verifiedLocalActivation.acceptance.test.ts",
+    "docs/baselines/cq-m06/README.md",
+    "packages/moe-daemon/src/benchmarks/rolloutDecision.test.ts"
   ],
   "unattributedPaths": [],
   "lastCommitOutcome": {
-    "outcome": "nothing",
+    "outcome": "committed",
     "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-79284a81@2026-12-23T09:48:29Z",
-    "at": "2026-12-23T09:51:33.407Z"
+    "sessionId": "worker-69e55210@2026-12-23T13:48:54Z",
+    "at": "2026-12-23T14:19:49.234Z"
   },
   "blockedReason": "Reproduced M07 no-host-fallback invariant violation at fa8b2c1d: verified-local project + failed readiness RPC + refused claim + routed human mention launches the host fake agent CLI. Blocking bug task-56d6620a has isolated repro/control evidence; do not certify final activation until it lands. Step3 decision/docs are implemented and final focused141 tests pass; step4 full gate is red with separately recorded diagnostics, Windows gate unrun; step5 map preliminary only. All test processes finished and Gradle queue released. Resume remaining verification/audit after the safety fix; this block is not for unrelated test failures.",
   "blockedOnTaskIds": [

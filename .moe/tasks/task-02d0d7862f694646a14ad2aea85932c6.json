@@ -91,8 +91,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -111,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T14:19:18.073Z",
+  "updatedAt": "2026-12-23T14:20:08.604Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.171Z",
@@ -160,11 +160,43 @@
   "planApprovedAt": "2026-12-23T14:12:35.298Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T14:07:59Z",
-    "at": "2026-12-23T14:13:01.908Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T14:12:19Z",
+    "at": "2026-12-23T14:20:08.603Z"
   },
-  "workStartedAt": "2026-12-23T14:13:24.485Z"
+  "workStartedAt": "2026-12-23T14:13:24.485Z",
+  "reviewStartedAt": "2026-12-23T14:19:37.771Z",
+  "verification": {
+    "command": "$ErrorActionPreference=\"Stop\"; $env:NODE_PATH=(Resolve-Path \"$(git rev-parse --git-common-dir)/../moe-vscode/node_modules\").Path; $env:WSLENV=\"NODE_PATH/p:TEMP/p:TMP/p:TMPDIR/p\"; $s=\"moe-vscode/tests\"; $files=@(\"$s/protected-runtime.test.cjs\",\"$s/verified-local-launch.test.cjs\",\"$s/posix-launch-line.test.cjs\"); $root=\".scratch/launch-$([guid]::NewGuid())\"; foreach($n in \"plain\",\"worker-deadbeef\"){ $env:TEMP=$env:TMP=$env:TMPDIR=(New-Item -Type Directory -Path \"$root/$n\" -Force).FullName; Write-Host $env:TEMP; $linux=Start-Job { $f=$using:files; wsl.exe -- node --test @f; if($LASTEXITCODE){throw \"Linux failed\"} }; node --test @files; $rc=$LASTEXITCODE; Receive-Job $linux -Wait -AutoRemoveJob; if($rc){throw \"Windows: $n\"} }",
+    "exitCode": 0,
+    "outputTail": "D:\\projexts\\moes\\.worktrees\\task-02d0d7862f694646a14ad2aea85932c6\\.scratch\\launch-89d35977-5d4f-4eb6-af56-8ae2601ab3d5\\plain\nℹ tests 79\nℹ pass 71\nℹ fail 0\nℹ skipped 8\nℹ duration_ms 2780.3813\n    ok 1 - sh\n    ok 2 - bash\n    ok 3 - dash\nok 2 - X2 every shell on this host runs the typed agent and Accounts lines with the exact environment and arguments\n# tests 89\n# pass 77\n# fail 0\n# skipped 12\n# duration_ms 16114.575058\nD:\\projexts\\moes\\.worktrees\\task-02d0d7862f694646a14ad2aea85932c6\\.scratch\\launch-89d35977-5d4f-4eb6-af56-8ae2601ab3d5\\worker-deadbeef\nℹ tests 79\nℹ pass 71\nℹ fail 0\nℹ skipped 8\nℹ duration_ms 3566.9867\n    ok 1 - sh\n    ok 2 - bash\n    ok 3 - dash\nok 2 - X2 every shell on this host runs the typed agent and Accounts lines with the exact environment and arguments\n# tests 89\n# pass 77\n# fail 0\n# skipped 12\n# duration_ms 13542.474601\n",
+    "reportedAt": "2026-12-23T14:19:37.771Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "moe-vscode/tests/protected-runtime.test.cjs",
+    "moe-vscode/tests/verified-local-launch.test.cjs",
+    "moe-vscode/tests/posix-launch-line.test.cjs"
+  ],
+  "completionSummary": "Fixed three VS Code launcher suites to normalize only the generated ID at -WorkerId/--worker-id. Deterministic ID-like bundle paths now exercise the original regression on any TEMP. The normalizers require a valid hex match; full commands and ordered stub output still compare literally. Scratch-only missing flag, reordered flag/value, and malformed literal role-ID each failed L1, all four V7 rows, and X2 on sh/bash/dash. Fresh PowerShell checkRefs[0] passed on plain and worker-deadbeef TEMP: Windows 71 passed / 8 skipped, WSL 77 passed / 12 skipped per path, no failures. Parity check and npm lint passed. No production-code changes.",
+  "commits": [
+    {
+      "sha": "84b444d2054b2344010856cb53ae24f0978cd4bf",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T14:12:19Z",
+      "paths": [
+        "moe-vscode/tests/posix-launch-line.test.cjs",
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T14:20:08.603Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
