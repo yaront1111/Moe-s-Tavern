@@ -58,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:07:44.992Z",
+  "updatedAt": "2026-12-23T19:07:55.708Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -70,7 +70,8 @@
     "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
-    "architect-3d3fe1bb"
+    "architect-3d3fe1bb",
+    "worker-0208be19"
   ],
   "dependsOn": [
     "task-9c8e0bf8cf454916b9bd4fd495cec65b"
