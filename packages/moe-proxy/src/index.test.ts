@@ -793,7 +793,8 @@ describe('moe-proxy graceful shutdown', () => {
   }, 20000);
 
   // WT-10P: the wrappers' one-shot RPC writes one bare tools/call (no MCP
-  // `initialize`) and closes stdin. Every timing below is measured from that EOF.
+  // `initialize`) and closes stdin. Timings run from that EOF, or from the
+  // event a test names (spawn, signal, socket drop).
   type Line = { at: number; msg: { id?: unknown; result?: unknown; error?: { message?: string } } };
   const replyTimers: NodeJS.Timeout[] = [];
   const children: ChildProcess[] = [];
@@ -808,14 +809,13 @@ describe('moe-proxy graceful shutdown', () => {
     params: { name: 'moe.list_tasks', arguments: {} } });
   const okReply = (id: unknown) => ({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'ok' }] } });
 
-  // A mock daemon answering every request after delayMs (null: never), recording arrivals.
+  // A mock daemon answering every request after delayMs (null: never).
   function mockDaemon(delayMs: number | null, onRequest?: (ws: WebSocket, msg: { id?: unknown; method?: string }) => void) {
-    const state = { connections: 0, arrivals: [] as number[] };
+    const state = { connections: 0 };
     mockServer!.on('connection', (ws) => {
       state.connections++;
       ws.on('message', (data) => {
         const msg = JSON.parse(data.toString());
-        state.arrivals.push(Date.now());
         onRequest?.(ws, msg);
         if (delayMs === null) return;
         later(() => { try { ws.send(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: 'ok' }] } })); } catch { /* gone */ } }, delayMs);
@@ -882,13 +882,16 @@ describe('moe-proxy graceful shutdown', () => {
   }, 15000);
 
   it('a one-shot blocking call fails at once when the daemon drops the socket during the drain', async () => {
-    const daemon = mockDaemon(null, (ws) => later(() => ws.terminate(), 1000));
+    let droppedAt = 0; // the actual drop: the 1000 ms timer itself can fire late
+    const daemon = mockDaemon(null, (ws) => later(() => { droppedAt = Date.now(); ws.terminate(); }, 1000));
     const p = spawnOneShot();
     await until(() => daemon.connections > 0);
     p.send(blockingCall());
     const { code } = await p.exit(10000);
     expect(p.lines.map((l) => l.msg)).toEqual([{ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Connection to daemon lost before response received' } }]);
-    expect(p.lines[0].at - (daemon.arrivals[0] + 1000)).toBeLessThan(1500);
+    expect(droppedAt).toBeGreaterThan(0);
+    expect(p.lines[0].at - droppedAt).toBeGreaterThanOrEqual(0);
+    expect(p.lines[0].at - droppedAt).toBeLessThan(1500);
     expect(code).toBe(0);
   }, 15000);
 
