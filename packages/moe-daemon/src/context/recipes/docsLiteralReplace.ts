@@ -20,6 +20,8 @@ import {
 type Inputs = { path: string; originalSha256: string; oldText: string; newText: string };
 type Assessment = { oid: string; offset: number; expectedSha256: string };
 type Refusal = { ok: false; reason: string; detail?: string };
+type Proposal = { ok: true; path: string; originalSha256: string; assessment: { expectedSha256: string };
+  produce(): Buffer | Promise<Buffer | null> };
 const INPUT_KEYS = ['newText', 'oldText', 'originalSha256', 'path'];
 const MAX_TEXT_CHARS = 2000;
 const MAX_ALLOWED_PATHS = 16;
@@ -47,19 +49,19 @@ function allowedPaths(def: RecipeDefinition): string[] | null {
   return list.length >= 1 && list.length <= MAX_ALLOWED_PATHS && list.every(p => canonicalPath(p) && !isMoe(p)) ? list as string[] : null;
 }
 /** The committed item at `path`, or null when Git or IO failed. */
-async function readDoc(projectRoot: string, commit: string, path: string): Promise<SourceItem | null> {
+export async function readPatchFile(projectRoot: string, commit: string, path: string): Promise<SourceItem | null> {
   try {
     return (await readRepositorySource(projectRoot, commit, [{ id: 'doc', purpose: 'source', op: 'read', path }])).items[0] ?? null;
   } catch { return null; }
 }
 /** Whole UTF-8 text of a regular 100644 file; symlinks, gitlinks, binary, truncated and missing files have none. */
-const textOf = (item: SourceItem | null) =>
+export const textOf = (item: SourceItem | null) =>
   item?.status === 'served' && item.mode === '100644' && typeof item.content === 'string' ? item.content : null;
 
 async function replacement(projectRoot: string, commit: string, raw: RecipeInputs):
-  Promise<{ ok: true; assessment: Assessment; bytes: Buffer } | Refusal> {
+  Promise<(Proposal & { assessment: Assessment }) | Refusal> {
   const inputs = raw as Inputs;
-  const item = await readDoc(projectRoot, commit, inputs.path);
+  const item = await readPatchFile(projectRoot, commit, inputs.path);
   const content = textOf(item);
   if (content === null || !item?.oid) return no('source-unavailable');
   // The provider decodes fatal UTF-8 and keeps a BOM, so re-encoding gives back the committed bytes.
@@ -71,7 +73,8 @@ async function replacement(projectRoot: string, commit: string, raw: RecipeInput
   const bytes = Buffer.from(replaceAt(content, offset, inputs), 'utf8');
   // The post-patch check must be able to read the whole patched file.
   if (bytes.length > SOURCE_LIMITS.maxFileBytes) return no('source-unavailable');
-  return { ok: true, assessment: { oid: item.oid, offset, expectedSha256: sha256(bytes) }, bytes };
+  return { ok: true, path: inputs.path, originalSha256: inputs.originalSha256,
+    assessment: { oid: item.oid, offset, expectedSha256: sha256(bytes) }, produce: () => bytes };
 }
 
 async function assessSource(projectRoot: string, commit: string, raw: RecipeInputs):
@@ -102,32 +105,38 @@ function instantiate(raw: RecipeInputs, def: RecipeDefinition, assessment: unkno
   } };
 }
 
-function bindingRefusal(instance: RecipeInstance, definition: RecipeDefinition): Refusal | null {
-  if (definition.kind !== docsLiteralReplace.name || instance.kind !== definition.kind || instance.recipeId !== definition.id
+function bindingRefusal(kind: RecipeKind, instance: RecipeInstance, definition: RecipeDefinition): Refusal | null {
+  if (definition.kind !== kind.name || instance.kind !== definition.kind || instance.recipeId !== definition.id
       || instance.recipeVersion !== definition.version || instance.definitionDigest !== recipeDefinitionDigest(definition)) {
     return no('recipe-mismatch');
   }
   if (instance.inputsDigest !== recipeInputsDigest(definition, instance.inputs)
-      || docsLiteralReplace.validateInputs(instance.inputs, definition) !== null) return no('inputs-changed');
+      || kind.validateDefinition(definition) !== null || kind.validateInputs(instance.inputs, definition) !== null) return no('inputs-changed');
   return null;
 }
 
 /** Prepare from the bound commit only. This is neither plan approval nor verification evidence. */
 export async function prepareDocsPatch(projectRoot: string, task: Task) {
+  return prepareBoundPatch(projectRoot, task, docsLiteralReplace, replacement);
+}
+
+/** No external producer runs until the committed definition, scope, contract and protected pins all agree. */
+export async function prepareBoundPatch(projectRoot: string, task: Task, kind: RecipeKind,
+  propose: (root: string, commit: string, inputs: RecipeInputs, definition: RecipeDefinition) => Promise<Proposal | Refusal>) {
   try {
     const instance = readRecipeInstance(task);
     if (!instance) return no('instance-unavailable');
-    if (recipeKinds.get(instance.kind) !== docsLiteralReplace) return no('recipe-mismatch');
+    if (recipeKinds.get(instance.kind) !== kind) return no('recipe-mismatch');
     const definitions = await loadDefinitions(projectRoot, instance.commit);
     if (!Array.isArray(definitions)) return no('definition-unavailable');
     const definition = definitions.find(d => d.id === instance.recipeId);
     if (!definition) return no('recipe-mismatch');
     const requiredChecks = recipeRequiredChecks(definition);
-    const refusal = bindingRefusal(instance, definition);
+    const refusal = bindingRefusal(kind, instance, definition);
     if (refusal) return refusal;
-    const source = await replacement(projectRoot, instance.commit, instance.inputs);
+    const source = await propose(projectRoot, instance.commit, instance.inputs, definition);
     if (!source.ok) return source;
-    const plan = instantiate(instance.inputs, definition, source.assessment, instance.commit);
+    const plan = kind.instantiate(instance.inputs, definition, source.assessment, instance.commit);
     if (!plan.ok) return plan;
     const measured = await measureRequiredCheckSnapshot(projectRoot, requiredChecks, instance.commit);
 
@@ -139,11 +148,13 @@ export async function prepareDocsPatch(projectRoot: string, task: Task) {
     if (!isDeepStrictEqual(task.executionContract, { ...plan.executionContract, requiredChecks })) return no('contract-mismatch');
     if (!isDeepStrictEqual(readRequiredCheckSnapshot(task), measured)) return no('snapshot-mismatch');
 
-    const { path, originalSha256 } = instance.inputs as Inputs;
+    const { path, originalSha256, assessment: { expectedSha256 } } = source;
+    const bytes = await source.produce();
+    if (!bytes || bytes.length > SOURCE_LIMITS.maxFileBytes || sha256(bytes) !== expectedSha256) return no('output-mismatch');
     return {
       ok: true as const, baseCommit: instance.commit,
-      edit: { path, originalSha256, expectedSha256: source.assessment.expectedSha256, bytes: source.bytes },
-      verify: (postCommit: string) => assessPostpatch(projectRoot, { instance, definition, postCommit }),
+      edit: { path, originalSha256, expectedSha256, bytes },
+      verify: (postCommit: string) => verifyPostpatch(projectRoot, instance.commit, postCommit, path, expectedSha256),
     };
   } catch { return no('prepare-unavailable'); }
 }
@@ -176,22 +187,31 @@ async function assessPostpatch(projectRoot: string, ctx: { taskId?: string; inst
   postCommit: string }): Promise<{ ok: true } | Refusal> {
   try {
     const { taskId, instance, definition, postCommit } = ctx;
-    const refusal = bindingRefusal(instance, definition);
+    const refusal = bindingRefusal(docsLiteralReplace, instance, definition);
     if (refusal) return refusal;
     if (!COMMIT.test(postCommit) || !COMMIT.test(instance.commit)) return no('postpatch-unavailable');
     const inputs = instance.inputs as Inputs;
-    const changed = await changedPaths(projectRoot, instance.commit, postCommit, taskId === undefined);
+    const original = await assessSource(projectRoot, instance.commit, inputs);
+    return verifyPostpatch(projectRoot, instance.commit, postCommit, inputs.path,
+      original.ok ? original.assessment.expectedSha256 : original, taskId);
+  } catch { return no('postpatch-unavailable'); }
+}
+
+async function verifyPostpatch(projectRoot: string, base: string, postCommit: string, path: string,
+  expected: string | Refusal, taskId?: string): Promise<{ ok: true } | Refusal> {
+  try {
+    if (!COMMIT.test(postCommit)) return no('postpatch-unavailable');
+    const changed = await changedPaths(projectRoot, base, postCommit, taskId === undefined);
     if (!changed) return no('postpatch-unavailable');
     const board = taskId === undefined ? undefined : `.moe/tasks/${taskId}.json`;
-    const extra = changed.filter(p => p !== inputs.path && p !== board);
+    const extra = changed.filter(p => p !== path && p !== board);
     if (extra.length) return no('extra-edits', extra.slice(0, 20).join(', '));
-    if (!changed.includes(inputs.path)) return no('patch-missing');
-    const original = await assessSource(projectRoot, instance.commit, inputs);
-    if (!original.ok) return no(original.reason === 'docs-replace-source-unavailable' ? 'postpatch-unavailable' : 'postpatch-mismatch');
-    const post = await readDoc(projectRoot, postCommit, inputs.path);
+    if (!changed.includes(path)) return no('patch-missing');
+    if (typeof expected !== 'string') return no(expected.reason === 'docs-replace-source-unavailable' ? 'postpatch-unavailable' : 'postpatch-mismatch');
+    const post = await readPatchFile(projectRoot, postCommit, path);
     if (!post || post.status === 'unavailable') return no('postpatch-unavailable');
     const content = textOf(post);
-    return content !== null && sha256(content) === original.assessment.expectedSha256 ? { ok: true } : no('postpatch-mismatch');
+    return content !== null && sha256(content) === expected ? { ok: true } : no('postpatch-mismatch');
   } catch { return no('postpatch-unavailable'); }
 }
 

@@ -15,12 +15,18 @@ import { notAllowed } from '../util/errors.js';
 import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { validateEntityId } from '../util/sanitize.js';
 import { workerHasRole } from '../util/workerRole.js';
+import { formatFile, importReplace } from './formatImportPatch.js';
 import { createPatchExecutor } from './host.js';
 import { fields, projectPath } from './manifest.js';
-import { readToolboxTrust } from './trust.js';
+import { readToolboxTrust, type ToolApproval } from './trust.js';
 
 const action = 'applyApprovedPatch';
 const keys = ['taskId', 'workerId', 'attemptId', 'generation', 'sessionId', 'planRevision'] as const;
+type Producer = Pick<ToolApproval, 'tool' | 'identity'>;
+type Prepared = Awaited<ReturnType<typeof prepareDocsPatch>> & { producer?: Producer };
+const preparations = new Map<string, (...args: Parameters<typeof formatFile.prepare>) => Promise<Prepared>>([
+  [docsLiteralReplace.name, prepareDocsPatch], [formatFile.name, formatFile.prepare], [importReplace.name, importReplace.prepare],
+]);
 
 function requirePatch(ok: unknown, reason: string): asserts ok {
   if (!ok) throw notAllowed(action, reason);
@@ -54,13 +60,15 @@ function authorize(state: StateManager, request: Record<string, unknown>) {
 const reserved = /^(?:tests?|testdata|specs?|checks?|(?:global|epic|task|project|guard)?rails?|rules?|instructions?|roles?|skills?|agents?|claude|codex|gemini|grok)$/;
 const foldPath = (path: string) => path.toUpperCase().toLowerCase();
 
-function capture(state: StateManager, seat: Record<string, unknown>, recorded?: Candidate) {
+function capture(state: StateManager, seat: Record<string, unknown>, recorded?: Candidate, producer?: Producer) {
   const { task, project, policy, attemptPolicy, ...basis } = authorize(state, seat);
   const instance = readRecipeInstance(task);
-  requirePatch(instance?.kind === docsLiteralReplace.name, 'expected a bound docs recipe');
+  requirePatch(instance && preparations.has(instance.kind), 'expected a bound patch recipe');
   const { approvals, disabled } = readToolboxTrust(project.settings);
-  requirePatch(!disabled.includes(instance.kind) && approvals.some(a => a.project === project.id && a.tool === instance.kind
-    && a.identity === 'sha256:' + instance.definitionDigest), 'recipe not enabled for this project');
+  const enabled = (tool: string, identity: string) => !disabled.includes(tool)
+    && approvals.some(a => a.project === project.id && a.tool === tool && a.identity === identity);
+  requirePatch(enabled(instance.kind, 'sha256:' + instance.definitionDigest), 'recipe not enabled for this project');
+  if (producer) requirePatch(enabled(producer.tool, producer.identity), 'producer no longer enabled');
   const snapshot = readRequiredCheckSnapshot(task), contract = task.executionContract, definitions = contract?.requiredChecks;
   const checks = owedChecks(state, task), environments = approvedCheckEnvironments(project.settings);
   requirePatch(snapshot && definitions?.length && checks.length && environments.length, 'missing check approval');
@@ -73,24 +81,25 @@ function capture(state: StateManager, seat: Record<string, unknown>, recorded?: 
   const candidates = listCandidatesForTask(state, task.id);
   requirePatch(!candidates.some(c => c.attemptId === job.owner.attemptId && c.id !== recorded?.id),
     'attempt already has a candidate');
-  return { task, binding, definitions, latest: candidates.at(-1) };
+  return { task, project, binding, definitions, latest: candidates.at(-1) };
 }
 
 /** Prepare one candidate for wrapper landing. Never publish, complete the step or approve delivery. */
 export async function applyApprovedPatch(state: StateManager, request: unknown) {
   requirePatch(!state.mutex.isHeld(), 'call outside the state lock');
   const seat = { ...fields(action, request, keys) };
-  const { task, binding, definitions, latest } = await state.runExclusive(async () => structuredClone(capture(state, seat)));
+  const { task, project, binding, definitions, latest } = await state.runExclusive(async () => structuredClone(capture(state, seat)));
   const { job, snapshot } = binding;
+  // Rebuild scope, contract, protected pins and bytes outside the lock. Only a bound recipe selects the producer.
+  const prepare = preparations.get(binding.instance.kind)!;
+  const patch = await prepare(state.projectPath, task, { project, job, environments: binding.environments });
+  requirePatch(patch.ok, 'recipe preparation refused');
   function revalidate(recorded?: Candidate) {
-    const current = capture(state, seat, recorded);
+    const current = capture(state, seat, recorded, patch.producer);
     requirePatch(isDeepStrictEqual(current.binding, binding) && isDeepStrictEqual(current.latest, recorded ?? latest),
       'patch authorization or current candidate changed');
     return current.task;
   }
-  // Rebuild the single-file scope, contract, base snapshot and exact bytes from the pinned commit.
-  const patch = await prepareDocsPatch(state.projectPath, task);
-  requirePatch(patch.ok, 'recipe preparation refused');
   await state.runExclusive(async () => revalidate());
   const executor = createPatchExecutor(state.projectPath);
   const { postCommit, tree } = await executor.stage({ ...job, edit: patch.edit });

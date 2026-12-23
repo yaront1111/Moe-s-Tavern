@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import fs from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,15 +12,19 @@ import { isAuthenticatedCheckRun, recordCheckDispatch, recordCheckObservation } 
 import { recordCheckRun } from '../state/checkRunStore.js';
 import { ToolTestHarness } from '../tools/toolTestHarness.js';
 import { CURRENT_SCHEMA_VERSION, type RecipeDefinition } from '../types/schema.js';
+import { readOnlyGitEnv } from '../util/cachedPlanPaths.js';
 import { gitExecutable } from '../util/gitExecutable.js';
 import { applyApprovedPatch } from './approvedPatch.js';
 import * as host from './host.js';
+import type { ToolExecutor } from './invocation.js';
+import { parseToolboxManifest } from './manifest.js';
 
 const h = new ToolTestHarness(), slow = { timeout: 60_000 };
 const seat = { taskId: 'task-1', workerId: 'worker-1', attemptId: 'attempt-2', generation: 2, sessionId: 'seat', planRevision: 1 };
 const runner = { runnerId: 'runner-0123456789abcdef' }, environment = 'vm';
 const doc = '\ufeffGuide 💡\r\nold link\r\n', file = 'docs/a.md';
-const inputs = { path: file, oldText: 'old link', newText: 'π', originalSha256: createHash('sha256').update(doc).digest('hex') };
+const sha = (s: string) => hash('sha256', s), kinds = ['format-file', 'import-replace'];
+const inputs = { path: file, oldText: 'old link', newText: 'π', originalSha256: sha(doc) };
 const recipe: RecipeDefinition = { id: 'fix', kind: docsLiteralReplace.name, version: 1, params: { allowedPaths: ['docs'] },
   requiredChecks: [{ id: 'docs', command: 'check docs', configs: ['config'] }, { id: 'lint', command: 'lint' }] };
 const task = () => h.state.getTask(seat.taskId)!;
@@ -58,30 +62,49 @@ async function dispatchChecks(job: Parameters<Executor['check']>[0], fault = '')
 }
 const check = vi.fn<Executor['check']>(dispatchChecks);
 
-function git(...args: string[]) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-  return execFileSync(gitExecutable(), ['-c', 'user.name=T', '-c', 'user.email=t@x.test', ...args],
-    { cwd: h.testDir, encoding: 'utf8', env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' } });
+const git = (...args: string[]) => execFileSync(gitExecutable(), ['-c', 'user.name=T', '-c', 'user.email=t@x.test', ...args],
+  { cwd: h.testDir, encoding: 'utf8', env: readOnlyGitEnv() });
+function producer(kind: string, path: string) {
+  const imports = kind === 'import-replace', before = "import 'a';", after = "import 'b';", language = 'TypeScript';
+  const expected = imports ? after : before + '\n', tool = 'fixer', end = before.length;
+  const rule = JSON.stringify({ language, severity: 'warning', id: tool, rule: { pattern: before }, fix: after });
+  const manifest = JSON.stringify({ protocol: 1, tools: [{ id: tool, version: '1', entry: { path: tool, sha256: sha('bin') },
+    args: ['scan', '--rule=../tool/r.yaml', '--json=compact', '--custom-languages=ignore', '--', path],
+    configs: [{ path: 'r.yaml', sha256: sha(rule) }], outcomes: [imports ? 'diagnostics' : 'patch'], triggers: ['on-demand'],
+    environments: ['linux-x64'], scope: { read: [path], write: imports ? [] : [path] },
+    limits: { timeoutMs: 1000, maxCpuSeconds: 1, maxOutputBytes: 4096 } }] });
+  const { identity } = parseToolboxManifest(manifest).tools[0];
+  const range = { start: { line: 0, column: 0 }, end: { line: 0, column: end }, byteOffset: { start: 0, end } };
+  const stdout = Buffer.from(imports ? JSON.stringify([{ file: path, ruleId: tool, text: before, language, range }]) : expected);
+  const run = vi.fn<ToolExecutor>(async ({ commit, candidateTree }) => {
+    expect(h.state.mutex.isHeld()).toBe(false);
+    return { outcome: 'completed', environment, exitCode: 0, source: { commit, tree: candidateTree! }, stdout };
+  });
+  vi.spyOn(host, 'createToolExecutor').mockReturnValue(run);
+  const params = { path, originalSha256: sha(before), expectedSha256: sha(expected), tool, identity, ...(imports ? { before, after } : {}) };
+  const files = { [tool]: 'bin', 'r.yaml': rule, 'moe-toolbox.json': manifest, [path]: before };
+  return { run, expected, params, files, approval: { project: h.state.project!.id, tool, identity } };
 }
-async function fixture(def = recipe, args: object = inputs, target = file, source = doc) {
+async function fixture(def = recipe, args: object = inputs, target = def.kind === recipe.kind ? file : 'a.ts') {
   h.init(); h.setupMoeFolder({ schemaVersion: CURRENT_SCHEMA_VERSION }); h.createEpic(); h.createTask({ status: 'PLANNING' });
   h.createWorker({ status: 'CODING', currentTaskId: seat.taskId });
   await h.state.load();
   const settings = h.state.project!.settings, workspace = join(h.testDir, '.worktrees', seat.taskId);
   Object.assign(settings, { approvalMode: 'TURBO', consolidationBranch: 'release', checkEnvironments: [environment] });
   fs.mkdirSync(dirname(join(h.testDir, target)), { recursive: true });
-  fs.writeFileSync(join(h.testDir, target), source);
-  fs.writeFileSync(join(h.testDir, defs), JSON.stringify({ version: 1, recipes: [def] }));
-  fs.writeFileSync(join(h.testDir, 'config'), 'pinned');
-  git('init', '-q', '-b', 'release'); git('add', target, defs, 'config'); git('commit', '-qm', 'base');
+  const fix = def.kind === recipe.kind ? null : producer(def.kind, target);
+  const recipes = [fix ? { ...def, params: fix.params } : def];
+  const files = { [target]: doc, ...fix?.files, [defs]: JSON.stringify({ version: 1, recipes }), config: 'pinned' };
+  for (const [path, content] of Object.entries(files)) fs.writeFileSync(join(h.testDir, path), content);
+  git('init', '-q', '-b', 'release'); git('add', ...Object.keys(files)); git('commit', '-qm', 'base');
   git('worktree', 'add', '-q', '-b', 'moe/task/' + seat.taskId, workspace);
   git('-C', workspace, 'sparse-checkout', 'set', '--no-cone', '/*', '!/.moe/');
-  expect(await instantiateRecipe(h.state, { taskId: seat.taskId, recipeId: def.id, inputs: args }))
+  expect(await instantiateRecipe(h.state, { taskId: seat.taskId, recipeId: def.id, inputs: fix ? {} : args }))
     .toEqual({ instantiated: true, status: 'WORKING', planRevision: seat.planRevision });
   const t = task();
   t.assignedWorkerId = seat.workerId; t.implementationPlan[0].status = 'IN_PROGRESS';
   const approval = { project: h.state.project!.id, tool: def.kind, identity: 'sha256:' + t.recipeInstance!.definitionDigest };
-  Object.assign(settings, { toolbox: { approvals: [approval] } });
+  Object.assign(settings, { toolbox: { approvals: fix ? [approval, fix.approval] : [approval] } });
   await openAttempt(h.state, { ...seat, ...runner, id: 'attempt-1', workspace });
   await setAttemptPhase(h.state, 'attempt-1', 'closed');
   await openAttempt(h.state, { ...seat, ...runner, id: seat.attemptId, workspace, workspaceMode: 'worktree', executionPolicySnapshot: t.executionPolicySnapshot });
@@ -91,22 +114,22 @@ async function fixture(def = recipe, args: object = inputs, target = file, sourc
     git('-C', workspace, '--no-optional-locks', 'status', '--porcelain', '-uall'),
     ...[h.testDir, workspace].flatMap(dir => [fs.readFileSync(join(dir, target)),
       fs.readFileSync(git('-C', dir, 'rev-parse', '--path-format=absolute', '--git-path', 'index').trim())])];
-  return { t, settings, workspace, approval, executor, snapshot };
+  return { t, settings, workspace, approval, executor, snapshot, fix, target, expected: fix?.expected ?? '\ufeffGuide 💡\r\nπ\r\n' };
 }
 afterEach(() => { vi.restoreAllMocks(); stage.mockReset(); check.mockReset(); h.state.clearEmitter(); h.cleanup(); });
 
-it('returns only a checked tree for wrapper landing; no checkout, publication or approval', slow, async () => {
-  const { snapshot, t, executor } = await fixture(), before = snapshot(), original = structuredClone(t);
+it.each([recipe.kind, ...kinds])('%s returns only a checked tree; no checkout, publication or approval', slow, async kind => {
+  const { snapshot, t, executor, target, expected } = await fixture({ ...recipe, kind }), before = snapshot(), original = structuredClone(t);
   const result = await apply();
   expect(executor).toHaveBeenCalledWith(h.testDir);
   const { candidateId, tree } = result;
   const { edit, ...basis } = stage.mock.calls[0][0];
-  expect(edit.path).toBe(file);
+  expect(edit.path).toBe(target);
   expect(check).toHaveBeenCalledWith({ ...basis, candidateId, tree, postCommit: expect.any(String) });
   const [commit, baseTree] = git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\s+/);
   expect(result).toStrictEqual({ candidateId, commit, baseTree, tree });
-  expect(git('diff', '--name-only', commit, tree).trim()).toBe(file);
-  expect(git('cat-file', 'blob', tree + ':' + file)).toBe('\ufeffGuide 💡\r\nπ\r\n');
+  expect(git('diff', '--name-only', commit, tree).trim()).toBe(target);
+  expect(git('cat-file', 'blob', tree + ':' + target)).toBe(expected);
   expect(h.state.candidates.get(candidateId)).toMatchObject({ taskId: seat.taskId, attemptId: seat.attemptId, baseRevision: commit,
     treeSha: tree, deliveryTarget: 'refs/heads/release', protectedEntries: t.requiredCheckSnapshot!.entries });
   expect([...h.state.checkRuns.values()].map(run => [run.candidateId, run.treeSha, isAuthenticatedCheckRun(h.state, run)]))
@@ -114,7 +137,6 @@ it('returns only a checked tree for wrapper landing; no checkout, publication or
   expect(h.state.attempts.get(seat.attemptId)!.stepCompletions).toBeUndefined();
   expect([task(), h.state.reviews.size, h.state.receipts.size, snapshot()]).toEqual([original, 0, 0, before]);
 });
-
 it.each(['dirty', 'moved'])('leaves a %s workspace alone', slow, async change => {
   const { workspace, snapshot } = await fixture();
   if (change === 'dirty') fs.appendFileSync(join(workspace, file), '!');
@@ -123,18 +145,17 @@ it.each(['dirty', 'moved'])('leaves a %s workspace alone', slow, async change =>
   await expect(apply()).rejects.toThrow('PATCH_STAGE_REFUSED');
   expect([snapshot(), h.state.candidates.size, check.mock.calls]).toEqual([before, 0, []]);
 });
-
-it.each(['wrong tree', 'extra byte', 'file.ts', '.moe/tasks/task-1.json'])('independently rejects staged %s', slow, async change => {
-  const { snapshot } = await fixture();
-  fs.writeFileSync(join(h.testDir, file), '\ufeffGuide 💡\r\nπ\r\n' + (change === 'extra byte' ? '!' : ''));
-  git('add', file, ...(change.includes('.') ? [change] : []));
+it.each([...['wrong tree', 'extra byte', 'file.ts', '.moe/tasks/task-1.json'].map(change => [recipe.kind, change]),
+  ...kinds.map(kind => [kind, 'file.ts'])])('%s independently rejects staged %s', slow, async (kind, change) => {
+  const { snapshot, target, expected } = await fixture({ ...recipe, kind });
+  fs.writeFileSync(join(h.testDir, target), expected + (change === 'extra byte' ? '!' : ''));
+  git('add', target, ...(change.includes('.') ? [change] : []));
   const tree = git('write-tree').trim(), postCommit = git('commit-tree', tree, '-p', 'HEAD', '-m', 'swap').trim();
   stage.mockResolvedValueOnce({ tree: change === 'wrong tree' ? 'a'.repeat(40) : tree, postCommit });
   const before = snapshot();
   await expect(apply()).rejects.toThrow(change === 'wrong tree' ? 'measurement' : 'postcheck');
   expect([snapshot(), h.state.candidates.size, check.mock.calls]).toEqual([before, 0, []]);
 });
-
 it('never records or dispatches after host failure', slow, async () => {
   await fixture();
   stage.mockRejectedValueOnce(new Error('unavailable'));
@@ -173,16 +194,35 @@ async function noStage(extra = {}) {
   expect(stage).not.toHaveBeenCalled();
 }
 
-it('requires separate owner approval and accepts no preview, runner output or standalone scope', slow, async () => {
-  const { settings, approval } = await fixture();
-  for (const extra of [{ preview: { path: file } }, { checks: [] }, { scope: 'project' }]) await noStage(extra);
-  for (const toolbox of [null, { approvals: [approval], disabled: [recipe.kind] },
-    ...[{ project: 'other' }, { tool: 'lint' }, { identity: 'sha256:' + '1'.repeat(64) }].map(change => ({ approvals: [{ ...approval, ...change }] }))]) {
-    Object.assign(settings, { toolbox });
+it.each([recipe.kind, ...kinds])('%s requires separate owner approval, current attempt and approved checks', slow, async kind => {
+  const { fix, t, settings, approval } = await fixture({ ...recipe, kind });
+  const producers = fix ? [fix.approval] : [], approvals = [approval, ...producers];
+  for (const extra of [{ preview: { path: file } }, { checks: [] }, { scope: 'project' }, { generation: 1 }]) await noStage(extra);
+  for (const toolbox of [null, { approvals: producers }, { approvals, disabled: [kind] },
+    ...[{ project: 'other' }, { tool: 'lint' }, { identity: 'sha256:' + '1'.repeat(64) }]
+      .map(change => ({ approvals: [{ ...approval, ...change }, ...producers] }))]) {
+    Object.assign(settings, { toolbox }); await noStage();
+  }
+  Object.assign(settings, { toolbox: { approvals }, checkEnvironments: [] }); await noStage();
+  settings.checkEnvironments = [environment];
+  const checks = t.executionContract!.requiredChecks!.splice(0);
+  await noStage(); t.executionContract!.requiredChecks = checks;
+  if (!fix) return;
+  Object.assign(settings, { toolbox: { approvals: [approval] } }); await noStage();
+  const { run } = fix, real = run.getMockImplementation()!;
+  expect(run).not.toHaveBeenCalled();
+  for (const id of [kind, fix.approval.tool]) {
+    Object.assign(settings, { toolbox: { approvals } });
+    run.mockImplementationOnce(async input => { Object.assign(settings, { toolbox: { approvals, disabled: [id] } }); return real(input); });
     await noStage();
   }
-  Object.assign(settings, { toolbox: { approvals: [approval] }, checkEnvironments: [] });
-  await noStage();
+  expect(run).toHaveBeenCalledTimes(2);
+});
+it.each(kinds.flatMap(kind => [[kind, 'a.test.ts'], [kind, 'config.ts']]))('protects %s target %s', slow, async (kind, path) => {
+  const requiredChecks = path === 'config.ts' ? [{ ...recipe.requiredChecks[0], configs: [path] }] : recipe.requiredChecks;
+  const { fix } = await fixture({ ...recipe, kind, requiredChecks }, {}, path);
+  await expect(apply()).rejects.toThrow('protected patch target');
+  expect([stage.mock.calls, fix!.run.mock.calls]).toEqual([[], []]);
 });
 
 it('refuses drift in inputs, hash, scope, checks or base pins before staging', slow, async () => {
