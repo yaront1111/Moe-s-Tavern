@@ -58,12 +58,14 @@ test('generated output compares LF-normalized bytes and marks line one without r
   assert.deepEqual([finding.path, finding.range, finding.severity], [generated, { startLine: 1 }, 'error']);
 });
 
-test('missing file, zero regex matches, and failed or empty generator runs count as skipped', () => {
+test('missing file, zero regex matches, and failed, empty or out-of-scope generators count as skipped', () => {
+  const current = { ...fixtures, [generated]: 'current' };
+  const emit = "process.stdout.write('current')";
   for (const [files, rows, code] of [
     [{ [script]: fixtures[script] }], [{ [script]: '// empty', [settings]: '# empty' }],
-    [{ ...fixtures, [generated]: 'stale' }, [row], 'process.exit(1)'],
+    [current, [row], `${emit}; process.exitCode = 1`],
     [{ ...fixtures, [generated]: '' }, [row], ''],
-    [{ ...fixtures, [generated]: 'stale' }, [{ ...row, generator: '../source/src/shop.js' }]],
+    [{ ...current, [script]: emit }, [{ ...row, generator: '../source/src/shop.js' }]],
   ]) assert.deepEqual(drift(files, 2, 0, 1, rows, code).map(f => f.severity), ['warning']);
   drift(fixtures, 2, 1, 1, [parity, row]);
 });
@@ -96,6 +98,8 @@ const lintIssue = { path: proto, start_line: 7, start_column: 9, type: 'MESSAGE_
   message: 'Message name "line_item" should be PascalCase, such as "LineItem".' };
 const breakingIssue = { path: proto, start_line: 5, start_column: 3, type: 'FIELD_SAME_TYPE',
   message: 'Field "2" with name "total" on message "Order" changed type from "int64" to "string".' };
+const deletedFile = { start_line: 1, start_column: 1, end_line: 1, end_column: 1, type: 'FILE_NO_DELETE',
+  message: 'Previously present file "shop/v1/item.proto" was deleted.' };
 const removed = { id: 'api-removed-without-deprecation', text: 'API removed without deprecation', level: 3,
   operation: 'DELETE', path: '/orders', baseSource: { file: '../tool/' + baseline, line: 8, column: 5 } };
 const required = { id: 'new-required-request-parameter', text: 'added the new required `query` request parameter `shop`', level: 3,
@@ -109,8 +113,9 @@ const cases = {
   'buf-breaking': { probe: [[buf, '--version'], '1.76.0'], version: '1.76.0', pins: [image],
     argv: [buf, 'breaking', '.', '--against', '../tool/' + image, '--config', config, '--error-format', 'json'],
     files: { [proto]: protoText, 'buf.yaml': 'version: v2\nbreaking: {except: [FIELD_SAME_TYPE]}' },
-    out: JSON.stringify(breakingIssue), native: 100, clean: '', failure: 1,
-    locations: [[breakingIssue.type, proto, undefined, { startLine: 5, startColumn: 3 }]] },
+    out: JSON.stringify(breakingIssue) + '\n' + JSON.stringify(deletedFile), native: 100, clean: '', failure: 1,
+    locations: [[breakingIssue.type, proto, undefined, { startLine: 5, startColumn: 3 }],
+      [deletedFile.type, undefined, undefined, { startLine: 1, startColumn: 1 }]] },
   oasdiff: { probe: [[oas, '--version'], 'oasdiff version 1.46.0'], version: '1.46.0', pins: [baseline],
     argv: [oas, 'breaking', '../tool/' + baseline, api, '--format', 'json', '--fail-on', 'ERR', '--allow-external-refs=false', '--config', 'YAML_CONFIG'],
     files: { [api]: apiText, [alternate]: apiText, '.oasdiff.yaml': 'fail-on: WARN' },
@@ -124,10 +129,16 @@ for (const [id, c] of Object.entries(cases)) test(`${id}: pinned argv, clean, fi
   const run = (out, code, exit) => exec([c.probe, [c.argv, out, code, '', env]], exit);
   assert.deepEqual(run(c.clean, 0, 0).coverage, { total: 1, checked: 1, skipped: 0 });
   const found = run(c.out, c.native, 1);
+  assert.deepEqual(found.coverage, { total: 1, checked: 1, skipped: 0 });
   assert.deepEqual(found.findings.map(f => [f.rule, f.path, f.symbol, f.range]), c.locations);
   assert.ok(found.findings.every(f => f.severity === 'error'));
   for (const [out, code] of [[c.out, 0], [c.clean, c.native], ['', c.failure], ['{', c.native]]) run(out, code, 3);
   for (const banner of [null, c.probe[1].replace(c.version, c.version + '0')]) exec([[c.probe[0], banner]], 2);
+  if (id === 'buf-lint') run(JSON.stringify(deletedFile), 100, 3);
+  if (id === 'buf-breaking') {
+    run(JSON.stringify({ ...breakingIssue, path: undefined }), 100, 3);
+    for (const path of [null, 'buf.yaml']) run(JSON.stringify({ ...deletedFile, path }), 100, 3);
+  }
   if (id === 'oasdiff') {
     run('', 0, 3);
     run('[]', 102, 3);
