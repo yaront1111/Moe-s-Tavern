@@ -159,7 +159,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T13:06:50.129Z",
+  "updatedAt": "2026-12-23T13:06:56.015Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
@@ -224,7 +224,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-26ae7953@2026-12-23T11:28:08Z",
-    "at": "2026-12-23T13:06:50.129Z"
+    "at": "2026-12-23T13:06:56.015Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [

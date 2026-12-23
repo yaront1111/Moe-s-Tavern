@@ -98,14 +98,17 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace replacement between click and send, and between completion and EDT delivery or disposal. Check frame order, not just final text; report red/green evidence and cumulative net lines to QA.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T13:01:56.033Z"
+      "modifiedFiles": [],
+      "note": "Reviewed diff, retirement order, timeout cleanup, disposal, generation, validation and wire paths. In a TEMP archive with production files byte-matched, ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.probe real*' exercised real loopback frames twice with the production panel/service, notifications withheld. Six races: refresh reply + queued click, change reply, stale click, replacement between click and send, replacement during inventory display, disposal. B's hello/Excellence frames: hello → explicit status → Stop with ifRevision → single inventory status; dispose: hello → direct status control only. Stale close/error rejected; current GOING_AWAY followed. Removing only the panel’s expectedSource argument failed during-send; restored probe passed. Lease released; no Java left. checkRefs[0] 62/62, plugin 778 passed/6 skipped, parity/lint/diff clean. Retry +90/-90, cumulative +605/-205 (400 net). Handoff and probe recipe recorded.",
+      "startedAt": "2026-12-23T13:01:56.033Z",
+      "completedAt": "2026-12-23T13:07:04.747Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -140,12 +143,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T13:01:56.033Z",
+  "updatedAt": "2026-12-23T13:08:02.117Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 22,
+    "executedStepCount": 23,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -164,7 +167,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:49:22.332Z",
@@ -196,28 +200,26 @@
   "planApprovedAt": "2026-12-23T12:49:22.417Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T12:44:05Z",
-    "at": "2026-12-23T12:49:54.740Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T12:49:16Z",
+    "at": "2026-12-23T13:08:02.117Z"
   },
   "workStartedAt": "2026-12-23T11:28:55.502Z",
-  "reviewStartedAt": "2026-12-23T12:28:01.748Z",
+  "reviewStartedAt": "2026-12-23T13:07:16.008Z",
   "verification": {
     "command": "cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest",
     "exitCode": 0,
-    "outputTail": "BUILD SUCCESSFUL in 35s\r\n11 actionable tasks: 2 executed, 9 up-to-date\r\nConsider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html\r\n",
-    "reportedAt": "2026-12-23T12:28:01.748Z",
+    "outputTail": "BUILD SUCCESSFUL in 27s\r\n11 actionable tasks: 2 executed, 9 up-to-date\r\nConsider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html",
+    "reportedAt": "2026-12-23T13:07:16.008Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt",
-    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
+    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
     "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
-    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+    "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
   ],
-  "completionSummary": "EX-22c rework: connection status now reaches the open modal Settings dialog. Only onStatus uses ModalityState.any(); board updates, errors and other events retain the normal application schedule through one shared listener loop. No polling, retries, settings schema, daemon, agent menu or VS Code changes.\n\nReused the real service and private loopback fixture in MoeProjectConnectionTest. With an active LaterInvocator modal entity and an idle running 5/16 panel, a server disconnect now removes running text and disables Stop and Restart before leaveModal. The final test reproduced \"Disconnect was held by the dialog\" against exact 46d6cad1. Two additional negative controls caught removal of the connection check on a queued reply and invalid Start input gating. The committed headless test uses the platform's accepts() check; a separate scratch probe using the full IU 2026.2.3 LaterInvocator pump also cleared the panel while a default callback stayed held until close. No live IDE claim; EX-22 owns real Node daemon integration.\n\nFresh checkRefs[0], Git Bash, JDK 21.0.11, GRADLE_OPTS daemon off/Kotlin in-process: exit 0, 35s. 59/59 passed (37 connection, 9 panel, 11 Settings, 2 policy). Full plugin regression: 775 passed, 6 skipped, 0 failures/errors. jetbrains-gradle released; no Java process remained. Parity-check, lint and diff --check clean. Rework +109/-109 in four files; cumulative six Kotlin files +515/-115 = 400 net.",
+  "completionSummary": "EX-22c QA #2: Bound each dashboard revision, queued reply, change and its inventory read to the initiating WebSocket. Only explicit Refresh/tab entry selects a new socket. On mismatch the panel clears without replay. requestExcellence rechecks the same expectedSource under wsLock before registration/send; null never authorizes a send. Preserved ifRevision, timeouts, status-only modal dispatch, generation and disposal. Shared socket retirement without changing callback order.\n\nRED on e19343f4-equivalent plugin tree bbc89347: disconnect-only passed, but reconnect before EDT delivery restored retired 5/16. Queued change and stale click both attempted [status, stop, status]. The service case failed immediate rejection before its guard. GREEN: turnover tests verify actions and controls before notifications, same-revision recovery; retiring-socket test verifies no pending entries, no old/null-source Stop and B’s first EXCELLENCE frame is fresh status.\n\nExtra scratch probe with the production panel/service and loopback frames passed six interleavings twice. B: hello → explicit status → Stop with ifRevision → one inventory status; dispose: hello → direct status control only. Removing only the expectedSource argument at the panel call failed during-send. See mem:gotcha-jetbrains-websocket-request-source. Headless, not a live IDE/Node integration run.\n\nFresh checkRefs[0] verbatim in Git Bash, JDK 21.0.11 (daemon off/Kotlin in-process): 27s, exit 0, 62/62 (40 connection, 9 panel, 11 settings, 2 policy). Full plugin ./gradlew test --rerun: 778 passed, 6 skipped, no errors/failures. Released jetbrains-gradle, no Java processes left. Parity-check, npm run lint and git diff --check passed. Three Kotlin files +90/-90; cumulative all attempts +605/-205 = 400 net.",
   "commits": [
     {
       "sha": "46d6cad11bde98bd31bcc5119cd0e13a6d6d8817",
@@ -249,6 +251,22 @@
       ],
       "recordedBy": "worker-69e55210",
       "recordedAt": "2026-12-23T12:29:23.911Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "57f76cd5b32c61bde27188501aa6251a9c3ecd9c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T12:49:16Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T13:07:58.082Z",
       "status": "REVIEW",
       "pushed": true
     }

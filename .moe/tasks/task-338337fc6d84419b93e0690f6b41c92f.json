@@ -127,8 +127,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -147,12 +147,14 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T13:00:20.031Z",
+  "updatedAt": "2026-12-23T13:07:37.723Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T13:07:37.718Z",
+    "wallClockMs": 8750533
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -237,5 +239,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T13:07:37.718Z",
+  "reviewCompletedAt": "2026-12-23T13:07:37.718Z",
+  "reviewSummary": "Verified git show/branch --contains and git diff --check 2ae760205ba9f2d7cc9d166bff1196e9be5bd2fd e714024097adae4c5af151e9a69862e6b52eab82: on moe/work-2026-10-24, exact candidate tree b7d369fd, 4 files +466/-204 (net 262). In a pinned git archive, task.verification.command = checkRefs[0] verbatim via Windows PowerShell exited 0 (223 s): parse and parity-check.ps1 on 5.1/7, node --test prompt-cache-launcher, usage-launcher and prompt-cache-witness 237/237, 0 skipped. bash scripts/tests/parity-check.sh && npm run lint passed. The new outside test over the parent launcher failed as expected on both engines (30.901/32.130 s). Repeating the breakaway tests on the landed launcher with production 10 s grace reached post-flight with exit 23 in 11.042/11.009 s on 5.1 and 10.751/10.778 s on 7 (outside/mixed noisy). Verified complete UTF-8 burst, both file witnesses, pending→reported 1080 tokens including unterminated last event, surviving outsiders and MOE_CLI_PIPE_DETACHED, in-job-only MOE_CLI_ORPHANS_ENDED, shim argv, fallback, cleanup, and both docs' corrected guidance.",
+  "requiredCheckAtDone": null
 }
