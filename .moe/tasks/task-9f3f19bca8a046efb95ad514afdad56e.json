@@ -83,14 +83,17 @@
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Require clean TypeScript and all focused Vitest suites green; use the fresh output for complete_task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T14:47:35.184Z"
+      "modifiedFiles": [],
+      "note": "Round 2 gate, run after the last edit. No tracked file has changed since.\n- checkRefs[0] verbatim from the worktree root in Git Bash: exit 0, tsc clean, 22 files, 836 passed.\n- That gate copies only 3 of my 5 files over HEAD. The same suites with all five: 22 files, 838 passed, tsc clean. The 2 extra cases are the new rows in completeStep.modifiedFiles.test.ts.\n- settings.qualityGate (bash scripts/tests/parity-check.sh && npm run lint): exit 0.\n- Merged tree: 361d7004 (task-62d87896) landed on the target after my base. It touches none of my files, but it changes attemptHandback.test.ts, which this gate runs. The target tip plus my five files: tsc clean, 22 files, 843 passed, quality gate exit 0. So 843 is the count to expect on the landed commit if nothing else lands first.\n- That commit and this one were also checked together in a scratch probe: a strict worktree seat lost after its last step (by deregister and by reconcile expiry) leaves the row WORKING, the next claim resets every step, and the new seat reaches REVIEW on its own evidence. 2 of 2 passed.\nNot run: the full daemon suite. Readiness is mocked in these tests, and there was no real VM run.",
+      "startedAt": "2026-12-23T14:47:35.184Z",
+      "completedAt": "2026-12-23T14:57:03.094Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -133,7 +136,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:47:35.184Z",
+  "updatedAt": "2026-12-23T14:59:50.168Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -146,7 +149,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 11,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -163,7 +166,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [
     {
@@ -192,28 +196,28 @@
   "planApprovedAt": "2026-12-23T09:56:23.103Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T14:22:25Z",
-    "at": "2026-12-23T14:29:52.989Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-23T14:29:31Z",
+    "at": "2026-12-23T14:59:50.168Z"
   },
   "workStartedAt": "2026-12-23T13:49:47.677Z",
-  "reviewStartedAt": "2026-12-23T14:21:16.965Z",
+  "reviewStartedAt": "2026-12-23T14:59:29.033Z",
   "verification": {
     "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\"; S=$(mktemp -d); H=$(git rev-parse HEAD); D=packages/moe-daemon; git archive \"$H\" \"$D\" docs scripts | tar -xf - -C \"$S\"; tar -cf - docs/MCP_SERVER.md \"$D\"/src/tools/{claimNextTask,completionAuthorization.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npx vitest run src/tools/claimNextTask src/tools/{completionAuthorization,completeTask,completeStep,completeStep.modifiedFiles,startStep,startStepAuthorization,executionRoute,executionProfileAdmission,releaseTask,reattachAttempt,finalizeAttempt}.test.ts src/state/{attemptStore,attemptHandback}.test.ts src/delivery/executionPolicyLifecycle.test.ts src/util/{attributionTiers,executionContractDocs}.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)",
     "exitCode": 0,
-    "outputTail": " Test Files  22 passed (22)\n      Tests  835 passed (835)\n   Start at  16:19:35\n   Duration  13.56s (tests 87%, transform 8%, import 5%)\n\n    Isolate  22 workers spawned · ~596ms startup each (spawn + environment, per file)\n             at least ~2.68s faster with isolate: false — reuses workers across files instead of one per file",
-    "reportedAt": "2026-12-23T14:21:16.965Z",
+    "outputTail": "added 77 packages in 7s\n\n Test Files  22 passed (22)\n      Tests  836 passed (836)\n   Start at  16:48:30\n   Duration  17.06s (tests 82%, transform 11%, import 6%)\n\n    Isolate  22 workers spawned · ~1.22s startup each (spawn + environment, per file)\n             at least ~5.47s faster with isolate: false — reuses workers across files instead of one per file\n\nGATE_EXIT=0",
+    "reportedAt": "2026-12-23T14:59:29.033Z",
     "source": "agent-reported"
   },
   "filesModified": [
+    "packages/moe-daemon/src/tools/completeStep.modifiedFiles.test.ts",
     "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
     "packages/moe-daemon/src/tools/claimNextTask.ts",
-    "docs/MCP_SERVER.md",
-    "packages/moe-daemon/src/tools/completeTask.ts"
+    "packages/moe-daemon/src/tools/completeStep.ts",
+    "docs/MCP_SERVER.md"
   ],
-  "completionSummary": "Implements the governor's decision (comment-79222386): a claim that opens a new verified-local attempt on a WORKING task sets the steps an earlier attempt completed back to PENDING. The next seat checks them, completes them again and so records its own evidence. The VM seat gets no new tool and the evidence rule is unchanged.\n\nDoD\n1. Decision: comment-79222386.\n2. completionAuthorization.test.ts, \"lets the next VM seat check and complete a lost seat's step again, then complete the task\": real claim_next_task calls, and the four tools the seat uses are checked against guest-mcp-tools.json. The same describe covers a resume, legacy and observe, a QA claim and a failed reset write.\n3. docs/MCP_SERVER.md, moe.complete_task, Strict completion: New attempt, Redoing the reset steps, Landing retry, Still refused.\n\nFor review\n- Nothing resets when a seat resumes its own attempt or while landingRetry is set.\n- The reset runs after the attempt opens. If its write fails, the claim fails, progress is unchanged and the attempt is closed.\n- completeTask.ts: one clause of the tool description changed. The plan did not list it; the QA note on this row asked for it. checkRefs[0] does not copy that file, so I checked all four files together: tsc clean, 7 suites, 136 tests.\n- Known limit, documented: a step redone while landingRetry is set, by a seat that is then lost, is still refused. The decision forbids a reset there.\n\nVerification: checkRefs[0] verbatim, exit 0: tsc clean, 22 files, 835 tests. parity-check.sh and npm run lint: exit 0. Not run: the full daemon suite. No real VM seat has exercised this; the tests mock readiness.\n\nFiled task-62d87896: a worktree-mode seat lost after its last step goes to REVIEW with no completion, and QA parks the row.",
+  "completionSummary": "Round 2: all three QA items are fixed.\n1. claimNextTask.ts, handBackUnrecordedClaim: after a successful hand-back, a worker record that still names the task goes to IDLE. A failed worker write cannot mask the reset error. The failed-reset table in completionAuthorization.test.ts checks task and worker after a reload; a new row covers a held seat whose hand-back fails too (both pointers stay).\n2. completeStep.ts: an omitted modifiedFiles now clears the list the step carries, so it falls back to affectedFiles. A non-empty earlier list was kept too, not only []. The reset still keeps the list readable. This file is outside the plan; QA's item names it as the cause.\n3. docs/MCP_SERVER.md, Strict completion: the hand-back is now described as best effort, and the omitted-list fallback is stated.\n\nThe replay assertion is a table in completeStep.modifiedFiles.test.ts, not completionAuthorization.test.ts: before landing, checkRefs[0] does not copy completeStep.ts, so a test there would fail the verbatim gate. checkRefs[0] runs this file, so it is covered on the landed commit.\n\nResults (Windows, Node 24.16.0):\n- Red first on the landed code: 3 cases failed as intended.\n- checkRefs[0] verbatim: exit 0, tsc clean, 836 passed. With all five changed files: 838.\n- Target tip 361d7004 plus my files: 843 passed. Expect 843 on the landed commit if nothing else lands first.\n- Quality gate: exit 0 on both trees.\n- 25 other suites using complete_step or filesModified: 807 passed. One case (rolloutControls e2e, E3) timed out once while two Vitest processes ran; it passed alone and in a rerun of its group.\n- Mutants: 19 of 20 killed. The survivor drops the currentTaskId match; blockingHold already refuses a claimant holding another task, so I added no test.\nNot run: the full daemon suite and a real VM. Readiness is mocked.",
   "commits": [
     {
       "sha": "62106de240dae9fd7d7abd0b4b1d20b3519e3a1c",
@@ -229,6 +233,24 @@
       ],
       "recordedBy": "worker-66e0abfe",
       "recordedAt": "2026-12-23T14:22:02.913Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "37ad9c3482e31665b95e5b541628f7cfc16f74a3",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-23T14:29:31Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/claimNextTask.ts",
+        "packages/moe-daemon/src/tools/completeStep.modifiedFiles.test.ts",
+        "packages/moe-daemon/src/tools/completeStep.ts",
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-23T14:59:50.168Z",
       "status": "REVIEW",
       "pushed": true
     }

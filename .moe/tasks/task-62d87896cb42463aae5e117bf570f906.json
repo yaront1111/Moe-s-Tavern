@@ -12,40 +12,64 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development) in attemptHandback.test.ts. Use the real legacy tools: A claims a one-step worktree task, reads context, starts and completes the step with a path, then disappears before complete_task. Exercise deregister_worker and, separately, reconcileRunningAttempts followed by checkReconcileWindow past expiry. Expect generation 1 closed, WORKING unassigned with the completed step intact, no verification, completion or landingRetry. Show the old REVIEW failure. Pin shared → REVIEW too, including a settings flip after claim so the attempt decides.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/attemptHandback.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/releaseTask.test.ts"
+      ],
+      "note": "Reopened for QA's automatic seat-loss case. Confirmed both launchers send the same fenced release_task + nonempty outage handoff and the assigned handler drops the pinned mode. The planned deregistration/expiry tests already landed in attemptHandback.test.ts; extended tools/releaseTask.test.ts beside its real release and claim fixtures for this additional entry point, including mode absent/shared controls after enabling worktrees. RED on a18e0ec1 in a managed git archive + tests (npm ci --prefer-offline; npm test -- src/tools/releaseTask.test.ts src/state/attemptHandback.test.ts -t 'launch outage|worker lost after the last step|closes an all-done'): only the outage failed, expected WORKING, received REVIEW; 6 controls passed. Will also run a full candidate overlay as the approved gate only overlays state files.",
+      "startedAt": "2026-12-23T14:51:37.177Z",
+      "completedAt": "2026-12-23T14:55:06.365Z"
     },
     {
       "stepId": "step-2",
       "description": "Prove recovery in the same test: B claims WORKING through the normal status filter, gets generation 2 in the same worktree and get_context points to moe.complete_task. Submit fresh passing verification on the task branch. Assert REVIEW with B finalizing and the original path retained. Exercise the runner's record_commit and landed finalize_attempt handlers with a fixture SHA; QA can then claim and sees that SHA in task.landing.lastCompletion.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/attemptHandback.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/releaseTask.test.ts"
+      ],
+      "note": "Extended that outage regression through B's non-targeted WORKING claim, generation 2 on the task branch, get_context → complete_task, verification, retained path and finalizing REVIEW. The shared recovery suffix (record_commit + finalize_attempt → QA's lastCompletion SHA) is already tested in attemptHandback.test.ts. In the scratch archive I also ran its full flow substituting the outage after 3 alreadyAssigned relaunches, with/without checkpoint: both worktrees RED (REVIEW too early), both shared controls passed. New targeted regression still RED 1 vs 6 controls green. Test-inclusive tsc for these 2 test files passes. A non-project config forcing every test into the build hits unrelated errors (planReuseState.test.ts etc.); the project tsconfig excludes test files.",
+      "startedAt": "2026-12-23T14:55:06.390Z",
+      "completedAt": "2026-12-23T14:56:46.301Z"
     },
     {
       "stepId": "step-3",
       "description": "In workerLifecycle.ts let nextStatusForRelease take the released attempt's optional workspaceMode. For WORKING requeue, a worktree stays WORKING even with every step done: no completion has run. Keep park precedence, landingRetry and shared/absent mode behavior. In releaseWorkerTasks use currentAttempt for the matching owner before unassignment closes it. Update the routing comment; don't synthesize a failed landing or reset steps.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/workerLifecycle.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/workerLifecycle.ts",
+        "packages/moe-daemon/src/tools/releaseTask.ts"
+      ],
+      "note": "Shared the existing matching-owner lookup as assignedWorkspaceMode and passed it to nextStatusForRelease before unassignment for deregistration and the assigned tools/releaseTask.ts path (QA's identified missing caller). Updated the tool's routing description. No new release rules; unassigned repair, retry, park, handoff and fencing unchanged. Candidate archive: releaseTask + attemptHandback 107/107; focused rerun including the scratch outage/checkpoint variants 13/13 and test-inclusive tsc for both files green. B completed, recorded the fixture commit and finalized; QA saw that SHA even after three relaunches. Filed task-1d53b025ffa94c86b524696d82767a83 for the stale separate MCP_SERVER/daemon guide entries, outside the plan and overlapping open peer doc edits.",
+      "startedAt": "2026-12-23T14:56:46.325Z",
+      "completedAt": "2026-12-23T14:58:56.789Z"
     },
     {
       "stepId": "step-4",
       "description": "In runReconcileWindowSweep pass the expiring attempt's pinned mode to the same routing rule. Keep close-before-release and the changed-owner guard; looking up the current attempt after close loses its mode. Correct the local routing comment.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/sweeps.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Rechecked the landed step-4 implementation in sweeps.ts: it closes the expiring attempt first, skips a changed owner and explicitly supplies the loop record's workspaceMode. Keep this path separate from the pre-close lookup; no edit needed on reopen. A scratch mutation dropping the mode reproduced REVIEW only for worktree reconciliation expiry (1 red / 3 controls green). Restored candidate: npm test -- src/state/{attemptHandback,sweeps}.test.ts 61/61.",
+      "startedAt": "2026-12-23T14:58:56.813Z",
+      "completedAt": "2026-12-23T14:59:30.949Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace repeated deregistration, a reattached runner and a loss after complete_task. Check that no live successor is released and that finalizing and strict claim-time replay still use their existing paths.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:59:30.971Z"
     },
     {
       "stepId": "step-6",
@@ -68,7 +92,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:18:16.217Z",
-  "updatedAt": "2026-12-23T14:50:26.885Z",
+  "updatedAt": "2026-12-23T14:59:30.972Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:19:03.267Z",
@@ -78,18 +102,24 @@
     "firstClaimAt": "2026-12-23T14:19:23.345Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6,
+    "executedStepCount": 10,
     "rejectCount": 1,
     "reopenCount": 1
   },
   "contextFetchedBy": [
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-69e55210"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [
     {
       "item": "A worktree-mode task whose worker is lost after its last completed step and before moe.complete_task can be claimed by the next worker seat, which finishes it with no governor or human step.",

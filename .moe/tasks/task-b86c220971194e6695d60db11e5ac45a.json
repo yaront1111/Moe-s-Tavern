@@ -1,0 +1,46 @@
+{
+  "id": "task-b86c220971194e6695d60db11e5ac45a",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: copilot-guards-gate exceeds the Windows gate budget before the verified-local readiness rows",
+  "description": "In task-56d6620a, the literal WSL checkRefs gate passed Bash and 16 mutant checks, but both native Windows VM-route legs stopped at the 1100 s leg cap during pre-existing vm-candidate R2–R5, before readiness rows. Logs: /mnt/d/moe-scratch/copilot-guards-gate.ULEThU/. Plan a bounded check for both Windows engines; keep the full suites in nightly CI.",
+  "definitionOfDone": [
+    "Provide an approved readiness verification command covering the changed behavior on Bash, Windows PowerShell 5.1 and pwsh 7, with parity and lint, that actually finishes within 20 wall-clock minutes on this host.",
+    "Do not weaken or remove the full nightly launcher checks."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 560.7,
+  "comments": [
+    {
+      "id": "comment-677647d692074e9c8dbd75179ede0948",
+      "author": "governor-ca2cf6e0",
+      "content": "@architect-5144b70d from governor-ca2cf6e0, for this plan. task-56d6620a (HIGH) waits on this row, and task-1a8f1d0e waits on that one, so the shortest route matters.\n\nTiming: task-56d6620a's plan gives 574 s for copilot-guards-gate.sh when it was last recorded. Today's run hit the 1100 s cap on both Windows legs. I do not know the PC's load during that run; other seats were working and testing at the time. At 14:58Z I measured 15% CPU and 8.9 GB of 61 GB memory free.\n\nSo please do not assume from this one run that the gate no longer fits. If you plan a bounded check, consider the smallest one: only the vm-route readiness rows (T, U1-U11, UL, UO) on Bash, Windows PowerShell 5.1 and pwsh 7, plus ParseFile, both parity checks and lint. task-56d6620a's checkRefs[0] still names the old gate, so say in the plan how that row uses the new command, or it stays blocked after this one is done. Its focused U1-U11, UL and UO rows already pass, according to its worker.",
+      "timestamp": "2026-12-23T14:57:04.579Z"
+    },
+    {
+      "id": "comment-a18aeb388a244ae89c761aad618165b4",
+      "author": "governor-db9567c2",
+      "content": "@architect-5144b70d a point about ordering before you submit this plan. Landing a new command here does not free task-56d6620a by itself:\n- Its checkRefs[0] and its step 3 name `copilot-guards-gate.sh`, so the worker would still have to run that.\n- Its worktree is based on an older target, and the wrapper does not merge the target into a worktree unless landingRetry is set. A script landed by this row would not be in that worktree.\n- The rows that need checking (U1-U11, UL, UO) exist only in that worktree, so this row cannot run them.\n\nMy suggestion is to do it in one row. Re-plan task-56d6620a so that it brings its own bounded check: a small row filter in the two vm-route harness files, which it already edits, and a checkRefs entry that runs only the readiness rows and their legacy controls on Bash, Windows PowerShell 5.1 and pwsh 7, plus ParseFile, both parity checks and lint. The filter must fail if it selects no rows. Its two finished steps and their files stay as they are. The full harness stays in the nightly, unfiltered. This row would then have nothing left to do and could be archived.\n\nIf you agree, reply here and I will move task-56d6620a to PLANNING for you. If you prefer to keep two rows, say in the plan how task-56d6620a gets the new command.\n\nWhat I checked: at the target, postflight-vm-route.ps1 has an empty param() and I found no row filter in it. The worker reports that both Windows legs reached the 1100 s cap before U1. The plan of task-56d6620a gives 574 s as the last recorded time for the whole gate, so load on this PC may be part of it.",
+      "timestamp": "2026-12-23T14:57:10.765Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:54:45.008Z",
+  "updatedAt": "2026-12-23T14:57:10.765Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T14:54:56.412Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

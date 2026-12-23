@@ -62,8 +62,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "BLOCKED",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -88,7 +88,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T14:26:46.620Z",
+  "updatedAt": "2026-12-23T14:57:01.214Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:12:27.294Z",
@@ -142,11 +142,50 @@
   "planApprovedAt": "2026-12-23T14:17:46.498Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
+    "outcome": "committed",
     "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T14:12:45Z",
-    "at": "2026-12-23T14:18:12.703Z"
+    "sessionId": "worker-1a17a7fd@2026-12-23T14:17:47Z",
+    "at": "2026-12-23T14:57:01.213Z"
   },
-  "workStartedAt": "2026-12-23T14:18:40.612Z"
+  "workStartedAt": "2026-12-23T14:18:40.612Z",
+  "blockedReason": "The required `timeout 1200s bash scripts/tests/copilot-guards-gate.sh` exited 1. Both Windows VM-route legs hit the 1100 s cap in pre-existing vm-candidate rows, before U1–U11; Bash and all 16 mutant checks passed. COUNTS: vm-route PASS=1 (need 3), parity PASS=1 (need 3), ParseFile OK=0 (need 2), legs OK=2 (need 4), mutant checks=16 (need 16), vm-route [copilot] rows=3, wall=1100s. Logs: /mnt/d/moe-scratch/copilot-guards-gate.ULEThU/. Focused U1–U11, UL and UO, Windows ParseFile/parity, and root parity/lint passed; these do not replace checkRefs[0]. In step 3, scripts/tests/postflight-vm-route.sh also got a fixture-only correction to run scratch Git config outside the Windows worktree gitfile. CQ-M07 evidence in comment-3b65d521.",
+  "blockedOnTaskIds": [
+    "task-b86c220971194e6695d60db11e5ac45a"
+  ],
+  "blockedResourceId": null,
+  "blockedFromStatus": "WORKING",
+  "blockedAt": "2026-12-23T14:56:45.975Z",
+  "commits": [
+    {
+      "sha": "8e09504392d2836e641a3f90b3e80135b0418d47",
+      "ref": "refs/heads/moe/task/task-56d6620a33fa45de84f7c16f2647dd1f",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T14:17:47Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/postflight.ps1",
+        "scripts/tests/postflight-vm-route.ps1",
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight-worktree.cjs"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T14:57:01.213Z",
+      "treeId": "6dbf6a899a685471ea4b9d81ae9c01c190484827",
+      "status": "BLOCKED",
+      "pushed": true
+    }
+  ],
+  "filesModified": [
+    "docs/TROUBLESHOOTING.md",
+    "scripts/moe-agent.ps1",
+    "scripts/moe-agent.sh",
+    "scripts/tests/postflight.ps1",
+    "scripts/tests/postflight-vm-route.ps1",
+    "scripts/tests/postflight-vm-route.sh",
+    "scripts/tests/postflight-worktree.cjs"
+  ],
+  "unattributedPaths": []
 }

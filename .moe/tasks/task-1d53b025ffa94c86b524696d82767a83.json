@@ -1,0 +1,29 @@
+{
+  "id": "task-1d53b025ffa94c86b524696d82767a83",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: release_task and deregister_worker docs promise REVIEW for an all-done worktree that still needs complete_task",
+  "description": "docs/MCP_SERVER.md (moe.release_task, moe.deregister_worker) and packages/moe-daemon/CLAUDE.md (Dead-worker handling) give a blanket all-steps-done → REVIEW rule. Compare nextStatusForRelease and the worktree loss tests in attemptHandback.test.ts and releaseTask.test.ts: an assigned worktree stays WORKING for completion, as does a landing retry. Sync these sections after task-62d87896 and serialize with other open docs/MCP_SERVER.md edits.",
+  "definitionOfDone": [
+    "Release routing docs distinguish the matching attempt’s pinned worktree (WORKING pending complete_task) from a completed shared or absent-mode claim without a retry (REVIEW); keep park and retry exceptions clear."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-62d87896cb42463aae5e117bf570f906"
+  ],
+  "priority": "MEDIUM",
+  "order": 561.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:58:07.882Z",
+  "updatedAt": "2026-12-23T14:58:07.882Z"
+}
