@@ -56,9 +56,12 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this diff: can any tool-run input reach stage or check; can a lost, late or second reply look like success; can a child or VM outlive a disconnect; does any refusal carry a path, Git text or guest output.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:02:29.535Z"
+      "modifiedFiles": [],
+      "note": "Reviewed diff and call paths: only the constant argv selects the operation. Exact input keys gate Git/VM work, replies are copied/bound and only one message plus clean close can succeed. Missing, duplicate, malformed, late and nonzero exits cannot approve a check. The disconnect listener aborts, never exits before cleanup; post-reply exit no longer depends on socket shutdown. No raw child diagnostics, Git text or VM data in refusals. Compiled scratch bridge: concurrent stages of distinct bytes, then two authenticated checks with paused stale peers. Windows 24.16 and Linux 24.21 both got exactly one PATCH_CHECK_REFUSED per check, four child PIDs gone before teardown and checkout/refs unchanged (first stale reply to both refusals: 263ms/7ms). No live VM or approval claim. git diff --check, node --check, parity and lint clean. Fresh scoped gate: tsc and 58/58 host tests; invocation/toolbox 61/61.",
+      "startedAt": "2026-12-23T01:02:29.535Z",
+      "completedAt": "2026-12-23T01:04:50.933Z"
     }
   ],
   "planRevision": 1,
@@ -86,12 +89,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T01:02:29.535Z",
+  "updatedAt": "2026-12-23T01:04:50.933Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7,
+    "executedStepCount": 8,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -106,7 +109,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {

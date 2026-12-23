@@ -73,14 +73,17 @@
     {
       "stepId": "step-5",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no crash, signal, empty output or partial install can exit 0; (b) no target or option value reaches a shell or a folder above cwd; (c) nothing is written outside the private temp folder, and it is gone on every exit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T01:02:12.660Z"
+      "modifiedFiles": [],
+      "note": "Self-review of this round's diff.\n- (a) and (b): the adapter's code is unchanged since QA reviewed it; the crash, signal, empty-output, partial-install and outside-target rows all pass.\n- (c): the new snapshot does not look behind the node_modules link, which the old one did on Node 22 and later. Checked once by hand instead: a hash over every path, size, mtime and content of moe-vscode/node_modules is the same before and after a full run (10,900 files in WSL, 10,939 on Windows).\n- The SIGTERM test's poll ends on every path: when the adapter exits, or, if a signal killed it, when the test's temp folder is deleted.\n- Left alone: `!info.checkPending`, which QA called redundant and left to choice.\n- Not tested: a real macOS runner. None was available, so the macos-latest job is covered only by the same limits on Linux.",
+      "startedAt": "2026-12-23T01:02:12.660Z",
+      "completedAt": "2026-12-23T01:04:47.161Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ec076262",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -115,7 +118,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.922Z",
-  "updatedAt": "2026-12-23T01:02:12.660Z",
+  "updatedAt": "2026-12-23T01:05:13.760Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.441Z",
@@ -125,7 +128,7 @@
     "firstClaimAt": "2026-12-22T21:13:38.809Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 14,
+    "executedStepCount": 15,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -141,7 +144,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:24:38.839Z",
@@ -172,11 +176,10 @@
   "planApprovedAt": "2026-12-22T21:24:38.873Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-22T23:58:16Z",
-    "at": "2026-12-23T00:48:30.171Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ec076262@2026-12-23T00:48:38Z",
+    "at": "2026-12-23T01:05:13.759Z"
   },
   "workStartedAt": "2026-12-22T22:46:41.174Z",
   "commits": [
@@ -227,6 +230,21 @@
       "recordedAt": "2026-12-22T23:43:15.744Z",
       "status": "REVIEW",
       "pushed": true
+    },
+    {
+      "sha": "e1b2bf3bf2024f9511efb5157efcfc3c9d86c047",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ec076262@2026-12-23T00:48:38Z",
+      "paths": [
+        "scripts/tests/compiler-lint.test.mjs",
+        "scripts/toolbox/compiler-lint.mjs"
+      ],
+      "recordedBy": "worker-ec076262",
+      "recordedAt": "2026-12-23T01:05:13.759Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
@@ -234,15 +252,15 @@
     "scripts/toolbox/compiler-lint.mjs"
   ],
   "unattributedPaths": [],
-  "reviewStartedAt": "2026-12-22T23:42:52.990Z",
+  "reviewStartedAt": "2026-12-23T01:04:56.746Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( S=$(mktemp -d) && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/compiler-lint.mjs scripts/tests/compiler-lint.test.mjs .github/workflows/ci.yml \"$S\" && cd \"$S\" && ( cd moe-vscode && npm ci --no-audit --no-fund -q >/dev/null 2>&1 ) && NO_COLOR=1 node --test --test-reporter=tap scripts/tests/compiler-lint.test.mjs scripts/tests/ci-workflows.test.mjs )",
     "exitCode": 0,
-    "outputTail": "1..10\n# tests 43\n# suites 4\n# pass 40\n# fail 0\n# cancelled 0\n# skipped 3\n# todo 0\n# duration_ms 35478.7803",
-    "reportedAt": "2026-12-22T23:42:52.990Z",
+    "outputTail": "1..10\n# tests 45\n# suites 4\n# pass 42\n# fail 0\n# cancelled 0\n# skipped 3\n# todo 0\n# duration_ms 15451.7931",
+    "reportedAt": "2026-12-23T01:04:56.746Z",
     "source": "agent-reported"
   },
-  "completionSummary": "EX-09 QA reopen: fixed false complete reports after skipped TypeScript checks. Instead of guessing from TS numbers, read the fresh private incremental JSON tsc already writes. Unchecked files appear in changeFileSet (6) or as bare IDs in semanticDiagnosticsPerFile (7); noCheck sets checkPending. No second invocation. Retest these internal fields on compiler upgrades. Timing was unreliable: 6/10 fast TS1308 runs omitted Check time despite a real check.\n\nRED on 514af115: mismatched JSX, type syntax in JS, and noCheck all falsely complete. GREEN on the revision: all 5 QA examples on both tsc 7.0.2 and 6.0.3 through the daemon's compareReports: TS2322 unknown, no resolutions, candidate incomplete. TS1308 alone and TS2322 alone complete. New junction and POSIX PWD tests caught both surviving mutants; separate deletion of either compiler-specific check was also caught.\n\nFresh checkRefs[0] verbatim, Windows Git Bash Node 24.16.0: exit 0 in 44.8 s, 40 passed, 0 failed, 3 skipped (PWD, SIGTERM, existing CI skip). WSL Ubuntu Node 20.20.2 adapter suite: 34/34 passed. Parity, npm run lint, node --check and git diff --check passed. Both tools checked 22 files clean on real moe-vscode. Structured diagnostics, repair routing, missing tools and allowlisted fixes remain covered.\n\nSize: 514af115 plus +10 net adapter, +10 tests, no CI re-edit = 246 + 300 + 4 = 550. Filed QA's exact EPIC ADD_RAIL as prop-763da36986d64f67b3c24747980edb7b for human review; confirm approval before QA approval. EX-06d/EX-14 integration limits unchanged.",
+  "completionSummary": "EX-09, QA round 2 fixes. Tests +20/-14, adapter +1 header line; no adapter code changed.\n\na. Memory: `snapshot` no longer enters links. Reproduced first on 576fdd15 (WSL, Node 24.21.0, 3 CPUs, 7 GB): 2 of 2 runs ran out of heap. Final bytes, same limits: 6 of 6 pass 36/36, about 350 MB, 4 to 6 s.\nb. The three checks are in: no build record, the tsc 5.5 record, and `complete` for a plain project. Each is the only test that fails on its mutant (catch returns true, no fileNames check, no --incremental).\nc. Header line on TypeScript 5.5 added. Measured on a clean project: 5.4.5 and 5.5.4 incomplete; 5.6.3, 5.9.3 and 6.0.3 complete.\nd. checkRefs[0] as written, Windows, Node 24.16.0: exit 0, 25 s, 42 passed, 0 failed, 3 skipped (POSIX PWD, SIGTERM, the existing ci-workflows skip). Suite also 36/36 on Node 20.20.2 and 22.23.4. parity-check, lint, node --check and git diff --check: exit 0.\n\nTwo things you did not ask for:\n- The SIGTERM test could hang the suite: when its fake tsc never wrote a file, the setInterval poll ran forever after the last test. Found with a mutant that drops --tsBuildInfoFile. The poll now ends with the adapter; that mutant fails in 64 s instead of hanging. This made the test shorter.\n- That fake wrote to argv[indexOf(flag) + 1], which is the Node binary when the flag is missing. It now writes to the last argument.\n\nThe new snapshot does not look behind the node_modules link. I checked that once by hand: a hash over all of moe-vscode/node_modules was the same before and after a full run, on Windows and WSL.\n\nNot proven: a real macOS runner; I had none. Only the same limits on Linux.\n\nSize: 247 + 306 + 4 = 557 net. prop-763da369 left as it is; I did not check whether it has been decided. `!info.checkPending` kept.",
   "reviewCompletedAt": "2026-12-23T00:48:23.832Z",
   "rejectionDetails": {
     "issues": [

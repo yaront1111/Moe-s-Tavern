@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "In examples/native-starters write the node:test harness for native.py first. Use test-driven-development: replay the reduced captures in mem:decision-toolbox-native-starters at the native process boundary, never via a production fixture flag. Use python on Windows, python3 elsewhere. For each of the eight IDs assert clean, finding and corrupted cases through the daemon's parseDiagnosticReport and isCleanReport, checking exact exit, tool, coverage, rule and available location. No real toolchain needed for tests.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/native.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:03:58.436Z"
     },
     {
       "stepId": "step-2",
@@ -110,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T01:03:02.176Z",
+  "updatedAt": "2026-12-23T01:03:58.436Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
