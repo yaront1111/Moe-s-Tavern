@@ -14,7 +14,7 @@
     {
       "stepId": "step-1",
       "description": "Pin `fast-check` ^5.0.1 as a devDependency of packages/moe-daemon; only the tests here use it. The lockfile gains two dev packages, fast-check and pure-rand. Generate it with `npm install --package-lock-only` in a snapshot, then apply the same lines with your editor.\nCreate scripts/toolbox/property-check.mjs, self-contained with Node built-ins only, because a toolbox run can import only pinned files. CLI: `--module=<project path>` (one or more), `--property=<id>`, `--seed=<int32>` (default 1, fixed, so the same arguments give the same result), `--path=<fast-check path>` (needs --property), `--runs=1..10000` (default 100), `--seconds=1..540` (default 60, whole run). Unknown or repeated flags, values over a cap, and modules outside cwd (realpath too): usage on stderr, exit 2.\nA module default-exports `{ id: fc.property(...) }`. Load fast-check with createRequire from the nearest node_modules from the module's folder up to cwd, never above and never an install. Missing, or older than 4.11: `tool-unavailable`.\nIn the header say: properties belong to invariants and state transitions; write a state transition as an array of actions, because `fc.commands` cannot be replayed by seed and path; a model adds a property module only after `property-undefined`; this never replaces a test suite.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/package.json",
         "packages/moe-daemon/package-lock.json"
@@ -22,44 +22,75 @@
       "newFiles": [
         "scripts/toolbox/property-check.mjs"
       ],
-      "startedAt": "2026-12-23T04:21:21.040Z"
+      "modifiedFiles": [
+        "scripts/toolbox/property-check.mjs"
+      ],
+      "note": "Rework after QA round 1. fast-check ^5.0.1, the lockfile, the CLI and the module loading rules are unchanged from 13e5b5c5. Header trimmed from 19 to 12 comment lines: the two usage lines went, and their defaults now stand in the printed usage. It still says the four things this step asks for (invariants and state transitions; an array of actions, not fc.commands; a new module only after property-undefined; never replaces a test suite).",
+      "startedAt": "2026-12-23T04:21:21.040Z",
+      "completedAt": "2026-12-23T04:43:06.926Z"
     },
     {
       "stepId": "step-2",
       "description": "Run the properties in one worker thread of the same file, with its stdout and stderr discarded. The main thread terminates it at the time cap, which also stops a synchronous endless loop. Keep the worker's event loop alive, or a promise that never settles ends it early and reads as a crash.\nfast-check 5 has no `fc.check`, no default export and no `interruptAfterTimeLimit` parameter. Get the run details from `fc.assert` with noDefaultPlugins, noGlobalPlugins and one plugin whose `onAllRunsComplete(details)` keeps them; that also works on 4.11.\nFor each property: run with endOnFailure and post the first failure; shrink it with a second run from its path; replay the minimal path once with endOnFailure to set `reproduced` (a throw means false). If time ends during shrinking, the posted failure is still a counterexample, with minimal:false.\nA property holds only when numRuns equals the requested runs. `failed` with a null counterexamplePath means too many discarded inputs (`property-exhausted`), and v5 also sets `interrupted` there. With --path, a null path and 0 runs means the path leads to no input.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/toolbox/property-check.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/toolbox/property-check.mjs"
+      ],
+      "note": "QA issue 1 (script line 137), root cause: the worker posted properties only after every module had loaded. Now each property is posted as property-skipped as soon as its module loads, and the main thread lists every module before it reads the worker's messages, so a module that was not reached keeps its own finding. That also covers a worker that the cap ends before it starts, which gave an empty report before. checkProperty, the time cap, the duplicate check and the undefined-id check behave as before. QA's repro by hand: good.mjs (2 properties) + hang.mjs + other.mjs, --seconds=3: coverage 2/0/2, property-timeout hang.mjs, module-skipped other.mjs, both good.mjs properties listed, exit 2. Same with process.exit(0) in place of the hang, with module-failed. Also checked with fast-check 4.11.1.",
+      "startedAt": "2026-12-23T04:43:06.979Z",
+      "completedAt": "2026-12-23T04:43:10.784Z"
     },
     {
       "stepId": "step-3",
       "description": "Print one EX-04 report (toolbox/diagnostics.ts), `moeReport` first, tool `property-check`. Each finding has rule = the outcome, path = the module, symbol = the property id and a fixed message. Rules: property-holds (info), property-counterexample (error), property-skipped (warning), property-replay-passes (info), and as errors with complete:false property-timeout, -crashed, -exhausted, -replay-missed, -undefined, -duplicate, module-failed, tool-unavailable.\n`actual` is JSON of at most 2000 characters: seed, path, runs, minimal, reproduced, fastCheck version, error, then counterexample, which is what gets cut. Replace cwd in error text with `.`.\nCoverage: total = every defined property, checked = held or broken, skipped = the rest. So --property, a replay or a timeout never gives a clean report. An id defined in two modules refuses the whole run, so a supplied module cannot replace a defined property.\nKeep the report within 262144 bytes: errors first, drop from the end, complete:false when cut. Exit 1 on any counterexample, else 2 when incomplete, else 0.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/toolbox/property-check.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/toolbox/property-check.mjs"
+      ],
+      "note": "One new rule, module-skipped (warning, path only): \"the run ended before this module loaded, so its properties are not counted\". It is separate from property-skipped so that the findings that name a property always number the same as coverage.total. QA's optional item 3 is done too: the working directory is now replaced in its file URL form, so from a folder named \"sp ace#1\" the error reads Module \"./x.json\" needs an import attribute. Report limits, order and exit codes are unchanged. No other tracked file uses these rule names.",
+      "startedAt": "2026-12-23T04:43:10.830Z",
+      "completedAt": "2026-12-23T04:43:14.018Z"
     },
     {
       "stepId": "step-4",
       "description": "Write packages/moe-daemon/src/toolbox/propertyCheck.test.ts. It spawns the script with process.execPath in temp projects whose node_modules/fast-check is a junction to the daemon's copy (unlink it before deleting the folder), and reads stdout with parseDiagnosticReport and isCleanReport. Fixtures use `import * as fc`. Run the cases concurrently.\nRows: an invariant that holds is clean, exit 0; a door state machine shrinks to [[\"lock\",\"open\"]], and running again with the reported seed and path gives the same counterexample and path; the same path after a fix is replay-passes and not clean; an endless loop with --seconds is property-timeout, exit 2, with later properties listed as skipped; a loop entered while shrinking still reports the counterexample; a property that never settles is a timeout; process.exit in a property is a crash; fc.pre(false) is exhausted; a flaky property has reproduced:false; --property lists the others as skipped and is not clean; duplicate id; undefined id; empty module; missing fast-check; console.log in a module does not break the report; --runs=10001, a repeated flag and `../x.mjs` are refused.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/propertyCheck.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/propertyCheck.test.ts"
+      ],
+      "note": "Added QA's row (expects property-timeout b.mjs, module-skipped c.mjs, property-skipped p), a row for the file URL, and one assertion in the table: coverage.total equals the number of findings that name a module and a property. Red first: on the landed script exactly those two rows fail (30 pass). Green: 32 of 32 on Windows with Node 24 and 22.24, and on Linux with Node 24.16; tsc clean.\nTrim, 164 to 156 lines, with no row or assertion dropped: the fast-check test is now two table rows that also pin the error text; the \"too long\" test is now one table row, whose length check (> 1900) became a minimum of 680 pairs in the counterexample (the old bound allowed 642, the real output has 691). Module findings now show their path, so every row says which module it means. One shared temp root replaced the list of roots; links are still removed first.\nMutants: 43 of 45 killed, among them the landed defect put back, which only the new row catches. The two survivors (path not compared, numRuns ignored) survive the landed tests too.\nCorrection to my step-3 note: a report cut to fit lists fewer findings than coverage.total, and it is incomplete.",
+      "startedAt": "2026-12-23T04:43:14.184Z",
+      "completedAt": "2026-12-23T04:43:20.312Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract.checkRefs[0] verbatim in Bash from the task worktree. Pass = exit 0, a clean typecheck, and all new tests run with none skipped. Use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Bash from the task worktree, after my last edit: exit 0, typecheck clean, 2 files and 60 tests passed (32 in propertyCheck.test.ts, 28 in diagnostics.test.ts), none skipped, 16 s of tests. Also green: parity-check.sh and npm run lint (the project gate), git diff --check. Size against the base ef156dc8, without the generated lockfile: 399 net lines (script 242, tests 156, package.json 1), so no waiver is needed.",
+      "startedAt": "2026-12-23T04:43:20.347Z",
+      "completedAt": "2026-12-23T04:45:25.168Z"
     },
     {
       "stepId": "step-6",
       "description": "Self-review this task's diff with adversarial-self-review. Check that no timeout, crash, cut run or stale replay path can exit 0 with a clean report, that nothing runs after the worker is terminated, and that a long path or counterexample still leaves `actual` valid JSON.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the diff against 13e5b5c5: nothing to change, so the step-5 gate run is still the last one after my last edit.\nSweep: all 512 ordered triples of 8 module kinds (good, failing property, hang, endless loop, process.exit, late throw, broken import, no properties), each report read with the daemon's own parser. coverage.total equals the properties of the modules that loaded, each of them is listed, every module is named, only modules after the one that ended the thread are module-skipped, and exit codes and clean are right: 0 problems. The same sweep on the landed script reports 1632.\nHostile runs: out of memory, an endless exit handler, a late process.exit, a module that exits after its export, two names for one file, 3000 properties before a hang (report 262107 bytes, module-skipped kept), --property with --path and a hang. None exits 0 or is clean unless every property was checked. A long path and counterexample still give valid JSON (table row).\nConsidered and left alone: when the script lies outside the working directory, Node's \"imported from\" text can name the script's own path; the plan only asks for the working directory to be replaced.",
+      "startedAt": "2026-12-23T04:45:25.235Z",
+      "completedAt": "2026-12-23T04:47:57.512Z"
     }
   ],
   "planRevision": 1,
@@ -93,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.567Z",
-  "updatedAt": "2026-12-23T04:21:21.040Z",
+  "updatedAt": "2026-12-23T04:47:57.513Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.674Z",
@@ -103,7 +134,7 @@
     "firstClaimAt": "2026-12-22T22:00:47.250Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 6,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -115,7 +146,14 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [
     {
       "item": "no broad tests silently removed.",
