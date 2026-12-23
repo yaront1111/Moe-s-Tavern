@@ -335,7 +335,7 @@ function passedOn(state: StateManager, current: Candidate | undefined, command: 
  * bound to a dispatch naming `check`: its command, and its checkId when set.
  * Trust comes only from stored records. May throw.
  */
-function trustedPassedOn(state: StateManager, task: Task, current: Candidate | undefined, check: OwedCheck,
+export function trustedPassedOn(state: StateManager, task: Task, current: Candidate | undefined, check: OwedCheck,
   environments: readonly string[]): boolean {
   const revision = task.approvedPlanRevision;
   if (!current || typeof current.treeSha !== 'string' || current.treeSha === '') return false;
