@@ -71,7 +71,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -84,16 +84,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:38:30.183Z",
-  "updatedAt": "2026-12-23T10:09:26.905Z",
+  "updatedAt": "2026-12-23T10:17:32.172Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:40:03.780Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T10:16:55.468Z",
+    "wallClockMs": 2211688
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-a1cc53b6"
+    "worker-a1cc53b6",
+    "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "xhigh",
@@ -134,10 +137,11 @@
   "planApprovedAt": "2026-12-23T10:00:24.635Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T10:00:22Z",
-    "at": "2026-12-23T10:09:26.905Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T10:14:08Z",
+    "at": "2026-12-23T10:17:32.172Z"
   },
   "workStartedAt": "2026-12-23T10:01:25.784Z",
   "reviewStartedAt": "2026-12-23T10:08:15.305Z",
@@ -180,5 +184,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T10:16:55.468Z",
+  "reviewCompletedAt": "2026-12-23T10:16:55.468Z",
+  "reviewSummary": "Verified dbcc909c32dea66849be542e9761f92e22be43ef on moe/work-2026-10-24 via git show and branch --contains; parent and tree match the candidate, 7 files +111/-16 (net 95), git diff --check clean. Re-ran task.verification = checkRefs[0] verbatim in a pinned Git Bash scratch clone (Windows Node 24.16.0): exit 0, npm ci, generate-init-files freshness, npx tsc --noEmit, Vitest 14 files / 561 passed / 2 win32 skips (guest frames, lossy filenames). bash scripts/tests/parity-check.sh && npm run lint passed. Verified normalized affectedFiles/newFiles under all three protected path kinds stop verified-local submit_plan before any write, naming the conflict and fix even with a pinned revision. Sibling paths and legacy/observe remain allowed. Passing runs with a new sibling test satisfy evidence, while unplanned protected edits still yield protected-check-changed through the predicate used by qa_approve. Policy unchanged; no human waiver needed. Architect and MCP guidance match the rule; only architect.reference.md changed in generated initFiles. Daemon tests mock readiness; no live VM certification claimed.",
+  "requiredCheckAtDone": null
 }

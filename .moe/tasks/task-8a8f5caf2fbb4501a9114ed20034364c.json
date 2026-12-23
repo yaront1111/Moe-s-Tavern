@@ -65,14 +65,19 @@
     {
       "stepId": "step-4",
       "description": "Self-review this row's diff. What could really be wrong here: evidence counted for a step that was reset and redone after the failed landing; a row without landingRetry, or with a malformed `landingRetry.at`, getting past the gate; prior attempts read when there is no landing retry, so that one malformed old record would block an ordinary completion.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T10:09:33.220Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "Self-review of the row's diff (8 files, +147/-20 against 8d621b72). No code change came out of it. One word changed in the new Landing retry sub-bullet of docs/MCP_SERVER.md (\"proved by\" to \"covered by\", because verification is agent-reported); checkRefs[0] was re-run after that edit.\n\nThe three risks the step names, each pinned by a test that a mutation of the gate turns red:\n- Step reset and redone after the failed landing: a reset clears completedAt, so the redone step is later than landingRetry.at and is refused.\n- No landingRetry, or an unreadable landingRetry.at: refused (NaN compares false).\n- Earlier attempts are read only inside the landingRetry branch, so one malformed old record cannot block an ordinary completion.\n\nTheoretical only, no code added:\n1. A task planned under legacy or observe that is strict only through the live project setting could count older strict evidence, if the profile were flipped twice around a QA reject and a failed legacy landing. A task planned under verified-local has its profile pinned at submit_plan, so it is not affected.\n2. A /ws board client could write a step's completedAt, because UPDATE_TASK does not strip implementationPlan. I found neither IDE client sending it, and it cannot create step evidence or landingRetry.\n\nThe target moved to dbcc909c, which touches docs/MCP_SERVER.md and initFiles.ts. I built that merge in a scratch clone: no conflicts, quality gate exit 0, tsc exit 0, 12 related test files / 484 tests passed, and the generator leaves the merged initFiles.ts unchanged.",
+      "startedAt": "2026-12-23T10:09:33.220Z",
+      "completedAt": "2026-12-23T10:16:19.025Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ec076262",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -84,12 +89,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:09:33.220Z",
+  "updatedAt": "2026-12-23T10:16:46.483Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -105,7 +110,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:38:43.402Z",
@@ -164,10 +170,23 @@
     }
   ],
   "filesModified": [
+    "packages/moe-daemon/src/util/executionAuthorization.ts",
     "packages/moe-daemon/src/tools/completeTask.ts",
-    "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
     "packages/moe-daemon/src/types/schema.ts",
-    "packages/moe-daemon/src/util/executionAuthorization.ts"
+    "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
+    "docs/MCP_SERVER.md",
+    "docs/SCHEMA.md",
+    "docs/roles/worker.reference.md",
+    "packages/moe-daemon/src/generated/initFiles.ts"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-23T10:16:46.481Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\"&&(export PATH=\"$HOME/.nvm/versions/node/v24.21.0/bin:$PATH\";G=src/generated/initFiles.ts;B=$(git merge-base \"$(git rev-parse -q --verify MERGE_HEAD||echo HEAD)\" origin/moe/work-2026-10-24)&&{ git diff --quiet $B -- scripts||{ echo \"FAIL scripts/ changed\";exit 1;};}&&S=$(mktemp -d)&&git clone -q --shared --no-checkout . $S/r&&git -C $S/r checkout -q --detach $B&&git diff --binary $B -- docs packages >$S/p&&{ [ ! -s $S/p ]||git -C $S/r apply --index $S/p;}&&cd $S/r&&npm run lint&&cd packages/moe-daemon&&npm ci --no-audit --no-fund -q&&npm run generate-init-files&&{ git diff --quiet -- $G||{ echo \"FAIL initFiles.ts stale\";exit 1;};}&&npx tsc --noEmit&&npx vitest run src/tools/{completionAuthorization,completeTask,finalizeAttempt,releaseTask}.test.ts src/__e2e__/{executionContract,rolloutControls}.e2e.test.ts src/util/{initFiles,targetedContextGuidance,qaCommitPolicy,blockedSeatGuidance,daemonGitDocs,executionContractDocs}.test.ts)",
+    "exitCode": 0,
+    "outputTail": " Test Files  12 passed (12)\n      Tests  325 passed (325)\n   Start at  12:13:58\n   Duration  7.33s (tests 70%, transform 22%, import 8%, worker 1%)",
+    "reportedAt": "2026-12-23T10:16:46.481Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "A verified-local task whose landing failed can now complete from its retry session.\n\nDoD 1: while task.landingRetry is set, moe.complete_task also counts a step completed at or before landingRetry.at when any attempt of the task holds evidence for it at the approved plan revision (assertCompletionEvidenceEligible, util/executionAuthorization.ts). The retry calls only get_context and complete_task, both in the VM seat's guest-mcp-tools.json. The new test runs this through two failed landings in a row.\nDoD 2: tests show EXECUTION_EVIDENCE_INELIGIBLE is still returned for a new attempt with no landingRetry, a changed plan revision, an unreadable landingRetry.at, and a step reset and redone after the failed landing. Earlier attempts are read only on a landing retry, so a malformed old record does not block an ordinary completion.\nDoD 3: worker.reference.md (LANDING rule), MCP_SERVER.md (Strict completion, new Landing retry bullet) and SCHEMA.md describe the rule; initFiles.ts matches the generator.\nDoD 4: nothing under scripts/ changed, so nothing needs re-certifying.\n\nChecks: checkRefs[0] verbatim after the last edit (Windows, Git Bash): exit 0, 12 files / 325 tests. With the old gate restored, only the acceptance test fails, with EXECUTION_EVIDENCE_INELIGIBLE. Seven one-condition mutations of the new rule each fail at least one test. Merged in a scratch clone with the target at dbcc909c: no conflicts, quality gate and tsc exit 0, 12 related files / 484 tests pass, initFiles.ts fresh.\n\nNot run: a retry in a real VM. The tests call the daemon tools in-process with the verified-local readiness check mocked as ready, because the project still refuses that profile. The live daemon picks this up only after its dist is rebuilt and it restarts. Two theoretical limits are in the step-4 note."
 }
