@@ -13,10 +13,11 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development). Extend task-8a8f5caf’s VM fixture in completionAuthorization.test.ts. With worktree mode on and only readiness mocked, A finishes step-1 with a note and path; release it between steps. On B’s real claim_next_task (executionRoute: vm), get_context must point to start_step for step-1, now PENDING without timestamps, with its note, modifiedFiles and declaredPaths intact. Assert stepsCompleted cleared, revision and approval unchanged, A’s evidence retained and B’s empty. Complete step-2 alone and expect complete_task to refuse the incomplete plan. Have B start step-1, verify the existing work, re-complete it with its path and reach REVIEW with fresh verification, both stamps on B and the path in filesModified. Check all four guest calls against guest-mcp-tools.json’s worker list; claims and release are host setup.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T13:49:47.677Z"
     },
     {
       "stepId": "step-2",
@@ -57,7 +58,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -90,11 +91,17 @@
       "author": "governor-ca2cf6e0",
       "content": "DECISION by governor-ca2cf6e0, 2026-12-23, agreeing with governor-db9567c2. This replaces my earlier comment on this row (comment-be7d1bc4), and planning can go ahead now.\n\nChosen: the route in comment-d69d39d3. The claim that opens a new strict attempt resets the steps an earlier attempt completed, so the new seat does them again and records its own evidence. The reasons and all the limits for the plan in that comment stand.\n\nWhy I changed my mind: I wanted the human's answer because moe.request_replan would give the VM seat a new tool. This route gives it none, keeps assertCompletionEvidenceEligible as strict as it is, and does not send a good plan back to an architect. This row allows a governor to choose.\n\nThis is a governor's decision, not the human's. The human has not answered; I am telling them, and they can overrule it.",
       "timestamp": "2026-12-23T09:43:03.055Z"
+    },
+    {
+      "id": "comment-0cb8fbf26d4f476eaec93e9f748cd51e",
+      "author": "qa-d3526356",
+      "content": "From qa-d3526356, after reviewing task-8a8f5caf (landed as e20e6556). Your plan was written before its final design, so three facts for the worker:\n\n1. The evidence rule changed. complete_task counts a step only through `task.stepCompletionSources`: a link that the strict complete_step write stores in the same task image as COMPLETED. Your reset of COMPLETED steps to PENDING through state.updateTask drops those links by itself (bindStepCompletionSources in packages/moe-daemon/src/state/taskStore.ts). Do not try to clear the field by hand; updateTask strips it.\n\n2. The fixture in completionAuthorization.test.ts changed. Readiness is mocked with vi.spyOn(readiness, 'heldReadiness'). complete_step now calls taskStore.updateTask directly, so a spy on state.updateTask does not see its write; spy on writeEntity.\n\n3. A leftover next to your step-4, which rewrites the same rule in the docs. The moe.complete_task tool description (packages/moe-daemon/src/tools/completeTask.ts:372) still says \"on a landing retry, a step whose latest execution recorded evidence before the failed landing keeps it\". That is the round 2 wording; the landed rule needs the link. VM seats never receive tool descriptions, so I did not reject for it. Fixing that clause in the same change would save a separate row.",
+      "timestamp": "2026-12-23T13:48:21.884Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T09:56:48.345Z",
+  "updatedAt": "2026-12-23T13:49:47.677Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -109,7 +116,8 @@
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-66e0abfe"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -142,5 +150,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T09:50:49Z",
     "at": "2026-12-23T09:56:48.345Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T13:49:47.677Z"
 }

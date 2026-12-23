@@ -41,18 +41,25 @@
     {
       "stepId": "step-3",
       "description": "Use test-driven-development with withSettingsPage in settings-wire.test.cjs, then add a static hint outside landingPolicy in SettingsPanel.getWebviewContent: “Excellence controls and tool status are unavailable in this IDE. Use Moe Settings → Excellence in JetBrains.” Assert it appears without a project and with hostile toolbox settings, without leaking their values. No controls, probes or new page messages. Save still sends exactly the four form keys via savedPayload; leave live policy updates alone.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-vscode/tests/settings-wire.test.cjs",
         "moe-vscode/src/panels/SettingsPanel.ts"
       ],
-      "startedAt": "2026-12-23T13:45:50.521Z"
+      "modifiedFiles": [
+        "moe-vscode/src/panels/SettingsPanel.ts",
+        "moe-vscode/tests/settings-wire.test.cjs"
+      ],
+      "note": "S12 (two cases: no project; hostile settings.toolbox) was written first and failed on the missing notice, then passed once SettingsPanel emitted the plan's exact sentence. I also added an <h2>Excellence</h2> above it. That is not in the plan: without a heading the line reads as part of Landing & Gate Policy.\nS12 asserts: the notice appears once, outside the landingPolicy section; no toolbox value in the page; exactly the six existing controls; no frame or page message before Save; Save sends the four form keys and posts one message. In a scratch copy it fails on all 7 faults tried (notice inside the live section, notice only with a project, a button with and without an id, approvals shown raw, disabled tools shown escaped, a request on open).\nRuns: npm run compile exit 0; settings-*.test.cjs 31/31.\nFull npm test in this seat: 11 failures in protected-runtime and verified-local-launch. They are not from this change: clean HEAD c430c4ee fails the same 11 here, and with a TEMP path that has no worker id my tree gives 847 passed, 0 failed, 15 skipped. Those tests rename the first worker-<hex> they find, and a seat's TEMP contains one. Filed as task-02d0d7862f694646a14ad2aea85932c6. They are not in this task's gate.",
+      "startedAt": "2026-12-23T13:45:50.521Z",
+      "completedAt": "2026-12-23T13:49:43.521Z"
     },
     {
       "stepId": "step-4",
       "description": "Verify once under the jetbrains-gradle lease: run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), JDK 21 and Node 24. Require both legs green and record fresh output; release the lease even on failure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T13:49:43.546Z"
     },
     {
       "stepId": "step-5",
@@ -105,7 +112,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.067Z",
-  "updatedAt": "2026-12-23T13:45:50.522Z",
+  "updatedAt": "2026-12-23T13:49:43.547Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.912Z",
@@ -115,7 +122,7 @@
     "firstClaimAt": "2026-12-22T22:56:33.223Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -127,7 +134,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:03:06.566Z",

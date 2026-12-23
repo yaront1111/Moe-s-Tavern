@@ -1,0 +1,34 @@
+{
+  "id": "task-02d0d7862f694646a14ad2aea85932c6",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: VS Code launcher tests fail in any agent seat, because they rename the first worker-<hex> they find and a seat's TEMP path contains one",
+  "description": "In a seat, `cd moe-vscode && npm test` fails 11 tests (protected-runtime L1, L4, L6, L7; verified-local-launch V1, V2, V4, V7 x4). launchedCommand (tests/protected-runtime.test.cjs:215) replaces only the first /worker-[0-9a-f]{8}/ with worker-ID. The launcher sets TEMP to .scratch/worker-<hex>/..., so the path is renamed and the real -WorkerId is not.\nEvidence at c430c4ee, no local change: 11 of 77 fail with TEMP under .scratch/worker-ec076262; 0 fail with a TEMP path that has no worker id. posix-launch-line.test.cjs:183 has the same pattern. Match the id where it is an argument (after -WorkerId / --worker-id).",
+  "definitionOfDone": [
+    "protected-runtime, verified-local-launch and posix-launch-line tests pass with TEMP set to a path that contains worker-<8 hex>, and with one that does not",
+    "The worker id is still checked at its argument position, so a missing or misplaced -WorkerId or --worker-id fails"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 546.7,
+  "comments": [
+    {
+      "id": "comment-1ae00ec4ebfc4ad2a3dc6785428d4d6d",
+      "author": "worker-ec076262",
+      "content": "There are two copies of the pattern behind the 11 failures: protected-runtime.test.cjs:215, and verified-local-launch.test.cjs:221 (`/(architect|worker|qa|governor)-[0-9a-f]{8}/`), so an architect, qa or governor seat's TEMP path breaks the second file too. I did not see posix-launch-line.test.cjs:183 fail; on this Windows host I only read it.",
+      "timestamp": "2026-12-23T13:49:35.843Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T13:49:11.452Z",
+  "updatedAt": "2026-12-23T13:49:35.843Z"
+}

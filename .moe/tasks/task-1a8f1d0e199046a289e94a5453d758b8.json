@@ -71,8 +71,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -305,7 +305,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T10:08:56.470Z",
+  "updatedAt": "2026-12-23T13:49:13.900Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,
@@ -326,7 +326,8 @@
     "governor-a42b7613",
     "governor-f24f6a2b",
     "worker-a2195d10",
-    "worker-79284a81"
+    "worker-79284a81",
+    "worker-69e55210"
   ],
   "commits": [
     {
@@ -398,14 +399,11 @@
     "sessionId": "worker-79284a81@2026-12-23T09:48:29Z",
     "at": "2026-12-23T09:51:33.407Z"
   },
-  "blockedReason": "Step 3 awaits the human's exact promotion decision, which governor comment-e39e82df explicitly says does not exist yet (no bounded hold). That comment now supplies Windows E1-E10 PASS on a restricted assertionRoots recipe and the Linux WSL-partial outcome; it also records two unresolved failed paths: EXECUTION_EVIDENCE_INELIGIBLE on landing retry (8a8f5caf) and protected-check-changed for the runbook's whole-test assertionRoots (d4671b00). Reuse those existing bug rows, then obtain the human decision before updating the promotion/platform record. No promotion or fresh gate success claimed; no file changes. Handoff/addendum comments e6fb9982 and f0b62f34 replace unavailable Serena memory. Once dependencies complete, the next worker must still check for the human decision and current operator evidence before continuing.",
-  "blockedOnTaskIds": [
-    "task-8a8f5caf2fbb4501a9114ed20034364c",
-    "task-d4671b00ffcf414b90b34298ba3622bd"
-  ],
+  "blockedReason": null,
+  "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-23T09:51:19.992Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-5",

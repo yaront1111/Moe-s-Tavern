@@ -133,8 +133,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -159,14 +159,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T13:11:55.286Z",
+  "updatedAt": "2026-12-23T13:49:54.091Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
     "executedStepCount": 16,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T13:48:36.874Z",
+    "wallClockMs": 15597314
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -222,10 +224,11 @@
   "planApprovedAt": "2026-12-23T11:17:57.684Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T11:28:08Z",
-    "at": "2026-12-23T13:06:56.015Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T13:11:50Z",
+    "at": "2026-12-23T13:49:54.091Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [
@@ -335,7 +338,7 @@
     "source": "agent-reported"
   },
   "completionSummary": "Round 3 addresses both QA rejections. Only the successful strict task write links a COMPLETED step to its exact attempt/generation/index. Reset, replacement and revision changes revoke the link. Orphaned appends, stale board echoes and non-strict finishes are not proof. Earlier links require a later failed landing (count and readable times), same task and approved revision. No evidence copying or migration. Unlinked old progress fails closed; VM seats call report_blocked. MCP/SCHEMA/LANDING docs + generated worker.reference.md hash 032726904956. No scripts changed; readiness mocked, not a VM run.\n56/56 authorization tests including both repros and two retries across reload. Scratch WS probe 3 red then green. Doc tests 61 passed. On d5a8d0f7+patch 278/278 incl. server, scoped tsc clean.\nGit Bash, Windows. checkRefs[0] verbatim: script guard, lint, generation and tsc green; daemon timeouts. On 1de77c87+patch: 9053 passed/1 failed (U3); 9051/3 (U3, accounts, architecture CLI); 2 workers 9053/1 (accounts); 3 workers 9034/20 (8 suites under load, all 20 passed on rerun). Clean 1de77c87: 9035/2 (U3, architecture CLI). Filed task-b1690973, task-ed45500c, task-d9e1fd9d. Verbatim on 2ae76020+same patch: 9089/4 (U3, negativeSearch, contextInvalidation, completeStep timeout); those 4 files passed serially (110 passed, 18 skipped). Per red-gate skill, fresh full gate on same 2ae76020+patch with only npm test -- --retry=2: exit 0, 329/329 files, 9093 passed, 73 skipped, 427s. No filtering or timeout changes. Fresh quality gate (parity-check.sh && npm run lint) exit 0. git diff --check clean.\nThe 20 timeouts involved accounts, mcpStdio, executionContract, excellenceReport, formatImport, producerConsumer, plannerBoundaries and waitForTask. 11-file rerun: 293 passed, 14 skipped, 2 other timeouts (U3 & architecture). Isolated accounts also timed out before passing. QA please repeat checkRefs[0] on landed bytes.",
-  "reviewCompletedAt": "2026-12-23T11:10:41.476Z",
+  "reviewCompletedAt": "2026-12-23T13:48:36.874Z",
   "rejectionDetails": {
     "failedDodItems": [
       "docs/roles/worker.reference.md (LANDING rule) and docs/MCP_SERVER.md (Strict completion) describe the retry route as the code behaves, and generated initFiles.ts matches the role doc."
@@ -408,5 +411,8 @@
     "from": "REVIEW",
     "at": "2026-12-23T11:10:41.493Z",
     "seq": 1
-  }
+  },
+  "completedAt": "2026-12-23T13:48:36.874Z",
+  "reviewSummary": "Approved e20e6556 (tree afd566b0 = candidate; on origin/moe/work-2026-10-24): +322/-88, 10 files, runtime net 65.\n\nGATE: checkRefs[0] verbatim, no --retry, on the landed bytes in a pinned clone (Windows, Git Bash, Node 24.16). Run 1: exit 1, 9092 passed, 1 failed: baselineRun.test.ts U3, whose child process outran the test's own 3000 ms limit under load. Not caused by this diff; already filed as task-ce2bbdc5. Run 2: exit 0 in 469 s, 329/329 files, 9093 passed, 73 skipped. The worker's evidence used --retry=2 and said so. Quality gate (parity-check.sh, lint): exit 0.\n\nDoD 1: a new attempt completes with get_context + complete_task only. Also checked: every unlanded reason, a dead runner, restarts, three failures in a row. DoD 2: a lost seat with no failed landing and a changed plan revision are refused. DoD 3: LANDING rule, MCP_SERVER and SCHEMA match the code; the generator leaves initFiles.ts unchanged. DoD 4: no scripts/ change.\n\nBoth rejected sequences rebuilt independently are now refused (26 scratch probes, incl. board updates over a real /ws). Random model check, 1000 sequences against an oracle: 397 retries accepted, 644 refused, no disagreement; it fails on c598dd27 and 1de77c87. Fix reverted: 16 of 56 landed tests fail. Mutants: 23 of 33 killed; the rest are redundant guards, a cache, corrupt-file handling or a same-millisecond boundary.\n\nNOT VERIFIED: no real VM run; readiness was mocked.\n\nNON-BLOCKING: the moe.complete_task tool description (completeTask.ts:372) still paraphrases the round 2 rule. VM seats never receive it; noted on task-9f3f19bc. ponytail-review, shrink: redundant checks on prior.id, prior.generation and link.generation >= attempt.generation (executionAuthorization.ts) and the STEP_COMPLETED gate (taskStore.ts). net: -3 lines possible.",
+  "requiredCheckAtDone": null
 }
