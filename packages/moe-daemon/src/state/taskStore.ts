@@ -54,7 +54,7 @@ import { removeEntityFile, unlinkWithRetry } from './persistence.js';
 /** Hard cap on declared dependency ids per task (dependsOn / blockedOnTaskIds). */
 export const MAX_TASK_DEPENDENCY_IDS = 20;
 
-const CREATED_BY_VALUES = new Set(['HUMAN', 'WORKER', 'ARCHITECT', 'QA', 'GOVERNOR']);
+const CREATED_BY_VALUES = new Set(['HUMAN', 'WORKER', 'ARCHITECT', 'QA', 'GOVERNOR', 'EXCELLENCE']);
 
 /**
  * Upper bound of the plan-revision domain — a JS safe integer, which is also

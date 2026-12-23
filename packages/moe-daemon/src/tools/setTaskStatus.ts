@@ -69,7 +69,7 @@ function isValidTransition(from: TaskStatus, to: TaskStatus): boolean {
 export function setTaskStatusTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.set_task_status',
-    description: 'Architect/governor/human: set task status (optionally with a reopen reason). A caller whose workerId resolves to neither role (a worker or QA seat) is refused with NOT_ALLOWED and should ask a governor in #governors to move the row. A row the qa_reject hard cap parked for human review (needsHumanReview) refuses any supplied workerId with NOT_ALLOWED; only the human path (no workerId) moves it, which clears the flag.',
+    description: 'Architect/governor/human: set task status (optionally with a reopen reason). A caller whose workerId resolves to neither role (a worker or QA seat) is refused with NOT_ALLOWED and should ask a governor in #governors to move the row. A row the qa_reject hard cap parked for human review (needsHumanReview) refuses any supplied workerId with NOT_ALLOWED; only the human path (no workerId) moves it, which clears the flag. Likewise only the human path moves a task with createdBy EXCELLENCE out of BACKLOG.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -125,6 +125,13 @@ export function setTaskStatusTool(_state: StateManager): ToolDefinition {
       // path (no workerId key) still moves and un-parks it.
       if (params.workerId !== undefined && task.needsHumanReview === true) {
         throw notAllowed('set_task_status', `Task ${task.id} is parked for human review: its reopen budget and the architect re-plan are exhausted. A human must reopen or approve it; an agent seat cannot.`);
+      }
+
+      // The owner approves a shared tool when its task leaves BACKLOG, so no
+      // seat moves an Excellence task out of it (shelving counts as a move).
+      if (params.workerId !== undefined && task.createdBy === 'EXCELLENCE'
+        && task.status === 'BACKLOG' && params.status !== 'BACKLOG') {
+        throw notAllowed('set_task_status', `Task ${task.id} was filed by the Excellence role: only a person moves it out of BACKLOG; an agent seat cannot.`);
       }
 
       // Validate status transition

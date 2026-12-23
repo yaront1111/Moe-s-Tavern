@@ -159,6 +159,71 @@ describe('moe.create_task guardrails + attribution', () => {
     });
   });
 
+  // The owner decides which tools are built, so this seat only files BACKLOG
+  // rows, and repeated runs cannot fill the board.
+  describe('Excellence seat', () => {
+    const EXCELLENCE = 'excellence-1a2b3c4d';
+
+    beforeEach(async () => {
+      h.setupMoeFolder();
+      h.createEpic();
+      await h.state.load();
+      // The launcher's team: no role, so the id gives it.
+      const team = await h.state.createTeam({ name: 'Excellence' });
+      await h.state.createWorker({
+        id: EXCELLENCE, type: 'CLAUDE', projectId: 'proj-test', epicId: 'epic-1',
+        currentTaskId: null, status: 'IDLE',
+      });
+      await h.state.addTeamMember(team.id, EXCELLENCE);
+    });
+
+    /** Seeds one row per status, by the given author. */
+    async function seed(createdBy: Task['createdBy'], statuses: Task['status'][]): Promise<string[]> {
+      const ids = statuses.map((status, i) =>
+        h.createTask({ id: `task-${createdBy.toLowerCase()}-${i}`, createdBy, status, order: i + 1 }).id);
+      await h.state.load();
+      return ids;
+    }
+
+    const taskFiles = () => fs.readdirSync(path.join(h.moePath, 'tasks')).length;
+
+    it('stores BACKLOG and EXCELLENCE whatever the arguments say, also after a reload', async () => {
+      const { task } = await create({ title: 'Shared check', workerId: EXCELLENCE, status: 'WORKING', createdBy: 'HUMAN' });
+      expect(task).toMatchObject({ status: 'BACKLOG', createdBy: 'EXCELLENCE' });
+      await h.state.load();
+      expect(h.state.getTask(task.id)).toMatchObject({ status: 'BACKLOG', createdBy: 'EXCELLENCE' });
+    });
+
+    it.each(['DONE', 'ARCHIVED'] as const)('refuses the fourth open task until one is %s, and writes no file', async (closed) => {
+      // Open is every status except DONE and ARCHIVED, not only BACKLOG.
+      const open = await seed('EXCELLENCE', ['BACKLOG', 'WORKING', 'REVIEW']);
+      const err = await create({ title: 'Fourth', workerId: EXCELLENCE }).then(
+        () => null,
+        (e: unknown) => e as { codeName?: string; message: string },
+      );
+      expect(err?.codeName).toBe('NOT_ALLOWED');
+      expect(err?.message).toContain('limit 3');
+      for (const id of open) expect(err?.message).toContain(id);
+      expect(taskFiles()).toBe(3);
+      expect(h.state.tasks.size).toBe(3);
+
+      await h.state.updateTask(open[0], { status: closed });
+      expect((await create({ title: 'Fourth', workerId: EXCELLENCE })).success).toBe(true);
+      expect(taskFiles()).toBe(4);
+    });
+
+    it('does not count the open tasks of other authors', async () => {
+      await seed('ARCHITECT', ['BACKLOG', 'BACKLOG', 'BACKLOG']);
+      expect((await create({ title: 'First', workerId: EXCELLENCE })).task.createdBy).toBe('EXCELLENCE');
+    });
+
+    it('does not limit another role while three Excellence tasks are open', async () => {
+      await seed('EXCELLENCE', ['BACKLOG', 'BACKLOG', 'BACKLOG']);
+      const { task } = await create({ title: 'Plan me', workerId: 'architect-1', status: 'PLANNING' });
+      expect(task).toMatchObject({ status: 'PLANNING', createdBy: 'ARCHITECT' });
+    });
+  });
+
   describe('advisory guardrails (creation NEVER hard-fails)', () => {
     it('warns — does not throw — when the target column is at its WIP limit', async () => {
       h.setupMoeFolder({

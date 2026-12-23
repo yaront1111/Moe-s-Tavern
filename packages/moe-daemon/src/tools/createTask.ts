@@ -1,7 +1,7 @@
 import type { ToolDefinition } from './index.js';
 import type { StateManager } from '../state/StateManager.js';
 import type { Task, TaskStatus, TaskPriority } from '../types/schema.js';
-import { missingRequired, invalidInput } from '../util/errors.js';
+import { missingRequired, invalidInput, notAllowed } from '../util/errors.js';
 import { MAX_TASK_DEPENDENCY_IDS } from '../state/taskStore.js';
 import { validateStringArrayValue, MAX_EPIC_RAIL_CHARS } from '../state/validators.js';
 import { resolveMaxTasksPerEpic } from '../util/planSize.js';
@@ -53,12 +53,31 @@ const ROLE_TO_CREATED_BY: Record<string, Task['createdBy']> = {
   qa: 'QA',
   governor: 'GOVERNOR',
   worker: 'WORKER',
+  excellence: 'EXCELLENCE',
 };
+
+/** How many tasks of the Excellence role can be open (not DONE or ARCHIVED) at once. */
+const MAX_OPEN_EXCELLENCE_TASKS = 3;
+
+/**
+ * Refuses a create from an Excellence seat while the board holds the limit of
+ * open EXCELLENCE tasks. The daemon cannot see where a CLI session starts, so
+ * the limit counts the board. Call it before any write.
+ */
+function assertExcellenceTaskLimit(state: StateManager): void {
+  const open = Array.from(state.tasks.values())
+    .filter((t) => t.createdBy === 'EXCELLENCE' && t.status !== 'DONE' && t.status !== 'ARCHIVED');
+  if (open.length < MAX_OPEN_EXCELLENCE_TASKS) return;
+  throw notAllowed(
+    'create_task',
+    `the Excellence role already has ${open.length} open tasks (limit ${MAX_OPEN_EXCELLENCE_TASKS}): ${open.map((t) => t.id).join(', ')}. The owner must finish or archive one of them first.`
+  );
+}
 
 export function createTaskTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.create_task',
-    description: 'Create a new task in an epic. Guardrails (column WIP limits, per-epic task ceiling, meta-title consolidation, DoD shape) are ALL ADVISORY — creation never hard-fails; read `warnings` in the response. Pass workerId so the row is attributed to your role (createdBy).',
+    description: 'Create a new task in an epic. Guardrails (column WIP limits, per-epic task ceiling, meta-title consolidation, DoD shape) are ALL ADVISORY: read `warnings` in the response. The exception is an Excellence seat: its task always starts in BACKLOG, and is refused with NOT_ALLOWED while three tasks of that role are open. Pass workerId so the row is attributed to your role (createdBy).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -198,12 +217,17 @@ export function createTaskTool(_state: StateManager): ToolDefinition {
       const resolvedCreatedBy: Task['createdBy'] =
         (resolvedRole && ROLE_TO_CREATED_BY[resolvedRole]) || params.createdBy || 'WORKER';
 
+      // The owner decides which tools are built, so an Excellence seat only
+      // files BACKLOG rows, whatever status it asks for.
+      const isExcellence = resolvedRole === 'excellence';
+      if (isExcellence) assertExcellenceTaskLimit(state);
+      const creationStatus: TaskStatus = isExcellence ? 'BACKLOG' : params.status || 'BACKLOG';
+
       // Column WIP limit at creation — WARNING ONLY. The transition path
       // (set_task_status / board) throws at the limit, but a creation must
-      // never hard-fail: a full column cannot be allowed to wedge a
-      // rail-mandated spinoff; the anti-stuck duty is carried by seat-freeing
-      // and dependency auto-unblock, not by creation brakes.
-      const creationStatus: TaskStatus = params.status || 'BACKLOG';
+      // not: a full column cannot be allowed to wedge a rail-mandated spinoff;
+      // the anti-stuck duty is carried by seat-freeing and dependency
+      // auto-unblock, not by creation brakes.
       const columnLimits = state.project?.settings?.columnLimits;
       if (columnLimits && typeof columnLimits[creationStatus] === 'number') {
         const limit = columnLimits[creationStatus];
@@ -222,7 +246,7 @@ export function createTaskTool(_state: StateManager): ToolDefinition {
         description: params.description,
         definitionOfDone,
         taskRails,
-        status: params.status,
+        status: creationStatus,
         priority: params.priority,
         parentTaskId: params.parentTaskId,
         order,

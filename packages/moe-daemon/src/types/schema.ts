@@ -1031,7 +1031,7 @@ export interface Task {
    * resolves the caller's team role (workerId param) so agent-created rows are
    * attributable per role. Additive widening — old records stay valid.
    */
-  createdBy: 'HUMAN' | 'WORKER' | 'ARCHITECT' | 'QA' | 'GOVERNOR';
+  createdBy: 'HUMAN' | 'WORKER' | 'ARCHITECT' | 'QA' | 'GOVERNOR' | 'EXCELLENCE';
   parentTaskId: string | null;
   /**
    * Declared prerequisites (task ids). Gates WORKING-status claims ONLY:

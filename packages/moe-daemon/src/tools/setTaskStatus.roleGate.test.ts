@@ -85,4 +85,33 @@ describe('moe.set_task_status role gate', () => {
     expect(h.state.getTask('task-review')!.status).toBe('DONE');
     expect(h.state.getTask('task-plan')!.status).toBe('ARCHIVED');
   });
+
+  // The owner approves a shared tool when its task leaves BACKLOG.
+  describe('an EXCELLENCE task in BACKLOG', () => {
+    beforeEach(async () => {
+      h.createTask({ id: 'task-tool', status: 'BACKLOG', createdBy: 'EXCELLENCE' });
+      h.createTask({ id: 'task-human', status: 'BACKLOG', createdBy: 'HUMAN' });
+      await h.state.load();
+    });
+
+    it.each(
+      ['seat-arch', 'governor-1'].flatMap((seatId) =>
+        ['PLANNING', 'WORKING', 'REVIEW', 'ARCHIVED'].map((status) => [seatId, status] as const))
+    )('(e1) refuses %s moving it to %s and writes nothing', async (seatId, status) => {
+      const before = structuredClone(h.state.getTask('task-tool'));
+      await expect(move('task-tool', status, seatId)).rejects.toMatchObject({
+        codeName: 'NOT_ALLOWED',
+        message: expect.stringContaining('only a person'),
+      });
+      expect(h.state.getTask('task-tool')).toEqual(before);
+    });
+
+    it('(e2) lets a person (no workerId) move it to PLANNING', async () => {
+      await expect(move('task-tool', 'PLANNING')).resolves.toMatchObject({ success: true, status: 'PLANNING' });
+    });
+
+    it.each(['seat-arch', 'governor-1'])('(e3) lets %s move a task of another author', async (seatId) => {
+      await expect(move('task-human', 'PLANNING', seatId)).resolves.toMatchObject({ success: true, status: 'PLANNING' });
+    });
+  });
 });
