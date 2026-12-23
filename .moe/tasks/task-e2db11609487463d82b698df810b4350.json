@@ -88,8 +88,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -121,14 +121,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T11:17:43.393Z",
+  "updatedAt": "2026-12-23T11:27:49.721Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 10,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T11:27:02.938Z",
+    "wallClockMs": 44516547
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -177,10 +179,11 @@
   "planApprovedAt": "2026-12-22T23:07:56.902Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T11:04:30Z",
-    "at": "2026-12-23T11:12:16.997Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T11:17:36Z",
+    "at": "2026-12-23T11:27:49.721Z"
   },
   "workStartedAt": "2026-12-23T10:22:16.710Z",
   "reviewStartedAt": "2026-12-23T11:11:35.714Z",
@@ -230,7 +233,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T11:04:21.195Z",
+  "reviewCompletedAt": "2026-12-23T11:27:02.938Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Deliver only matched EXCELLENCE_STATUS payloads to the internal consumer for allowlisted rendering in EX-22c. Send refusal, disconnect, dispose, timeout, malformed envelope and EXCELLENCE error resolve unavailable, without automatic retry or retaining pending calls."
@@ -273,5 +276,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T11:27:02.938Z",
+  "reviewSummary": "Reviewed completion e29ea5ab (rework, 2 files, +18/-15) on top of df6f9e55 (3 files, +396/-7): 392 net lines, only the three planned files. Both are on origin/moe/work-2026-10-24, and candidate tree 890e464e equals the commit's tree.\n\nBoth reject #1 findings are fixed:\n- requestExcellence returns a .copy() of the cleanup stage (MoeProjectService.kt:564-566), so a caller's cancel can no longer skip the map removal.\n- messageQueue, its reconnect drain and the private handleMessage are gone; git grep finds no use left in moe-jetbrains.\n\nGate re-run on a git archive snapshot of e29ea5ab (Git Bash, JDK 21.0.11, jetbrains-gradle lease, released): `cd moe-jetbrains && ./gradlew test --rerun` exit 0 in 113 s. 770 tests: 764 passed, 6 skipped, 0 failures or errors. MoeProjectConnectionTest 35/35, and 35/35 again while two other builds ran. GRADLE_OPTS turned the Gradle daemon off and ran Kotlin in process; no Java process was left behind.\n\nMutation checks, all caught by the expected tests: without .copy() the new cancellation case fails (\"Cancelled request remained pending after timeout\"); not failing a swapped-out client's calls fails the retired-socket case; not consuming the legacy refusal fails the private-errors case; ignoring the reply id fails four correlation cases.\n\nDoD 1: exact payloads, limits and refusals are tested, limits match the daemon's parser (excellence.ts), and nothing sends on connect or refresh. DoD 2: sends go through MoeCommandSender.sendMessage and match on socket and id. DoD 3: every unavailable path gives null and leaves no pending call, now including a cancelled one. DoD 4: Excellence errors stay private; readiness, snapshots, other errors and project isolation still pass.\n\nNot verified: an exchange with a real EX-22a daemon, because task-13bf6da2 has not landed. Its in-progress code uses the same requestId shape.",
+  "requiredCheckAtDone": null
 }

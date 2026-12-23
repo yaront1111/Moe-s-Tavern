@@ -26,19 +26,25 @@
     {
       "stepId": "step-2",
       "description": "Use test-driven-development: extend the real Codex pipeline harness on both Windows engines. Have a fake CLI start a finite Python subprocess with CREATE_BREAKAWAY_FROM_JOB and inherited stdout after job assignment (detached alone isn't breakaway). Prove a writer marker arrives, then leave it open. Time from CLI exit, not cold startup: reach the post-flight $cliExitForLaunch read with 23 by grace + 3s, holder alive, MOE_CLI_PIPE_DETACHED once, no false MOE_CLI_ORPHANS_ENDED. Require red on today's wait. Use isolated env, bounded cleanup of only recorded fixture children.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/prompt-cache-launcher.test.mjs"
       ],
-      "startedAt": "2026-12-23T11:03:06.732Z"
+      "modifiedFiles": [
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Added the breakaway regression test, red on today's code for the right reason. New test \"a process that left the guard's job cannot hold the session open\" runs the real cut Codex exec block with a Python fake CLI that starts a leftover with CREATE_BREAKAWAY_FROM_JOB and its own stdout, with the grace cut to 1 s. It passes every check up to the wait (exit 23 at the real $cliExitForLaunch line, the leftover's marker line reached the helper), then fails: \"post-flight started 30.247s after the CLI exited\" (powershell.exe) and \"30.286s\" (pwsh.exe), which is the leftover's whole 30 s lifetime; the bound is grace + 3 s. The leftover ends itself when the test removes its folder, so nothing is killed by PID. Also moved the launcher script the two older pipeline tests built by hand into one helper (codexExecScript, with $ErrorActionPreference='Stop' as in the launcher); their assertions are unchanged and they still pass (5/5). Baseline of the three gate files before any change: 229/229. Probe: with an outer job that forbids breakaway the child still leaves the inner job, so the fixture also works on CI hosts.",
+      "startedAt": "2026-12-23T11:03:06.732Z",
+      "completedAt": "2026-12-23T11:26:10.354Z"
     },
     {
       "stepId": "step-3",
       "description": "Exercise the real receipt and witness merge in that case: burst more than a pipe buffer, ending with Unicode, completed file_change events and a final turn.completed without newline. Assert exact pending/reported launch pair, token totals and full $script:MoeToolWritten paths. Keep clean/early+late in-job tests; cover mixed holders (only the job member named and ended), literal argv and Git guard env through native and .cmd/.ps1 launches.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:26:10.374Z"
     },
     {
       "stepId": "step-4",
@@ -103,12 +109,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T11:03:06.732Z",
+  "updatedAt": "2026-12-23T11:26:10.374Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -119,7 +125,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",
