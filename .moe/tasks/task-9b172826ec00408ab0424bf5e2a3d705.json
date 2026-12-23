@@ -1,0 +1,118 @@
+{
+  "id": "task-9b172826ec00408ab0424bf5e2a3d705",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: with core.fsmonitor=true, every task worktree and scratch repo a seat touches leaves a Git file watcher running, until the PC runs short of memory",
+  "description": "MEASURED by governor-ca2cf6e0 on the Windows host, 2026-12-23 about 16:00Z:\n- 379 `git fsmonitor--daemon run --detach` processes, 23.7 GB private memory in total (64 MB each). By start day: 8, 6, 46, 173, 146 (19 to 23 December).\n- At the low point the PC had 0.7 GB RAM and 11 GB commit free of 133 GB. Other programs used most of the RAM: the watchers' working set was only about 1.8 GB. Their cost is mainly commit.\n- By repository, from the pipe names: 69 scratch repos under D:\\projexts\\moes, 23 moes task worktrees, 123 scratch repos and 52 task worktrees of D:\\projexts\\OSIOS, 100 repos in other temp folders, 2 worktrees of vl-e2e, and about 10 real checkouts. Every one of those git directories still exists.\n\nCAUSE: the user's global ~/.gitconfig has core.fsmonitor=true (Git for Windows 2.54.0). With it, a command such as `git status` starts one detached watcher per working tree. None of the 379 belongs to a deleted repository, so a watcher seems to live as long as its repository does. Seats, their tests and the wrapper use Git in many short-lived repositories that nobody needs watched.\n\nWHERE: neither launcher turns the setting off for the seat or for its own Git calls. At origin/moe/work-2026-10-24, scripts/moe-agent.ps1 and moe-agent.sh already append entries through GIT_CONFIG_COUNT/KEY/VALUE near ps1:9878-9921 and sh:9914-9957. That is one candidate to reuse; the choice is the plan's. Only the local runner passes core.fsmonitor=false today (scripts/local-runner/source-export.mjs:25, admission.mjs).\n\nLIMITS\n- Do not edit the user's global Git config, and do not stop watchers that already run: the governor is asking the human about those.\n- Keep any GIT_CONFIG_* entries the operator already set.\n- Some tests set core.fsmonitor or GIT_CONFIG_* on purpose (scripts/tests/local-runner.test.mjs A5, local-runner-snapshot.test.mjs E8, requiredChecks.snapshot.test.ts). They must still test what they test now.\n- A live seat gets launcher changes only at its next start.",
+  "definitionOfDone": [
+    "With core.fsmonitor=true in the global Git config, a seat started by either launcher that runs `git status` in its task worktree and in a new scratch repository leaves no fsmonitor watcher running for them; a test proves this and fails on the current launchers",
+    "The wrapper's own Git calls in a task worktree start no watcher either",
+    "Existing GIT_CONFIG_* entries from the operator are kept, and the existing fsmonitor and GIT_CONFIG tests still pass with no assertion weakened",
+    "ps1 and sh behave the same (parity check passes), and docs/TROUBLESHOOTING.md says how to spot and stop leftover watchers"
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add a failing fsmonitor regression to the real launcher fixture (test-driven-development). Give Bash, Windows PowerShell 5.1 and pwsh a private GIT_CONFIG_GLOBAL with core.fsmonitor=true and no inherited count. Use a WORKING FAKE_CLAIM_WORKSPACE (moe/control, target moe/guard) so the fake CLI runs in the actual task worktree. Run git status there and in a new scratch repo using the seat environment; require success and effective core.fsmonitor=false in each. Independently pin the wrapper's own worktree Git before launch: match a real -C worktree status or read-tree to its final false config by Trace2 sid (GIT_TRACE2_EVENT + GIT_TRACE2_CONFIG_PARAMS=core.fsmonitor).",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/agent-git-guard.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "On daemon-capable Git (required on this Windows host), prove unwrapped status starts a watcher in a separate fixture repo, then check git fsmonitor--daemon status from outside the seat for both test paths after wrapper exit. Require the known not-running result, not any error. In finally stop only watchers started in these fresh fixtures, even on red. Keep the config and wrapper probes on unsupported hosts. For the existing two-pair cases pin the new slot and both operator pairs: exact CLI counts 4 for guarded/lowercase and 3 for non-Git, unchanged caller, hook behavior, invalid-count refusal and original PS count/unused-slot restoration.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/agent-git-guard.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "In both launchers install a process-only core.fsmonitor=false pair once just before the seat loop, ahead of control follow and worktree provisioning, through postflight/rescue. Append at the inherited GIT_CONFIG_COUNT; validate bounded decimal input before arithmetic, allowing empty/unset as zero and retaining MOE_AGENT_GIT_GUARD_FAILED for malformed counts. Keep the conditional hooks include CLI-only at the next slot. Reuse an identical trailing pair on Bash exec reload; in the PowerShell pass save and restore count and displaced key/value in finally, even on failure. Don't wrap top-level function definitions (AST consumers). No Git config file writes or daemon stops in production.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/moe-agent.ps1"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Beside Agent Git-write refusal, distinguish the seat-wide fsmonitor setting from the CLI-only hook guard. Explain relaunch, how to recognize leftover git fsmonitor--daemon run --detach processes and how an operator checks, stops and rechecks one confirmed idle worktree with git -C \"<path>\" fsmonitor--daemon status/stop. No bulk kills or global edits.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verify from the Windows-drive task root in WSL with executionContract.checkRefs[0]. Record the original launcher failures and fresh gate output, including the three engine cases, parity, local-runner and daemon results.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review: would a CLI-only override or a failed watcher probe pass? Check repeated seats/reloads, simultaneous launches, malformed counts and PowerShell error exits for leaks or lost operator entries.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 561.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T15:59:30.078Z",
+  "updatedAt": "2026-12-23T16:06:28.800Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T15:59:48.596Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 4
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ],
+  "dependsOn": [
+    "task-56d6620a33fa45de84f7c16f2647dd1f"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T16:06:01.020Z",
+  "executionContract": {
+    "checkRefs": [
+      "timeout 1200 bash -o pipefail -c 'unset ${!MOE_*} ${!CLAUDE*} ${!FAKE_*}; export PATH=$HOME/.nvm/versions/node/v24.21.0/bin:$PATH; w(){ /init \"$(command -v \"$1.exe\")\" \"$@\"; }; d=packages/moe-daemon; r=0; (s=$(mktemp -d) && w git archive HEAD $d | tar xf - -C \"$s\" && cd \"$s/$d\" && npm ci --no-audit --no-fund && npm test -- requiredChecks.snapshot) & a=$!; cd scripts/tests||exit 1; n=\"--test agent-git-guard.test.mjs\"; node $n & b=$!; (t=$(mktemp -d ${PWD:0:6}/moe-scratch/fsmon.XXXXXX) && TEMP=$t TMP=$t WSLENV=TEMP/p:TMP/p w node $n) & c=$!; node --test --test-name-pattern=\"^(A[56]|E[278]) \" local-runner{,-snapshot}.test.mjs || r=1; bash -n ../moe-agent.sh && bash parity-check.sh && npm run lint || r=1; for e in powershell pwsh; do w $e -nop -ep Bypass -c \"\\$x=\\$null;[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path ../moe-agent.ps1),[ref]\\$null,[ref]\\$x);if(\\$x){throw \\$x};./parity-check.ps1\" || r=1; done; for p in $a $b $c; do wait $p || r=1; done; exit $r'"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "396e46f62497c765d5e4bb007b6ac15571d9ecf1",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T16:06:01.133Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T15:59:47Z",
+    "at": "2026-12-23T16:06:28.800Z"
+  }
+}

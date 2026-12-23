@@ -61,8 +61,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -87,12 +87,14 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:54:45.008Z",
-  "updatedAt": "2026-12-23T15:26:22.368Z",
+  "updatedAt": "2026-12-23T16:08:33.341Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T14:54:56.412Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T16:07:54.670Z",
+    "wallClockMs": 4378258
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -134,10 +136,11 @@
   "planApprovedAt": "2026-12-23T15:03:13.527Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T15:03:15Z",
-    "at": "2026-12-23T15:26:02.444Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T15:26:13Z",
+    "at": "2026-12-23T16:08:33.341Z"
   },
   "workStartedAt": "2026-12-23T15:04:12.205Z",
   "reviewStartedAt": "2026-12-23T15:24:56.520Z",
@@ -172,5 +175,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T16:07:54.670Z",
+  "reviewCompletedAt": "2026-12-23T16:07:54.670Z",
+  "reviewSummary": "Reviewed a5d7b023 (3 files, +87/-22) on origin/moe/work-2026-10-24; its tree is the candidate's.\n\nDoD 1, met. I re-ran checkRefs[0] verbatim: exit 0 in 575 s (limit 1200 s) with the host CPU at up to 72%. Bash ran 37 rows, Windows PowerShell 5.1 and pwsh 7 ran 45 each, all with U1-U11, UL and UO once. Parity 3/3, ParseFile 2/2, lint and 3/3 legs passed. My own count of the raw logs agrees. The gate is strict: replaying the real rows through it passed, and 11 altered runs (a row missing, repeated or skipped, no banner, a red leg, no U rows) and 2 bad arguments all failed.\n\nDoD 2, met. The workflows, postflight.{sh,ps1} and their unfiltered calls are unchanged. No existing Bash harness line changed; the ps1 changed only param() and the banner's else. The landed Bash harness with no arguments passed every section (583 s). The default gate with stub harness bodies passed 4/4 legs and all 16 real mutants, and failed on a red leg.\n\nThe default gate also gets a new Windows TEMP. I ran the unfiltered 5.1 sections in parts with that kind of TEMP, and each passed at least once. Two older harness problems showed up, both also present with the old TEMP:\n- Strong-gate rows U5, U8 and U9 race a 1 s bound under load: filed as task-060e3001.\n- The -Loop Ctrl+C rows cannot pass when started from Git Bash. They passed with the inherited ignore flag cleared (mem:gotcha-ps-harness-ctrlc-from-git-bash).\n\nNot run: the Windows [copilot] section with the new TEMP, the unfiltered sections on pwsh 7, the default gate's real Windows legs in one run, and the nightly suites.\n\nFor task-56d6620a: its merge-tree recipe composes without conflict into the exact gate and harness bytes tested here. On the target alone --readiness stays red until that row lands, as planned.",
+  "requiredCheckAtDone": null
 }

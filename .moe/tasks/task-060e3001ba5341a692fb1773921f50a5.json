@@ -1,0 +1,30 @@
+{
+  "id": "task-060e3001ba5341a692fb1773921f50a5",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: strong-gate rows U5, U8 and U9 of postflight-vm-route.ps1 fail at random on a busy Windows host, because the fake dispatcher can start after their 1 s bound",
+  "description": "Found in QA of task-b86c2209. That change did not cause it: the rows are the same in its parent commit, and they fail in every TEMP location tried.\n\nThe three rows set MOE_CHECK_DISPATCH_TIMEOUT_SEC=1 and require the fake's `stopAtStart` to be false. If the fake writes its record more than 1 s after Start-Process returns, the wrapper has already created the stop file, and the row fails although the wrapper behaved correctly.\n\nMeasured 2026-12-23 at a5d7b023 on Windows PowerShell 5.1, with the CPU at about 45-65%:\n- The SGU rows alone, in 3 rounds with three TEMP folders at once (C: user TEMP, a seat's TEMP, D:\\moe-scratch): 6 of 9 runs failed (U9 four times, U8 once, U5 once). Every folder failed 2 of 3.\n- Two earlier runs of the strong-gate section both failed at U5 with `stopAtStart: true`.\n- The fake writes its record 68-115 ms after node starts (34 dispatches). From spawn to record the median was about 118 ms, but the slowest of 15 took 0.89-1.0 s in each folder. So the time is lost while the process starts.\n\npwsh 7 was not tried. The nightly runs these rows on Windows; I found no evidence that they have failed there.\n\nRelated: SG-timeout limits its whole wrapper row to 60 s. It took 61 s with nine harness parts running at once, and passed when run alone.",
+  "definitionOfDone": [
+    "U5, U8 and U9 pass when the fake dispatcher takes more than 1 s to start. Show it with an injected start delay on Windows PowerShell 5.1 and pwsh 7, not by repeating until green.",
+    "The rows still fail when the wrapper does not stop a timed-out dispatch (U5), waits out the whole grace (U8), or keeps the record after a Stop() during the grace (U9)."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-56d6620a33fa45de84f7c16f2647dd1f"
+  ],
+  "priority": "LOW",
+  "order": 562.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T16:07:34.589Z",
+  "updatedAt": "2026-12-23T16:07:34.589Z"
+}
