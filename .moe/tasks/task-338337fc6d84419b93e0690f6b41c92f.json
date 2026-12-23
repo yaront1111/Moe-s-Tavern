@@ -40,19 +40,25 @@
     {
       "stepId": "step-3",
       "description": "Exercise the real receipt and witness merge in that case: burst more than a pipe buffer, ending with Unicode, completed file_change events and a final turn.completed without newline. Assert exact pending/reported launch pair, token totals and full $script:MoeToolWritten paths. Keep clean/early+late in-job tests; cover mixed holders (only the job member named and ended), literal argv and Git guard env through native and .cmd/.ps1 launches.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/prompt-cache-launcher.test.mjs"
       ],
-      "startedAt": "2026-12-23T11:26:10.374Z"
+      "modifiedFiles": [
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Tests for step 3, run on today's launcher (both engines in parallel).\n- Leftover table (rows: `outside`; `inside noisy`): the fake writes a completed file_change, 40 messages of 4 KB multi-byte text, a file_change with a Unicode path and a final turn.completed with no newline, then exits. Asserts: exit 23, 1 s grace <= wait < grace + 5 s, exact MOE_CLI_* codes, only the job member named and ended, the outsider alive, every message whole, both $script:MoeToolWritten paths, and the receipt pair pending/reported with totals null/1080. RED on both engines for the wait (30.2-30.6 s; pwsh `inside noisy` still worked off the noise backlog at the 90 s timeout).\n- Launch kinds (program, npm-style codex.cmd and codex.ps1 found on the PATH, unguarded fallback): literal argv, folder, Git guard env, raw stderr, Unicode output, exit code, one launch each. GREEN on today's code, so it pins the behaviour step 4 must keep.\n- Stopped launch (pipeline Stop, what Ctrl+C does): today codex ends but its helper stays (`True False`), because -End never closes the helper's input. RED on that half.\nUnchanged: the clean and the early+late in-job tests. The fix lands in this same session (steps 4-5).",
+      "startedAt": "2026-12-23T11:26:10.374Z",
+      "completedAt": "2026-12-23T11:39:23.176Z"
     },
     {
       "stepId": "step-4",
       "description": "Give the armed Windows codex exec guard its own stdout pipe and exact root handle. Inside Invoke-MoeGuardedCommand's Git env scope adapt MoeFrozenGateProcess's suspended launch/assign/resume pattern. Remove first-child polling and descendant adoption (can reattach escapees). Keep BREAKAWAY_OK, not kill-on-close. Preserve codexDescriptor's literal invocation, resolved CLI/shims, cwd, stdin/stderr and exit code. Reuse ConvertTo-MoeArgumentLine; group the rewritten guard with it at its early definition inside the existing exit-guard markers so both launcher test slices load it. Preserve unarmed/non-Windows behavior; no retry after spawn.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:39:23.195Z"
     },
     {
       "stepId": "step-5",
@@ -109,12 +115,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T11:26:10.374Z",
+  "updatedAt": "2026-12-23T11:39:23.195Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -126,7 +132,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",

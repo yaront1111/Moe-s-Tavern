@@ -45,29 +45,41 @@
     {
       "stepId": "step-3",
       "description": "In ExcellencePanel.kt project the landed payload into control state and bounded plain text. Require role excellence, known status, valid opaque revision and consistent budget with exactly zero model calls. Check JSON types and literal lengths before conversion, exact nonnegative integers within field limits, and collection sizes before walking. Reject malformed core. Render inventory and report independently; distinguish empty, absent, truncated and unavailable. Ignore extras, never stringify JSON. Use the daemon’s manifest id/version forms, trust/severity enums, sha256 pins/fingerprints and exc- draft format.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
       ],
-      "startedAt": "2026-12-23T11:33:59.896Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ],
+      "note": "Added typed projection for the landed status: known role/state, bounded revision, exact decimal safe counts, consistent stopped/running/exhausted budget. Independent bounded manifest and advisory sections validate rows before iteration, never stringify data, and distinguish empty, absent and unavailable. ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process compileKotlin passed (19s); released jetbrains-gradle. Swing tests still await the panel and request handling.",
+      "startedAt": "2026-12-23T11:33:59.896Z",
+      "completedAt": "2026-12-23T11:35:23.700Z"
     },
     {
       "stepId": "step-4",
       "description": "Build a plain JPanel with Refresh, Start, Stop (pause), Restart (renew), budget and optional comma-separated project IDs. Validate edits and recheck on click: 1–32 default 16, blank or ≤8 distinct inv- plus 32 lowercase hex; fixed feedback without echo. Start only when stopped; let running pause or renew, exhausted renew only explicitly. In a scrollable read-only JTextArea show project status, used/max and model limit, live manifest grants (≤64, not readiness), then last advisory coverage/truncation, ≤32 severity/fingerprint/count groups and ≤8 elapsed times by historical pin. Show ≤8 draft ids/versions/counts as review only, not board proposals; accepted/rejected unavailable, savings unknown.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ],
+      "note": "Built the plain Swing form and scrollable advisory output, validation on edits/clicks, and gated actions with recorded requests. Focused Gradle rerun: 4/5 passed including all projection, malformed data, exhaustion and input cases. Only outstanding assertion: expected status after unchanged change reply, got [] (ExcellencePanelTest:56), the step 5 follow-up. Released lease.",
+      "startedAt": "2026-12-23T11:35:23.725Z",
+      "completedAt": "2026-12-23T11:37:02.909Z"
     },
     {
       "stepId": "step-5",
       "description": "Default the panel’s injectable request lambda to service.requestExcellence so ExcellencePanel(service) works standalone. Send only the action on status, add ifRevision on changes, budget and ids only for Start/Restart. Allow one pending call; apply only its current reply via SwingUtilities on the EDT. After a valid change reply read status once for inventory, never poll. On null, invalid core or disconnect invalidate pending results and clear authority until fresh status; never replay. Use MoeStateListener.onStatus to invalidate on connection changes, ignoring board updates and message text. Test off-EDT completion, offline/old-daemon null, timed-out change, disconnect mid-call then retry, late reply and disposal. Assert EDT rendering and listener count restored.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T11:37:02.926Z"
     },
     {
       "stepId": "step-6",
@@ -128,12 +140,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T11:33:59.896Z",
+  "updatedAt": "2026-12-23T11:37:02.926Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -145,7 +157,9 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:13:10.341Z",

@@ -60,37 +60,59 @@
     {
       "stepId": "step-4",
       "description": "Own the links in taskStore. Strip caller values (also add the field to WebSocketServer's UPDATE_TASK_DENYLIST). Preserve existing links only for unchanged COMPLETED steps at the same revision; reuse sameSanitizedSurface on sanitized steps. Drop them on reset, removal, replacement or revision change. Only the trusted strict transition adds a link; observe/legacy never do. Omit the empty field. A stale client plan patch cannot restore a dropped link, and progressing another step cannot erase a valid one.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/taskStore.ts",
         "packages/moe-daemon/src/server/WebSocketServer.ts"
       ],
-      "startedAt": "2026-12-23T11:34:01.568Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts"
+      ],
+      "note": "taskStore now strips caller links, retains only unchanged sanitized COMPLETED steps at the same revision, accepts a daemon source only for IN_PROGRESS → COMPLETED and omits an empty list. /ws also denies the field. Scratch-only probe extending the existing WebSocketServer forwarded-update spy: 3/3 red before, 3/3 green after. Targeted writer/reload/revision controls pass; reset/replay now drops the link, but the final refusal is RED until step 5 as expected. Scoped test tsc -p task-test.json clean.",
+      "startedAt": "2026-12-23T11:34:01.568Z",
+      "completedAt": "2026-12-23T11:35:36.036Z"
     },
     {
       "stepId": "step-5",
       "description": "Replace the step-id union and startedAt test in assertCompletionEvidenceEligible. For each step require its successful-write link to the matching task/attempt/generation and an indexed readStepCompletions entry for that step at the approved revision. Decode current evidence even if links are missing. Only consult a named earlier attempt (getAttempt) for landingRetry, when its count advanced beyond the link's landingCount and the step's readable completedAt is no later than the readable failure time. This excludes a redo under a stale retry marker even on equal clocks. No copying evidence into retry attempts. Preserve pre-write refusals, error codes and missing-step context; fail closed on missing or invalid links.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/util/executionAuthorization.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/executionAuthorization.ts"
+      ],
+      "note": "Replaced the attempt-wide step-id union and startedAt heuristic with exact source and indexed evidence checks. The current attempt always decodes. Only an eligible retry reads a named earlier attempt, once per call; both the advanced count and completedAt boundary must hold. Preserved the pre-write error codes/context and clarified the VM response. Scratch tsc --noEmit and scoped test tsc clean. Vitest 54/54 authorization tests, then 381/381 across 9 files (step, completion, finalize, release, stores and contract/rollout e2e); git diff --check clean.",
+      "startedAt": "2026-12-23T11:35:36.066Z",
+      "completedAt": "2026-12-23T11:38:07.311Z"
     },
     {
       "stepId": "step-6",
       "description": "Correct Strict completion for complete_step and complete_task in MCP_SERVER.md, the Task and stepCompletions contract in SCHEMA.md, and the worker LANDING rule before “Both prompts end with this rule, verbatim:”. Explain successful strict write vs orphan, invalidation, unlinked rows, consecutive retries and fresh verification/owed checks on changed bytes. A refused VM worker calls moe.report_blocked, not request_replan. Regenerate initFiles.ts from the role doc with target history per mem:convention-role-doc-edits-regenerate-initfiles; only worker.reference.md's entry and shipped hash should change. No scripts, including guest-supervisor.py.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/SCHEMA.md",
         "docs/roles/worker.reference.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "note": "Updated both Strict completion sections, Task/stepCompletions in SCHEMA, and worker LANDING guidance before the verbatim prompt suffix. Documented successful-write links, revocation, unlinked rows, repeated retries, fresh verification/owed checks and the VM report_blocked route. Generated in the scratch clone with target history at 1de77c87; only worker.reference.md marker (032726904956), content and shipped hash list changed. Generator comparison and diff --check passed. Six docs/role Vitest suites: 61/61. No scripts changed.",
+      "startedAt": "2026-12-23T11:38:07.329Z",
+      "completedAt": "2026-12-23T11:40:01.988Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace a same-attempt profile flip after a failed write, a stale board echo after reopen, and two failed landings. Check only the successful strict completion survives and no refused call publishes progress.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T11:40:02.064Z"
     },
     {
       "stepId": "step-8",
@@ -120,12 +142,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:34:01.568Z",
+  "updatedAt": "2026-12-23T11:40:02.064Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 11,
+    "executedStepCount": 14,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -145,7 +167,10 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T11:17:57.644Z",
