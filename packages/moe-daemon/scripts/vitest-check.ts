@@ -5,6 +5,7 @@
  * Pin Node, package.json, package-lock.json (explicit configs entry for Vitest 5 + tsx), Vitest/TS
  * configs, tests, this script and its transitive imports. Approve literal argv, never substitute a
  * focus for a required command. Exit 0 only for clean full coverage, 1 for failures, 2 otherwise.
+ * An advisory run is full too, unless static imports prove that only its test uses the changed file.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ function read(path: string, limit: number) {
 
 // Inventory test names even for full runs: a coherent report missing a file is not a pass.
 function inventory() {
-  const paths = new Set<string>(), dirs = new Set(['src']);
+  const paths = new Set(fs.readdirSync('.').filter(name => /^vite(st)?\.config\./i.test(name))), dirs = new Set(['src']);
   let remaining = 10_000;
   for (const dir of dirs) {
     if (!fs.lstatSync(dir).isDirectory()) throw new Error('Invalid directory');
@@ -39,7 +40,7 @@ function inventory() {
         if (--remaining < 0 || !(item.isFile() || item.isDirectory())) throw new Error('Invalid inventory');
         const file = projectPath('src', dir + '/' + item.name);
         if (item.isDirectory()) dirs.add(file);
-        else if (/\.[cm]?[jt]sx?$/.test(file)) paths.add(file);
+        else if (/\.[cm]?[jt]sx?$/i.test(file)) paths.add(file);
       }
     } finally { stream.closeSync(); }
   }
@@ -61,12 +62,9 @@ function advisory(paths: Set<string>, filter: string, changed: string) {
 }
 
 function run(args: string[]) {
-  const [filter, changed] = args.map((arg, i) => {
-    const prefix = i === 0 ? '--advisory=' : '--changed=';
-    if (!arg.startsWith(prefix)) throw new Error('Unexpected argument');
-    return projectPath('argument', arg.slice(prefix.length));
-  });
-  if (args.length && (args.length !== 2 || !isTest(filter) || !/^src\/.+\.[cm]?[jt]sx?$/.test(changed))) return unavailable;
+  const [filter, changed] = ['--advisory=', '--changed='].map((prefix, i) =>
+    args[i]?.startsWith(prefix) ? projectPath('argument', args[i].slice(prefix.length)) : '');
+  if (args.length &&(args.length !== 2 || !isTest(filter) || !/^src\/.+\.[cm]?[jt]sx?$/.test(changed))) return unavailable;
   const runner = resolve('node_modules/vitest/vitest.mjs');
   if (fs.realpathSync(runner) !== runner || !fs.statSync(runner).isFile()) return unavailable;
   const paths = inventory(), tests = new Set([...paths].filter(isTest));
@@ -81,7 +79,6 @@ function run(args: string[]) {
       // CI mode refuses .only and missing snapshots instead of creating them.
       env: { CI: '1', TMPDIR: temp, TMP: temp, TEMP: temp },
     });
-    if (child.error || child.signal) return unavailable;
     return vitestReport(read(output, MAX_REPORT_BYTES), child.status, process.cwd(), tests, focus);
   } finally { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3 }); }
 }
