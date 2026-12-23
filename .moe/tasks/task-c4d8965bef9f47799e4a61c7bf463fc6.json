@@ -55,14 +55,19 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff. Look for an await after the final check, a path or error text in a refusal, and a lost assertion in the table rewrite. Then repeat QA's repros where they were found: compiled daemon, linked worktree, forked tool-host and the simulated VM from host.test.ts. Cover the junction, bin to Bin, a same-size version edit left in place, and an unchanged control that must stay fresh. In the completion summary give the cumulative net line count and the event-loop cost from the invariants.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T04:57:48.823Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Self-review found no defect in the source, so invocation.ts is unchanged in this step. Nothing is awaited after the final synchronous check except the promise hand-over, refusals return only {state}, and no assertion was lost in the table rewrite.\n\nIt did find four guards that were right but that no test held. Each now has a case that fails without its guard: approval withdrawn during the last measurement before the save; approval withdrawn during the pin before launch (no launch); a newer approved tool version during the first measurement (no reservation); captured plan revision newer than the approved one. 56 tests, was 54.\n\nQA's repros, on a compiled daemon with a linked worktree, forked tool-host and the simulated VM, about 200 runs: junctions on bin and etc, bin to Bin, same-size and same-stat edits left in place, at 10 points of the call. All were refused or cancelled as the contract says. Unchanged controls stayed fresh. The only wrong 'fresh' was the accepted exclusion: a preview file edited after the last measurement read it. One run differed from my expected table; the table was wrong, because rewriting the receipt before the save changes nothing. Red control: b18c776c returns a wrong 'fresh' for 7 of 7 of these edits.\n\n87 mutants: 72 caught. The other 15 are duplicates of another check, early exits or equivalent code.\n\nAlso green: WSL ext4 and /mnt/d 56/56, 8 parallel repeats, and the merge with target 2acb7910 (890 passed, 1 skipped, full tsc clean).\n\nEvent loop, measured again: 86 to 91 ms at 256 MiB, 3 to 5 ms at 8 MiB.",
+      "startedAt": "2026-12-23T04:57:48.823Z",
+      "completedAt": "2026-12-23T06:04:37.010Z"
     }
   ],
   "planRevision": 3,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 3,
@@ -104,12 +109,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T05:07:37.984Z",
+  "updatedAt": "2026-12-23T06:06:29.240Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 23,
+    "executedStepCount": 24,
     "rejectCount": 3,
     "reopenCount": 3
   },
@@ -125,7 +130,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:29:27.034Z",
@@ -160,25 +166,24 @@
   "approvedPlanRevision": 3,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "worker-66e0abfe@2026-12-23T04:29:33Z",
-    "at": "2026-12-23T05:07:37.984Z"
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-23T05:07:39Z",
+    "at": "2026-12-23T06:06:29.240Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
-  "reviewStartedAt": "2026-12-23T04:00:56.989Z",
+  "reviewStartedAt": "2026-12-23T06:05:35.778Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)",
     "exitCode": 0,
-    "outputTail": "added 75 packages in 4s\n RUN  v5.1.2 packages/moe-daemon (scratch archive of HEAD plus the three files)\n Test Files  3 passed (3)\n      Tests  115 passed (115)\n   Start at  05:58:29\n   Duration  4.07s (tests 68%, transform 26%, import 5%)\ncheckRefs[0] exit 0 after 29s\nparity-check exit 0; lint exit 0; git diff --check exit 0; files unchanged during the run",
-    "reportedAt": "2026-12-23T04:00:56.989Z",
+    "outputTail": " Test Files  3 passed (3)\n      Tests  124 passed (124)\n   Start at  08:04:18\n   Duration  5.10s (tests 73%, transform 23%, import 4%)\n",
+    "reportedAt": "2026-12-23T06:05:35.778Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "packages/moe-daemon/src/toolbox/invocation.ts",
-    "packages/moe-daemon/src/toolbox/invocation.test.ts",
-    "packages/moe-daemon/src/tools/toolbox.ts"
+    "packages/moe-daemon/src/toolbox/invocation.test.ts"
   ],
-  "completionSummary": "Fixes QA round 2's DoD 3 finding. verify() in runMilestoneInvocation measured the preview and then awaited a slow re-pin, so an edit in that gap still returned `fresh`. It now runs: board read, lstat stamp of manifest, entry and configs, content re-pin, two measurements, stamp compare. After that only synchronous checks run: owner, approval, abort, receipt digest. `fresh` now means that after the terminal save there was one moment when preview, tool and authorization were all the ones in the receipt. The board-wait fix, the lock-free host and pin I/O and the last owner, abort and receipt checks are kept.\n\nVerified on the final bytes (Windows, Node 24.16.0):\n- checkRefs[0] exit 0: 115/115 tests, scoped tsc clean. parity-check, lint and git diff --check exit 0.\n- Nine of the 13 drift test rows fail on the code landed before.\n- Real-path probe (compiled daemon, linked worktree, forked tool-host, simulated VM, no live VM): 86/86 cases as the contract asks, 8/8 for a committed candidate. bf0b5b40 answered 6 of 12 wrongly `fresh`.\n- 50 of 57 mutants killed. The 7 survivors are guards from earlier rounds, outside this finding; the step 4 note lists them.\n\nAlso closed: no test failed when verify() held the board lock. The Git, pin and measurement mocks now answer null under it.\n\nFor QA and EX-13:\n- An edit to a preview file the last measurement has already read is a later edit (contract). EX-13 must recheck before it notifies.\n- A change undone before the next check is not seen for the preview or the authorization.\n- After drift behind the terminal save the stored receipt stays completed; the reply is refused.\n- One invocation now forks 6 tool-host children, up from 4. One measurement of this repo took 1.6 s.\n\nCumulative net 399 lines vs 537997c9 (limit 400): invocation.test.ts +256/-13, invocation.ts +192/-36, toolbox.ts +2/-2.",
+  "completionSummary": "Fixes QA round 3 (DoD 3). verify() now ends with one synchronous pass over the disk: stats equal the first ones, the manifest gives the pinned identity, the entry and configs resolve by pinTool's path rule and hold the pinned bytes, then the stats again. A junction, a renamed or re-cased folder and a same-size, same-stat edit no longer return 'fresh'. trust.ts and toolbox.ts are unchanged this round.\n\nContract for EX-13, as QA accepted it (msg-bd219875). The preview is two matching measurements after the save, not proof of an atomic snapshot. Not caught: a preview file edited after the last measurement read it (recheck before you notify); a write by another process during or after the pass; a preview change undone between the reads of the two measurements; a tool change undone within one clock tick; an approval edited in project.json that is not loaded yet.\n\nEvent-loop cost: each pass reads and compares at most 256 MiB, twice per invocation. Contract figure: about 110 ms at 256 MiB, 3 ms at 8 MiB. Measured again here: 86-91 ms and 3-5 ms. No tool file is read under the board lock.\n\nSize: 400 net lines over the three files against 537997c9 (test +258/-15, invocation.ts +195/-38, toolbox.ts +2/-2).\n\nThe self-review added four test cases for guards no test held; the source did not change.\n\nVerified: gate exit 0, 124/124 tests, typecheck clean; parity-check and lint exit 0. Compiled daemon, linked worktree, forked tool-host, simulated VM: about 200 runs, all as the contract says. b18c776c returns a wrong 'fresh' there for 7 of 7 edits. 87 mutants: 72 caught, 15 are duplicate checks or equivalent code. WSL 56/56. Merged with target 2acb7910: 890 passed, 1 skipped.\n\nTo see the tests red: b18c776c imports lstatSync by name, so the frozen clock does not reach it and only 3 of 56 fail. With fs.lstatSync there, 10 fail.",
   "commits": [
     {
       "sha": "8e8a08a307d6ffc6a34c3a25e781faae26b5bea3",
@@ -241,6 +246,21 @@
       "recordedAt": "2026-12-23T05:07:37.984Z",
       "treeId": "f362c88bb00299ae2b7d2fda9e9389693e931864",
       "status": "WORKING",
+      "pushed": true
+    },
+    {
+      "sha": "ed2be0cdb5e88087d0facd68c8bf67b2ec741be1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-23T05:07:39Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-23T06:06:29.240Z",
+      "status": "REVIEW",
       "pushed": true
     }
   ],
