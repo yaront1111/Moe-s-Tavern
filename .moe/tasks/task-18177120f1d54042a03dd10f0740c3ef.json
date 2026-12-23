@@ -70,8 +70,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -86,7 +86,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:12.901Z",
-  "updatedAt": "2026-12-23T19:05:06.199Z",
+  "updatedAt": "2026-12-23T19:13:29.320Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.540Z",
@@ -143,11 +143,49 @@
   "planApprovedAt": "2026-12-23T18:54:11.933Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T18:48:41Z",
-    "at": "2026-12-23T18:54:44.680Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T19:01:32Z",
+    "at": "2026-12-23T19:13:29.320Z"
   },
-  "workStartedAt": "2026-12-23T19:01:55.267Z"
+  "workStartedAt": "2026-12-23T19:01:55.267Z",
+  "reviewStartedAt": "2026-12-23T19:12:57.770Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git ls-files -z -co --exclude-standard -- \"$D\" | tar --null -T - -cf - | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; R=0; npx tsc --noEmit -p . & T=$!; NO_COLOR=1 npx vitest run src/tools/createTask.test.ts src/tools/createTask.shape.test.ts src/tools/createTask.order.test.ts src/tools/setTaskStatus.test.ts src/tools/setTaskStatus.roleGate.test.ts || R=1; wait $T || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": " Test Files  5 passed (5)\n      Tests  106 passed (106)\n   Start at  21:05:47\n   Duration  3.79s (tests 57%, transform 34%, import 8%)\n\nSECS=24 EXIT=0",
+    "reportedAt": "2026-12-23T19:12:57.770Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/types/schema.ts",
+    "packages/moe-daemon/src/state/taskStore.ts",
+    "packages/moe-daemon/src/tools/createTask.ts",
+    "packages/moe-daemon/src/tools/createTask.test.ts",
+    "packages/moe-daemon/src/tools/setTaskStatus.ts",
+    "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts"
+  ],
+  "completionSummary": "create_task from an Excellence seat always stores BACKLOG and createdBy EXCELLENCE, whatever the call sends. While three tasks of that role are open (any status except DONE and ARCHIVED) it is refused with NOT_ALLOWED before any write; the message names the limit and the open task ids. EXCELLENCE is a createdBy value in types/schema.ts and in CREATED_BY_VALUES (state/taskStore.ts). set_task_status refuses a call with a workerId that moves such a task out of BACKLOG, ARCHIVED included; without workerId (a person) it works. Both tool descriptions state the rules, and create_task no longer says that creation never fails.\n\nTests: additions only (65+0 and 29+0 lines). The new refusal and attribution cases failed before the change; the guard cases (other roles not limited, other authors' tasks move, a person can move the task) were each proven with a deliberate fault.\nRuns: checkRefs[0] exit 0, 5 files / 106 tests, tsc clean. Full daemon suite in a clean clone plus these 6 files, because Task.createdBy is a shared type: 330 files, 9186 passed, 74 skipped, exit 0. parity-check.sh and npm run lint exit 0.\n\nLeft as planned: archive_task is unchanged, so an architect or governor can still archive the row and then move ARCHIVED to WORKING. \"Creation never hard-fails\" still stands in packages/moe-daemon/CLAUDE.md (XA-4 owns it) and docs/MCP_SERVER.md, and the createdBy list in docs/SCHEMA.md is unchanged (both XA-11).\nNot guarded: the daemon does not validate the createdBy enum, so a caller whose id gives no role could send createdBy EXCELLENCE itself.",
+  "commits": [
+    {
+      "sha": "cca6331096dfab85d2ce0546c9a2a526388c43c6",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T19:01:32Z",
+      "paths": [
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/createTask.test.ts",
+        "packages/moe-daemon/src/tools/createTask.ts",
+        "packages/moe-daemon/src/tools/setTaskStatus.roleGate.test.ts",
+        "packages/moe-daemon/src/tools/setTaskStatus.ts",
+        "packages/moe-daemon/src/types/schema.ts"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T19:13:29.320Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

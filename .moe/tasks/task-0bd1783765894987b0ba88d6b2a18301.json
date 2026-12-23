@@ -1,0 +1,30 @@
+{
+  "id": "task-0bd1783765894987b0ba88d6b2a18301",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: on Windows a codex.cmd that hangs keeps moe-account-lease.mjs codex-sample running for ever, and the launcher waits for it with no time limit",
+  "description": "scripts/codex-account.mjs `snapshot` gives up after 8 s, but ends the child only when it did not need a shell (`if (child.exitCode === null && !plan.shell) child.kill()`). With npm's codex.cmd, a Codex that ignores the end of its stdin therefore stays alive and keeps the helper alive too.\nReproduced on Windows 2026-12-23 with a fake codex.cmd that never exits: the helper ran until its caller's 60 s limit, and the fake outlived it.\nBy reading, not reproduced: both launchers call the helper after a Codex exit without a limit (moe-agent.sh account_after_exit, moe-agent.ps1 Invoke-MoeAccountHelper), so such a seat would stop there.\nThe daemon's own 10-minute measurement already ends the whole tree (spawnAccountsCli in state/accountStore.ts, task-f2fbba16). `accounts refresh` from a terminal does not. A fix in the helper (end the tree below the shell) would cover all callers and make the daemon's tree kill unnecessary.",
+  "definitionOfDone": [
+    "On Windows, codex-sample with a codex.cmd that never exits returns within a few seconds of its 8 s limit and leaves no process behind; a test covers this and fails on the current code",
+    "The daemon's own tree kill in spawnAccountsCli is removed if the helper makes it redundant, or its reason to stay is stated"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-f2fbba16011e4f31aeec41940bcd235f"
+  ],
+  "priority": "LOW",
+  "order": 569.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T19:12:59.646Z",
+  "updatedAt": "2026-12-23T19:12:59.646Z"
+}

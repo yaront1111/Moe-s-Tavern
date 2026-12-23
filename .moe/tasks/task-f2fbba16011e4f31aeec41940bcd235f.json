@@ -30,22 +30,29 @@
     {
       "stepId": "step-2",
       "description": "In state/accountStore.ts let the startAccountWatch tick re-measure a spent Codex pool. When at least one Codex account has signIn `subscription` and `choose` finds none eligible, run `accounts refresh <id> --accounts-file <registryFilePath()> --protected-project <state.projectPath>` for each subscription account whose usage `updatedAt` is 10 minutes old or more. Allow one round per 10 minutes per daemon (a constant, no setting). `updatedAt` is what keeps several daemons on one machine from repeating a measurement that succeeded.\n- Start CLI_SCRIPT with async execFile (process.execPath, windowsHide, 90 s timeout), never sync: the tick runs on the daemon's event loop. On failure logger.warn the account id and the CLI's stderr. On success do nothing: the next tick sees the new file, and parked seats lease again within MOE_ACCOUNT_RETRY_SEC.\n- Make the runner an optional parameter of startAccountWatch that takes the CLI argv, so tests can pass one that calls runAccountsCli in process.\n- replaceSample also clears a stored refusal. That is intended: a refusal recorded at 100% must not outlive an early reset.\nTests in accountStore.test.ts, through startAccountWatch: two spent accounts are measured with exactly that argv, and after a lower reading leaseAccount hands one out; no second round inside 10 minutes, then one after; nothing runs while an account is eligible, for a signed-out account, for a fresh reading, or for a spent Claude pool; a failed run leaves the pool spent and is retried only at the next interval.\nThe header comment says the daemon never runs codex. Reword it: the daemon starts its own accounts CLI, which does. scripts/tests/account-trust-docs.test.mjs pins the sentence \"The daemon never runs claude and never opens a file inside a Claude config…\", so keep that one.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/state/accountStore.ts",
         "packages/moe-daemon/src/state/accountStore.test.ts"
       ],
-      "startedAt": "2026-12-23T19:07:04.048Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/state/accountStore.ts",
+        "packages/moe-daemon/src/state/accountStore.test.ts"
+      ],
+      "note": "The account watch runs `accounts refresh <id>` for each account of a spent Codex pool. Red first (4 new tests), then accountStore.test.ts 28/28 and tsc clean on Windows; mutants without the attempt bound, the age bound or the spent-pool check are each caught. Real run of the built code with its own process launch and a fake codex: 100% -> 4%, event loop never blocked over 41 ms.\nTwo differences from the plan. (1) The 10 minutes count per account, not per round: two readings stored half a second apart would otherwise fall into alternate rounds and be measured every 20 minutes. (2) On Windows a run is ended with its whole process tree after 45 s; the planned 90 s timeout stays as the backstop. Without this, a codex.cmd (npm shim) that hangs outlived every measurement, one more each interval; I reproduced that, and a Windows test now covers it.",
+      "startedAt": "2026-12-23T19:07:04.048Z",
+      "completedAt": "2026-12-23T19:12:28.616Z"
     },
     {
       "stepId": "step-3",
       "description": "Docs.\n- docs/MCP_SERVER.md: in **Codex account rotation**, describe both measurements (after each launch; every 10 minutes while every Codex account is spent) and the replace rule; in the CLI bullet of **Claude Account Rotation**, say what `refresh` does for Codex and add MOE_ACCOUNT_USAGE_UNKNOWN to the error tokens.\n- docs/TROUBLESHOOTING.md, `MOE_ACCOUNT_WAIT` entry: it speaks of claude seats only, and its \"measures usage only on running seats\" is now true for Claude only. Add the Codex case: seats resume by themselves within about 15 minutes of an early reset, or at once after **Recheck usage**. If they do not, the daemon log has the reason. The daemon needs codex on its own PATH, or MOE_CODEX_BIN, outside the project; with agents in WSL and the daemon on Windows, that means a Windows codex, else run `accounts refresh` inside WSL.\n- packages/moe-daemon/CLAUDE.md: correct \"It also never runs codex\" the same way as the code comment; keep the pinned Claude sentence.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/TROUBLESHOOTING.md",
         "packages/moe-daemon/CLAUDE.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:12:28.633Z"
     },
     {
       "stepId": "step-4",
@@ -74,12 +81,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:09:51.351Z",
-  "updatedAt": "2026-12-23T19:07:04.048Z",
+  "updatedAt": "2026-12-23T19:12:28.633Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:10:42.016Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -98,7 +105,8 @@
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T17:15:34.748Z",

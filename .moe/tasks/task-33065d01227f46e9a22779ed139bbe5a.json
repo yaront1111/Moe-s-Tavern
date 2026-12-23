@@ -22,7 +22,8 @@
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
-    "task-ab81d88804414b33a511730dfd58be09"
+    "task-ab81d88804414b33a511730dfd58be09",
+    "task-60cc22a6290f4b11a50c76b668e35802"
   ],
   "priority": "MEDIUM",
   "order": 10.3,
@@ -42,7 +43,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T19:10:33.606Z",
+  "updatedAt": "2026-12-23T19:13:21.805Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",

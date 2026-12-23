@@ -49,15 +49,19 @@
     {
       "stepId": "step-3",
       "description": "Run the command in `executionContract.checkRefs[0]` with Git Bash from the task worktree. It copies the changed source and test files over a snapshot of HEAD, so uncommitted edits are tested, and it takes about 70 seconds. Pass: EXIT=0, two daemon test files and all 4 proxy tests green.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:10:43.551Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Git Bash from the task worktree. The scratch snapshot gate passed: 132/132 daemon tests, daemon tsc clean, proxy build/typecheck clean, 4/4 proxy integration tests. SECS=138 EXIT=0.",
+      "startedAt": "2026-12-23T19:10:43.551Z",
+      "completedAt": "2026-12-23T19:13:17.395Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that a run cannot start between the holding check and the reservation (both must stay in the same `runExclusive`), that no seat id reaches the receipt key in project scope, and that `taskBinding` and the milestone path are unchanged.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T19:13:17.415Z"
     }
   ],
   "planRevision": 1,
@@ -74,7 +78,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:10:43.551Z",
+  "updatedAt": "2026-12-23T19:13:17.415Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -84,7 +88,7 @@
     "firstClaimAt": "2026-12-23T18:56:21.995Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -99,7 +103,8 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:04:15.124Z",
