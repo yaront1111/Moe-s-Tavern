@@ -147,6 +147,20 @@ node scripts/analyze-baseline.mjs --records before/records --project before/usag
 
 A gap, such as a missing record or mismatched pin, excludes the whole pair. Matched failures and rejections still count. An avoided invocation is the signed before-minus-after launch count only when both runs passed the held-out assessment and both logs are complete. A report is conclusive only when every workload matches, both arms have complete usage, both runs of every pair have a held-out verdict, and the after arm accepts every workload the before arm accepted. If a verdict is missing, the pair and its tokens still count, but the deltas for accepted changes and tokens per accepted change are unknown. This is one observation per arm, not a cost or subscription-quota estimate. Missing tool stores are unknown; an observed empty store does not prove tools were enabled.
 
+The baseline driver runs one workload of one arm. It works on POSIX only, with the daemon and proxy built. A real run spends model usage, so get the human's go-ahead first.
+
+```sh
+node packages/moe-daemon/dist/benchmarks/baselineRun.js --workload <id> --parent <runs>/after --moe-commit <config moeCommit> \
+  --comparison <dir>/comparison.json --arm after --check-environment <environment id>
+```
+
+- `<dir>` also holds the `moe-toolbox.json` that declares the config's tools, and their files. The driver refuses an invalid config, or a tool whose identity or file bytes differ, before it starts any process. All roles must name the same `cli`, `claude` or `codex`.
+- Both arms get the same manifest and tool files in the first commit. Only `--arm after` approves them, in the throwaway project.
+- Plan routing is off in both arms, so every launch requests the config's model and effort. A launch that requested anything else fails the run.
+- `--check-environment` fills `settings.checkEnvironments` in both arms. Without it, every tool run is refused.
+- After DONE the driver waits up to 5 minutes, outside `wallClockMs`, for each launch's last usage receipt. A launch that never writes one stays unknown.
+- Each run directory holds `records/<id>.json` and `usage/<id>`, with the usage receipts in `logs/moe-usage` and the toolbox receipts in `.moe/receipts/toolbox`. An empty toolbox directory means no tool run finished, and a missing one means unknown. Collect one arm's `records` and `usage` from all its runs for the report command above.
+
 ## What this corpus is not
 
 - Validating or assembling it is not baseline execution and not model-quality evidence. Savings or quality claims

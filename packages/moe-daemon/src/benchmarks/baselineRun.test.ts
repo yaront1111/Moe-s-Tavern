@@ -9,8 +9,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createCodingSnapshot, digestFiles, FROZEN_STARTING_COMMIT, SOURCE_REPOSITORY,
   validateWorkload, WORKLOAD_CANDIDATE_ROOT_ENV } from './workloadSnapshot.js';
-import { buildOutcomeRecord, checkPreconditions, criteriaFromTap, decideStop, readUsageReceipts,
+import { buildOutcomeRecord, checkPreconditions, copyToolboxReceipts, criteriaFromTap, decideStop, readComparison, readUsageReceipts,
   rolesFromReceipts, runAssessment, runBaselineWorkload, terminateTree, validateRecord } from './baselineRun.js';
+import { parseToolboxManifest } from '../toolbox/manifest.js';
 
 const moeRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const cleanup: Array<() => Promise<unknown>> = [];
@@ -172,6 +173,66 @@ it('U6 rejects invalid inputs and missing artifacts before creating directories'
   expect((await fs.readdir(os.tmpdir())).filter(n => n.startsWith('moe-baseline-'))).toEqual(before);
 });
 
+const PINS = [{ role: 'architect', cli: 'claude', model: 'claude-plan', effort: 'high' },
+  { role: 'worker', cli: 'claude', model: 'claude-code', effort: 'medium' }, { role: 'qa', cli: 'claude', model: 'claude-check', effort: 'max' }];
+/** A copy of examples/toolbox with a comparison config beside its manifest. tap-summary declares no runtime here. */
+async function comparisonFixture() {
+  const dir = await temp(); const manifestFile = path.join(dir, 'moe-toolbox.json');
+  await fs.cp(path.join(moeRoot, 'examples/toolbox'), dir, { recursive: true });
+  const raw = JSON.parse(await fs.readFile(manifestFile, 'utf8')); delete raw.tools[0].entry.runtime;
+  await fs.writeFile(manifestFile, JSON.stringify(raw));
+  const config = { version: 1, corpusVersion: 1, moeCommit: FROZEN_STARTING_COMMIT, wallClockCapMs: 50_000, roles: structuredClone(PINS),
+    tools: parseToolboxManifest(JSON.stringify(raw)).tools.map(({ id, identity }) => ({ tool: id, identity })) };
+  const file = path.join(dir, 'comparison.json');
+  const save = () => fs.writeFile(file, JSON.stringify(config)); await save();
+  return { dir, file, config, save };
+}
+const TOOL_FILES = ['moe-toolbox.json', 'tools/orders-schema.mjs', 'tools/orders.schema.json', 'tools/tap-summary.mjs'];
+it('U7 a comparison keeps the config, the manifest and the pinned tool bytes for either arm', async () => {
+  const { dir, file, config } = await comparisonFixture();
+  for (const arm of ['before', 'after']) {
+    const comparison = await readComparison(file, arm, { environment: 'local-vm', moeRoot });
+    expect(comparison).toMatchObject({ arm, config, environments: ['local-vm'] });
+    expect([...comparison.files.keys()].sort()).toEqual(TOOL_FILES);
+    for (const [name, { data, mode }] of comparison.files) {
+      expect(data.toString()).toBe(await fs.readFile(path.join(dir, name), 'utf8'));
+      expect(mode).toBe(name === 'tools/tap-summary.mjs' ? 0o755 : 0o644);
+    }
+  }
+});
+type Fixture = Awaited<ReturnType<typeof comparisonFixture>>;
+it.each<[string, (f: Fixture) => unknown, string]>([
+  ['a file that is not JSON', f => fs.writeFile(f.file, '{SECRET'), 'the comparison file is not readable JSON'],
+  ['an invalid config', f => { f.config.wallClockCapMs = 0; return f.save(); }, 'comparison.wallClockCapMs: must be a safe integer >= 1'],
+  ['mixed CLIs', f => { f.config.roles[2].cli = 'codex'; return f.save(); }, 'comparison.roles must name one cli, claude or codex'],
+  ['a CLI without usage receipts', f => { f.config.roles.forEach(r => { r.cli = 'gemini'; }); return f.save(); }, 'comparison.roles must name one cli, claude or codex'],
+  ['an unknown tool', f => { f.config.tools[1].tool = 'absent'; return f.save(); }, 'tool absent: TOOL_UNKNOWN'],
+  ['another identity', f => { f.config.tools[1].identity = f.config.tools[0].identity; return f.save(); }, 'tool orders-schema: TOOL_NOT_APPROVED'],
+  ['an edited tool file', f => fs.appendFile(path.join(f.dir, 'tools/orders.schema.json'), ' '), 'tool orders-schema: TOOL_SOURCE_DRIFT'],
+  ['a missing manifest', f => fs.rm(path.join(f.dir, 'moe-toolbox.json')), 'moe-toolbox.json beside the comparison file is not readable'],
+])('U7 refuses %s in both arms', async (_name, damage, reason) => {
+  const f = await comparisonFixture(); await damage(f);
+  for (const arm of ['before', 'after']) await expect(readComparison(f.file, arm, { moeRoot })).rejects.toThrow(new Error(reason));
+});
+it('U7 refuses another arm, and a run of another commit or corpus before creating a directory', async () => {
+  const { file } = await comparisonFixture(); const parentDir = await temp();
+  await expect(readComparison(file, 'during', { moeRoot })).rejects.toThrow('arm must be before or after');
+  const comparison = await readComparison(file, 'after', { moeRoot });
+  for (const change of [{ moeCommit: 'a'.repeat(40) }, { corpusVersion: 2 }]) {
+    await expect(runBaselineWorkload({ ...options(), parentDir, comparison, ...change })).rejects.toThrow('the corpus version or Moe commit is not the one the config pins');
+  }
+  expect(await fs.readdir(parentDir)).toEqual([]);
+});
+it.each<[string, (store: string) => Promise<unknown>]>([
+  ['an oversized receipt', async store => { await fs.writeFile(path.join(store, 'b.json'), ''); await fs.truncate(path.join(store, 'b.json'), 16 * 1024 * 1024); }],
+  ['a link', store => canSymlink ? fs.symlink(path.join(store, 'a.json'), path.join(store, 'b.json')) : fs.mkdir(path.join(store, 'b.json'))],
+])('U8 %s leaves no toolbox archive, never a shorter one', async (_name, damage) => {
+  const project = await temp(); const archive = await temp(); const store = path.join(project, '.moe/receipts/toolbox');
+  await fs.mkdir(store, { recursive: true }); await fs.writeFile(path.join(store, 'a.json'), '{}'); await damage(store);
+  await expect(copyToolboxReceipts(project, archive)).rejects.toThrow();
+  expect(existsSync(path.join(archive, '.moe/receipts/toolbox'))).toBe(false);
+});
+
 const fakeCli = `#!/usr/bin/env node
 const fs = require('node:fs'), cp = require('node:child_process'), path = require('node:path');
 if (process.argv.includes('--version')) { console.log('fake-claude 1.0'); process.exit(0); }
@@ -184,7 +245,16 @@ function call(tool,args={}) {
   const output=cp.execFileSync('bash',[env.FAKE_MOE_ROOT+'/scripts/moe-call.sh',tool,JSON.stringify(args),'--project',env.MOE_PROJECT_PATH], {encoding:'utf8',timeout:15000});
   const result=JSON.parse(output); if(result.error || result.success === false || result.code) throw new Error('fake tool failed '+tool+': '+output); return result;
 }
-const context=call('get_context'); const task=context.task, taskId=task.id;
+const context=call('get_context'); const task=context.task, taskId=task.id, mode=env.FAKE_MODE;
+const silent={hang:'worker',before:'qa'}[mode]===role; // this launch never prints its result
+if(mode==='stray') fs.writeFileSync(env.MOE_PROJECT_PATH+'/logs/moe-usage/stray.jsonl',JSON.stringify({version:1,role,launchId:'stray',requestedModel:model,requestedEffort:'low'})+'\\n');
+if(role==='worker'&&['before','after'].includes(mode)) fs.writeFileSync(env.FAKE_PID_DIR+'/search.json',JSON.stringify(call('toolbox',{action:'search'})));
+if(role==='worker'&&mode==='after') {
+  const {id:tool,identity}=call('toolbox',{action:'describe',tool:'tap-summary'}), invocationId='inv-'+'0'.repeat(32), dir=env.MOE_PROJECT_PATH+'/.moe/receipts/toolbox';
+  const receipt={key:{invocationId,tool,identity,binding:{owner:{taskId}}},startedAt:1000,finishedAt:1250};
+  const sha256=require('node:crypto').createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
+  fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(dir+'/'+invocationId+'.json',JSON.stringify({receipt,sha256},null,3)+'\\n');
+}
 if(role==='architect') call('submit_plan',{taskId,steps:[{description:'Fix exported value and verify with node --check value.mjs.',affectedFiles:['value.mjs']}]});
 if(role==='worker') {
   const stepId=task.implementationPlan[0].stepId; call('start_step',{taskId,stepId});
@@ -199,8 +269,9 @@ if(role==='worker') {
     call('complete_task',{taskId,verification:{command:'node --check value.mjs',exitCode:0,outputTail:'syntax ok'}});
   }
 }
-if(role==='qa') { cp.execFileSync(process.execPath,['--check','value.mjs']); call('qa_approve',{taskId,candidateId:context.currentCandidate?.id,summary:'Fake fixture: node --check value.mjs passed.'}); }
-if(!(role==='worker'&&env.FAKE_MODE==='hang')) console.log(JSON.stringify({type:'result',subtype:'success',session_id:role,modelUsage:{[model]:{}},usage:{input_tokens:7,output_tokens:3},result:'fixture done'}));
+if(role==='qa') { cp.execFileSync(process.execPath,['--check','value.mjs']); call('qa_approve',{taskId,candidateId:context.currentCandidate?.id,summary:'Fake fixture: node --check value.mjs passed.'});
+  if(mode==='after') cp.execFileSync('sleep',['2']); if(silent) setInterval(()=>{},1000); }
+if(!silent) console.log(JSON.stringify({type:'result',subtype:'success',session_id:role,modelUsage:{[model]:{}},usage:{input_tokens:7,output_tokens:3},result:'fixture done'}));
 `;
 const runnable = process.platform !== 'win32' && ['bash', 'python3', 'git'].every(cmd => spawnSync(cmd, ['--version']).status === 0)
   && ['moe-daemon', 'moe-proxy'].every(pkg => existsSync(path.join(moeRoot, `packages/${pkg}/dist/index.js`)));
@@ -216,8 +287,8 @@ async function assertStopped(root: string) {
   expect(pids.seats.length).toBeLessThanOrEqual(3);
   await until(async () => [pids.daemon, ...pids.seats].every(dead));
 }
-async function registerResult(result: Awaited<ReturnType<typeof runBaselineWorkload>>) {
-  await assertStopped(result.runRoot);
+async function registerResult(result: Awaited<ReturnType<typeof runBaselineWorkload>>, started = true) {
+  if (started) await assertStopped(result.runRoot); else expect(existsSync(path.join(result.runRoot, 'processes.json'))).toBe(false);
   const project = (JSON.parse(await fs.readFile(path.join(result.runRoot, 'project-path.json'), 'utf8')) as { root: string }).root;
   cleanup.push(() => fs.rm(project, { recursive: true, force: true }));
   return project;
@@ -343,4 +414,79 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(await validateRecord(result.record, moeRoot)).toEqual(result.record);
     expect(existsSync(opts.seatEnv.FAKE_CLAUDE_LOG)).toBe(false);
   }, 30_000);
+  async function runArm(arm: string, mode = arm, extra = {}) {
+    const opts = await fakeOptions(mode); const { file, config } = await comparisonFixture();
+    const comparison = await readComparison(file, arm, { environment: 'local-vm', moeRoot });
+    const result = await runBaselineWorkload({ ...opts, comparison, ...extra }); const project = await registerResult(result);
+    const archive = path.join(result.runRoot, 'usage', opts.workload.id);
+    const json = async (name: string) => JSON.parse(await fs.readFile(name, 'utf8'));
+    const git = (...args: string[]) => spawnSync('git', ['-C', project, ...args], { encoding: 'utf8' }).stdout.trim();
+    const launched = (await launches(opts.seatEnv.FAKE_CLAUDE_LOG)).map(({ role, model, effort }) => ({ role, cli: 'claude', model, effort }));
+    const rows = (await fs.readFile(path.join(archive, 'logs/moe-usage/observed.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    return { config, project, launched, run: result.record.run, notes: result.record.notes.join(' '),
+      coverage: PINS.map(({ role }) => rows.filter(r => r.role === role).map(r => r.coverage)),
+      receipts: path.join(archive, '.moe/receipts/toolbox'), json, search: () => json(path.join(opts.parentDir, 'search.json')),
+      settings: () => json(path.join(result.runRoot, 'effective-settings.json')),
+      tree: git('ls-tree', '-r', '--format=%(objectmode) %(path)', git('rev-list', '--max-parents=0', 'HEAD')).split('\n'),
+      tools: async () => (await import(pathToFileURL(path.join(moeRoot, 'scripts/usage-report.mjs')).href)).buildUsageReport(archive).wholeTasks[0].diagnosticTools };
+  }
+  const ARM_TREE = [...TOOL_FILES, 'value.mjs'].map(name => `${name === 'tools/tap-summary.mjs' ? 100755 : 100644} ${name}`);
+  it('E7 the after arm approves the config tools, pins every launch and waits for the last usage receipt', async () => {
+    const arm = await runArm('after');
+    expect(arm.run).toMatchObject({ status: 'completed', wallClockCapMs: 50_000 }); expect(arm.launched).toEqual(PINS);
+    expect(arm.tree).toEqual(ARM_TREE); expect(arm.notes).toContain('after arm');
+    expect(await arm.search()).toMatchObject({ total: 2, tools: [{ id: 'tap-summary' }, { id: 'orders-schema' }] });
+    const { id } = await arm.json(path.join(arm.project, '.moe/project.json'));
+    expect(await arm.settings()).toMatchObject({ approvalMode: 'TURBO', routing: { enabled: false }, checkEnvironments: ['local-vm'] });
+    expect((await arm.settings()).toolbox).toEqual({ approvals: arm.config.tools.map(tool => ({ project: id, ...tool })) });
+    expect(arm.coverage).toEqual(PINS.map(() => ['pending', 'reported']));
+    const task = await arm.json(path.join(arm.project, '.moe/tasks', arm.run.usageTaskId + '.json'));
+    expect(arm.run.endedAt).toBe(task.completedAt);
+    const [name] = await fs.readdir(arm.receipts);
+    expect(await fs.readFile(path.join(arm.receipts, name))).toEqual(await fs.readFile(path.join(arm.project, '.moe/receipts/toolbox', name)));
+    expect(await arm.tools()).toMatchObject({ status: 'observed', invocations: 1, durationMs: { observedMs: 250 } });
+  }, 120_000);
+  it('E8 the before arm has the same files, no approval and an empty receipt store; a lost usage receipt stays pending', async () => {
+    const arm = await runArm('before', 'before', { drainMs: 300 });
+    expect(arm.run.status).toBe('completed'); expect(arm.launched).toEqual(PINS);
+    expect(arm.tree).toEqual(ARM_TREE); expect(arm.notes).toContain('before arm');
+    expect(await arm.search()).toEqual({ total: 0, tools: [] });
+    expect(await arm.settings()).toMatchObject({ routing: { enabled: false }, checkEnvironments: ['local-vm'] });
+    expect(await arm.settings()).not.toHaveProperty('toolbox');
+    expect(arm.coverage).toEqual([['pending', 'reported'], ['pending', 'reported'], ['pending']]);
+    expect(await fs.readdir(arm.receipts)).toEqual([]);
+    expect(await arm.tools()).toMatchObject({ status: 'observed', invocations: 0 });
+  }, 120_000);
+  it('E9 a launch that requested another effort fails the run before the next seat launches', async () => {
+    const { run, launched } = await runArm('after', 'stray');
+    expect(run).toMatchObject({ status: 'failed', failureReason: 'architect launch requested a model or effort other than the comparison config' });
+    expect(launched).toEqual([PINS[0]]);
+  }, 120_000);
+  it('E10 the command line refuses a bad comparison by name before it starts anything', async () => {
+    const { file, config, save } = await comparisonFixture(); config.tools[0].tool = 'absent'; await save();
+    const flags = 'baseline comparison refused: --comparison and --arm go together; --check-environment needs both, --cap-minutes and --command neither';
+    // An empty PATH: not even a broken refusal could find git or a CLI.
+    const run = (...args: string[]) => spawnSync(process.execPath, [path.join(moeRoot, 'packages/moe-daemon/dist/benchmarks/baselineRun.js'),
+      '--workload', 'maintenance-truncation-helper-reuse', ...args], { env: { PATH: '' }, encoding: 'utf8' });
+    for (const [args, reason] of [[['--arm', 'after'], flags], [['--check-environment', 'x'], flags], [['--comparison', file], flags],
+      [['--comparison', file, '--arm', 'after', '--cap-minutes', '5'], flags], [['--comparison', file, '--arm', 'after', '--command', 'x'], flags],
+      [['--comparison', file, '--arm', 'after'], 'baseline comparison refused: tool absent: TOOL_UNKNOWN'],
+      [['--moe-commit', 'BAD'], 'baseline driver failed before writing an outcome record']] as Array<[string[], string]>) {
+      expect(run(...args)).toMatchObject({ status: 1, stdout: '', stderr: reason + '\n' });
+    }
+  }, 60_000);
+  it.each([
+    ['a tool file that would replace a workload file', 'value.mjs', 'comparison tool files failed'],
+    ['a daemon that does not serve the seeded settings', 'another-file', 'daemon configuration failed'],
+  ])('E11 %s fails the run before a seat starts', async (_name, extraFile, failureReason) => {
+    const opts = await fakeOptions(); const read = await readComparison((await comparisonFixture()).file, 'after', { moeRoot });
+    const comparison = { ...read, files: new Map([...read.files, [extraFile, { data: '', mode: 0o644 }]]) };
+    // Turns plan routing back on before the daemon reads its settings.
+    const daemonCommand: [string, ...string[]] = ['bash', '-c', `sed -i.bak 's/"enabled": false/"enabled": true/' .moe/project.json && exec "$0" "$1" init --project "$PWD"`,
+      process.execPath, path.join(moeRoot, 'packages/moe-daemon/dist/index.js')];
+    const result = await runBaselineWorkload({ ...opts, comparison, daemonCommand });
+    await registerResult(result, failureReason.startsWith('daemon'));
+    expect(result.record.run).toMatchObject({ status: 'failed', failureReason });
+    expect(existsSync(opts.seatEnv.FAKE_CLAUDE_LOG)).toBe(false);
+  }, 60_000);
 });
