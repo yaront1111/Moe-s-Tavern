@@ -1,6 +1,7 @@
 // Copy the entry and its pinned drift.json, then adjust scope.read and re-pin the LF bytes.
 // Generated row example: {"id":"keys","generator":"keys.mjs","inputs":["src/shop.js"],"output":"src/keys.txt"}
 // Pin the generator as another config. It receives source-relative inputs and prints generated text inside the offline guest.
+// A row has exactly the fields of one shape, parity (see drift.json) or generated; any other row is skipped, never partly checked.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,22 +16,25 @@ function file(root, path) {
 }
 const lf = bytes => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes).replace(/\r\n?/g, '\n');
 const read = (root, path) => lf(readFileSync(file(root, path)));
-function names({ path, pattern }) {
-  if (typeof pattern !== 'string') throw Error();
-  const found = new Set(Array.from(read(source, path).matchAll(new RegExp(pattern, 'gm')), m => m[1]));
+const fields = value => Object.keys(value).sort().join();
+const keyCount = json => json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"/g, '').split(':').length - 1; // colons outside strings
+function names(side) {
+  if (fields(side) !== 'path,pattern' || typeof side.pattern !== 'string') throw Error();
+  const found = new Set(Array.from(read(source, side.path).matchAll(new RegExp(side.pattern, 'gm')), m => m[1]));
   if (!found.size || found.has(undefined) || found.has('')) throw Error();
   return found;
 }
 
 function check(row) {
   const error = (path, details) => ({ rule: row.id, severity: 'error', path, ...details });
-  if ('left' in row || 'right' in row) {
+  const shape = fields(row);
+  if (shape === 'id,left,right') {
     const left = names(row.left), right = names(row.right);
     return [[left, right, row.right.path], [right, left, row.left.path]].flatMap(([a, b, path]) =>
       [...a].filter(key => !b.has(key)).map(symbol => error(path, { symbol, message: 'Name is missing' })));
   }
+  if (shape !== 'generator,id,inputs,output' || !Array.isArray(row.inputs)) throw Error();
   const expected = read(source, row.output);
-  if (!Array.isArray(row.inputs)) throw Error();
   for (const input of row.inputs) file(source, input);
   const run = spawnSync(process.execPath, [file(tool, row.generator), ...row.inputs], {
     env: {}, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: limit, timeout: 10000, killSignal: 'SIGKILL',
@@ -43,8 +47,9 @@ const report = (complete, checked, skipped, findings) =>
   JSON.stringify({ moeReport: 1, tool: 'drift', complete, coverage: { total: checked + skipped, checked, skipped }, findings });
 const warning = rule => ({ rule, severity: 'warning', message: 'Could not run drift check' });
 try {
-  const rows = JSON.parse(read(tool, 'drift.json'));
-  if (!Array.isArray(rows) || !rows.length) throw Error();
+  const text = read(tool, 'drift.json'), rows = JSON.parse(text);
+  // JSON.parse keeps only the last of a repeated key, so a definition could vanish unseen.
+  if (!Array.isArray(rows) || !rows.length || keyCount(text) !== keyCount(JSON.stringify(rows))) throw Error();
   const findings = [];
   let skipped = 0;
   for (const row of rows) {
