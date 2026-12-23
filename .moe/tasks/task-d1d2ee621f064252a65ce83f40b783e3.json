@@ -88,15 +88,19 @@
     {
       "stepId": "step-6",
       "description": "Verify from task root under jetbrains-gradle in Bash (Git Bash on Windows, JDK 21): `cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest`. Record fresh results for complete_task; release the lease.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T13:00:53.202Z"
+      "modifiedFiles": [],
+      "note": "Fresh checkRefs[0] verbatim: cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest. Task root, Git Bash/JDK 21.0.11, GRADLE_OPTS daemon off/Kotlin in-process, jetbrains-gradle acquired and released. Exit 0 in 27s, JUnit XML 62/62 (40 connection, 9 panel, 11 Settings, 2 policy); no failures, errors or skips. No Java processes remaining. bash scripts/tests/parity-check.sh && npm run lint exit 0; git diff --check clean.",
+      "startedAt": "2026-12-23T13:00:53.202Z",
+      "completedAt": "2026-12-23T13:01:56.016Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: trace replacement between click and send, and between completion and EDT delivery or disposal. Check frame order, not just final text; report red/green evidence and cumulative net lines to QA.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T13:01:56.033Z"
     }
   ],
   "planRevision": 2,
@@ -136,12 +140,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T13:00:53.202Z",
+  "updatedAt": "2026-12-23T13:01:56.033Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 21,
+    "executedStepCount": 22,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -159,7 +163,8 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:49:22.332Z",
