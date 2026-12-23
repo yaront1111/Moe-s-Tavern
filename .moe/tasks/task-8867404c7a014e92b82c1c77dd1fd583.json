@@ -39,14 +39,17 @@
     {
       "stepId": "step-2",
       "description": "Verify and review, in the task worktree or a snapshot, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. These four test files read the docs and the source comments; at 8f871b2f they pass (41 tests).\n\nThen read the diff: every changed line in the four .ts files is a comment line, and `git grep -n -i -E 'verified-local.{0,4} (itself )?stays|stays unavailable|unconditionally unavailable|which today includes' -- docs/SCHEMA.md docs/PLAN_APPROVAL_FRESHNESS.md docs/MCP_SERVER.md packages/moe-daemon/src ':!*.test.ts' ':!*/defectWorkloads.ts'` finds nothing.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:33:38.578Z"
+      "modifiedFiles": [],
+      "note": "tsc clean, 4 doc test files pass (41 tests). Every changed .ts line is a comment and the stale-wording search finds nothing. Also passing: the landing gate (parity-check, lint), 3 more daemon test files that mention these docs (130 tests) and account-trust-docs (6). Passages outside this task's seven that state the refusal without the readiness condition are filed as task-c9a5e9a78349486e9e73fefd6da74019.",
+      "startedAt": "2026-12-23T21:33:38.578Z",
+      "completedAt": "2026-12-23T21:34:57.764Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -58,12 +61,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:14:35.779Z",
-  "updatedAt": "2026-12-23T21:33:38.578Z",
+  "updatedAt": "2026-12-23T21:35:43.740Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:29:13.524Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -77,7 +80,8 @@
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:32:01.547Z",
@@ -95,11 +99,51 @@
   "planApprovedAt": "2026-12-23T21:32:01.586Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T21:29:11Z",
-    "at": "2026-12-23T21:32:34.244Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T21:32:12Z",
+    "at": "2026-12-23T21:35:43.740Z"
   },
-  "workStartedAt": "2026-12-23T21:32:36.098Z"
+  "workStartedAt": "2026-12-23T21:32:36.098Z",
+  "reviewStartedAt": "2026-12-23T21:35:08.427Z",
+  "verification": {
+    "command": "cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts",
+    "exitCode": 0,
+    "outputTail": "added 77 packages in 5s\n\n RUN  v5.1.2 D:/projexts/moes/.worktrees/task-8867404c7a014e92b82c1c77dd1fd583/packages/moe-daemon\n\n Test Files  4 passed (4)\n      Tests  41 passed (41)\n   Duration  2.28s",
+    "reportedAt": "2026-12-23T21:35:08.427Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/SCHEMA.md",
+    "docs/PLAN_APPROVAL_FRESHNESS.md",
+    "docs/MCP_SERVER.md",
+    "packages/moe-daemon/src/delivery/repairActivation.ts",
+    "packages/moe-daemon/src/server/runnerChannel.ts",
+    "packages/moe-daemon/src/util/executionAuthorization.ts",
+    "packages/moe-daemon/src/tools/getContext.ts"
+  ],
+  "completionSummary": "The three docs and four daemon comments named in the task now say verified-local is refused (EXECUTION_PROFILE_NOT_READY) only while the daemon's held readiness is not ready.\n\n- docs/MCP_SERVER.md, claim_next_task Dependency gating: the sentence is split. A malformed snapshot or live profile always withholds the dependents (INVALID_INPUT). A DONE verified-local prerequisite does so only while readiness is not ready; after that it counts with the evidence qa_approve requires, else DEPENDENCY_EVIDENCE_MISSING. Checked against dependencyShortfall, evaluateDeliveryEvidence and assertExecutionProfileReady.\n- The .ts changes are comment lines only; a filter over the diff found no other changed line. The plan's stale-wording search finds nothing.\n\nChecks: npm ci, tsc --noEmit and the 4 doc test files pass (41 tests). Also passing: parity-check.sh and npm run lint (the landing gate), verifiedLocalActivation.acceptance + workstreamComposition.e2e + getCommitScope (130 tests), and scripts/tests/account-trust-docs.test.mjs (6 tests).\n\nNot changed: other passages in SCHEMA.md and MCP_SERVER.md (for example claim_next_task Execution profile admission and qa_approve Execution profile) state the refusal without the readiness condition. This task does not name them, so they are filed as task-c9a5e9a78349486e9e73fefd6da74019.",
+  "commits": [
+    {
+      "sha": "1abd84ed30d2ad0829d34ef3b0e36601be5d8c3b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T21:32:12Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/PLAN_APPROVAL_FRESHNESS.md",
+        "docs/SCHEMA.md",
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/server/runnerChannel.ts",
+        "packages/moe-daemon/src/tools/getContext.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T21:35:43.740Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -1,0 +1,30 @@
+{
+  "id": "task-c9a5e9a78349486e9e73fefd6da74019",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: other passages in docs/MCP_SERVER.md and docs/SCHEMA.md still say a verified-local task is always refused EXECUTION_PROFILE_NOT_READY",
+  "description": "Found while doing task-8867404c, which names only three doc passages. Since CQ-M07 the daemon refuses verified-local only while its held readiness is not ready, but these state the refusal without that condition. Text only.\n\n- docs/SCHEMA.md: executionPolicySnapshot **Consumers** (\"today each refuses a strict task\") and the deliveryPolicy settings comment (\"is refused EXECUTION_PROFILE_NOT_READY first\").\n- docs/MCP_SERVER.md: get_context **Execution policy context** (\"every progression of one is refused\"), submit_plan **Execution policy snapshot**, claim_next_task **Execution profile admission** and its error list, set_task_status **Execution profile**, qa_approve **Delivery evidence gate**, **Execution profile** and its error list, and the /ws **Execution profile** paragraph.",
+  "definitionOfDone": [
+    "Each passage named in the description says the refusal applies only while the daemon's held readiness is not ready",
+    "The daemon tests that read these docs pass"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-8867404c7a014e92b82c1c77dd1fd583"
+  ],
+  "priority": "LOW",
+  "order": 572.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:34:54.025Z",
+  "updatedAt": "2026-12-23T21:34:54.025Z"
+}

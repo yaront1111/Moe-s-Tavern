@@ -17,7 +17,7 @@
     {
       "stepId": "step-1",
       "description": "Both launchers accept the role `excellence` and start its CLI once.\n- After the check of `-Loop`/`-NoLoop` (sh: after the role check), set auto-claim off and no-loop on for this role, also when the caller asks for a loop. This alone skips the pre-flight block with its chat and claim calls.\n- Interactive default like the architect. Default team `Excellence`, created without a role. Statuses are an empty list, like the governor. Default model `claude-opus-5-6` in both per-role tables. In sh also `--help` and `Valid roles`. ps1 does not print `Suggested first call: moe.claim_next_task` for it.\n\nCreate `scripts/tests/excellence-seat.test.mjs`. It runs the whole launcher, as `fixture` and `launch` in agent-git-guard.test.mjs do, with postflight-fake-proxy.js and `FAKE_CALL_LOG`. Its project needs:\n- its own `git init`: a seat's TEMP is inside the control checkout, and without it the launcher works on the real one;\n- a `.moe/daemon.json`: without it the Bash launcher sends no deregister_worker.\n\nOne launch takes 20 to 30 s here, so run them at the same time. Per engine: a Claude TUI; a one-shot Claude that exits 7, with `settings.models.excellence`; a Codex with `-Model`. Engines: Bash everywhere, PowerShell 5.1 on Windows, and pwsh for the first launch only. `-File` cannot pass `-Interactive:$false` in 5.1; use a driver script.\nTests: DoD 1, 3 and 5.\n\nIn ci.yml add the file to the `run:` line of the step \"Test launcher daemon.json cap and seat re-registration\" (Linux and Windows), on that same line.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/moe-agent.sh",
@@ -26,19 +26,28 @@
       "newFiles": [
         "scripts/tests/excellence-seat.test.mjs"
       ],
-      "startedAt": "2026-12-23T21:30:07.567Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        ".github/workflows/ci.yml",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "Enabled the taskless Excellence seat, team, architect mode defaults and model selection in both launchers. Added isolated whole-launcher fixtures and CI coverage. Tests first failed on role validation, then exposed an exception to no-loop: a rejected Copilot effort started a second CLI on both engines. Contract 4 allows only account retries, so guarded that branch for this role, tested it and suppressed the inaccurate relaunch notice. Git Bash on Windows: node --test scripts/tests/excellence-seat.test.mjs scripts/tests/ci-workflows.test.mjs passed (18 passed, 1 platform skip), including both PowerShell engines.",
+      "startedAt": "2026-12-23T21:30:07.567Z",
+      "completedAt": "2026-12-23T21:34:59.203Z"
     },
     {
       "stepId": "step-2",
       "description": "The prompt and the tool limits.\n\nPrompt body, the same in both launchers and for every CLI:\n`You are the Excellence agent, workerId=<id>. Follow your excellence role guide now: one pass over the last 7 days. Then print the report for the owner and end your turn. Do not end it before the report to wait for background work, which stops with a one-shot session. This session holds no task: claim none, and ignore a nextAction that tells you to work on one.`\nIt gets no `One-shot session:` text.\n\nIn sh, the Claude lines for a seat without auto-claim pass no prompt. Let this role use the auto-claim branch of the Claude launch and the `route_prompt_overflow PROMPT` call above it. The two `Starting ... with auto-claim` lines must not say that for this seat.\n\nClaude only: append `--disallowedTools` and the names, each its own argument, to `$modelArgs` / `MODEL_ARGS`. Another option follows these arrays in every Claude launch line, so the list cannot take the prompt. Names: Edit, Write, NotebookEdit, and `mcp__serena__` plus each of the 12 tools under \"Serena TOOL-tier tools\" in parity-check.sh.\n\nTests, on the launches of step 1: DoD 2 and 4. Compare the body with the same worker id in both launchers. The `# Team` block before it differs by one blank line, and Codex gets a sentence with a file path first. Neither the message nor that file names claim_next_task. For DoD 4 check the exact list and that an option follows it; for another role, cut out the block that builds the arguments, as prompt-cache-launcher.test.mjs does, and expect only `--model`.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/moe-agent.sh"
       ],
       "newFiles": [
         "scripts/tests/excellence-seat.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:34:59.233Z"
     },
     {
       "stepId": "step-3",
@@ -89,7 +98,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T21:30:07.567Z",
+  "updatedAt": "2026-12-23T21:34:59.233Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:25.340Z",
@@ -98,7 +107,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:10:43.170Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 7
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -111,7 +121,9 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:28:01.122Z",
   "executionContract": {
