@@ -79,7 +79,7 @@ function withDiagnostic(tail) {
 
 // A named lockfile is approved with the check (definitionDigest) and pinned by requiredCheckSnapshot. Evidence from a
 // candidate changing it never counts until re-approval. Directory roots never infer a lockfile, even when one exists.
-function lockfileDirs(configs = []) {
+export function lockfileDirs(configs = []) {
   return configs.flatMap(file => file === LOCKFILE ? ['.'] : file.endsWith(`/${LOCKFILE}`) ? [file.slice(0, -LOCKFILE.length - 1)] : []);
 }
 

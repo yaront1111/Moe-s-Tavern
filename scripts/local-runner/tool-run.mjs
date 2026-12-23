@@ -3,8 +3,12 @@
 // configs live separately at ../tool/<path>. Literal args precede one --name=value per supplied argument in
 // manifest order. Writes disappear with the VM; return data on stdout. stdout and outputTail are untrusted.
 // RLIMIT_CPU is per process; timeoutMs bounds the whole job tree (not VM provisioning).
+// For offline npm dependencies, name each package-lock.json in configs and list it and its package.json in scope.read.
+// Packages install in source/<dir>/node_modules, so the entry in ../tool cannot import them by bare name.
+// Installation counts toward timeoutMs. The directory is part of the digest, so the environment ID differs from a
+// required check's for the same lockfile.
 import { createHash, randomBytes } from 'node:crypto';
-import { cleanupOf, landedRunCheck, under } from './check-dispatch.mjs';
+import { cleanupOf, landedRunCheck, lockfileDirs, under } from './check-dispatch.mjs';
 import { runCheckSession } from './check-session.mjs';
 import { checkFrame } from './guest-bridge.mjs';
 import { validOwner, validSeatOwner } from './lifecycle.mjs';
@@ -71,6 +75,20 @@ function argvOf(tool, args, roots) {
   return argv;
 }
 
+function dependenciesOf(configs, entries) {
+  const dirs = lockfileDirs(configs.map(({ path }) => path));
+  if (dirs.length === 0) return dirs;
+  const bytes = new Map(entries.map(({ path, data }) => [path, data]));
+  return dirs.map(dir => {
+    const prefix = dir === '.' ? '' : `${dir}/`;
+    const lockfile = `${prefix}package-lock.json`;
+    const scoped = bytes.get(`source/${lockfile}`), pinned = bytes.get(`tool/${lockfile}`);
+    if (!bytes.has(`source/${prefix}package.json`) || !scoped || !pinned || Buffer.compare(scoped, pinned) !== 0)
+      refuse('TOOL_SOURCE_INVALID');
+    return `source${prefix ? `/${dir}` : ''}`;
+  });
+}
+
 function buildJob(pin, args, snapshot) {
   const files = pinnedFiles(pin);
   const { scope, limits } = pin.tool, roots = [...scope.read, ...scope.write];
@@ -92,7 +110,8 @@ function buildJob(pin, args, snapshot) {
     protected: base.entries.filter(e => !e.path.startsWith('source/')).map(({ path, data }) =>
       ({ path, oid: createHash('sha1').update(`blob ${data.length}\0`).update(data).digest('hex') })) };
   try { checkFrame(check); } catch { refuse('TOOL_PIN_INVALID'); }
-  return { check, snapshot: { version: 1, base, overlay: validateImport([]) } };
+  const dependencies = dependenciesOf(pin.tool.configs, base.entries);
+  return { check, dependencies, snapshot: { version: 1, base, overlay: validateImport([]) } };
 }
 
 function toolOwner(owner) {
@@ -137,7 +156,7 @@ export async function runTool({ projectPath, pin, args = {}, snapshot, owner, en
       started = true;
       return session({ ...input, onOutput });
     } });
-    if (run) result = await run({ ...job, dependencies: [], budgetMs: limits.timeoutMs, owner: who, signal, onReady,
+    if (run) result = await run({ ...job, budgetMs: limits.timeoutMs, owner: who, signal, onReady,
       onCleanup: report => { cleanup = report; } });
   } catch { /* A loader or lifecycle rejection carries no trusted text. Cleanup still wins below. */ }
   const { failure, vm } = cleanupOf([cleanup, result]);

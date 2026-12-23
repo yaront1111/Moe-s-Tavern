@@ -1461,10 +1461,10 @@ test('C6 outputTail is the last 16384 UTF-8 bytes of the combined output, starti
 
 // C7's harness is the supervisor's own main(), as root, with the test user as the check identity and no mounts. Its stdin
 // is the session's pipe, which stays open, so the check frame really travels as the session's first write.
-const CHECK_MAIN = `m.protect_mounts = lambda workspace, paths: None
-sys.exit(m.main(['check'], geteuid=lambda: 0, workspace=workspace, sessions=sessions, identity=(os.getuid(), os.getgid(), None), netns=False))
+const checkMain = (options = '') => `m.protect_mounts = lambda workspace, paths: None
+sys.exit(m.main(['check'], geteuid=lambda: 0, workspace=workspace, sessions=sessions, identity=(os.getuid(), os.getgid(), None), netns=False${options}))
 `;
-const SESSION_HARNESS = PLANT({ 'a.txt': 'A\n' }) + CHECK_MAIN;
+const SESSION_HARNESS = PLANT({ 'a.txt': 'A\n' }) + checkMain();
 
 test('C7 through the real supervisor check mode, real exit codes give passed, code-failure, skipped and inconclusive',
   { skip: NO_GUEST || (process.platform !== 'linux' && 'the busy-host guard reads /proc'), timeout: 60_000 }, async t => {
@@ -1510,7 +1510,15 @@ const toolPin = (script, runtime = 'python3') => {
   return { tool, entry: { ...entry, data: Buffer.from(script) }, configs: [{ ...config, data: Buffer.from('pinned') }] };
 };
 
-function toolCase(t, script, runtime) {
+function writeEntries(root, entries) {
+  for (const { path, data, executable } of entries) {
+    const target = join(root, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, data, { mode: executable ? 0o755 : 0o644 });
+  }
+}
+
+function toolCase(t, script, runtime, checkOptions) {
   const dir = scratchDir(t), ws = join(dir, 'job'), projectPath = join(dir, 'project');
   mkdirSync(projectPath);
   const input = { pin: toolPin(script, runtime), args: { path: 'src/data' }, projectPath, environments: [TOOL_ENV],
@@ -1519,7 +1527,7 @@ function toolCase(t, script, runtime) {
       overlay: validateImport([source('src/data', 'overlay'), source('out', 'write')]) } };
   const seen = { removed: [], sessions: [] };
   const spawn = () => {
-    const child = spawnChild('python3', ['-I', '-B', '-c', PY_LOAD + CHECK_DIRS + CHECK_MAIN, SUPERVISOR, dir, 'job'],
+    const child = spawnChild('python3', ['-I', '-B', '-c', PY_LOAD + CHECK_DIRS + checkMain(checkOptions), SUPERVISOR, dir, 'job'],
       { env: { ...process.env, HOST_ONLY_TR: 'private' } });
     t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
     return child;
@@ -1531,12 +1539,7 @@ function toolCase(t, script, runtime) {
         image: { source: { arch: 'x64', sha256: VALID.sourceImageSha256 }, provider: { imageHash: VALID.providerImageHash } } };
     },
     toolchain: () => ({ sha256: VALID.toolchainSha256 }), installToolchain() {}, verify: () => 'intact',
-    materialize({ snapshot }) {
-      for (const { path, data, executable } of snapshot.base.entries) {
-        mkdirSync(dirname(join(ws, path)), { recursive: true });
-        writeFileSync(join(ws, path), data, { mode: executable ? 0o755 : 0o644 });
-      }
-    },
+    materialize: ({ snapshot }) => writeEntries(ws, snapshot.base.entries),
     session(job) {
       seen.sessions.push(job);
       return runCheckSession({ ...job, provider: { ...CHECK_ROUTE, run: infoOf(INFO, job.name), spawn } });
@@ -2593,6 +2596,84 @@ test('DC4 OFFLINE_INSTALL_ARGS is the frozen offline npm ci flag set, and the by
 const NPM_CLI = join(dirname(process.execPath), ...(process.platform === 'win32' ? [] : ['..', 'lib']), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 const NO_NPM = (!existsSync(NPM_CLI) && 'the host has no npm-cli.js beside its node')
   || (!['x64', 'arm64'].includes(process.arch) && 'the guest cpu is x64 or arm64 only');
+
+function toolLock(pin, prefix, project, bytes) {
+  const path = `${prefix}package-lock.json`, manifest = `${prefix}package.json`;
+  const config = { path, sha256: sha(bytes) };
+  pin.tool.configs.push(config);
+  pin.configs.push({ ...config, data: bytes });
+  pin.tool.scope.read.push(manifest, path);
+  return [source(manifest, JSON.stringify(project)), source(path, bytes)];
+}
+
+test('TR10 pinned root and nested npm packages install before the tool runs in their approved environment',
+  { skip: INSTALLS_RUN || NO_NPM, timeout: 60_000 }, async t => {
+    if (busy(t)) return;
+    const deps = [['', 'moe-fixture-a'], ['pkg/nested/', 'moe-fixture-b']];
+    const tarballs = Object.fromEntries(deps.map(([, name]) => [name, tarball(name)]));
+    const reads = deps.map(([prefix, name]) => `open('${prefix}node_modules/${name}/package.json').read()`).join(',');
+    const toolchain = JSON.stringify(dirname(dirname(process.execPath)));
+    const checkOptions = `, toolchain=${toolchain}, dependencies=os.path.join(base, 'deps'), dependencies_manifest=os.path.join(base, 'deps.ready')`;
+    const server = fixtureFetch(servedBy(tarballs)), cacheDir = scratchDir(t);
+    let digest;
+    const run = async environments => {
+      const f = toolCase(t, `import json; print(json.dumps([${reads}]))`, 'python3', checkOptions);
+      const [root, nested] = deps.map(([prefix, name]) => {
+        const project = { name: `fixture-${name}`, version: '1.0.0', dependencies: { [name]: '1.0.0' } };
+        return toolLock(f.input.pin, prefix, project, lock({ '': project, [`node_modules/${name}`]: entryOf(name, tarballs[name]) }));
+      });
+      f.input.snapshot.base = validateImport(root);
+      f.input.snapshot.overlay = validateImport(nested);
+      f.input.environments = environments;
+      f.steps.dependencies = async input => {
+        const result = await buildDependencyCache({ ...input, cacheDir }, { fetch: server.fetch });
+        digest = result.digest;
+        return result;
+      };
+      f.steps.installDependencies = ({ tree }) => {
+        writeEntries(join(dirname(f.ws), 'deps'), tree.entries);
+        writeFileSync(join(dirname(f.ws), 'deps.ready'), '');
+      };
+      return { result: await f.run(), sessions: f.seen.sessions.length, ws: f.ws };
+    };
+    const denied = await run([TOOL_ENV]);
+    assert.deepEqual([denied.result.outcome, denied.result.failure, denied.result.stdout, denied.sessions],
+      ['unavailable', 'TOOL_ENVIRONMENT_NOT_APPROVED', null, 0]);
+    const approved = checkEnvironment({ ...VALID, dependencyDigest: digest });
+    assert.equal(denied.result.environment, approved);
+    assert.equal(existsSync(join(denied.ws, 'source/node_modules')), false);
+    const allowed = await run([approved]);
+    assert.deepEqual([allowed.result.outcome, allowed.result.failure, allowed.result.environment, allowed.sessions], ['completed', null, approved, 1]);
+    assert.deepEqual(JSON.parse(allowed.result.stdout), deps.map(([, name]) => manifestOf(name)));
+  });
+
+test('TR11 only in-scope, unchanged pinned lockfiles can trigger the dependency phase', async t => {
+  const f = toolCase(t, '');
+  const path = 'pkg/package-lock.json', manifest = 'pkg/package.json', code = 'TOOL_SOURCE_INVALID';
+  const files = toolLock(f.input.pin, 'pkg/', PROJECT, lock({ '': PROJECT }));
+  const del = { kind: 'delete', path };
+  let loads = 0;
+  const load = () => { loads += 1; };
+  for (const [label, entries, overlay] of [
+    ['missing lockfile', [files[0]], []], ['changed by overlay', files, [source(path, 'other')]],
+    ['deleted by overlay', files, [del]], ['missing package.json', [files[1]], []], ['out of scope', files, []],
+  ]) {
+    f.input.pin.tool.scope.read = ['src', manifest, ...(label === 'out of scope' ? [] : [path])];
+    f.input.snapshot.base = validateImport(entries);
+    f.input.snapshot.overlay = validateImport(overlay);
+    await assert.rejects(runTool(f.input, { load }), refusedAs(code, { [code]: code }), label);
+  }
+  assert.equal(loads, 0);
+
+  f.input.pin.tool.configs.pop();
+  f.input.pin.configs.pop();
+  f.input.pin.tool.scope.read.push(path);
+  let dependencyCalls = 0;
+  f.steps.dependencies = f.steps.installDependencies = () => { dependencyCalls += 1; };
+  f.steps.session = () => ended('passed', 0);
+  const result = await f.run();
+  assert.deepEqual([result.outcome, result.environment, dependencyCalls], ['completed', TOOL_ENV, 0]);
+});
 
 test('DC5 the host npm installs the fixture offline from the read-only tree, with no registry request and no script run', { skip: NO_NPM, timeout: 180_000 }, async t => {
   const base = mkdtempSync(join(tmpdir(), 'moe-dc5-'));
