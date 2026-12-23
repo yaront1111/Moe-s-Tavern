@@ -33,30 +33,45 @@
     {
       "stepId": "step-2",
       "description": "Replies and lifetime.\n- stage resolves only { postCommit, tree }; check resolves EX-12b's landed success shape (proposed: { candidateId, tree }). Copy field by field; the host requires exact keys, full ids, and a check reply naming the requested candidate and tree.\n- Every other end rejects with MoeError INVALID_STATE and a fixed code: EX-12b's when it matches /^[A-Z][A-Z0-9_]{0,63}$/, else EX-06b's. A failed check never resolves.\n- Stage keeps EX-06b's one-hour watchdog. Check gets 24 h, because one dispatch runs every owed check in turn, each with its own one-hour budget.\n- Only the check child also gets MOE_RUNNER_KEY_DIR: openRunnerChannel finds its key there.\n- On disconnect the child aborts, lets EX-12b's cleanup settle, then exits.\nTests:\n- check through the real runner client against a loopback /health and ws /runner stand-in with a temporary key dir. Replace only check-lifecycle.mjs in the scratch installation with a scripted runCheckJob. The calls are the context read, then one dispatch and one observation per owed check for that candidate, and nothing else\n- attempt, plan revision or candidate changed after stage, and a failing check: rejected\n- stand-in child: malformed, duplicate or mismatched reply, and early exit: one launch, rejected\n- disconnect and watchdog during a check: the simulated VM is removed and the recorded child pid is gone\nKeep the whole diff under 380 net lines: QA rejects over 400.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
       ],
-      "startedAt": "2026-12-23T00:27:54.249Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "note": "Single IPC reply provisional through clean close. Stage returns only postCommit/tree, check validates the candidateId/tree acknowledgement against the sent request then returns EX-12b's {ok:true}. Only the exact operation-specific PATCH_*_REFUSED is relayed, otherwise INVALID_STATE/TOOL_RUNNER_UNAVAILABLE. Check-only runner key directory (including relative daemon config); stage 1 h/check 24 h watchdogs. Lost IPC aborts and exits after awaited cleanup, including outstanding unrelated handles. RED against step 1: mixed ID widths and bare check ok accepted, no configured key so no calls, check deadline 1 h not 24 h, PID remained after cancellation. GREEN Git Bash snapshot: npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts src/toolbox/invocation.test.ts src/tools/toolbox.test.ts exit 0, 118/118. Real Git + fork, real runner client and authenticated loopback stand-in, scripted VM only; checks fail on identity drift and code failure. node --check tool-host and git diff --check clean, +333 net across the three step-1 paths.",
+      "startedAt": "2026-12-23T00:27:54.249Z",
+      "completedAt": "2026-12-23T00:39:19.820Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] verbatim once from the task worktree, in Bash (Git Bash on Windows) with Node 24. Pass = exit 0, a clean typecheck, and EX-06b's existing host rows green beside the new ones. Submit that output with complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim through Git Bash -c from the task worktree on Node v24.16.0. Exit 0 in 68s including fresh archive, 75 packages installed offline, npx tsc -p tt.json clean (no TS errors), Vitest 1 file / 57 of 57 passed in 54.58s, including the prior 28. bash scripts/tests/parity-check.sh && npm run lint also exited 0.",
+      "startedAt": "2026-12-23T00:39:19.870Z",
+      "completedAt": "2026-12-23T00:40:46.625Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this diff: can any tool-run input reach stage or check; can a lost, late or second reply look like success; can a child or VM outlive a disconnect; does any refusal carry a path, Git text or guest output.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed git diff end to end, including concurrency and failure paths. No public tool/args can set fork argv. EX-12b receives the complete job and only a local signal; no caller seams or project override. Replies are provisional until successful send and clean close, duplicates/timeout fail, and only fixed MoeError names with no context escape. The installed child aborts on loss, waits for VM removal/channel close then exits even with residual handles. Trust limit remains EX-06b's trusted installation plus stamp recheck at launch, not a lock against an installer changing bytes during fork. EX-12 owns authorization, recording and evidence; no retry, receipt or approval here. Additional scratch compiled dist smoke: two concurrent real stages with daemon path spelling produced distinct bytes and unchanged refs/clean workspace; 7 malformed/null/unserializable/throwing jobs rejected with sanitized INVALID_STATE. No new edits. checkRefs[0]: clean tsc and 57/57 host tests, exit 0. Scope regression 118/118; parity/lint, node --check and git diff --check passed.",
+      "startedAt": "2026-12-23T00:40:46.643Z",
+      "completedAt": "2026-12-23T00:43:04.474Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -79,12 +94,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T00:27:54.249Z",
+  "updatedAt": "2026-12-23T00:44:00.176Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -95,7 +110,10 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:44:56.745Z",
@@ -123,11 +141,43 @@
   "planApprovedAt": "2026-12-22T21:44:56.777Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T21:41:42Z",
-    "at": "2026-12-22T21:45:27.188Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T00:22:28Z",
+    "at": "2026-12-23T00:44:00.176Z"
   },
-  "workStartedAt": "2026-12-23T00:23:05.236Z"
+  "workStartedAt": "2026-12-23T00:23:05.236Z",
+  "reviewStartedAt": "2026-12-23T00:43:29.033Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/host{,.test}.ts scripts/local-runner/tool-host.mjs \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts )",
+    "exitCode": 0,
+    "outputTail": "\nadded 75 packages in 2s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-a1cc53b6/tmp-hsmoAN/tmp.mH8psSyQe8/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  57 passed (57)\n   Start at  02:39:46\n   Duration  54.58s (tests 100%)\n\n",
+    "reportedAt": "2026-12-23T00:43:29.033Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/host.ts",
+    "packages/moe-daemon/src/toolbox/host.test.ts",
+    "scripts/local-runner/tool-host.mjs"
+  ],
+  "completionSummary": "EX-12c: added createPatchExecutor(projectPath) returning only frozen {stage,check}. Reuses EX-06b installation/stamp validation, scrubbed advanced IPC and single-use child, with constant fork arguments, never a payload selector. EX-12b receives the exact job plus factory-supplied projectPath and a local signal. Stage resolves only {postCommit,tree}. Check requires a matching candidateId/tree acknowledgement and resolves the landed {ok:true}, not evidence. Failures are INVALID_STATE with the exact PATCH_STAGE_REFUSED or PATCH_CHECK_REFUSED, otherwise TOOL_RUNNER_UNAVAILABLE. Only check inherits the configured runner key directory; watchdog 24h vs 1h for stage/tools. Disconnect aborts, then exits after cleanup. No MCP, approval, delivery, launcher or policy change. EX-12 must record the candidate between calls and verify recorded evidence independently.\n\nGit Bash -c checkRefs[0] verbatim from the worktree, Node 24.16: exit 0, tsc clean, host Vitest 57/57 including the prior 28. Scratch archive scoped regression (host, invocation, tools/toolbox) 118/118; parity and lint, node --check and git diff --check passed. Real linked Git with BOM/CRLF and unchanged refs/index/checkout, authenticated loopback runner with only check-lifecycle.mjs scripted, drift, malformed/duplicate/late replies and cleanup/PID exit. Compiled scratch smoke: two concurrent stages and seven sanitized job failures. No live VM certification. +333 net lines in the three planned paths.",
+  "commits": [
+    {
+      "sha": "744f1341ce420e784d82ed00b7a66f090e7848ca",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T00:22:28Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T00:44:00.176Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
