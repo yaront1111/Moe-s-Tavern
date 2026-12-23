@@ -363,6 +363,17 @@ class MoeProjectConnectionTest {
     }
 
     @Test
+    fun `cancelling an unanswered Excellence request cannot suppress timeout cleanup`() = withConnection { fixture ->
+        val client = fixture.connect(41034)
+        val call = fixture.service.requestExcellence("status", timeoutMs = 200)
+        assertTrue(call.cancel(false))
+        fixture.awaitFrame("EXCELLENCE")
+
+        awaitUntil("Cancelled request remained pending after timeout") { fixture.pendingExcellenceCount() == 0 }
+        assertTrue(client.isOpen)
+    }
+
+    @Test
     fun `malformed and wrong-id Excellence replies cannot complete a call`() = withConnection { fixture ->
         fixture.connect(41029)
         val call = fixture.service.requestExcellence("status")
@@ -776,10 +787,12 @@ class MoeProjectConnectionTest {
         fun awaitExcellenceId(index: Int = 0): String =
             awaitFrame("EXCELLENCE", index).getAsJsonObject("payload").get("requestId").asString
 
-        fun assertNoPendingExcellence() {
+        fun pendingExcellenceCount(): Int {
             val lock = service.field("wsLock") as ReentrantLock
-            lock.withLock { assertTrue((service.field("pendingExcellence") as Map<*, *>).isEmpty()) }
+            return lock.withLock { (service.field("pendingExcellence") as Map<*, *>).size }
         }
+
+        fun assertNoPendingExcellence() = assertEquals(0, pendingExcellenceCount())
 
         fun sendFrames(vararg messages: String) {
             val conn = serverConnection()

@@ -45,7 +45,6 @@ class MoeProjectService @JvmOverloads constructor(
         wslAgentsEnabled = { TerminalAgentLauncher.isWslAgentsEnabled(project) }
     )
     private val wsLock = ReentrantLock()
-    private val messageQueue = ConcurrentLinkedQueue<String>()
     @Volatile private var wsClient: WebSocketClient? = null
     /** The DaemonInfo the current [wsClient] was opened with. */
     @Volatile private var clientDaemonInfo: DaemonInfo? = null
@@ -385,13 +384,6 @@ class MoeProjectService @JvmOverloads constructor(
                         // Keep status dispatch and refresh setup in the same transition:
                         // disconnect must not finish before these open effects run.
                         publishStatus(true, "Connected")
-                        // Drain any messages queued during reconnect
-                        while (true) {
-                            val queued = messageQueue.poll() ?: break
-                            try { handleMessage(queued) } catch (ex: Exception) {
-                                log.warn("Failed to process queued message", ex)
-                            }
-                        }
                         sendMessage("GET_STATE", JsonObject())
                         startAutoRefresh()
                         // Seats whose tab died while no daemon was reachable,
@@ -409,7 +401,7 @@ class MoeProjectService @JvmOverloads constructor(
                     }
                     try {
                         // Bind the callback to the frame's source, not whichever socket is
-                        // current after parsing. Queued frames have no such provenance.
+                        // current after parsing.
                         messageDispatcher.handle(message) { id, payload -> completeExcellence(this, id, payload) }
                     } catch (ex: Exception) {
                         // One unreadable frame leaves the socket open: reporting it as a disconnect would show a live board as offline.
@@ -568,10 +560,10 @@ class MoeProjectService @JvmOverloads constructor(
             commandSender.sendMessage("EXCELLENCE", payload)
         }
         if (!sent) pending.future.complete(null)
-        // Clean up before exposing completion, including when the JDK timeout wins.
+        // Keep cleanup upstream of the caller's copy: cancelling a whenComplete stage skips its action.
         return pending.future.completeOnTimeout(null, timeoutMs, TimeUnit.MILLISECONDS).whenComplete { _, _ ->
             wsLock.withLock { pendingExcellence.remove(requestId, pending) }
-        }
+        }.copy()
     }
 
     private fun validExcellenceRequest(
@@ -629,8 +621,6 @@ class MoeProjectService @JvmOverloads constructor(
     fun removeListener(listener: MoeStateListener) = messageDispatcher.removeListener(listener)
 
     fun getListenerCount(): Int = messageDispatcher.getListenerCount()
-
-    private fun handleMessage(message: String) = messageDispatcher.handle(message)
 
     private fun publishStatus(isConnected: Boolean, message: String) =
         messageDispatcher.publishStatus(isConnected, message)
