@@ -67,20 +67,27 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace repeated deregistration, a reattached runner and a loss after complete_task. Check that no live successor is released and that finalizing and strict claim-time replay still use their existing paths.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T14:59:30.971Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the diff and traced the mutex, assignee and generation guards before any update. No routing decision reads caller text or live settings. Scratch-only probes passed 7/7: duplicate fenced outage + late release after B and repeated deregistration, reattachment across expiry, loss after complete_task (one real retry), third-refusal park, human release, mismatched attempt, strict claim replay (readiness mocked only). Removing the owner guard and using live settings separately killed by regressions. Broader candidate archive: npm test -- src/state/{attemptStore,workerStore,reloadHold}.test.ts src/tools/{reattachAttempt,releaseForceGate,enterGovernance,claimNextTask.race,waitForTask,waitForTask.ownFinalizing,finalizeAttempt}.test.ts passed 287/287 in 10 files. Unassigned human repair is intentionally unchanged; exceptional missing worker/failed writes remain separate existing tasks.",
+      "startedAt": "2026-12-23T14:59:30.971Z",
+      "completedAt": "2026-12-23T15:01:56.837Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Use the isolated snapshot's fresh typecheck and focused Vitest results for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh Git Bash checkRefs[0] exactly as stored from the task root, exit 0: npx tsc --noEmit and 457/457 tests (7 files). It overlays the three planned state files only. Separately ran the same seven-file suite from a fresh archive including src/tools/releaseTask{,.test}.ts as well; cmp matched all five files, project + two focused tests typechecked, 459/459 passed. bash scripts/tests/parity-check.sh && npm run lint passed; git diff --check clean. Reviewed all changes and QA's DoD against the fenced handoff and successor flow.",
+      "startedAt": "2026-12-23T15:01:56.866Z",
+      "completedAt": "2026-12-23T15:03:19.828Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -92,7 +99,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:18:16.217Z",
-  "updatedAt": "2026-12-23T14:59:30.972Z",
+  "updatedAt": "2026-12-23T15:04:13.969Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:19:03.267Z",
@@ -102,7 +109,7 @@
     "firstClaimAt": "2026-12-23T14:19:23.345Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 10,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -118,7 +125,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [
     {
@@ -147,27 +156,26 @@
   "planApprovedAt": "2026-12-23T14:23:20.756Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T14:38:43Z",
-    "at": "2026-12-23T14:50:26.129Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T14:50:18Z",
+    "at": "2026-12-23T15:04:13.969Z"
   },
   "workStartedAt": "2026-12-23T14:24:12.092Z",
-  "reviewStartedAt": "2026-12-23T14:37:57.726Z",
+  "reviewStartedAt": "2026-12-23T15:03:47.364Z",
   "verification": {
     "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); H=$(git rev-parse HEAD); D=packages/moe-daemon; git archive \"$H\" \"$D\" scripts/local-runner/guest-mcp-tools.json | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerLifecycle,sweeps,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,sweeps,taskExecutionPolicy,finalizingCloseRetry}.test.ts src/tools/{completionAuthorization,releaseTask}.test.ts src/__e2e__/defensiveBatch.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)",
     "exitCode": 0,
-    "outputTail": " Test Files  7 passed (7)\n      Tests  457 passed (457)\n   Start at  16:36:55\n   Duration  19.00s (tests 92%, transform 6%, import 2%)",
-    "reportedAt": "2026-12-23T14:37:57.726Z",
+    "outputTail": " Test Files  7 passed (7)\n      Tests  457 passed (457)\n   Start at  17:02:59\n   Duration  6.63s (tests 78%, transform 17%, import 5%)\n\n    Isolate  7 workers spawned · ~483ms startup each (spawn + environment, per file)\n             at least ~363ms faster with isolate: false — reuses workers across files instead of one per file",
+    "reportedAt": "2026-12-23T15:03:47.364Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "packages/moe-daemon/src/state/attemptHandback.test.ts",
+    "packages/moe-daemon/src/tools/releaseTask.test.ts",
     "packages/moe-daemon/src/state/workerLifecycle.ts",
-    "packages/moe-daemon/src/state/sweeps.ts"
+    "packages/moe-daemon/src/tools/releaseTask.ts"
   ],
-  "completionSummary": "Worktree tasks now remain claimable in WORKING when the worker disappears between the last complete_step and complete_task, both on deregistration and on reconciliation expiry. Routing uses the matching attempt's pinned mode. Shared/absent modes retain their all-done REVIEW behavior. No reset, verification or landing retry is manufactured. Daemon tests reproduce both old failures and follow the next worker through verification, recording and finalizing a fixture commit, and QA seeing its SHA. The owner mismatch regression also caught a guard-removal mutant. Fresh checkRefs[0] exit 0: tsc and 457/457 Vitest tests across 7 files. Quality gate (parity + lint) exit 0. Two separate pre-existing cleanup defects under partial writes or missing worker records were reproduced and filed as task-e7d461f312644421acbb7ae18c61f4be and task-e66a993f2e324e4b8c23ea6e58499add.",
+  "completionSummary": "Fixed the launch-outage handoff missed in round 1. Assigned release_task now uses the same matching-owner, pinned workspace mode as deregistration, before unassignment closes the attempt. Completed worktrees stay WORKING and claimable without manufacturing a retry. Shared/absent modes, unassigned repair, park and ownership fences remain unchanged. The new daemon regression failed with REVIEW before the fix; it now follows the next worker through its WORKING claim, fresh verification and complete_task. Additional daemon probes after three relaunches with/without checkpoint verified the runner can finalize and QA sees the new completion SHA. No live VM or launcher run. Verbatim checkRefs[0] exit 0: tsc and 457/457 (before landing, it overlays only state files). Fresh candidate archive also overlaying src/tools/releaseTask{,.test}.ts: byte comparisons, project and focused test typechecks and 459/459 across the same 7 suites passed. Broader related regression: 287/287 in 10 suites. Parity, lint and git diff --check passed. Guide corrections tracked in task-1d53b025ffa94c86b524696d82767a83.",
   "commits": [
     {
       "sha": "361d7004cb20529d7f04d2aa03c919385eb7f10f",
@@ -182,6 +190,22 @@
       ],
       "recordedBy": "worker-a1cc53b6",
       "recordedAt": "2026-12-23T14:38:44.316Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "8138873520ce0a35af7039797a5c0ffe700218da",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T14:50:18Z",
+      "paths": [
+        "packages/moe-daemon/src/state/workerLifecycle.ts",
+        "packages/moe-daemon/src/tools/releaseTask.test.ts",
+        "packages/moe-daemon/src/tools/releaseTask.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T15:04:13.969Z",
       "status": "REVIEW",
       "pushed": true
     }

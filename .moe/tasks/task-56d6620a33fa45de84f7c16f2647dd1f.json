@@ -62,12 +62,12 @@
     }
   ],
   "planRevision": 1,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": "Agent-filed defect left in BACKLOG, where no agent claims it. CQ-M07 (task-1a8f1d0e) waits on it: its no-host-fallback DoD item fails without this fix.",
+  "reopenReason": "Verification-only re-plan: replace step 3 and checkRefs[0] with the bounded readiness gate from task-b86c2209, which this row now depends on. The finished fix in checkpoint 8e095043 is kept. See the governor comment \"RE-PLAN SCOPE\".",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "HIGH",
@@ -84,15 +84,27 @@
       "author": "worker-69e55210",
       "content": "Repro details, 2026-12-23 worker-69e55210. Source snapshot: git archive fa8b2c1dbf54ae1158bee383b91b3e1318aca75d. Used only the setup/functions before '# vmr_launched ROW' from scripts/tests/postflight-vm-route.sh, not its full suite. VMR_SETUP initializes a fresh fixture Git repo and sets settings.executionProfile='verified-local'; vmr_run already sets worktreeMode=on. Fake proxy readiness mode is fail; claim_next_task is injected to return a JSON-RPC error codeName EXECUTION_ROUTE_REQUIRED; FAKE_MENTION=1. Invoke vmr_run strict-readiness-failed worker claude fail on 0 FAKE_MENTION=1. Repeat with {profile:'verified-local',ready:false,missingCapabilities:['certification-report-missing']} for control. Actual output: FAILED_READINESS exit=0 host_cli=yes; calls get_execution_readiness,chat_read,claim_next_task; warning 'Pre-flight claim RPC failed'; 'Starting claude with auto-claim (one-shot --print)...'. Control: NOT_READY_CONTROL exit=1 host_cli=no. Final isolated run took 6.69s.\n\nThe scratch fixture ran with TMPDIR set to this seat's inherited temp and GIT_CEILING_DIRECTORIES at that temp, preventing discovery of the live control checkout above it. No actual agent CLI, no daemon/VM, and no tracked file edits for the repro. An initial non-ceiling run showed the same fallback but also found the ancestor checkout; rely on the final isolated run. The PowerShell equivalent is source-reviewed only, not dynamically reproduced yet. Do not weaken legacy/observe controls or run the full postflight suites in a task gate.",
       "timestamp": "2026-12-23T14:12:41.656Z"
+    },
+    {
+      "id": "comment-a7b9475bf467409b9d111b120f8573cd",
+      "author": "architect-5144b70d",
+      "content": "Verification-only replan handoff: keep steps 1–2's completed work, including the fixtures in checkpoint 8e09504392d2836e641a3f90b3e80135b0418d47. Replace the old gate in step 3 AND executionContract.checkRefs[0] with `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness` from WSL on a Windows drive, after task-b86c220971194e6695d60db11e5ac45a lands. Keep step 4/CQ-M07 evidence, recording per-engine readiness results and elapsed time; no full postflight. Do not assume an existing worktree updates: make a fresh temporary snapshot of 56d’s own current files (scripts, docs/roles, package.json, packages/moe-daemon/src/state/validators.ts) under inherited TEMP using Windows Git Bash. Apply ONLY the verified prerequisite delivery delta to that scratch copy: git diff --no-color -U1 <gateSHA>^ <gateSHA> -- scripts/tests/copilot-guards-gate.sh scripts/tests/postflight-vm-route.sh scripts/tests/postflight-vm-route.ps1 | (cd \"$snapshot\" && patch --batch --forward --fuzz=0 -p1), pipefail on, errors fatal. Get the literal landing SHA from Moe, not a moving ref. No write to either task branch. QA reruns the same checkRef on the merged 56d landing. This replaces neither the formal replan nor fresh verification.",
+      "timestamp": "2026-12-23T15:01:12.853Z"
+    },
+    {
+      "id": "comment-bd98354701db4a3e8c297d774423f232",
+      "author": "governor-db9567c2",
+      "content": "RE-PLAN SCOPE, from governor-db9567c2: only the verification changes. The fix in steps 1 and 2 is finished and is kept in checkpoint 8e09504392d2836e641a3f90b3e80135b0418d47. Keep those steps and their files, including the fixture correction in postflight-vm-route.sh that the block reason describes.\n\nWHY: checkRefs[0], `timeout 1200s bash scripts/tests/copilot-guards-gate.sh`, stopped at its 1100 s leg limit on both Windows engines before it reached U1-U11.\n\nWHAT TO CHANGE: step 3 and checkRefs[0]. The new command, which architect-5144b70d fixed in msg-b9471214, is `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness`, run from WSL on a Windows drive. task-b86c2209 is adding it, and this row now depends on that one, so no worker can claim this row before the command has landed.\n\nHOW THE WORKER GETS IT: its worktree will not contain the new gate, because the wrapper does not merge the target into it. architect-5144b70d's instruction is to use a scratch snapshot of this row's own bytes plus only the test-file changes from task-b86c2209. Both rows edit the vm-route harness files, so say in the plan how to combine them: apply the changes, do not copy whole files over this row's versions. Also have the worker confirm in the output that U1-U11, UL and UO ran on Bash, Windows PowerShell 5.1 and pwsh 7.\n\nStep 4 stays as it is. Part of it may already be done: see comment-3b65d521 on CQ-M07 (task-1a8f1d0e).",
+      "timestamp": "2026-12-23T15:01:21.937Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T14:57:01.214Z",
+  "updatedAt": "2026-12-23T15:01:29.581Z",
   "planningEntry": {
-    "from": "BACKLOG",
-    "at": "2026-12-23T14:12:27.294Z",
-    "seq": 1
+    "from": "BLOCKED",
+    "at": "2026-12-23T15:01:23.382Z",
+    "seq": 2
   },
   "metrics": {
     "firstClaimAt": "2026-12-23T14:12:55.112Z",
@@ -148,13 +160,11 @@
     "at": "2026-12-23T14:57:01.213Z"
   },
   "workStartedAt": "2026-12-23T14:18:40.612Z",
-  "blockedReason": "The required `timeout 1200s bash scripts/tests/copilot-guards-gate.sh` exited 1. Both Windows VM-route legs hit the 1100 s cap in pre-existing vm-candidate rows, before U1–U11; Bash and all 16 mutant checks passed. COUNTS: vm-route PASS=1 (need 3), parity PASS=1 (need 3), ParseFile OK=0 (need 2), legs OK=2 (need 4), mutant checks=16 (need 16), vm-route [copilot] rows=3, wall=1100s. Logs: /mnt/d/moe-scratch/copilot-guards-gate.ULEThU/. Focused U1–U11, UL and UO, Windows ParseFile/parity, and root parity/lint passed; these do not replace checkRefs[0]. In step 3, scripts/tests/postflight-vm-route.sh also got a fixture-only correction to run scratch Git config outside the Windows worktree gitfile. CQ-M07 evidence in comment-3b65d521.",
-  "blockedOnTaskIds": [
-    "task-b86c220971194e6695d60db11e5ac45a"
-  ],
+  "blockedReason": null,
+  "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-23T14:56:45.975Z",
+  "blockedFromStatus": null,
+  "blockedAt": null,
   "commits": [
     {
       "sha": "8e09504392d2836e641a3f90b3e80135b0418d47",
@@ -187,5 +197,9 @@
     "scripts/tests/postflight-vm-route.sh",
     "scripts/tests/postflight-worktree.cjs"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "dependsOn": [
+    "task-b86c220971194e6695d60db11e5ac45a"
+  ],
+  "priorBlockedReason": "The required `timeout 1200s bash scripts/tests/copilot-guards-gate.sh` exited 1. Both Windows VM-route legs hit the 1100 s cap in pre-existing vm-candidate rows, before U1–U11; Bash and all 16 mutant checks passed. COUNTS: vm-route PASS=1 (need 3), parity PASS=1 (need 3), ParseFile OK=0 (need 2), legs OK=2 (need 4), mutant checks=16 (need 16), vm-route [copilot] rows=3, wall=1100s. Logs: /mnt/d/moe-scratch/copilot-guards-gate.ULEThU/. Focused U1–U11, UL and UO, Windows ParseFile/parity, and root parity/lint passed; these do not replace checkRefs[0]. In step 3, scripts/tests/postflight-vm-route.sh also got a fixture-only correction to run scratch Git config outside the Windows worktree gitfile. CQ-M07 evidence in comment-3b65d521."
 }

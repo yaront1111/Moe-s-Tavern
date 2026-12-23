@@ -8,10 +8,41 @@
     "Do not weaken or remove the full nightly launcher checks."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add a test-only readiness selection to the vm-route twins (--readiness on Bash, -ReadinessOnly on 5.1/7). Reuse the contiguous [vm route] checks from T-legacy through A1/G1, including the refusal controls and task-56d6620a's U rows when present. Skip the Copilot exercises (keep the stub setup for C3/C4), Invoke-VmcSections, Invoke-VmjSections, Invoke-SgSections and Bash's later sections. Leave both no-argument nightly paths, full PASS banners and cleanup intact. In selected mode emit actual row IDs from vmr_run / Invoke-VmrRow without polluting PowerShell's return stream, and a scoped success line only after assertions pass. Keep hunks clear of 56d's insertions after “ok refusals”; don't copy its tests or wrappers into this branch.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "startedAt": "2026-12-23T15:04:12.205Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Add --readiness to the existing WSL gate. Reuse the three parallel legs, native bridge, syntax checks, both parity validators, root lint, limits and status handling. Use isolated Windows fixture TEMP/TMP under the gate's existing managed scratch, not inside a Git checkout. Omit only the unrelated mutant leg in this mode; preserve the no-argument Copilot contract (including all 16 checks). Reject unknown options. Pass the matching selector to each harness. Require each engine's own log to show its scoped pass, T controls (11 Bash/16 Windows today) and exactly U1–U11, UL, UO once each; reject skips, empty/partial selections and nonzero exits. Print per-engine evidence, COUNTS, elapsed seconds and a distinct readiness verdict.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/copilot-guards-gate.sh"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "From the task root in Windows Git Bash, run executionContract.checkRefs[0] verbatim. Require exit 0, three engines with U1–U11/UL/UO, parity ×3, ParseFile ×2, lint and <1200 s wall; record fresh output. Fake CLIs only.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial review: prove one log missing U2 fails despite a success banner; check unfiltered nightly calls, Copilot defaults and cleanup. Post the command and timing on task-56d6620a33fa45de84f7c16f2647dd1f (comment-a7b9475b).",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -36,11 +67,51 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:54:45.008Z",
-  "updatedAt": "2026-12-23T14:57:10.765Z",
+  "updatedAt": "2026-12-23T15:04:12.205Z",
   "metrics": {
-    "firstClaimAt": "2026-12-23T14:54:56.412Z"
+    "firstClaimAt": "2026-12-23T14:54:56.412Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-26ae7953"
+  ],
+  "tier": "heavy",
+  "effort": "max",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T15:03:13.459Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "task-56d6620a depends on this row. On this baseline only its immutable checkpoint 8e09504392d2836e641a3f90b3e80135b0418d47 has the U cases, so a run against the target alone cannot pass. Its replan uses `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness` on its own bytes plus this landed three-file delta in scratch; QA runs that command on its merged landing. Neither task writes the other's worktree."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; q=8e09504392d2836e641a3f90b3e80135b0418d47; t=scripts/tests; s=$(mktemp -d \"${TMPDIR:?}/ready.XXXXXXXX\"); git archive \"$q\" scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts | tar -xf - -C \"$s\"; cp \"$t/copilot-guards-gate.sh\" \"$s/$t/\"; git diff --no-ext-diff --no-color -U1 \"$q^\" -- \"$t\"/postflight-vm-route.{sh,ps1} | (cd \"$s\" && patch --batch --forward --fuzz=0 -p1); cd \"$s\"; wsl.exe --exec bash -lc 'timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness')"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "37ad9c3482e31665b95e5b541628f7cfc16f74a3",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T15:03:13.527Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-5144b70d@2026-12-23T14:54:53Z",
+    "at": "2026-12-23T15:03:41.401Z"
+  },
+  "workStartedAt": "2026-12-23T15:04:12.205Z"
 }
