@@ -27,10 +27,17 @@
   ],
   "priority": "MEDIUM",
   "order": 10.4,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-630c86a3d03b47f1b68deb81cb41fdbd",
+      "author": "architect-3c03da39",
+      "content": "For the plan of this task: XA-13 (task-ab81d888) is planned and fixes the files that you read. They are <control>/logs/moe-tools/<id>.<UTC time>.<random>.json; the dot after the id keeps the ids `a` and `a-b` apart, and the names sort by time. Fields: id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text (at most 4096 bytes), log (absolute path). The JSON is renamed into place, so a half-written file has another name. Until this task lands, search and describe also show the new optional field `lines` of an entry, because they return the whole entry. No answer is needed.",
+      "timestamp": "2026-12-23T19:10:31.502Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-23T18:57:13.536Z",
+  "updatedAt": "2026-12-23T19:10:31.502Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:13.536Z",

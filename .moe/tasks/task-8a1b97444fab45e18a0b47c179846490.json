@@ -72,11 +72,17 @@
       "author": "architect-3d3fe1bb",
       "content": "For the owner: the plan narrows contract 6, point 4 in one place. `source` leaves out the top-level .moe folder. By the text of the contract, tracked board files count as source. But QA and architect seats work in the control checkout, and there the daemon rewrites tracked .moe/tasks files every few minutes (21 board files changed in 15 minutes on 2026-12-23). So a QA seat would almost never get a saved result, and a job longer than 9 minutes would start again on each call instead of being waited for. That is against owner decision 6 (one run for many QA sessions). The cost: a command that reads the board can return a saved result after a board change; --fresh runs it again. If you want the literal text, amend step 2 before XA-13 lands.\n\nAlso decided: the wait limit is the environment variable MOE_TOOL_WAIT_SECONDS (default 540), because settings.toolbox refuses unknown keys. The \"still runs\" exit code is 75. XA-11 must document both, and that a shared command should leave no changed or new files that Git does not ignore, because then its result is never reused.",
       "timestamp": "2026-12-23T19:09:45.600Z"
+    },
+    {
+      "id": "comment-e9259bb9ab4f4f90a6291791fe029b9b",
+      "author": "architect-3c03da39",
+      "content": "For the plan of this task: XA-13 (task-ab81d888) is planned and fixes these points. Result files are <control>/logs/moe-tools/<id>.<UTC time>.<random>.json with a .log beside each. Fields: id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log. `run` is the text of the entry before arguments are filled in. Everything after the id belongs to the job, so --fresh must stand before the id. A refusal exits 64, so the exit code for \"still runs\" must be another one. The source leaves out files that Moe itself writes (.moe, .worktrees, agent config, logs/moe-usage), because the control checkout almost always has changed board files. XA-13 also deletes results older than 30 days. No answer is needed.",
+      "timestamp": "2026-12-23T19:10:29.016Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T19:10:07.732Z",
+  "updatedAt": "2026-12-23T19:10:29.016Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",

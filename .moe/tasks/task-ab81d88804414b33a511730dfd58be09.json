@@ -16,21 +16,29 @@
     {
       "stepId": "step-1",
       "description": "In `toolbox/manifest.ts`, let a command have an optional `lines`, an integer from 1 to 1000 (use the existing `integer` helper). Leave the key out of the parsed command when the text has none, so existing entries parse to the same object. Say in the module comment what `lines` is: how many output lines moe-tool prints, 40 without it. Do not touch `tools/toolbox.ts`: it returns the whole entry, and XA-15 rebuilds that reply.\n\nTests in the `shared commands` block: 1 and 1000 are accepted and returned; 0, 1001, 1.5, \"40\" and null are refused with the field path `commands[0].lines`; an entry without it has no `lines` key.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/manifest.ts",
         "packages/moe-daemon/src/toolbox/manifest.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/manifest.ts",
+        "packages/moe-daemon/src/toolbox/manifest.test.ts"
+      ],
+      "note": "Added optional lines via integer(1, 1000); existing strict command-shape test covers omission. Snapshot after npm ci: npx vitest run src/toolbox/manifest.test.ts went from 7 failing new tests (unknown key) to 103 passed.",
+      "startedAt": "2026-12-23T19:11:22.173Z",
+      "completedAt": "2026-12-23T19:12:26.137Z"
     },
     {
       "stepId": "step-2",
       "description": "Create `scripts/moe-tool.mjs`, a plain CLI with Node built-ins only: `moe-tool <id> [arguments]`.\n\n- Control checkout: `MOE_PROJECT_PATH` (every launcher exports it). Project root: the Git top of the cwd plus the `--show-prefix` of the control checkout. Read `moe-toolbox.json` there, and `settings.toolbox.disabled` from `<control>/.moe/project.json`; a task worktree has no `.moe`.\n- Check only what is used: valid JSON, protocol 1, the entry with this id, its `run` and `lines`. The daemon's parser stays the full check.\n- Placeholder: `<name>`, starting with a letter, spaces allowed inside but not before `>`; also when it stands alone in quotes (`\"<name>\"`). A repeated name gets the same value. Extra arguments go at the end.\n- Run the text once with `shell: true` (sh, or cmd.exe on Windows) in the project root, stdout and stderr both to one log file descriptor. Quote each argument: single quotes for sh; for cmd.exe double quotes with trailing backslashes doubled, and refuse an argument with `\"`, `%` or a line break, which cmd.exe cannot pass safely.\n- Print the verdict line (`passed` or `failed`, exit code, duration), the last `lines` lines, then the absolute log path. Read only the last 1 MiB of the log and cut a line at 500 characters. Exit with the job's code, or 128 + the signal number.\n- Every refusal happens before anything runs or is written: one line on stderr, exit 64. This includes no `MOE_PROJECT_PATH`, no Git work tree and no commit.\n\nTests run the real CLI in a throwaway repository: DoD 1 and 2, with a job that prints 60 lines to both streams, and arguments with spaces, `&`, `|`, `$` and a trailing backslash that arrive unchanged. For a refusal, the file that the job would write is absent.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:12:26.153Z"
     },
     {
       "stepId": "step-3",
@@ -67,7 +75,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-c83cf41f",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -82,7 +90,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:10:13.330Z",
+  "updatedAt": "2026-12-23T19:12:26.153Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -91,10 +99,12 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
-    "plannedDistinctFileCount": 7
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-3c03da39"
+    "architect-3c03da39",
+    "worker-c83cf41f"
   ],
   "tier": "heavy",
   "effort": "xhigh",
@@ -103,7 +113,9 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:10:13.295Z",
   "executionContract": {
@@ -131,5 +143,13 @@
     "planRevision": 1
   },
   "planApprovedAt": "2026-12-23T19:10:13.330Z",
-  "approvedPlanRevision": 1
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-3c03da39@2026-12-23T19:03:48Z",
+    "at": "2026-12-23T19:10:52.326Z"
+  },
+  "workStartedAt": "2026-12-23T19:11:22.173Z"
 }

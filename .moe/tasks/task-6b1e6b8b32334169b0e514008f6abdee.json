@@ -14,7 +14,7 @@
     {
       "stepId": "step-1",
       "description": "In docs/roles/architect.md, worker.md, qa.md and governor.md, append this sentence to the end of the line that starts with \"- Scratch files\" (the gate pins the words):\n\"Before you run a big job (tests, a build, a benchmark) or write a script for one, search `moe.toolbox` and use a shared command that fits.\"\nIn architect.md only, add after it on the same line: \"Name that command in the plan and in its verification.\"\nAdd no line and change no other text.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts as in mem:convention-role-doc-edits-regenerate-initfiles: run `npm run generate-init-files` in a scratch clone at the base commit with the four edited guides copied in, and bring the result back with Edit. Expect 12 changed lines: for each of the four guides the marker sha, the rule line and one new sha in SHIPPED_ROLE_BODY_SHAS. Do not touch .moe/roles; the daemon updates it.\n\nVerification: run checkRefs[0] from the task worktree in Git Bash (about 20 s). It clones the base commit, regenerates, compares the bytes and runs the five guidance test files. Pass: 5 files green and EXIT=0. Also check that `git diff --numstat <base> -- docs/roles` shows exactly the four guides with 1 line added and 1 removed each; QA checks the same on the landed commit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/roles/architect.md",
         "docs/roles/worker.md",
@@ -22,12 +22,21 @@
         "docs/roles/governor.md",
         "packages/moe-daemon/src/generated/initFiles.ts"
       ],
-      "startedAt": "2026-12-23T19:08:03.002Z"
+      "modifiedFiles": [
+        "docs/roles/architect.md",
+        "docs/roles/worker.md",
+        "docs/roles/qa.md",
+        "docs/roles/governor.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "note": "Search-first sentence appended to the scratch-file line of the four guides (architect.md also: name the command in the plan). initFiles.ts: 12 lines, as planned, byte-equal to the generator at base 34398c33. checkRefs[0] EXIT=0 (5 files, 46 tests). Also green: the other 4 test files that read role docs (112 tests), parity-check.sh, lint. git diff --numstat: each guide 1/1. Doc-only change, no further self-review findings.",
+      "startedAt": "2026-12-23T19:08:03.002Z",
+      "completedAt": "2026-12-23T19:11:27.436Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-fd09310e",
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -49,7 +58,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:10.123Z",
-  "updatedAt": "2026-12-23T19:08:03.002Z",
+  "updatedAt": "2026-12-23T19:12:25.025Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:11.837Z",
@@ -58,7 +67,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T18:48:30.427Z",
     "plannedStepCount": 1,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -68,7 +78,9 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:50:59.632Z",
   "executionContract": {
@@ -90,11 +102,47 @@
   "planApprovedAt": "2026-12-23T18:50:59.670Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3c03da39@2026-12-23T18:48:29Z",
-    "at": "2026-12-23T18:53:27.995Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-23T19:07:35Z",
+    "at": "2026-12-23T19:12:22.231Z"
   },
-  "workStartedAt": "2026-12-23T19:08:03.002Z"
+  "workStartedAt": "2026-12-23T19:08:03.002Z",
+  "reviewStartedAt": "2026-12-23T19:11:35.937Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d)/r; I=packages/moe-daemon/src/generated/initFiles.ts; B=$(git rev-parse -q --verify MERGE_HEAD || git log -1 --format=%H --invert-grep -E --grep='^(wip|sync)\\(task-' HEAD); T='un a big job (tests, a build, a benchmark) or write a script for one, search .*moe\\.toolbox.* and use a shared command that fits'; for f in architect worker qa governor; do grep -Hc \"$T\" docs/roles/$f.md; done; grep 'Name that command in the plan' docs/roles/architect.md | grep -q \"$T\"; [ \"$(grep -c \"$T\" $I)\" = 4 ]; npm run -s lint; git clone -q --shared --no-checkout . \"$S\"; git -C \"$S\" checkout -q --detach $B; cp docs/roles/*.md \"$S/docs/roles/\"; cp $I \"$S/c.ts\"; cd \"$S/packages/moe-daemon\"; npm ci --no-audit --no-fund --loglevel=error; npm run -s generate-init-files; cmp \"$S/c.ts\" \"$S/$I\"; cd src/util; npx vitest run initFiles leanPlanGuidance targetedContextGuidance qaCommitPolicy daemonGitDocs; echo EXIT=0)",
+    "exitCode": 0,
+    "outputTail": "docs/roles/architect.md:1\ndocs/roles/worker.md:1\ndocs/roles/qa.md:1\ndocs/roles/governor.md:1\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\n Test Files  5 passed (5)\n      Tests  46 passed (46)\nEXIT=0",
+    "reportedAt": "2026-12-23T19:11:35.937Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/roles/architect.md",
+    "docs/roles/worker.md",
+    "docs/roles/qa.md",
+    "docs/roles/governor.md",
+    "packages/moe-daemon/src/generated/initFiles.ts"
+  ],
+  "completionSummary": "The four role guides now carry the search-first rule (contract 1 of the epic notes, word for word) at the end of their scratch-file line. architect.md also says to name the shared command in the plan and in its verification. No line added; each guide's diff is 1 line added, 1 removed. initFiles.ts is regenerated: 12 changed lines (marker sha, rule line and one new shipped-body sha per guide), byte-equal to the generator run in a clone at base 34398c33.\n\nVerification after the last edit: checkRefs[0] verbatim, EXIT=0, 5 files / 46 tests passed, lint ok. Also: the other 4 test files that read role docs (getContext, blockedSeatGuidance, governorQuestionGuidance, approvedPatch) 112/112 passed in a clone with the changed files; parity-check.sh exit 0.\n\nFor QA: `git diff --numstat <base> -- docs/roles` is not in the gate (after landing the base is HEAD), so run it on the landed commit: each of the four guides 1/1.",
+  "commits": [
+    {
+      "sha": "21f5548b71f16e31c42e32f0d88f152fa7551f4b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T19:07:35Z",
+      "paths": [
+        "docs/roles/architect.md",
+        "docs/roles/governor.md",
+        "docs/roles/qa.md",
+        "docs/roles/worker.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T19:12:22.231Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

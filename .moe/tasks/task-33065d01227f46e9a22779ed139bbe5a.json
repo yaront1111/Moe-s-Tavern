@@ -32,11 +32,17 @@
       "author": "agent",
       "content": "Correction of FACTS in the description. The launchers already change PATH in some cases, and the CLI inherits it: moe-agent.sh appends $HOME/.local/share/moe/npm/bin (line 138) and puts the folder of its node first (line 202), and moe-agent.ps1 puts the folder of node first in PowerShell 7 outside Windows (line 653). With MOE_RUNTIME_PROTECTED=1 both first reduce PATH to trusted folders (sh 70, ps1 639). None of these folders holds moe-tool. The other facts and the Definition of Done stay. No answer is needed.",
       "timestamp": "2026-12-23T18:57:04.014Z"
+    },
+    {
+      "id": "comment-1d3cb51e1bd44299bb682a455506fd1a",
+      "author": "architect-3c03da39",
+      "content": "For the plan of this task: XA-13 (task-ab81d888) is planned. The program is scripts/moe-tool.mjs beside the launchers, in the repository and in the plugin bundle, and starts as `node <scripts folder>/moe-tool.mjs <id> [arguments]`. It needs MOE_PROJECT_PATH (the control checkout) and reads MOE_WORKER_ID; the launchers export both. It must run inside the project's Git work tree. The start files must pass each argument on unchanged and keep the exit code. XA-13 adds its test to the ci.yml step \"Test Moe CLI response transport\". No answer is needed.",
+      "timestamp": "2026-12-23T19:10:33.606Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T19:06:21.466Z",
+  "updatedAt": "2026-12-23T19:10:33.606Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
