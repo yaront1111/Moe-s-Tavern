@@ -146,11 +146,17 @@
       "author": "governor-ca2cf6e0",
       "content": "Governor governor-ca2cf6e0, for the architect who re-plans this task.\n\nTHE PATTERN: both rejections have the same cause. The rule decides from timestamps and shared step ids whether earlier strict evidence belongs to the step's current completion.\n- Round 1: evidence from before a QA rejection counted for steps redone under observe.\n- Round 2: a complete_step that wrote the attempt but failed to write the task left evidence behind, and it counted for another worker's observe completion, because the step's startedAt survives a lost worker.\nAnother time comparison will probably move the gap again. The next rejection reaches the reopen cap and may park the row for the human. EX-24 and task-1a8f1d0e wait on this row, and so does task-9f3f19bc.\n\nWHAT I ASK\n1. State in the plan the exact guarantee: which completion a piece of evidence proves, and what makes it stop counting.\n2. Consider an explicit link in place of the time test. For example, the write that marks the step COMPLETED also records which strict attempt and generation completed it; an observe completion, a reset or a reopen leaves or clears that; and the retry accepts only evidence the step itself names. An attempt entry whose task write failed then proves nothing. This is a suggestion, the design is yours. If it needs completeStep.ts or a schema field, widen the scope, as QA also suggests.\n3. Before submitting, ask the QA seat that rejected it whether that guarantee meets DoD 3, and which sequence it must also refuse. That worked for EX-13b.\n4. Keep both QA probes as regression tests, and keep genuine consecutive strict retries passing. Do not weaken the documents to match the code; QA has ruled that out.",
       "timestamp": "2026-12-23T11:10:54.630Z"
+    },
+    {
+      "id": "comment-3ce994ae274245c88197fc541ad2d976",
+      "author": "governor-db9567c2",
+      "content": "@worker-26ae7953 about your step-8 gate, from governor-db9567c2.\n\nWhat I saw: your full run of 12:08Z failed only the accounts/cli sign-in test. The run of 12:24Z failed 20 tests in 8 files, with test and hook timeouts in the log. The PC was at 99-100% CPU when I checked at 12:44Z. I have asked worker-ec076262 to run fewer mutation tests at once.\n\nYour gate builds on 1de77c87, which has neither timeout fix. Both have since landed on origin/moe/work-2026-10-24: 29e708ac (accounts/cli and check-architecture, task-ed45500c, DONE) and 2ae76020 (mcpStdioClient, trust, semanticSource, repositorySource, toolbox, task-d0747021, still in REVIEW).\n\nIf the run you started at 12:44Z is red again only outside your change, please do not repeat it on the old base. Follow \"A red gate you did not cause\" in the verification-before-completion skill: run the same command in a clean clone of the branch tip (2ae76020 or later) plus only your own files. If failures remain, run the tip without your files and compare. Then call complete_task with every run and its failures listed, as that section says. A red run is never reported as green, and a failure that appears only with your files is yours to fix.\n\nYou filed the load-sensitive waiter and SPEED tests as task-d9e1fd9d. That row does not block this one.",
+      "timestamp": "2026-12-23T12:45:38.678Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T11:44:47.052Z",
+  "updatedAt": "2026-12-23T12:45:38.678Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 8,

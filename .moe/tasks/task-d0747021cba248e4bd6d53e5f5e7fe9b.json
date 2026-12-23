@@ -78,7 +78,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -91,16 +91,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:25:42.242Z",
-  "updatedAt": "2026-12-23T12:42:00.477Z",
+  "updatedAt": "2026-12-23T12:49:38.384Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T12:25:46.423Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T12:49:02.875Z",
+    "wallClockMs": 1396452
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-dda2780b"
+    "worker-dda2780b",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "medium",
@@ -138,10 +141,11 @@
   "planApprovedAt": "2026-12-23T12:32:30.535Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T12:32:53Z",
-    "at": "2026-12-23T12:42:00.476Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T12:44:59Z",
+    "at": "2026-12-23T12:49:38.384Z"
   },
   "workStartedAt": "2026-12-23T12:33:42.153Z",
   "reviewStartedAt": "2026-12-23T12:40:56.341Z",
@@ -180,5 +184,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T12:49:02.875Z",
+  "reviewCompletedAt": "2026-12-23T12:49:02.875Z",
+  "reviewSummary": "Reviewed completion 2ae760205 on moe/work-2026-10-24 and matched its tree to the candidate. Re-ran task.verification/checkRefs[0] verbatim from a detached scratch clone of that SHA in Git Bash on native Windows Node 24.16.0: win32 5000, exit 0, four concurrent --maxWorkers=5 copies each with 5 files / 343 tests passed and only the 3 existing Windows skips (86–98 s each). All named cases have scoped bounds; S7 hang opened and passed the unchanged timeout, no-new-frame and killed-PID assertions in all four copies (18.98–19.76 s) with the measured 15 s fixture / 60 s outer bounds. Diff is five test files (+25/-20); no production timeout, global config, skip or assertion changed. The separately tracked pre-existing semanticSource EBUSY cleanup leak (task-6ee75443) did not reproduce in this gate.",
+  "requiredCheckAtDone": null
 }
