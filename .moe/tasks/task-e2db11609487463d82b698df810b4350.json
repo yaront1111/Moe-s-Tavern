@@ -88,8 +88,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -121,7 +121,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T11:11:10.120Z",
+  "updatedAt": "2026-12-23T11:12:09.655Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
@@ -176,27 +176,25 @@
   "planApprovedAt": "2026-12-22T23:07:56.902Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T10:54:54Z",
-    "at": "2026-12-23T11:04:30.306Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T11:04:30Z",
+    "at": "2026-12-23T11:12:09.655Z"
   },
   "workStartedAt": "2026-12-23T10:22:16.710Z",
-  "reviewStartedAt": "2026-12-23T10:29:14.343Z",
+  "reviewStartedAt": "2026-12-23T11:11:35.714Z",
   "verification": {
     "command": "cd moe-jetbrains && ./gradlew test --rerun",
     "exitCode": 0,
-    "outputTail": "Git Bash, JDK 21, under jetbrains-gradle\nBUILD SUCCESSFUL in 2m 18s\n11 actionable tasks: 11 executed\nJUnit XML: 769 tests; 0 failures; 0 errors; 6 skipped. MoeProjectConnectionTest: 34 passed (13 new).",
-    "reportedAt": "2026-12-23T10:29:14.343Z",
+    "outputTail": "Git Bash, JDK 21.0.11, jetbrains-gradle lease. GRADLE_OPTS='-Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process'\nBUILD SUCCESSFUL in 1m 15s\r\n11 actionable tasks: 7 executed, 4 up-to-date\r\nConsider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html\nJUnit XML: 770 tests, 764 passed, 6 skipped, 0 failures, 0 errors. MoeProjectConnectionTest: 35 passed including cancelling an unanswered Excellence request cannot suppress timeout cleanup.",
+    "reportedAt": "2026-12-23T11:11:35.714Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
-    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
-    "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+    "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
   ],
-  "completionSummary": "JetBrains now sends explicit Excellence requests on the existing project WebSocket, with exact action validation and fresh per-call IDs. Replies are fenced by the actual source socket and request ID; failures resolve unavailable without retry or leaking Excellence errors to UI listeners. EX-22c receives the raw matched payload for allowlisted rendering. All 13 new loopback cases passed (34 connection tests total). Quality gate parity + role-doc lint passed; jetbrains-gradle released.",
+  "completionSummary": "Fixed both EX-22b review findings. requestExcellence now returns a copy of the service's cleanup stage, so cancelling a caller's future cannot prevent timeout removal or affect another request. Removed the unused reconnect queue, drain and private wrapper; live responses stay bound to their source socket and id. A new open-socket cancellation test failed with the original leak and passed after the fix. Full JetBrains regression: 764 passed, 6 skipped, 0 failures/errors, all 35 connection cases passed. Worktree parity and role-doc lint passed; git diff --check clean. The jetbrains-gradle lease was released. No Java process remained after verification.",
   "commits": [
     {
       "sha": "df6f9e55c8c9bd06a8f33b592b137a68a8b9368e",
@@ -211,6 +209,21 @@
       ],
       "recordedBy": "worker-a1cc53b6",
       "recordedAt": "2026-12-23T10:50:26.628Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "e29ea5abe5d993fd4db689226581d6a300298225",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T11:04:30Z",
+      "paths": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T11:12:09.655Z",
       "status": "REVIEW",
       "pushed": true
     }
