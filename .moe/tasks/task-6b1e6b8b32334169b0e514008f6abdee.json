@@ -1,0 +1,50 @@
+{
+  "id": "task-6b1e6b8b32334169b0e514008f6abdee",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-2] Search-first rule in the role guides",
+  "description": "OBJECTIVE: architects, workers, QA and governors use a shared tool before they write their own. No role guide names the library today.\n\nDELIVERABLE: the existing rule on scratch files in docs/roles/architect.md, worker.md, qa.md and governor.md also says: before you write a check or a measurement script, search moe.toolbox and use a shared tool that fits. The architect guide adds: name the shared command in the plan and in its verification. src/generated/initFiles.ts is regenerated.\n\nCONSTRAINTS: the linter allows 40 lines for the architect, worker and QA guides. architect.md has 40 and qa.md has 39, so change the existing line and add none. Follow mem:convention-role-doc-edits-regenerate-initfiles for the generated file: the generator reads the Git history, so it runs in a clone at the base commit.\n\nNOT IN SCOPE: skills, the Excellence guide (XA-6), any other text in the guides.\n\nVERIFY: the recipe of that memory (regenerate in the clone, compare with the candidate byte for byte), a grep for the new rule in the four guides and in initFiles.ts, npm run lint, and in packages/moe-daemon npx vitest run src/util/initFiles.test.ts src/util/leanPlanGuidance.test.ts src/util/targetedContextGuidance.test.ts src/util/qaCommitPolicy.test.ts src/util/daemonGitDocs.test.ts",
+  "definitionOfDone": [
+    "A grep finds the search-first rule in each of the four guides and in initFiles.ts, and the architect guide says to name the shared command in the plan.",
+    "npm run lint passes, and the diff of docs/roles changes only the scratch-file line of each guide.",
+    "initFiles.ts is byte for byte the output of the generator in a clone at the base commit with the new guides.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-3c03da39",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-9c8e0bf8cf454916b9bd4fd495cec65b"
+  ],
+  "priority": "MEDIUM",
+  "order": 2,
+  "comments": [
+    {
+      "id": "comment-9b9969f6cc024f64a1344530b719f3e9",
+      "author": "agent",
+      "content": "Owner, 2026-12-23: the library is for general use, above all for big runs that many agents repeat, for example pytest in each QA session. Use the wording of SEARCH-FIRST RULE in contract 1 of the epic notes. It replaces \"before you write a check or measurement script\" in this task. The agent runs a shared command in its own shell; the daemon never runs it. No answer is needed.",
+      "timestamp": "2026-12-23T18:44:07.947Z"
+    }
+  ],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:10.123Z",
+  "updatedAt": "2026-12-23T18:48:32.527Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:11.837Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T18:48:30.427Z"
+  },
+  "contextFetchedBy": [
+    "architect-3c03da39"
+  ]
+}

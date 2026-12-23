@@ -1,0 +1,35 @@
+{
+  "id": "task-3871d9c115254d2a888565601a9ee0ce",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-10] Library VM tools for agents without a task",
+  "description": "OBJECTIVE: a governor or an Excellence seat can run an approved VM tool. Today only a seat that holds a task can.\n\nDELIVERABLE: contract 5 of the epic notes in packages/moe-daemon/src/toolbox/invocation.ts (admit). A run of this kind uses the project binding that a standalone caller has today, so every caller of project scope can read its receipt.\n\nNOT IN SCOPE: approval, identity, isolation, limits or environments of VM tools, patch tools, automatic runs after a step, the proxy, workers and QA inside a VM, documents (XA-11).\n\nVERIFY (snapshot with npm ci): in packages/moe-daemon, npx vitest run src/toolbox/invocation.test.ts src/tools/toolbox.test.ts && npx tsc --noEmit -p .",
+  "definitionOfDone": [
+    "A governor seat and an excellence- seat without a task start an approved on-demand tool in project scope and read its result. The calls carry workerId and sessionId, as the proxy sends them.",
+    "A seat that holds a task in the daemon's records is refused when it starts a run in project scope. A result that it started before it took a task can still be read.",
+    "taskId, attemptId, generation and candidateId are still refused in project scope. The existing refusal cases in toolbox.test.ts pass, and a caller without seat fields works as before.",
+    "Task scope does not change.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 10,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:19.660Z",
+  "updatedAt": "2026-12-23T18:48:13.929Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:13.929Z",
+    "seq": 1
+  }
+}

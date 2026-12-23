@@ -1,0 +1,38 @@
+{
+  "id": "task-815ae48a0c1d474f83542ae9fea737b5",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-6] Excellence role guide",
+  "description": "OBJECTIVE: the Excellence agent knows what to look for, how to count it correctly, and what it may propose.\n\nDELIVERABLE: docs/roles/excellence.md with contract 3 of the epic notes and the allowed calls of contract 2, and the regenerated src/generated/initFiles.ts, so that new and existing projects get the file in .moe/roles.\n\nCONSTRAINTS: plain language, at most 80 lines. The guide is the system prompt of this seat only. The role linter and doctor do not require this guide: a launcher falls back to the bundled copy. Follow mem:convention-role-doc-edits-regenerate-initfiles for the generated file. It waits for XA-2 because both regenerate that file.\n\nNOT IN SCOPE: a skill, a script that collects the data (the agent does that itself), changes to other guides.\n\nVERIFY: the recipe of that memory, npm run lint, and in packages/moe-daemon npx vitest run src/util/initFiles.test.ts src/util/targetedContextGuidance.test.ts src/util/daemonGitDocs.test.ts",
+  "definitionOfDone": [
+    "The guide holds each of the nine steps and all limits of contract 3, and names the calls that the role can use.",
+    "The guide has at most 80 lines, and it holds no name, path or number of one specific project.",
+    "Tests show that a new project gets .moe/roles/excellence.md, and that an existing project without the file gets it when its role documents are written again.",
+    "initFiles.ts is byte for byte the output of the generator in a clone at the base commit with the new guide.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-6b1e6b8b32334169b0e514008f6abdee"
+  ],
+  "priority": "MEDIUM",
+  "order": 6,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:14.334Z",
+  "updatedAt": "2026-12-23T18:48:12.958Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:12.958Z",
+    "seq": 1
+  }
+}

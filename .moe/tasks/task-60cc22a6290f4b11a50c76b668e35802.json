@@ -1,0 +1,36 @@
+{
+  "id": "task-60cc22a6290f4b11a50c76b668e35802",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-8] Launch the Excellence seat",
+  "description": "OBJECTIVE: `-Role excellence` and `--role excellence` start the agent for one pass.\n\nDELIVERABLE: contract 4 of the epic notes in scripts/moe-agent.ps1 and scripts/moe-agent.sh, with one new test file. Read the facts in contract 4 first: the Bash launch line for a manual Claude seat does not pass a prompt today. scripts/CLAUDE.md describes the seat. The role is in the model comparison of both parity checks.\n\nNOT IN SCOPE: a schedule, a loop, a VM route for this seat, moe-team scripts, the usage scripts (XA-7), the IDE menu (XA-9).\n\nVERIFY: node --test scripts/tests/excellence-seat.test.mjs scripts/tests/taskless-handoff.test.mjs scripts/tests/taskless-binding-notice.test.mjs scripts/tests/seat-registration.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/ci-workflows.test.mjs && bash scripts/tests/parity-check.sh, and scripts/tests/parity-check.ps1 in PowerShell. Some of these tests cut blocks out of the launchers, so they can break when a block moves.",
+  "definitionOfDone": [
+    "With a fake CLI and a fake proxy, in Bash and in PowerShell, the seat creates and joins the team Excellence, never calls claim_next_task, starts the CLI once with the first prompt, and deregisters when the CLI ends.",
+    "The fake Claude and the fake Codex both receive the prompt of contract 4 as their user message. The text is the same in both launchers and does not mention claim_next_task.",
+    "A CLI that fails at once is not started again.",
+    "Claude starts for this role with Edit, Write, NotebookEdit and the Serena editing tools disallowed, and it still receives the prompt. The arguments for the other roles do not change.",
+    "The model comes from -Model, then settings.models.excellence, then the default of the other roles.",
+    "The new test is named in a ci.yml node --test step.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-7c76fac699a348deb68f948552dc040a",
+    "task-815ae48a0c1d474f83542ae9fea737b5"
+  ],
+  "priority": "MEDIUM",
+  "order": 8,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:17.187Z",
+  "updatedAt": "2026-12-23T18:41:17.187Z"
+}

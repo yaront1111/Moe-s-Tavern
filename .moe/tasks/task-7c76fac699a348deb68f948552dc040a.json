@@ -1,0 +1,180 @@
+{
+  "id": "task-7c76fac699a348deb68f948552dc040a",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-3] Excellence role in the daemon",
+  "description": "OBJECTIVE: the daemon knows a fifth role, excellence, for seats whose worker id starts with excellence-.\n\nDELIVERABLE: `excellence` in TeamRole (types/schema.ts) and in the id prefixes (util/workerRole.ts). An Excellence seat that reads a task with get_context gets no nextAction (util/contextNextAction.ts). Today that function tells every seat except a governor to plan, work on or review the task it reads.\n\nNOT IN SCOPE: a team with this role (create_team and validateTeamRole stay as they are, see contract 2), the limit on calls (XA-4), its tasks (XA-5), an @excellence mention, documents. No change for the other roles.\n\nVERIFY (snapshot with npm ci): in packages/moe-daemon, npx vitest run src/util/workerRole.test.ts src/tools/getContextGovernance.test.ts src/tools/getContext.test.ts && npx tsc --noEmit -p .",
+  "definitionOfDone": [
+    "resolveWorkerRole gives excellence for the id excellence-1a2b3c4d without a team and on a team without a role. A team with a role still wins over the id.",
+    "get_context for an Excellence seat has no nextAction for a PLANNING, a WORKING and a REVIEW task.",
+    "The get_context results for architect, worker, QA and governor seats do not change: the existing cases pass unchanged.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Add `excellence` to the `TeamRole` union in `types/schema.ts` and the pair `['excellence-', 'excellence']` to `ID_PREFIX_ROLES` in `util/workerRole.ts`. Leave `VALID_ROLES` in `tools/createTeam.ts` and `validateTeamRole` in `state/validators.ts` at four roles: no team may have this role. Leave `TOOL_AUDIENCE` (XA-4) and `ROLE_TO_CREATED_BY` (XA-5) alone too.\n\nIn `workerRole.test.ts` add new cases, with the existing `addWorker` helper: `excellence-1a2b3c4d` resolves to `excellence` without a team and on a team without a role, and resolves to `architect` on a team with the role architect.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/util/workerRole.ts",
+        "packages/moe-daemon/src/util/workerRole.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/util/workerRole.ts",
+        "packages/moe-daemon/src/util/workerRole.test.ts"
+      ],
+      "note": "Recognize the Excellence prefix only as a seat-role fallback; team creation and validation stay unchanged. Scoped snapshot test reproduced two missing prefix cases; after the change all 9 workerRole tests passed.",
+      "startedAt": "2026-12-23T18:47:09.807Z",
+      "completedAt": "2026-12-23T18:47:48.191Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "In `contextNextAction` (`util/contextNextAction.ts`) return `undefined` when `resolveWorkerRole` gives `excellence`, before any branch on the task status. Resolve the role once and use it for the governor check as well. `get_context` already leaves out the `nextAction` key when the value is undefined, so `getContext.ts` needs no change.\n\nIn `getContextGovernance.test.ts` add one `it.each` over PLANNING, WORKING with a PENDING step, and REVIEW. The caller is an `excellence-` seat on a team without a role, as the launcher will register it, and the task is assigned to another seat. Assert that the result holds the task and has no `nextAction` property. Do not edit an existing case in this file or in `getContext.test.ts`: they prove that the other four roles did not change.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/util/contextNextAction.ts",
+        "packages/moe-daemon/src/tools/getContextGovernance.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/util/contextNextAction.ts",
+        "packages/moe-daemon/src/tools/getContextGovernance.test.ts"
+      ],
+      "note": "Resolve the seat role once and omit task guidance for Excellence without changing the governor path. New integration cases reproduced the unwanted nextAction on PLANNING, WORKING and REVIEW; all 18 governance tests passed after the fix.",
+      "startedAt": "2026-12-23T18:47:48.208Z",
+      "completedAt": "2026-12-23T18:48:23.650Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Run the command in `executionContract.checkRefs[0]` with Git Bash from the task worktree. It copies the working tree, so uncommitted edits are tested, and it takes about 10 seconds. It copies `docs` because `getContext.test.ts` reads `docs/roles`. Pass: exit code 0 with 3 test files green.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim with Git Bash from the task worktree, installing only in its temporary snapshot. Exit 0: 3 files, 90 tests passed, and tsc --noEmit passed.",
+      "startedAt": "2026-12-23T18:48:23.665Z",
+      "completedAt": "2026-12-23T18:48:42.266Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Self-review of this task's diff. Check that no existing test case changed, that a team with a role still wins over the `excellence-` id in `contextNextAction`, and that the governor's guidance without a task is still returned.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed all five changed files and git diff --check. Existing tests were not modified. A role-bearing team still takes precedence through resolveWorkerRole, and taskless governor guidance remains ahead of the missing-task return. The change adds no writes or asynchronous work. Worktree quality gate (parity-check.sh and npm run lint) exited 0.",
+      "startedAt": "2026-12-23T18:48:42.282Z",
+      "completedAt": "2026-12-23T18:49:09.914Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: start the first tasks of this epic.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 3,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:10.888Z",
+  "updatedAt": "2026-12-23T18:49:58.934Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:41:37.050Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T18:41:55.191Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 4
+  },
+  "contextFetchedBy": [
+    "architect-3d3fe1bb",
+    "worker-0208be19"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T18:46:11.896Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/getContext.ts: nextAction comes only from contextNextAction and is spread in only when defined.",
+      "packages/moe-daemon/src/util/contextNextAction.ts: only the governor has a branch by role; every other seat gets the hint for the task status."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git ls-files -z -co --exclude-standard -- \"$D\" docs | tar --null -T - -cf - | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx vitest run src/util/workerRole.test.ts src/tools/getContextGovernance.test.ts src/tools/getContext.test.ts; npx tsc --noEmit -p .)"
+    ]
+  },
+  "planningNotes": {
+    "risks": "Until XA-4 lands, tools/list is almost empty for an excellence- seat, because toolsForRole filters by TOOL_AUDIENCE and no row names this role yet. That is expected here: no launcher starts this seat before XA-8. Checked at 963605c8 in a snapshot with only the schema.ts and workerRole.ts edits: tsc passes, and all tests in src/tools, src/util and src/server pass."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "963605c89604411b1e5f0bb5204972e5298212d5",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T18:46:11.961Z",
+  "approvedPlanRevision": 1,
+  "workStartedAt": "2026-12-23T18:47:09.807Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T18:46:22Z",
+    "at": "2026-12-23T18:49:58.934Z"
+  },
+  "reviewStartedAt": "2026-12-23T18:49:38.708Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git ls-files -z -co --exclude-standard -- \"$D\" docs | tar --null -T - -cf - | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx vitest run src/util/workerRole.test.ts src/tools/getContextGovernance.test.ts src/tools/getContext.test.ts; npx tsc --noEmit -p .)",
+    "exitCode": 0,
+    "outputTail": " Test Files  3 passed (3)\n      Tests  90 passed (90)\n   Start at  20:49:19\n   Duration  1.61s (transform 49%, tests 41%, import 10%)",
+    "reportedAt": "2026-12-23T18:49:38.708Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/types/schema.ts",
+    "packages/moe-daemon/src/util/workerRole.ts",
+    "packages/moe-daemon/src/util/workerRole.test.ts",
+    "packages/moe-daemon/src/util/contextNextAction.ts",
+    "packages/moe-daemon/src/tools/getContextGovernance.test.ts"
+  ],
+  "completionSummary": "The daemon resolves excellence- seats without overriding an explicit team role. get_context still returns the requested task but omits nextAction for Excellence, with new PLANNING/WORKING/REVIEW coverage and existing behavior unchanged. Team role validation and tool audiences were not widened; XA-4 still owns audience changes. The snapshot check passed all 90 tests and TypeScript; parity and root lint passed.",
+  "commits": [
+    {
+      "sha": "bec4e35df94a5a7e3c75fc69683732634aebd65a",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T18:46:22Z",
+      "paths": [
+        "packages/moe-daemon/src/tools/getContextGovernance.test.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/util/contextNextAction.ts",
+        "packages/moe-daemon/src/util/workerRole.test.ts",
+        "packages/moe-daemon/src/util/workerRole.ts"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T18:49:58.934Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
+}

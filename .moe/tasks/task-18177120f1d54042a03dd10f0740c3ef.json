@@ -1,0 +1,44 @@
+{
+  "id": "task-18177120f1d54042a03dd10f0740c3ef",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-5] Backlog tasks from the Excellence role",
+  "description": "OBJECTIVE: the owner decides which tools are built, and repeated runs cannot fill the board.\n\nDELIVERABLE: contract 2. create_task from an Excellence seat always stores BACKLOG and createdBy EXCELLENCE, whatever the arguments say, and is refused while three tasks of this role are open. EXCELLENCE is a value of Task.createdBy (types/schema.ts) and of CREATED_BY_VALUES (state/taskStore.ts). set_task_status refuses a call with a workerId that moves such a task out of BACKLOG; today an architect or a governor can do that. The description of create_task no longer promises that creation never fails.\n\nNOT IN SCOPE: a limit for each session (the daemon cannot see one), a limit on epics, archive_task, the board in the IDE, any change for tasks of other roles.\n\nVERIFY (snapshot with npm ci): in packages/moe-daemon, npx vitest run src/tools/createTask.test.ts src/tools/createTask.shape.test.ts src/tools/createTask.order.test.ts src/tools/setTaskStatus.test.ts src/tools/setTaskStatus.roleGate.test.ts && npx tsc --noEmit -p .",
+  "definitionOfDone": [
+    "A task from an Excellence seat is BACKLOG with createdBy EXCELLENCE, also when the call sends status WORKING or createdBy HUMAN, and createdBy is the same after the state is loaded again from disk.",
+    "The fourth open task is refused with a clear code and message, and no task file is written. After one of the three is DONE or ARCHIVED, the next one is accepted.",
+    "Tasks of other roles do not count, and other roles have no such limit.",
+    "set_task_status with the workerId of an architect or a governor cannot move an EXCELLENCE task out of BACKLOG. Without workerId (a person) it can. Tasks of other authors move as before.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-1e17afb8",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-7c76fac699a348deb68f948552dc040a"
+  ],
+  "priority": "MEDIUM",
+  "order": 5,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:12.901Z",
+  "updatedAt": "2026-12-23T18:48:44.265Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:12.540Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T18:48:42.418Z"
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8"
+  ]
+}

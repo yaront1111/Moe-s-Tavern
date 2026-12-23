@@ -1,0 +1,34 @@
+{
+  "id": "task-29c04681a0e74ca7b587c4da1c9afad4",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-7] Token figures by role for agents without a task",
+  "description": "OBJECTIVE: the owner sees what an Excellence run costs. Today usage-receipt.mjs and usage-report.mjs drop an unknown role, and the report adds all usage without a task to one row for each provider, so the governor and Excellence cannot be told apart.\n\nDELIVERABLE: scripts/usage-receipt.mjs and scripts/usage-report.mjs accept the role excellence. The rows for usage without a task also show the figures for each role, with the function that already does this for tasks (usageByRole).\n\nNOT IN SCOPE: the launchers (XA-8), prices, a new report format. Existing fields keep their names and values.\n\nVERIFY: node --test scripts/tests/usage-report.test.mjs scripts/tests/usage-receipt.test.mjs scripts/tests/usage-attribution.test.mjs scripts/tests/usage-session.test.mjs",
+  "definitionOfDone": [
+    "A receipt with the role excellence keeps it, and an unknown role is still stored as unknown.",
+    "With one governor and one Excellence launch of the same provider without a task, the JSON report shows the tokens of each role, and the total for the provider does not change.",
+    "The existing cases of the usage tests pass unchanged, except a case that pins the full shape of a row without a task.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:15.747Z",
+  "updatedAt": "2026-12-23T18:48:13.364Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:13.364Z",
+    "seq": 1
+  }
+}

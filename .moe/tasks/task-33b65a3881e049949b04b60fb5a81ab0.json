@@ -1,0 +1,32 @@
+{
+  "id": "task-33b65a3881e049949b04b60fb5a81ab0",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-9] Excellence in the JetBrains Agents menu",
+  "description": "OBJECTIVE: the owner starts the agent from the IDE.\n\nDELIVERABLE: an Excellence entry in the Agents menu, built by the same function as the other roles (MoeToolWindowPanel.kt, MoeBundle.properties), a terminal tab name and the interactive rule for Claude (TerminalAgentLauncher.kt), and the role in the fallback list of role guides (MoeProjectInitializer.kt). The roles of All Agents move from a local variable in startAgents to a constant that a test can read.\n\nNOT IN SCOPE: a Start action in plugin.xml, the Excellence tab in the settings, VS Code. All Agents starts the same four roles.\n\nVERIFY (hold the jetbrains-gradle lease): in moe-jetbrains, ./gradlew test --tests \"com.moe.util.TerminalAgentLauncherTest\" --tests \"com.moe.util.MoeProjectInitializerTest\"",
+  "definitionOfDone": [
+    "The Agents menu code adds an Excellence entry with the provider list of the other roles, and it calls startAgent with the role excellence.",
+    "Tests check the commands for PowerShell and for Bash: the role is excellence, Claude is interactive, and a headless launch is not.",
+    "A test reads the roles of All Agents and finds architect, worker, qa and governor only.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-60cc22a6290f4b11a50c76b668e35802"
+  ],
+  "priority": "MEDIUM",
+  "order": 9,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:18.451Z",
+  "updatedAt": "2026-12-23T18:41:18.451Z"
+}

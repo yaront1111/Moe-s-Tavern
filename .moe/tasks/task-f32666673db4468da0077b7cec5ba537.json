@@ -1,0 +1,45 @@
+{
+  "id": "task-f32666673db4468da0077b7cec5ba537",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "[XA-4] Allowed calls for the Excellence role",
+  "description": "OBJECTIVE: an Excellence seat can use only the calls that its work needs. Today TOOL_AUDIENCE filters only tools/list; tools/call serves every tool to every caller.\n\nDELIVERABLE: contract 2. TOOL_AUDIENCE (tools/index.ts) names the calls of the agent, and server/McpAdapter.ts refuses any other tools/call when the workerId in the arguments resolves to excellence. A tool that is missing from the table is also refused for this role. packages/moe-daemon/CLAUDE.md states the rule in one line.\n\nNOT IN SCOPE: any limit for the other roles or for callers without a role, the rules inside create_task and set_task_status (XA-5), a security boundary.\n\nVERIFY (snapshot with npm ci): in packages/moe-daemon, npx vitest run src/tools/toolAudience.test.ts src/tools/noTeamMembershipAudience.test.ts src/server/McpAdapter.test.ts && npx tsc --noEmit -p .",
+  "definitionOfDone": [
+    "tools/list for an Excellence seat shows exactly the calls that contract 2 lists for the agent.",
+    "A table-driven test shows that claim_next_task, submit_plan, start_step, complete_task, qa_approve, qa_reject, set_task_status, delete_task, update_epic and enter_governance are refused for an Excellence seat with NOT_ALLOWED, and that the handler does not run.",
+    "The launcher's calls for the seat still work with its workerId: create_team, join_team, lease_account, report_account_usage, heartbeat and deregister_worker.",
+    "unblock_worker and leave_team still work when their workerId names an Excellence seat.",
+    "For the four other roles and for a caller without a role, tools/list and tools/call give the same results as before.",
+    "The verification command exits 0."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-3d3fe1bb",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Owner, 2026-12-23: plan more tasks of this epic now. Coding still waits for dependsOn.",
+  "createdBy": "HUMAN",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-7c76fac699a348deb68f948552dc040a"
+  ],
+  "priority": "MEDIUM",
+  "order": 4,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:41:11.802Z",
+  "updatedAt": "2026-12-23T18:48:36.457Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:48:12.271Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T18:48:34.230Z"
+  },
+  "contextFetchedBy": [
+    "architect-3d3fe1bb"
+  ]
+}
