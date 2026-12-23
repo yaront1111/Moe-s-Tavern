@@ -469,6 +469,19 @@ async function superseded(){
   assert.ok(!r.log.includes('MOE_WORKTREE_MODE_MISMATCH'),'a superseded foreign row refused'+tail(r.log));
   provisioned(p,r,'created',before,main);
 }
+// 2026-12-23: one dropped get_context read parked a landed row and ended its seat. The pre-flight reads
+// again, so a claim and a resume whose first read fails still get W and their CLI, after one retry line.
+async function contextRetry(){
+  const knobs={claim:{},resume:{FAKE_CLAIM_MODE:'resume',FAKE_CLAIM_WORKSPACE:null}};
+  for(const [kind,extra] of Object.entries(knobs)){
+    const p=repo('context-retry-'+kind,kind==='resume'?{task:'task-resume'}:undefined);
+    const before=control(p.top),main=revOf(p.top,'refs/heads/main');
+    const r=await launch(p,'context-retry-'+kind,{...extra,...(kind==='resume'?{FAKE_CTX_WORKSPACE:p.ws()}:{}),FAKE_GET_CONTEXT_FAIL:'error-once'});
+    assert.equal(r.log.split('MOE_CONTEXT_READ_RETRY attempt=1/3').length-1,1,kind+': not one retry line'+tail(r.log));
+    assert.ok(!r.log.includes('MOE_WORKTREE_CONTEXT_FAILED'),kind+': a read that answered the second time refused'+tail(r.log));
+    provisioned(p,r,'created',before,main);
+  }
+}
 // task-31187ec1, shape 1: a resume (no workspace on the claim) whose get_context read fails, answers {}
 // or answers for another task, on moe/control, refuses: no W, no task branch, the control untouched.
 async function resumeUnread(){
@@ -2029,7 +2042,7 @@ function codes(){
 const cases={lifecycle,resume,'half-made':halfMade,
   ...Object.fromEntries(refusals.map(c=>[c[0],()=>refusal(...c)])),'shared-landed':sharedLanded,superseded,
   'wt-config-lock':wtConfigLock,'wt-config-lock-exhausted':wtConfigLockExhausted,'wt-config-other':wtConfigOther,'wt-config-preset':wtConfigPreset};
-Object.assign(cases,{'resume-unread':resumeUnread,'resume-dirty':resumeDirty,'resume-shared-unread':resumeSharedUnread});
+Object.assign(cases,{'context-retry':contextRetry,'resume-unread':resumeUnread,'resume-dirty':resumeDirty,'resume-shared-unread':resumeSharedUnread});
 Object.assign(cases,{'wt-hooks-sparse':wtHooksSparse,'wt-gate-interrupt':wtGateInterrupt,'wt-moe-post':wtMoePost});
 for(const t of ['claude','codex','gemini','grok'])cases['launch-'+t]=()=>launchAs(t);
 Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link-partial':linkPartial,'project-yml':projectYml,'serena-outside':serenaOutside,

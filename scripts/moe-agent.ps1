@@ -11119,7 +11119,14 @@ do {
                 if ($preflightTaskId) {
                     $preflightContextArgs = @{ taskId = $preflightTaskId }
                     if ($env:MOE_SESSION_ID) { $preflightContextArgs.sessionId = $env:MOE_SESSION_ID }
-                    $preflightContext = Invoke-MoeRpc -Tool "get_context" -Args $preflightContextArgs
+                    # One dropped read must not end the seat (MOE_WORKTREE_CONTEXT_FAILED), so a read that
+                    # answers nothing is tried again. An answer, even one without the task, is never retried.
+                    for ($contextTry = 1; $contextTry -le 3; $contextTry++) {
+                        $preflightContext = Invoke-MoeRpc -Tool "get_context" -Args $preflightContextArgs
+                        if ($null -ne $preflightContext -or $contextTry -eq 3) { break }
+                        Write-Host "[WARN] MOE_CONTEXT_READ_RETRY attempt=$contextTry/3: get_context gave no answer for $preflightTaskId ($($script:MoeRpcFailure))" -ForegroundColor Yellow
+                        Start-Sleep -Seconds (2 * $contextTry)
+                    }
                     $script:PreflightProgressMark = Get-PlanProgressMark -Context $preflightContext -TaskId $preflightTaskId
                 }
                 # alreadyAssigned carries no chatChannel — recover it from the

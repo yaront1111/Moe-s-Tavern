@@ -131,3 +131,7 @@ for (const engine of engines) {
     }
   }
 }
+
+test('the Bash launcher never quotes PYTHON_CMD, which is "py -3" where Git Bash finds only the Windows launcher', () => {
+  assert.doesNotMatch(bashSource, /"\$PYTHON_CMD" -/);
+});
