@@ -30,29 +30,46 @@
     {
       "stepId": "step-2",
       "description": "Decision on QA's open question: a NoCoverage, RuntimeError or Ignored mutant no longer drops the line's other findings. In findings() and runMutation, count it in coverage.skipped and give it no finding. Validate its fields, ids, span and identity first, as for any other mutant. Refuse the report when no mutant was checked, so the existing single NoCoverage rows stay refused. Any Timeout still fails the whole run.\n\nTests: add one mutant of each of the three statuses to the same receipt test and assert total, checked and skipped. Add a refused row for a skipped mutant with an unknown coveredBy id beside a valid survivor.\n\nSize: the three task files together must stay at or below 399 lines (now 161 + 182 + 56). My scratch version of both steps passed 81/81 with the real pair at 404, so trim at least 5. Safe trims: default values for branding and dependencies instead of two ifs, the startLine assertion in the real test (the adapter already enforces it), the duplicate static NoCoverage row, and one loop for the split/513/65537 fixture files. Remove no other assertion, and leave stryker.mjs unchanged.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts",
         "packages/moe-daemon/src/toolbox/mutation.test.ts"
       ],
-      "startedAt": "2026-12-23T05:01:59.011Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ],
+      "note": "Mixed NoCoverage, RuntimeError and Ignored mutants now contribute to skipped only after validating their native evidence (including all IDs), location and identity. Require at least one checked mutant and retain Timeout priority. The receipt test was red with the valid mixed report (failed receipt); after the fix it checks 8 total, 5 checked, 3 skipped. Also refused an Ignored mutant referencing unknown ID 8 beside a valid survivor. Both original single NoCoverage cases remain. Reused a single source/suite fixture writer, compacted metadata and test setup, removed only the redundant startLine array check. Git archive: scoped tsc -p tt.json and vitest run src/toolbox/mutation.test.ts --fsModuleCache=false --testTimeout=30000 passed (81 passed, 1 EX16_REAL opt-in skipped). git diff --check clean, 161 + 182 + 56 unchanged guest = 399 lines.",
+      "startedAt": "2026-12-23T05:01:59.011Z",
+      "completedAt": "2026-12-23T05:07:13.938Z"
     },
     {
       "stepId": "step-3",
       "description": "Run executionContract.checkRefs[0] verbatim in Git Bash on Node 24. A pass is exit 0, a clean typecheck and no skipped test in mutation.test.ts.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim via Git Bash (Node v24.16.0, Windows, archived d7e12496 + three task paths, offline StrykerJS 10.2.0 / Vitest 5.1.2). Exit 0 in 56.6 s. Scoped tsc clean. Vitest 4 files, 247/247 passed, no skipped tests, including EX16_REAL=1 mutation coverage, duration 38.51 s. Two finalization warnings correspond to invocation.test.ts's failed-write tests.",
+      "startedAt": "2026-12-23T05:07:13.954Z",
+      "completedAt": "2026-12-23T05:08:32.612Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff. In scratch, run real guests in parallel, each on its own src/<stem>, and feed their reports to the adapter: fixed-title it.each weak and strong, two it('works') where only the first covers the line, a throwing describe-level beforeAll over it.each, 120 distinct tests, clamp(11) on n > 10 ? 10 : n * 1, and a line with no covered mutant. Then corrupt one field at a time in those reports, skipped mutants included, and confirm that nothing Stryker's published schema refuses is accepted. Rerun the step 3 command if the code changes.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ],
+      "note": "Self-review: re-read diff, input bounds, candidate checks, receipt and cleanup paths. No new shared state or writes. Parallel real guest batches (12 + 5) under scratch preserved all source, suite and parent paths. Full candidate replay: all 14 usable reports kept with exact findings and IDs. Weak fixed-title table kept >= and count 3, strong killed 5/5; the two works tests showed count 2 by Stryker's last (only available) location. Throwing beforeAll deduplicated both kills. Checked 10/11/120 cases and a 64-char stem. clamp 5/6 checked, runtime 2/5, ignore 3/5. Uncovered/all-ignored and invalid mixed reports failed closed; also tested 22 negative probes and both lists' cutoffs.\nStep 4 also changed the same two files: the 3.8.4 schema sweep exposed 42 bad accepts from URL.canParse on malformed URI branding. Core 10.2.0 fixes the homepage literal in mutation-test-report-helper.js, so require that value if branding is present. Two default test rows red then green. Reran scratch probes, 52,733 single-field variants: zero accepted of 32,069 refused by schema (3,480 skipped-mutant corruptions). Reran checkRefs[0] verbatim after the fix: exit 0, scoped tsc clean, 249/249 in 4 suites including EX16_REAL=1, 34.6 s wall. Worktree parity-check.sh && npm run lint and git diff --check passed. Total 399 lines; guest unchanged.",
+      "startedAt": "2026-12-23T05:08:32.639Z",
+      "completedAt": "2026-12-23T05:15:30.667Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -75,7 +92,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T05:01:59.011Z",
+  "updatedAt": "2026-12-23T05:16:18.948Z",
   "planningEntry": {
     "from": "REVIEW",
     "at": "2026-12-23T04:49:08.631Z",
@@ -85,7 +102,7 @@
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 15,
+    "executedStepCount": 18,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -99,7 +116,10 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:58:23.198Z",
@@ -126,26 +146,25 @@
   "planApprovedAt": "2026-12-23T04:58:23.229Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T04:49:07Z",
-    "at": "2026-12-23T04:58:48.320Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T04:58:24Z",
+    "at": "2026-12-23T05:16:18.948Z"
   },
   "workStartedAt": "2026-12-23T03:40:11.455Z",
-  "reviewStartedAt": "2026-12-23T04:27:43.111Z",
+  "reviewStartedAt": "2026-12-23T05:15:59.159Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/stryker.mjs $P/src/toolbox/mutation{,.test}.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund -q && mkdir pair && npm install --prefix pair --offline --ignore-scripts --no-audit --no-fund --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 vitest@5.1.2 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/mutation.test.ts\"],\"exclude\":[]}' > tt.json && { node node_modules/typescript/bin/tsc -p tt.json & t=$!; EX16_REAL=1 NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/{mutation,diagnostics,invocation,vitestAdapter}.test.ts --testTimeout=120000; r=$?; wait $t && exit $r; } )",
     "exitCode": 0,
-    "outputTail": " Test Files  4 passed (4)\n      Tests  237 passed (237)\n   Start at  06:26:22\n   Duration  28.76s (tests 97%, transform 3%, import 1%)",
-    "reportedAt": "2026-12-23T04:27:43.111Z",
+    "outputTail": " Test Files  4 passed (4)\n      Tests  249 passed (249)\n   Start at  07:14:22\n   Duration  23.92s (tests 97%, transform 2%)",
+    "reportedAt": "2026-12-23T05:15:59.159Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "packages/moe-daemon/src/toolbox/mutation.test.ts",
-    "packages/moe-daemon/src/toolbox/mutation.ts"
+    "packages/moe-daemon/src/toolbox/mutation.ts",
+    "packages/moe-daemon/src/toolbox/mutation.test.ts"
   ],
-  "completionSummary": "EX-16 round 2: addressed all three QA findings on a3cf7173. A tested static survivor with no per-test coverage now reports the completed count, not invented locations. Both weak candidates keep the >= review warning at 1:40–45, test at 2:28, and verified candidate id. The zero boundary test kills >= at 3:3. Nonstatic empty coverage, NoCoverage and zero tests are still rejected.\n\nThe host validates both 0–100 integer thresholds, TypeScript language, boolean static and optional schema metadata. It compares all nine guest config values plus six effective runner settings (including appendPlugins, dryRunOnly and perTest coverage). Drift or malformed evidence returns no report or stdout. No guest, activation, receipt, or dependency change; this remains an opt-in advisory callback, not a live VM certification.\n\nRegression: checkRefs[0] verbatim via Git Bash on Windows, Node v24.16.0, offline archive with StrykerJS 10.2.0 + Vitest 5.1.2. Exit 0 in 72 s, scoped tsc clean and 237/237 across 4 suites with EX16_REAL=1. Mutation alone 81/81. Worktree parity-check.sh && npm run lint and git diff --check passed.\n\nAdditional scratch probes: concurrent real guests left dirty checkout, staged index and stale parent output untouched. Supersession and replay failed closed. Adding positive(0) false to the falsy fixture killed both >= and ArrowFunction at 3:3. Replayed two real outputs, rejecting all 130 one-field corruptions while accepting untouched and valid endpoint controls. Two files changed this round (+76/-75); all three task files total 399 lines.",
+  "completionSummary": "EX-16 round 3: fixed repeated Vitest titles, duplicate kill IDs and long coverage lists. Validate every ID, show at most 10 per list and show the survivor execution count when it exceeds the displayed locations. Stryker retains only the last location for a shared title; the count makes that limitation visible. Static survivors remain advisory. Validated NoCoverage, RuntimeError and Ignored mutants count as skipped without dropping other findings. Nothing checked, malformed evidence and timeouts produce no report.\n\nParallel real Stryker 10.2.0 + Vitest 5.1.2 scratch guests, replayed through runMutation: 14 usable reports kept with verified candidate IDs, 3 untested/ignored refused. Fixed-title weak table kept >= with testsCompleted: 3; strong killed 5/5. Verified two works tests, throwing beforeAll, 10/11/120 distinct tests and clamp(11) (5 checked, 1 skipped). Additional negative probes and both reference cutoffs passed.\n\nThe schema sweep found URL.canParse accepts malformed URI strings. If branding exists, require the homepage fixed by this pinned core. Two regression rows red then green. Final sweep: 52,733 one-field variants, 32,069 refused by Stryker's 3.8.4 schema with full URI checks, zero of those accepted by the adapter (including 3,480 skipped-mutant corruptions).\n\nFinal checkRefs[0] rerun verbatim in Git Bash on Windows Node 24.16.0: exit 0 in 34.6 s, scoped tsc clean, 249/249 in four suites with EX16_REAL=1, no skips. Worktree parity-check.sh && npm run lint and git diff --check passed. Two files +59/-59, 399 total lines including unchanged guest. No activation, live VM or dependency change.",
   "commits": [
     {
       "sha": "a3cf7173c09e857340020e75f001892e3538ce2c",
@@ -175,6 +194,21 @@
       ],
       "recordedBy": "worker-69e55210",
       "recordedAt": "2026-12-23T04:28:11.792Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "cad531f4a41d2ba15c588fd04abdf7cdf49262ce",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T04:58:24Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/mutation.test.ts",
+        "packages/moe-daemon/src/toolbox/mutation.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T05:16:18.948Z",
       "status": "REVIEW",
       "pushed": true
     }
