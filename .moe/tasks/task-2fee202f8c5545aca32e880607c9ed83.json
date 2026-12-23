@@ -98,14 +98,17 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: race stale control and late completion against a successor. Check for cross-project data, duplicate subscriptions, accidental authority, unbounded work and budget resets on replay.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T00:27:51.888Z"
+      "modifiedFiles": [],
+      "note": "Read the full diff for concurrency, input and authority boundaries, errors and teardown. Additional scratch probe passed: real mutex held during 64 restarts, stale controls and 3×5,000 task events; no overlap, 65 subscriptions/65 removals, successor-only result, no re-spend at cap. Malformed restart and project identity drift fenced. Tests caught all nine deliberate scratch mutations (CAS, timer cancellation/unref, abort, overlap, stale publication, pending refresh, spend key, watcher). All three files byte-match the passing gate snapshot; git diff --check clean. Scoped gate: tsc + 38 files/1,098 passed, 18 skipped, exit 0; parity-check and lint passed. Intentional limits: /ws is workflow identity, not proof of a person; no model/tool launches or restart persistence. A slow cancelled read is fenced and must settle before another starts.",
+      "startedAt": "2026-12-23T00:27:51.888Z",
+      "completedAt": "2026-12-23T00:30:05.569Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -130,7 +133,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:44.329Z",
-  "updatedAt": "2026-12-23T00:27:51.888Z",
+  "updatedAt": "2026-12-23T00:31:20.312Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.843Z",
@@ -140,7 +143,7 @@
     "firstClaimAt": "2026-12-22T22:26:29.930Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -156,7 +159,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:37:32.900Z",
@@ -186,11 +190,43 @@
   "planApprovedAt": "2026-12-22T22:37:32.958Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:26:28Z",
-    "at": "2026-12-22T22:38:05.428Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T00:15:23Z",
+    "at": "2026-12-23T00:31:20.312Z"
   },
-  "workStartedAt": "2026-12-23T00:16:10.518Z"
+  "workStartedAt": "2026-12-23T00:16:10.518Z",
+  "reviewStartedAt": "2026-12-23T00:30:42.063Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/server/{excellence,WebSocketServer,WebSocketServer.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/server/WebSocketServer.test.ts\",\"src/server/excellence.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/server src/toolbox src/tools/{toolbox,listMetrics,updateEpic.archive,createCommitActor,recordCheckObservation} src/util/metrics src/state/deliveryProjection src/__acceptance__/deliveryBypass )",
+    "exitCode": 0,
+    "outputTail": "\n Test Files  38 passed (38)\n      Tests  1098 passed | 18 skipped (1116)\n   Start at  02:27:05\n   Duration  24.25s (tests 72%, transform 21%, import 7%)",
+    "reportedAt": "2026-12-23T00:30:42.063Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+    "packages/moe-daemon/src/server/excellence.ts",
+    "packages/moe-daemon/src/server/WebSocketServer.ts"
+  ],
+  "completionSummary": "Added the project-wide, opt-in Excellence observer in moe-daemon. Only plugin /ws accepts EXCELLENCE {action:status|start|stop|restart}; changes require ifRevision. Replies are requester-only EXCELLENCE_STATUS, or a fixed ERROR without request contents. Each server starts stopped; duplicate or stale controls cannot reset spending. Different roots sharing one project ID are independent. Disconnect does not stop observation; close, identity change and replacement cancel and fence old work.\n\nObserve-only: initial and task-event batches use EX-20a's readExcellenceReport, 0..8 invocationIds, 1..32 maxBatches (default 16), maxModelCalls 0. A single detached 150 ms unref'd timer and one active read across replacements; at most one pending refresh. Failed reads spend budget. A cancelled read must settle before its successor starts. No worker, task, resource, evidence, model or runner operations; no MCP control. Plugin access is workflow identity, not proof of a human. No persisted enablement.\n\nFresh Git Bash Node 24.16.0 checkRefs[0] verbatim, exit 0: scoped tsc clean, 38 files, 1,098 passed / 18 skipped / 0 failed. All 15 new endpoint tests passed (red against original server). Real mutex probe: 64 restarts, 15k events, no leaked subscriptions. 9/9 isolated mutations caught. Worktree parity-check.sh && npm run lint and git diff --check passed. Three files, +400 net incl tests; byte-matched to green archive overlay.",
+  "commits": [
+    {
+      "sha": "d1d1666853d5b92c28c39745feb13f0cdb31ddac",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T00:15:23Z",
+      "paths": [
+        "packages/moe-daemon/src/server/WebSocketServer.test.ts",
+        "packages/moe-daemon/src/server/WebSocketServer.ts",
+        "packages/moe-daemon/src/server/excellence.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T00:31:20.312Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
