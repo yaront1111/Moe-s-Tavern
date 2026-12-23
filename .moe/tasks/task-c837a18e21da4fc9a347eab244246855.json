@@ -12,19 +12,25 @@
     {
       "stepId": "step-1",
       "description": "In scripts/tests/postflight-vm-route.sh, SGU section only. (1) Injected delay: the generated $SGU_STUB waits 1500 ms before it loads SGU_FAKE when FAKE_CHECK_DISPATCH starts with `hang` (the ps1 twin's stub has the same line). Run U5 with only this change first and record the red (`got  TERMs, expected one before the KILL`).\n(2) Fix: run_check_dispatch counts its bound in its own `sleep 1` calls, not on a clock. So give $SGU_DRIVER a `sleep` function: in a hang mode its first call waits, for at most 30 s, until the fake's `check-dispatch` row is in the evidence log, writes the start time to a file under $SGU, then does the real sleep. Every other call is `command sleep \"$@\"`. If the row never comes, just go on: the row then fails on its TERM count.\n(3) Count U5's 15 s limit from that start time, not from the launch; otherwise a 16 s start still fails U5.\n(4) U7: also fail when $SGU/out has a line starting `rc=`. That means the driver finished its stop before our TERM came, so the row proved nothing. Keep sgu_dead as the first check in both rows.\nKeep the 1 s bounds, the 1 s and 5 s graces and the one-TERM checks. Do not edit moe-agent.sh or the shared fake, and leave SG-timeout alone. Read mem:pattern-vm-route-sgu-slice: it runs only these rows, in about 18 s.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.sh"
       ],
-      "startedAt": "2026-12-23T21:27:51.505Z"
+      "modifiedFiles": [
+        "scripts/tests/postflight-vm-route.sh"
+      ],
+      "note": "RED with only the 1500 ms stub delay (SGU slice, WSL): U5 `got  TERMs, expected one before the KILL`. GREEN after the driver's sleep hold: U1-U7 pass in 18 s; a 16000 ms delay passes in 47 s. Mutants of stop_check_dispatch: no TERM -> U5 0 TERMs; no CHECK_DISPATCH_TERMED guard -> U7 2 TERMs; pid cleared on entry -> U7 outlived its stop. Our TERM sent 12 s late -> U7 fails (driver output shows its rc= line). A 90 s start -> U5 fails on its TERM count in 36 s.",
+      "startedAt": "2026-12-23T21:27:51.505Z",
+      "completedAt": "2026-12-23T21:29:36.045Z"
     },
     {
       "stepId": "step-2",
       "description": "Verification: from the worktree root run `wsl.exe -d Ubuntu-24.04 -e bash scripts/tests/postflight-vm-route.sh` once. A pass is exit 0, last line `PASS postflight-vm-route.sh` and no line starting SKIP (a missing tool also exits 0). It took under 10 minutes at f0177a98 and prints little for minutes at a time, so run it in the background. It must be WSL: in Git Bash Node never raises SIGTERM, so these rows cannot pass there.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.sh"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:29:36.063Z"
     },
     {
       "stepId": "step-3",
@@ -49,7 +55,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:23:32.254Z",
-  "updatedAt": "2026-12-23T21:27:51.505Z",
+  "updatedAt": "2026-12-23T21:29:36.063Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:00.979Z",
@@ -58,7 +64,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T21:16:06.792Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 1
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -69,7 +76,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:26:49.638Z",
   "executionContract": {

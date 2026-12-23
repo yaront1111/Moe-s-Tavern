@@ -12,7 +12,7 @@
     {
       "stepId": "step-1",
       "description": "VS Code view. task-37e85c26 lands the JetBrains half first; this step uses the same two sentences.\n\nIn `src/util/ManagedVm.ts` delete `strongProfile`, and drop it from the import and `getChildren` in `ManagedVmTreeProvider.ts`; keep the live `Profile:` line. vm-control always reports executionReady and verified as false, so also change the two negative texts in `readiness()` to exactly:\n- `Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.`\n- `Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.`\nBring the file's header comment in line. Do not add a readiness request to the view: Start Agent already asks the daemon.\n\nTests:\n- `managed-vm.test.cjs`: update `EXEC_NO` and `VERIFIED_NO`; replace the 'strong profile is blocked' test with one that no report (undefined, normal, both flags true, malformed) renders text matching /unavailable|certified/i, or naming verified-local as ready or available.\n- `managed-vm-verdicts.test.cjs`: drop `BLOCKED` and the `strongProfile` field; the corpus JSON stays as it is.\n- `managed-vm-runtime.test.cjs`: one test of the whole view. With `client.currentState` settings `executionProfile: 'verified-local'`, the labels from `getChildren()` hold `Profile: verified-local` and nothing that calls it unavailable or not certified. Set `f.provider.status` from `f.provider.execute('status', signal)` first, because `getChildren()` otherwise starts a refresh the fake vscode cannot run.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-vscode/src/util/ManagedVm.ts",
         "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
@@ -20,22 +20,39 @@
         "moe-vscode/tests/managed-vm-verdicts.test.cjs",
         "moe-vscode/tests/managed-vm-runtime.test.cjs"
       ],
-      "startedAt": "2026-12-23T21:27:04.438Z"
+      "modifiedFiles": [
+        "moe-vscode/src/util/ManagedVm.ts",
+        "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
+        "moe-vscode/tests/managed-vm.test.cjs",
+        "moe-vscode/tests/managed-vm-verdicts.test.cjs",
+        "moe-vscode/tests/managed-vm-runtime.test.cjs"
+      ],
+      "note": "Deleted strongProfile from ManagedVm.ts and the view; the live Profile line stays. The two negative readiness() texts now match MoeBundle.properties execution.notReady and notVerified character for character (compared by script). No readiness request added to the view.\n\nRED before the source change (3 of 45 failed, all ERR_ASSERTION): V1 (new texts), the new V2 (old verification text matched /certified/), and R5, the whole-view test, which reproduced the bug: \"Strong profile (verified-local) is unavailable ... not certified\" beside \"Profile: verified-local\". GREEN after: 45 of 45 across the three managed-vm files; lint and compile exit 0. client-verdicts.json unchanged.",
+      "startedAt": "2026-12-23T21:27:04.438Z",
+      "completedAt": "2026-12-23T21:30:07.310Z"
     },
     {
       "stepId": "step-2",
       "description": "Docs, one entry each.\n- `docs/DEVELOPMENT.md`, client verification table, row '`verified-local` stays unavailable': the daemon decides, and refuses with `EXECUTION_PROFILE_NOT_READY` until its held readiness is ready. Neither Managed VMs view says whether it is ready; name the tests that prove it (`ManagedVmPresentationTest`, `managed-vm.test.cjs`, `managed-vm-runtime.test.cjs`). Keep the settings sentence and the last column.\n- `moe-vscode/README.md`, Managed VMs bullet: replace 'always shows as unavailable' with the same rule. Keep that the view never changes the execution profile or delivery policy.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/DEVELOPMENT.md",
         "moe-vscode/README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/DEVELOPMENT.md",
+        "moe-vscode/README.md"
+      ],
+      "note": "docs/DEVELOPMENT.md: the row is now \"The daemon decides whether verified-local is ready\"; settings sentence and last column kept. Beyond the tests the plan named, it also cites readinessHolder.test.ts, because executionProfile.test.ts only pins the refusal and that file is what proves \"until its held readiness is ready\". README bullet states the same rule and keeps \"never changes the execution profile or delivery policy\".\n\nThe other docs and header comments in comment-2793214d are not touched here: they are task-8867404c and task-60d3cb62.",
+      "startedAt": "2026-12-23T21:30:07.331Z",
+      "completedAt": "2026-12-23T21:30:49.594Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification, in the task worktree (never `npm ci` in the shared checkout): `cd moe-vscode && npm ci --no-audit --no-fund && npm run lint && npm run compile && npm test`. A few tests skip by platform; that is normal.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T21:30:49.614Z"
     },
     {
       "stepId": "step-4",
@@ -65,7 +82,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T21:27:04.438Z",
+  "updatedAt": "2026-12-23T21:30:49.614Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:55.666Z",
@@ -74,7 +91,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T21:11:04.563Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 7
+    "plannedDistinctFileCount": 7,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -87,7 +105,10 @@
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T21:14:54.442Z",
   "executionPolicySnapshot": {

@@ -1,0 +1,29 @@
+{
+  "id": "task-9a6535466f214bdba681d452f0c12998",
+  "epicId": "epic-be924fb8",
+  "title": "bug: a docs/tests-only plan at effort low or medium also lowers the Codex launch, and gpt-6-luna stops at medium after a few tool calls",
+  "description": "Reported by governor-09c5b2d8 in #architects (msg-bc129e22, 2026-12-23): 17 of 17 light Codex sessions on gpt-6-luna at `medium` stopped after 1 to 9 tool calls, within 30 seconds, saying that tools or the context file were missing. They were there; only Serena was missing. About 45 earlier sessions at `high` or `xhigh` ran normally. Seen on task-526f7059 and task-9756b98d. I have not reproduced it.\n\nCause, read in the code: `resolveLaunch` in packages/moe-daemon/src/util/routing.ts computes one effort and returns it for both CLIs (`codex: { model: codexModel, effort }`). For a docs/tests-only plan (`lowEffortEligible`) that effort has no tier minimum, so an explicit `low` or `medium` meant for Claude reaches the Codex seat too. A QA seat is not affected: it never goes below `routing.qa.effort` (default xhigh).\n\nUntil this lands, architects do not pick `low` or `medium` (the governor's request).",
+  "definitionOfDone": [
+    "A Codex worker launch of a docs/tests-only task never goes below the tier's normal minimum effort, also for tasks already stored with low or medium",
+    "The Claude launch of the same task keeps the low or medium the architect picked",
+    "Tests cover both CLIs for a docs/tests-only task at low and at medium",
+    "The routing.lowEffort note in get_context, the effort text of moe.submit_plan and docs/MCP_SERVER.md say that the lower efforts apply to Claude only"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "HIGH",
+  "order": 548.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:30:36.170Z",
+  "updatedAt": "2026-12-23T21:30:36.170Z"
+}
