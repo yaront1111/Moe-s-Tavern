@@ -249,7 +249,7 @@ describe('CQ-M07 verified-local activation, composed (through McpAdapter)', () =
       await refused(() => call('moe.claim_next_task', { ...claimArgs('qa-q', 'REVIEW'), executionRoute: 'vm' }), 'EXECUTION_PROFILE_NOT_READY');
     });
 
-    it('(e) a candidate without protectedEntries (both wrappers today, bug task-ee10405f) is protected-checks-unmeasured', async () => {
+    it('(e) a candidate without protectedEntries is protected-checks-unmeasured (regression task-ee10405f)', async () => {
       await land({ entries: () => undefined });
       await refusedApproval(await claim('qa-q', 'REVIEW'), [EVIDENCE_TOKENS.protectedChecksUnmeasured]);
     });
