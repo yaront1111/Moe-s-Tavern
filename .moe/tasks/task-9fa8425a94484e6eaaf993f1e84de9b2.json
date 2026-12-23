@@ -70,7 +70,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -99,7 +99,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.214Z",
-  "updatedAt": "2026-12-23T00:24:56.305Z",
+  "updatedAt": "2026-12-23T00:28:32.014Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.751Z",
@@ -109,11 +109,14 @@
     "firstClaimAt": "2026-12-22T22:13:09.485Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T00:28:08.437Z",
+    "wallClockMs": 8098952
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-1a17a7fd"
+    "worker-1a17a7fd",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -156,10 +159,11 @@
   "planApprovedAt": "2026-12-22T22:19:38.509Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T00:15:20Z",
-    "at": "2026-12-23T00:24:56.304Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:25:09Z",
+    "at": "2026-12-23T00:28:32.014Z"
   },
   "workStartedAt": "2026-12-23T00:15:52.406Z",
   "reviewStartedAt": "2026-12-23T00:24:37.475Z",
@@ -196,5 +200,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T00:28:08.437Z",
+  "reviewCompletedAt": "2026-12-23T00:28:08.437Z",
+  "reviewSummary": "Reviewed completion e5a04d635f on moe/work-2026-10-24, matching the candidate tree: four planned docs/test paths, +335/-12 (net +323), git diff --check clean. Re-ran task.verification.command (= checkRefs[0]) verbatim from a clean checkout of that SHA with an isolated seat-temp archive in Git Bash/Node 24.16: exit 0, daemonGitDocs 4/4 and toolbox.integration 3/3, including the example node:test harness. Verified explicit approvals, same daemon PID/start time and initialized MCP proxy across reloads, held V1's original commit/coverage/fingerprint versus V2, unchanged orders-schema approval, malformed output with zero findings and no raw text, and the guide's third tool without core changes. VM boundary was a stand-in, not live VM certification. Ponytail pass: lean already, no cuts.",
+  "requiredCheckAtDone": null
 }

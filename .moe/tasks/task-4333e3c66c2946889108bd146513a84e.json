@@ -14,24 +14,32 @@
     {
       "stepId": "step-1",
       "description": "EX-06b creates these three files; extend them. The landed host.ts, tool-host.mjs and EX-12b's approved-patch.mjs win over names here.\n- host.ts: export createPatchExecutor(projectPath) returning a frozen { stage, check }. Give EX-06b's private lookup-and-exchange function one new parameter, the operation, passed as a constant fork argument ('stage' or 'check'; none for a tool run, which stays byte for byte as it is). No message content can then select an operation.\n- tool-host.mjs: choose the handler from that argument alone, before reading the message. An unknown argument does no work. Each handler accepts only its own exact keys and refuses the rest before Git or a VM. The two new handlers pass approved-patch.mjs the job and the local abort signal, never its test seams.\n- projectPath comes from the factory; a caller's job that names one is refused.\nTests in host.test.ts, real fork, with the real approved-patch.mjs in EX-06b's scratch installation and a clean linked worktree on moe/task/<id>:\n- stage of one BOM/CRLF file returns a commit on the base whose tree differs in that path only; HEAD, refs, index, worktree list and file bytes are unchanged\n- uninstalled, project-local and linked host: TOOL_RUNNER_UNAVAILABLE, nothing forked\n- a tool run carrying an edit, a stage carrying a pin or args, and a second edit are refused with no Git write",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
       ],
-      "startedAt": "2026-12-23T00:23:05.236Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "note": "Extended the three existing EX-06b paths (listed as new when planned). Both factories share installation/stamp validation and the one-shot advanced IPC exchange. The frozen patch executor adds only stage/check and supplies projectPath; the child selects via argv and uses the landed EX-12b exact job readers with its own signal. Ordinary tool input now needs its exact top-level keys. RED in a Git Bash scratch archive: missing patch factory and a tool carrying an edit completing instead of refusing. GREEN: npx tsc -p tt.json clean; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts 31/31, including real Git BOM/CRLF, index, refs, worktree and mixed jobs. git diff --check clean. Keeping fixture cases together in host.test.ts beyond 300 lines because checkRefs[0] overlays/runs this single suite. Step 2 still owns bound check reply, deadlines, cleanup and loopback proof.",
+      "startedAt": "2026-12-23T00:23:05.236Z",
+      "completedAt": "2026-12-23T00:27:54.223Z"
     },
     {
       "stepId": "step-2",
       "description": "Replies and lifetime.\n- stage resolves only { postCommit, tree }; check resolves EX-12b's landed success shape (proposed: { candidateId, tree }). Copy field by field; the host requires exact keys, full ids, and a check reply naming the requested candidate and tree.\n- Every other end rejects with MoeError INVALID_STATE and a fixed code: EX-12b's when it matches /^[A-Z][A-Z0-9_]{0,63}$/, else EX-06b's. A failed check never resolves.\n- Stage keeps EX-06b's one-hour watchdog. Check gets 24 h, because one dispatch runs every owed check in turn, each with its own one-hour budget.\n- Only the check child also gets MOE_RUNNER_KEY_DIR: openRunnerChannel finds its key there.\n- On disconnect the child aborts, lets EX-12b's cleanup settle, then exits.\nTests:\n- check through the real runner client against a loopback /health and ws /runner stand-in with a temporary key dir. Replace only check-lifecycle.mjs in the scratch installation with a scripted runCheckJob. The calls are the context read, then one dispatch and one observation per owed check for that candidate, and nothing else\n- attempt, plan revision or candidate changed after stage, and a failing check: rejected\n- stand-in child: malformed, duplicate or mismatched reply, and early exit: one launch, rejected\n- disconnect and watchdog during a check: the simulated VM is removed and the recorded child pid is gone\nKeep the whole diff under 380 net lines: QA rejects over 400.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T00:27:54.249Z"
     },
     {
       "stepId": "step-3",
@@ -71,11 +79,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T00:23:05.236Z",
+  "updatedAt": "2026-12-23T00:27:54.249Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -85,7 +94,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:44:56.745Z",
   "executionContract": {
