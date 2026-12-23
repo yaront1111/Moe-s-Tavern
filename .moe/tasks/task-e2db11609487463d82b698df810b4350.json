@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Read EX-22a's landed EXCELLENCE contract at PluginMessage in packages/moe-daemon/src/server/WebSocketServer.ts first; it wins over names here. In MoeProjectService add `internal fun requestExcellence(action: String, ifRevision: String? = null, maxBatches: Int? = null, invocationIds: List<String>? = null, timeoutMs: Long = EXCELLENCE_TIMEOUT_MS): CompletableFuture<JsonObject?>`. Null means unavailable, the future never fails, and the default timeout is 10 s. EX-22c calls this signature. Send through commandSender.sendMessage, without ensureConnected, so a refused call publishes no status. requestId is a UUID without dashes; omit unset keys. Refuse without sending: an unknown action, a change with no ifRevision, any extra argument on status, maxBatches or invocationIds on stop, and values outside the DoD limits.\nTests in MoeProjectConnectionTest: exact payload for each action, distinct ids across calls, limits 1/32 against 0/33, 8 against 9 ids, duplicate and uppercase ids, and each refused combination sending no frame. No EXCELLENCE frame after connect and the next 3 s GET_STATE refresh.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
       ],
+      "startedAt": "2026-12-23T11:05:21.035Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -64,7 +65,7 @@
   ],
   "planRevision": 2,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-69e55210",
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -96,7 +97,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T11:04:30.306Z",
+  "updatedAt": "2026-12-23T11:05:21.035Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
@@ -106,7 +107,8 @@
     "reopenCount": 1
   },
   "contextFetchedBy": [
-    "qa-a19b17a1"
+    "qa-a19b17a1",
+    "worker-69e55210"
   ],
   "tier": "heavy",
   "effort": "max",

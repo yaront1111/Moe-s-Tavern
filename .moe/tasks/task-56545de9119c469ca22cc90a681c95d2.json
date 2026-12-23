@@ -96,14 +96,17 @@
     {
       "stepId": "step-7",
       "description": "Use adversarial-self-review on the diff: trace late and replayed observations, mixed tool/infra/code history and forged or truncated diagnostics. Check no double activation, raw text leak, budget reset or route around approval.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T11:01:54.581Z"
+      "modifiedFiles": [],
+      "note": "Adversarial review: git diff --check clean, only three declared files (+47/-12). Scoped scratch Vitest: 7/7 dispatchFocusedChecks + actual dispatch/observation handlers with a simulated VM and strict fixtures passed. Included EX-08 + two banner reruns, 8 serialized concurrent duplicates and late replay with no second effect, partial timeout then banner/out-of-scope or exhaustion, clean/oversized/forged report then banner on changed tree, and changed findings after lost reports without budget reset. Differential against pre-fix HEAD matched 20,736 wholly unreported histories; 20,736 mixed cases had neither exposed tails nor missing-report repair. Existing plan/revision, approval, stale, check and scope guards unchanged. Fresh final checkRefs[0] exit 0, tsc clean, Vitest 255/255 across 7 files; parity and lint passed. No live VM.",
+      "startedAt": "2026-12-23T11:01:54.581Z",
+      "completedAt": "2026-12-23T11:04:36.617Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -138,7 +141,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.294Z",
-  "updatedAt": "2026-12-23T11:01:54.581Z",
+  "updatedAt": "2026-12-23T11:05:32.343Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.640Z",
@@ -148,7 +151,7 @@
     "firstClaimAt": "2026-12-22T21:59:46.214Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 13,
+    "executedStepCount": 14,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -166,7 +169,8 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [
     {
@@ -198,19 +202,18 @@
   "planApprovedAt": "2026-12-22T22:05:06.304Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T10:45:02Z",
-    "at": "2026-12-23T10:54:16.456Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T10:54:11Z",
+    "at": "2026-12-23T11:05:32.343Z"
   },
   "workStartedAt": "2026-12-23T10:22:32.932Z",
-  "reviewStartedAt": "2026-12-23T10:43:22.194Z",
+  "reviewStartedAt": "2026-12-23T11:05:05.467Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts/local-runner | tar -x -C \"$S\"; cp $D/src/delivery/repair{Activation,Activation.test,Policy}.ts \"$S/$D/src/delivery/\"; cd \"$S/$D\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/delivery/repair*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json & p=$!; r=0; LOG_LEVEL=error NO_COLOR=1 npx vitest run src/delivery/repair src/delivery/policy.roundAnchor.test.ts src/tools/recordCheckObservation.test.ts src/state/checkObservationStore.test.ts src/toolbox/comparison.test.ts src/__acceptance__/deliveryBypass.acceptance.test.ts || r=$?; wait \"$p\" && exit \"$r\")",
     "exitCode": 0,
-    "outputTail": "added 77 packages in 6s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-1a17a7fd/tmp-jOAgZT/tmp.gFnKVxYTFq/packages/moe-daemon\n\n\n Test Files  7 passed (7)\n      Tests  250 passed (250)\n   Start at  12:41:57\n   Duration  5.63s (tests 70%, transform 23%, import 7%)\n\n    Isolate  7 workers spawned · ~592ms startup each (spawn + environment, per file)\n             at least ~444ms faster with isolate: false — reuses workers across files instead of one per file",
-    "reportedAt": "2026-12-23T10:43:22.194Z",
+    "outputTail": "added 77 packages in 2s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-79284a81/tmp-tl37z5/tmp.k7UlWEbYyl/packages/moe-daemon\n\n\n Test Files  7 passed (7)\n      Tests  255 passed (255)\n   Start at  13:04:19\n   Duration  4.24s (tests 72%, transform 22%, import 6%)\n\n    Isolate  7 workers spawned · ~357ms startup each (spawn + environment, per file)\n             at least ~268ms faster with isolate: false — reuses workers across files instead of one per file",
+    "reportedAt": "2026-12-23T11:05:05.467Z",
     "source": "agent-reported"
   },
   "filesModified": [
@@ -218,7 +221,7 @@
     "packages/moe-daemon/src/delivery/repairActivation.ts",
     "packages/moe-daemon/src/delivery/repairPolicy.ts"
   ],
-  "completionSummary": "EX-14 extends the existing verified-local repair path. Authenticated failures require the current candidate, tree, run revision and producer revision on an approved plan. Unapproved plans still replan. Unmet prerequisites prevent repair and retry. Only runner infra/timeout use the bounded retry allowance without changing the task or seat. Reported code errors must have usable coverage and exact approved file scope outside protected roots. Checker failures and ambiguous evidence escalate; unchanged candidates and unchanged error multisets stop the loop.\n\nEX-07 compares original stored runs, not tails. Report diagnostics keep log refs and show bounded counts, fingerprints and numeric location hints without tool text. Marker status excludes incomplete/malformed failures from code counts; only the current/previous report pair is read. Self-review fixed malformed step strings granting one-letter paths and dropped reports resetting repair or exposing tails. Fully unreported histories retain their classification. No new runner, readiness, wire or delivery path.\n\nAdded 30 integration cases. Final checkRefs[0] verbatim (Git Bash, Windows Node 24.16.0, git archive), exit 0 in 21.2s: scoped tsc clean, 250/250 Vitest tests in 7 files. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. 17 scratch probes passed including concurrent replay, oversized/forged output and two report reads over 11 runs; 15,552 unreported histories matched the original policy. Real handlers, controlled strict fixtures; no live VM.",
+  "completionSummary": "Fixed both QA findings on EX-14 in the same three planned files. Any report marker on this authenticated check and plan revision now keeps diagnostics redacted, including a partial timeout, malformed report or clean pass. Missing reports after that point do not spend or refund code budget or replace a valid baseline. A missing current code report escalates even without a previous failure. Same-tree and comparison-gap reasons retain precedence. Infra still retries within its own limit. No runner, wire, readiness or approval changes.\n\nFive integration cases failed on the prior implementation and pass now. The EX-08 unavailable report followed by two identical banner-only failures stays in REVIEW; the next valid report gets repair 1. Partial timeout followed by two unreported timeouts keeps the tail out of retry diagnostics and the exhaustion comment.\n\nFresh checkRefs[0] verbatim, Git Bash archive on Node 24.16.0: exit 0, scoped tsc clean, 255/255 Vitest tests passed across 7 files. Worktree parity-check.sh, npm run lint and git diff --check passed. Additional scratch probes passed: 7 real dispatchFocusedChecks and handler cases with simulated VM (including 8-way serialized replay), 4 marker-only redaction cases, 20,736 wholly unreported histories identical to pre-fix HEAD and 20,736 mixed histories with no raw tail or blind code repair. No live VM.",
   "commits": [
     {
       "sha": "547d5b8c87e4fa51829a858aa6289c2b0a729e1b",
@@ -233,6 +236,22 @@
       ],
       "recordedBy": "worker-1a17a7fd",
       "recordedAt": "2026-12-23T10:44:27.882Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "95fc22b944c3057876ecb090f3378df7e7a77347",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T10:54:11Z",
+      "paths": [
+        "packages/moe-daemon/src/delivery/repairActivation.test.ts",
+        "packages/moe-daemon/src/delivery/repairActivation.ts",
+        "packages/moe-daemon/src/delivery/repairPolicy.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T11:05:32.343Z",
       "status": "REVIEW",
       "pushed": true
     }
