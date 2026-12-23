@@ -8,8 +8,9 @@ import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-// Runs the adapter on temp projects with moe-vscode's real compilers and ESLint (`npm ci` there first), and reads its stdout
-// with the daemon's own report parser and repair policy, so a report the daemon would refuse fails here.
+// Runs the adapter on temp projects with moe-vscode's real compilers and ESLint, and reads its stdout with the daemon's own
+// report parser and repair policy, so a report the daemon would refuse fails here. Needs `npm ci` first in moe-vscode and in
+// packages/moe-daemon, whose dependencies the bundle below loads.
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const ADAPTER = join(REPO, 'scripts/toolbox/compiler-lint.mjs');
 const INSTALLED = join(REPO, 'moe-vscode/node_modules');
@@ -20,6 +21,10 @@ const bundle = createRequire(join(INSTALLED, 'x.js'))('esbuild').buildSync({
     resolveDir: join(REPO, 'packages/moe-daemon/src'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
+  // pino is CommonJS and calls require. Resolve from this file: createRequire refuses the bundle's own data: URL.
+  banner: { js: `import { createRequire } from 'node:module'; const require = createRequire(${JSON.stringify(import.meta.url)});` },
+  // On a terminal the daemon's logger otherwise picks the pino-pretty transport, which a data: URL cannot resolve.
+  define: { 'process.env.NODE_ENV': '"production"' },
 });
 const daemon = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
