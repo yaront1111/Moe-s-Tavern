@@ -53,8 +53,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -73,7 +73,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:06:44.913Z",
-  "updatedAt": "2026-12-23T12:32:23.811Z",
+  "updatedAt": "2026-12-23T12:39:49.778Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T12:09:21.504Z",
@@ -83,7 +83,9 @@
     "firstClaimAt": "2026-12-23T12:12:27.509Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T12:39:28.875Z",
+    "wallClockMs": 1621366
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -121,10 +123,11 @@
   "planApprovedAt": "2026-12-23T12:26:07.817Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T12:26:21Z",
-    "at": "2026-12-23T12:31:33.693Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T12:32:06Z",
+    "at": "2026-12-23T12:39:49.778Z"
   },
   "workStartedAt": "2026-12-23T12:27:09.217Z",
   "reviewStartedAt": "2026-12-23T12:30:29.156Z",
@@ -163,5 +166,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T12:39:28.875Z",
+  "reviewCompletedAt": "2026-12-23T12:39:28.875Z",
+  "reviewSummary": "Reviewed completion 29e708ac (tree 339d6305 = candidate; on moe/work-2026-10-24 and origin): 5 daemon test files, +7/-7, timeout values only.\nDoD1: re-ran checkRefs[0] verbatim (Git Bash, Windows Node 24.16.0): exit 0, win32 5000, 4 concurrent copies each 49 passed / 1 skipped (existing non-Windows row). Control: same load with the parent's five files failed 9-11 tests per copy, all 5000/30000 ms timeouts, so this change is the fix. Slowest test seen there 30.8 s vs a 60 s bound. No assertion, skip or production limit changed; 10 s -> 30 s is a test-owned child limit. Every process-launching test in these files has its own bound.\nDoD2: vitest.config.ts unchanged; resolved testTimeout 5000.\nParity-check and lint not re-run: no launcher or role-doc files changed.",
+  "requiredCheckAtDone": null
 }
