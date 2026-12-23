@@ -55,8 +55,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -68,7 +68,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:15.747Z",
-  "updatedAt": "2026-12-23T19:07:58.972Z",
+  "updatedAt": "2026-12-23T19:10:17.656Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.364Z",
@@ -78,7 +78,9 @@
     "firstClaimAt": "2026-12-23T18:55:19.805Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T19:10:01.030Z",
+    "wallClockMs": 881225
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -119,10 +121,11 @@
   "planApprovedAt": "2026-12-23T19:05:01.581Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-23T19:05:12Z",
-    "at": "2026-12-23T19:07:51.396Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T19:07:48Z",
+    "at": "2026-12-23T19:10:17.656Z"
   },
   "workStartedAt": "2026-12-23T19:05:41.380Z",
   "reviewStartedAt": "2026-12-23T19:07:22.205Z",
@@ -161,5 +164,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:10:01.030Z",
+  "reviewCompletedAt": "2026-12-23T19:10:01.030Z",
+  "reviewSummary": "Reviewed 05d4e695 (tree 17690b2e = candidate; in moe/work-2026-10-24). 5 planned files, +33/-6.\nGate: checkRefs[0] verbatim exit 0 (HEAD had moved to b8dae838, which touches none of the 5 files); rerun pinned to 05d4e695: 83/83, exit 0.\nRed check with parent scripts: both new cases fail (role null; byRole missing).\nDoD 1-4 met: excellence kept, unknown stays null; byRole per role, provider total unchanged; test edits are additions only. Second role list removed; no dead code.\nNot run: the Windows PowerShell attribution cases (no launcher change).",
+  "requiredCheckAtDone": null
 }

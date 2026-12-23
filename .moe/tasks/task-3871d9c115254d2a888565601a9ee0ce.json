@@ -15,12 +15,13 @@
     {
       "stepId": "step-1",
       "description": "In `admit` (`src/toolbox/invocation.ts`) replace the refusal of all seat fields in project scope:\n- taskId, attemptId, generation and candidateId stay refused, for run and result.\n- workerId and sessionId are accepted. When either is present, workerId must be a valid id, so a sessionId alone is still refused.\n- For run only (`pin` is set), refuse when `state.getActiveTasksAssignedToWorker(workerId)` is not empty. Do not use the worker record: it can be missing after a daemon restart, and toolbox.test.ts has none.\n- Every refusal is `invalidInput('scope', …)`, because toolbox.test.ts pins INVALID_INPUT for `{ workerId: 'worker-1' }`. The message for a seat that holds a task names task scope.\n- The binding stays as it is, without the seat's ids. That is what lets every caller of project scope read the receipt.\n\nIn `src/tools/toolbox.ts` only correct the description of `scope`, which says that project is for a caller without seat fields.\n\nNew cases in the MCP block of `src/tools/toolbox.test.ts` (leave the existing ones unchanged), for `governor-1` and `excellence-1`, with workerId and sessionId in each call: run in project scope gives the id, and the executor gets owner null and the project root as workspace; after the seat gets an active task, a new run is refused with INVALID_INPUT, and the earlier result is still readable by the seat and by a caller without seat fields; reading that receipt with each of the four refused fields gives INVALID_INPUT.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:08:51.108Z"
     },
     {
       "stepId": "step-2",
@@ -58,7 +59,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:19.660Z",
-  "updatedAt": "2026-12-23T19:07:55.708Z",
+  "updatedAt": "2026-12-23T19:08:51.108Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:13.929Z",
@@ -114,5 +115,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3d3fe1bb@2026-12-23T18:56:15Z",
     "at": "2026-12-23T19:04:49.398Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:08:51.108Z"
 }

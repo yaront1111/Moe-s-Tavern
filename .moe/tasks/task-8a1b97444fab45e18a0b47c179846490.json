@@ -12,10 +12,49 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3d3fe1bb",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Move the job of scripts/moe-tool.mjs (from XA-13) to a background process, so that it outlives the call (contract 6, point 5).\n- Each run has a number. Its files share one stem, <id>-<key>-<n>, with .job, .log and .json; the key is the SHA-256 of id, run text, arguments, platform and `source`. A call claims a run by creating <stem>.job with flag 'wx', with what the job needs as content. Never delete or reuse a .job file to take a run over: claim n+1. On EEXIST, look at the folder again.\n- The call starts this same script detached (internal option, stdio 'ignore', windowsHide). That process runs the job in the caller's worktree, writes the log, then renames the finished .json into place. It sets the mtime of its .job every 10 s. A .job without a .json and older than 60 s means the process is gone. Do not use a PID: a reused one makes a dead job look alive for ever.\n- The call waits for the .json, then prints and exits as in XA-13. The limit is MOE_TOOL_WAIT_SECONDS, default 540; not a key in settings.toolbox, because readToolboxTrust refuses unknown keys there. At the limit it prints that the job still runs, since when, the log path, and to run the command again without --fresh. Exit code 75, which moe-tool uses for nothing else.\n- The 30-day cleanup also takes .job files.\nTests in scripts/tests/moe-tool.test.mjs: a job that waits for a release file, with a limit of 1 s, gives 75; the next call prints its result and the counter is 1. Wait for the 'close' event of the first call with piped output, which proves that the job does not hold the agent's pipe. Keep counters and release files outside the fixture worktree, because a new file there changes the source.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Reuse results in the same two files (contract 6, point 4). A call looks at the highest run number of its key:\n- .json there: print it at once, with its exit code, and say that it is a saved result, who made it, when, and that --fresh runs the job again.\n- .job alive: wait for it. This comes before an older saved result, or a --fresh job that passed the limit could never be read.\n- Neither, or the process is gone: claim the next number and start.\n--fresh always claims the next number and waits for its own run. A call starts at most one job: if its own job goes away without a result, it says so with the log path and ends with moe-tool's own error code.\nWhen the job ends, compute the source again. If it differs, save `sourceChanged: true`: only the call that started the run prints this result, every other call starts a new run. XA-15 reads the .json files, so keep the fields of XA-13 as they are.\n`source` must be the same in two worktrees with the same content, staged or not: the commit, plus path, mode and bytes of each changed or new file that Git does not ignore. Leave out the top-level .moe folder: the daemon rewrites tracked board files in the control checkout every few minutes, so QA seats there would never match. Correct XA-13's function if it differs.\nTests, each with the counter: a second call, also from another worktree where the same new file is staged; a change in a tracked file, a new file, other arguments, other run text and --fresh each run again; a change in an ignored file and in .moe/tasks do not; a saved failure keeps its exit code; two calls at the same time give 1; a .job with an old mtime and no .json starts again, one with a new mtime does not; a file changed during the run is not reused.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: `node --test scripts/tests/moe-tool.test.mjs` on Windows and in WSL, because detached processes and file locks differ. Both exit 0, and no test process is left after the run. ci.yml already runs this file on both.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/tests/moe-tool.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this task's diff. Look for: two callers that both see a dead job, a call between the end of the job and the rename of its .json, and any way that a result of other content is printed as a saved pass.",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/moe-tool.mjs"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -27,19 +66,64 @@
   ],
   "priority": "MEDIUM",
   "order": 10.2,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-44e9e393bf16424690343e24a1a92bdc",
+      "author": "architect-3d3fe1bb",
+      "content": "For the owner: the plan narrows contract 6, point 4 in one place. `source` leaves out the top-level .moe folder. By the text of the contract, tracked board files count as source. But QA and architect seats work in the control checkout, and there the daemon rewrites tracked .moe/tasks files every few minutes (21 board files changed in 15 minutes on 2026-12-23). So a QA seat would almost never get a saved result, and a job longer than 9 minutes would start again on each call instead of being waited for. That is against owner decision 6 (one run for many QA sessions). The cost: a command that reads the board can return a saved result after a board change; --fresh runs it again. If you want the literal text, amend step 2 before XA-13 lands.\n\nAlso decided: the wait limit is the environment variable MOE_TOOL_WAIT_SECONDS (default 540), because settings.toolbox refuses unknown keys. The \"still runs\" exit code is 75. XA-11 must document both, and that a shared command should leave no changed or new files that Git does not ignore, because then its result is never reused.",
+      "timestamp": "2026-12-23T19:09:45.600Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T19:05:30.005Z",
+  "updatedAt": "2026-12-23T19:10:07.732Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T19:05:25.862Z"
+    "firstClaimAt": "2026-12-23T19:05:25.862Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T19:09:40.521Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/toolbox/trust.ts readToolboxTrust refuses every key of settings.toolbox except approvals and disabled.",
+      "scripts/CLAUDE.md: architect and QA seats work in the control checkout, where the daemon's .moe/ changes stay uncommitted."
+    ],
+    "checkRefs": [
+      "node --test scripts/tests/moe-tool.test.mjs"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b8dae838ec04cfddcffba145631750ab78193ec2",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T19:09:40.564Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-3d3fe1bb@2026-12-23T19:05:21Z",
+    "at": "2026-12-23T19:10:07.732Z"
+  }
 }
