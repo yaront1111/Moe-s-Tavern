@@ -50,14 +50,17 @@
     {
       "stepId": "step-4",
       "description": "Adversarial self-review: check a DEAD owner whose finalizing attempt closes just before routing, a different owner’s landing, and a present reconciling worker. Only the matching assignee supplies mode; no protected hold may be lost.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T15:24:30.398Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the full diff, including mutex scope, original owner lookup, missing modes, partial writes, and the two close paths. Five additional scratch-only Vitest probes (npm test -- src/state/cleanupHolds.probe.test.ts --reporter=verbose) passed in the byte-checked archive. Both routes preserved a DEAD owner's failed finalizing close then recovered by the just-closed mode with worktrees off; duplicate calls were safe. Neither route borrowed another worker's finalizing mode or an older matching generation, and both preserved the foreign hold. A quiet present reconciling worktree stayed held through two restarts. No new risks found. git diff --check clean, checkRefs[0] 234/234 and parity/lint passed. Serena handoff and gotcha recorded via local Serena MCP stdio after the injected transport closed.",
+      "startedAt": "2026-12-23T15:24:30.398Z",
+      "completedAt": "2026-12-23T15:26:19.004Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -80,7 +83,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:51.780Z",
-  "updatedAt": "2026-12-23T15:24:30.399Z",
+  "updatedAt": "2026-12-23T15:27:09.055Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:23.487Z",
@@ -90,7 +93,7 @@
     "firstClaimAt": "2026-12-23T15:08:56.752Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 3
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -103,7 +106,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:12:41.106Z",
@@ -129,11 +133,41 @@
   "planApprovedAt": "2026-12-23T15:12:41.166Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T15:08:55Z",
-    "at": "2026-12-23T15:13:09.932Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T15:18:47Z",
+    "at": "2026-12-23T15:27:09.055Z"
   },
-  "workStartedAt": "2026-12-23T15:20:27.384Z"
+  "workStartedAt": "2026-12-23T15:20:27.384Z",
+  "reviewStartedAt": "2026-12-23T15:26:28.476Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/state/{workerStore,attemptHandback.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/state/{attemptHandback,workerStore,StateManager,finalizingCloseRetry}.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)",
+    "exitCode": 0,
+    "outputTail": " Test Files  4 passed (4)\n      Tests  234 passed (234)\n   Start at  17:23:59\n   Duration  5.45s (tests 71%, transform 24%, import 5%)",
+    "reportedAt": "2026-12-23T15:26:28.476Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/state/attemptHandback.test.ts",
+    "packages/moe-daemon/src/state/workerStore.ts"
+  ],
+  "completionSummary": "Fixed DEAD worker deletion after a failed deregistration write and startup purge with a missing worker record. Both now pass the still-assigned task to assignedWorkspaceMode before release, so an unfinished worktree stays WORKING and claimable even with every step completed. Shared and missing modes still route to REVIEW. Hold checks, writes, events and close order are unchanged.\nExtended the existing loss matrix through reload, successor claim, verification, fixture commit/finalization, and QA seeing the new SHA. Before the fix only the two new worktree cases failed (REVIEW vs WORKING); all 12 other selected cases passed. After: 56/56 in attemptHandback plus focused test typecheck. Verbatim checkRefs[0] from the worktree in Git Bash: isolated df66d991 archive with both edited files overlaid, tsc clean and 234/234 tests passed in four suites. Parity, lint and git diff --check passed. Five extra scratch probes passed for failed and retried DEAD finalizing close, foreign landing with older matching generation, duplicate cleanup calls and a quiet reconciling holder across restarts.",
+  "commits": [
+    {
+      "sha": "396e46f62497c765d5e4bb007b6ac15571d9ecf1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T15:18:47Z",
+      "paths": [
+        "packages/moe-daemon/src/state/attemptHandback.test.ts",
+        "packages/moe-daemon/src/state/workerStore.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T15:27:09.055Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
