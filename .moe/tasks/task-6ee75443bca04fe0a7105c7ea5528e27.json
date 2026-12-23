@@ -77,8 +77,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -90,7 +90,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:40:32.164Z",
-  "updatedAt": "2026-12-23T14:16:45.420Z",
+  "updatedAt": "2026-12-23T14:19:35.940Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.113Z",
@@ -100,7 +100,9 @@
     "firstClaimAt": "2026-12-23T14:04:26.062Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T14:19:20.929Z",
+    "wallClockMs": 894867
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -139,10 +141,11 @@
   "planApprovedAt": "2026-12-23T14:06:51.701Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T14:06:51Z",
-    "at": "2026-12-23T14:13:24.001Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T14:16:40Z",
+    "at": "2026-12-23T14:19:35.940Z"
   },
   "workStartedAt": "2026-12-23T14:08:09.302Z",
   "reviewStartedAt": "2026-12-23T14:12:50.770Z",
@@ -177,5 +180,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T14:19:20.929Z",
+  "reviewCompletedAt": "2026-12-23T14:19:20.929Z",
+  "reviewSummary": "Reviewed completion 86cd0d5e (parent 98a62eac, tree a12201e6 = current candidate). git ls-remote shows it at origin/moe/work-2026-10-24. Diff: 3 files, +77/-4 (runtime 2 lines, rest tests); git diff --check clean.\n\nCommands re-run on native win32:\n- checkRefs[0] verbatim: exit 0 in 37 s. Parity and role lint pass, 3 suites, 88 passed / 7 skipped. The Windows hold test ran.\n- tsc --noEmit on a snapshot of the commit: exit 0.\n- New test file on the parent's two source files: 3 failed / 32 passed. The hold test fails with a real EBUSY rmdir from the old dispose; the two exhausted-retry rows fail on the missing retry options.\n- semanticSource.test.ts, 4 concurrent runs (the load in the report): 35/35 each, no cleanup warning.\n- Own throwaway probe through readSemanticSource with an owned child holding a cwd for 300 ms after close. Old code leaked the private home and the commit directory (EBUSY logged for each). Landed code removed both, for holds on the home, the commit and the linked cache; the answer stayed served and the shared cache content survived.\n\nDoD:\n1. dispose() and removeHome() both use maxRetries 5 / retryDelay 100, so the retry is bounded. The home is covered in the repo only by the option assertion; my probe proved its real transient hold.\n2. The transient-hold test asserts the root is gone before teardown and is red without the fix.\n3. The two exhausted-error rows assert the exact error in the warning, close->home->commit order, removal of the other root, and the served answer with no fallback.\n4. The 'leaves nothing behind' test is untouched in the diff.\n\nNot blocking, unchanged by this task: the materialize() write-failure path still does a single silent rm, before any analyzer has started.",
+  "requiredCheckAtDone": null
 }

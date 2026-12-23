@@ -13,12 +13,13 @@
     {
       "stepId": "step-1",
       "description": "Bash wrapper. In `verified_local_gate` (scripts/moe-agent.sh), a well-formed `legacy` or `observe` reply keeps today's `return 0`, and `verified-local` goes on as today. Everything else (failed or refused call, unparseable or malformed reply, profile `unreadable`) must check the project's own declaration before returning.\n\nAdd one small helper beside `vm_route_worktree_mode`, with the same read rules (BOM and NaN refused, a non-object `settings` counts as no keys). `settings.executionProfile` absent, `legacy` or `observe`: today's path, silently. Anything else: `verified_local_refuse MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE \"the daemon gave no usable readiness answer and settings.executionProfile <clause>; refusing to start this seat.\"` Clauses: `is 'verified-local'`, `is invalid` (any other value, null included), `cannot be read (.moe/project.json is missing or not a JSON object)`. An unreadable file refuses because a strict project cannot be ruled out. Update the comment above the gate.\n\nTests in postflight-vm-route.sh, after the refusal rows, using VMR_SETUP to rewrite project.json (worktreeMode on) and `vmr_refused`:\n- U1 worker, `fail`, FAKE_CLAIM_MODE=idle, FAKE_MENTION=1\n- U2 worker, `refuse`, held task (FAKE_CLAIM_MODE=resume, FAKE_TASK_STATUS=WORKING)\n- U3 qa, `unknown`, held task in REVIEW\n- U4 qa, malformed `ready:\"true\"`, mention\n- U5 worker, FAKE_READINESS unset (fields missing)\n- U6 `Verified-Local` declared, `fail`\n- U7 project.json not JSON, `fail`\n- U8 `verified-local` declared, `unreadable` reply\n- controls UL and UO: `legacy` and `observe` declared, `fail`; `vmr_launched` and the same CLI record as T-base.\nRun U1 and U2 against the unchanged wrapper first and note that the host CLI ran. The existing T rows declare no profile and must pass unedited. Correct the file's header comment.\n\nAdd the new code's row to the Verified-local table in docs/TROUBLESHOOTING.md. Fix: check that the daemon is running and current, and that project.json is valid, then relaunch.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/tests/postflight-vm-route.sh",
         "docs/TROUBLESHOOTING.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:18:40.612Z"
     },
     {
       "stepId": "step-2",
@@ -69,7 +70,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T14:17:57.517Z",
+  "updatedAt": "2026-12-23T14:18:40.612Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:12:27.294Z",
@@ -117,5 +118,13 @@
     "planRevision": 1
   },
   "planApprovedAt": "2026-12-23T14:17:46.498Z",
-  "approvedPlanRevision": 1
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-81b5b197@2026-12-23T14:12:45Z",
+    "at": "2026-12-23T14:18:12.703Z"
+  },
+  "workStartedAt": "2026-12-23T14:18:40.612Z"
 }

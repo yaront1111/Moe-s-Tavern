@@ -1,0 +1,38 @@
+{
+  "id": "task-62d87896cb42463aae5e117bf570f906",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: a worktree-mode task whose worker is lost after its last complete_step goes to REVIEW with no completion, so QA parks it BLOCKED until a governor moves it back",
+  "description": "When a worker seat is lost after its last moe.complete_step but before moe.complete_task, the release sends the row to REVIEW because every step is COMPLETED (nextStatusForRelease in packages/moe-daemon/src/state/workerLifecycle.ts). In worktree mode nothing has landed: the bytes are only in the task worktree, no worker can claim the row, and the QA wrapper finds no recorded completion (qa_landed_gate, then qa_gate_park, in scripts/moe-agent.sh) and parks it BLOCKED with blockedOnTaskIds [], so it waits for a governor or human to set it back to WORKING.\nRepro of the daemon half (scratch test, legacy profile, worktreeMode on): claim a one-step WORKING task, start and complete the step, then moe.deregister_worker. The row is REVIEW, unassigned, with no verification and an empty get_context task.landing. The wrapper half was read in the code, not run.\nFound during the self-review of task-9f3f19bca8a046efb95ad514afdad56e, which neither causes nor fixes it: that row covers a seat lost while steps are still open.",
+  "definitionOfDone": [
+    "A worktree-mode task whose worker is lost after its last completed step and before moe.complete_task can be claimed by the next worker seat, which finishes it with no governor or human step.",
+    "A daemon test covers that path and fails without the fix; shared-mode release routing keeps its current behaviour unless the plan says why it must change."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Agent-filed bug left in BACKLOG, where no agent claims it. It stays at MEDIUM, below the toolbox rows.",
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 557.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T14:18:16.217Z",
+  "updatedAt": "2026-12-23T14:19:25.351Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T14:19:03.267Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T14:19:23.345Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

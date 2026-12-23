@@ -70,15 +70,22 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: trace a lost claim race, an adopted attempt and a second loss during replay. Check that no rejected claim erases progress, no retry loses completedAt and no old stamp substitutes for replay.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T14:12:52.185Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/claimNextTask.ts"
+      ],
+      "note": "Review of my own diff. No code defect found; two wording fixes made.\n\n- Lost claim race: the loser fails at the assignment write, before the attempt opens and before the reset. The account-wait and no-team refusals also leave before it. No progress changes.\n- Adopted attempt: `opened` is false, so nothing resets and nothing is written. An account-switch relaunch, a hot reload, a reattach and a resource-parked block all keep the attempt.\n- Second loss during replay: the next claim opens the next generation and resets again. A reset step that was not started yet keeps its note and paths, and an IN_PROGRESS step stays for the new seat to finish.\n- landingRetry set: nothing resets, so `completedAt` survives. A link is dropped when its step leaves COMPLETED, so an old stamp cannot stand in for doing the step again.\n- Reset write fails: the claim fails with the progress unchanged and the attempt is closed, also when the hand-back write fails too (tests cover both).\n- Known limit, documented under \"Still refused\": a step redone while landingRetry is set, by a seat that is then lost, is still refused. The governor's decision forbids a reset there.\n\nFixes: the MCP_SERVER.md bullet now says the reset also follows `release_task` and a seat-freeing `report_blocked`, not only a lost seat. One claimNextTask.ts comment line named an error that arm no longer sees.\n\nOut of scope, filed as task-62d87896cb42463aae5e117bf570f906: in worktree mode a seat lost after its LAST step and before `complete_task` goes to REVIEW with no completion, and QA parks the row. The daemon half was reproduced in a scratch test; the wrapper half was read only.",
+      "startedAt": "2026-12-23T14:12:52.185Z",
+      "completedAt": "2026-12-23T14:18:44.793Z"
     },
     {
       "stepId": "step-6",
       "description": "Run executionContract.checkRefs[0] verbatim from the candidate root in Bash (Git Bash on Windows). Require clean TypeScript and all focused Vitest suites green; use the fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T14:18:44.848Z"
     }
   ],
   "planRevision": 1,
@@ -126,7 +133,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.087Z",
-  "updatedAt": "2026-12-23T14:12:52.185Z",
+  "updatedAt": "2026-12-23T14:18:44.848Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:08.255Z",
@@ -139,7 +146,7 @@
     "firstClaimAt": "2026-12-23T09:51:00.334Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -153,7 +160,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:56:22.469Z",

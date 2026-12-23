@@ -74,13 +74,20 @@
     {
       "stepId": "step-5",
       "description": "Adversarial review: check that removing or moving either worker-ID flag, or supplying a malformed ID, still breaks the exact launch assertions even with a valid-looking ID in an earlier path.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-vscode/tests/protected-runtime.test.cjs",
         "moe-vscode/tests/verified-local-launch.test.cjs",
         "moe-vscode/tests/posix-launch-line.test.cjs"
       ],
-      "startedAt": "2026-12-23T14:16:18.976Z"
+      "modifiedFiles": [
+        "moe-vscode/tests/protected-runtime.test.cjs",
+        "moe-vscode/tests/verified-local-launch.test.cjs",
+        "moe-vscode/tests/posix-launch-line.test.cjs"
+      ],
+      "note": "Scratch-only launch-output mutations separately removed each platform's flag (leaving the ID), moved flag/value before the project, or emitted the malformed literal role-ID. The literal sentinel initially slipped through unchanged; now each normalizer asserts it actually replaced valid hex before the exact command/ordered output comparison. All three scenarios produced 8 assertion failures each (L1, four V7, X2 sh/bash/dash; plus X2 parent failing). Final checkRefs[0] exit 0: per TEMP Windows 71 pass/8 skip and WSL 77 pass/12 skip, X2 sh/bash/dash green. Parity gate and npm lint exit 0.",
+      "startedAt": "2026-12-23T14:16:18.976Z",
+      "completedAt": "2026-12-23T14:19:18.073Z"
     }
   ],
   "planRevision": 1,
@@ -104,7 +111,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T13:49:11.452Z",
-  "updatedAt": "2026-12-23T14:16:18.976Z",
+  "updatedAt": "2026-12-23T14:19:18.073Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:04:25.171Z",
@@ -114,7 +121,7 @@
     "firstClaimAt": "2026-12-23T14:08:07.454Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -129,7 +136,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:12:35.213Z",
