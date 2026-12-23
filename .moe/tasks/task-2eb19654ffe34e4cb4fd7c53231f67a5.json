@@ -1,0 +1,26 @@
+{
+  "id": "task-2eb19654ffe34e4cb4fd7c53231f67a5",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: Windows daemon gate hits 5s timeouts in review binding and Excellence report",
+  "description": "EX-21b checkRefs[0] in a fresh Git archive on Windows Node 24.16.0 timed out at 5000 ms in unchanged reviewBinding.test.ts:132 and excellenceReport.test.ts:128 with Vitest's default worker concurrency (1350 passed, 3 skipped). Investigate runner contention or fixture cost; no assertion failures in the changed toolbox suite.",
+  "definitionOfDone": [
+    "Task completed as described"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 545.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T06:26:30.316Z",
+  "updatedAt": "2026-12-23T06:26:30.316Z"
+}

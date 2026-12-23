@@ -80,7 +80,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -97,16 +97,19 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:49.815Z",
-  "updatedAt": "2026-12-23T06:24:17.481Z",
+  "updatedAt": "2026-12-23T06:26:39.514Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:08:55.646Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T06:26:14.058Z",
+    "wallClockMs": 26238412
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-69e55210"
+    "worker-69e55210",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "stepsCompleted": [
@@ -137,10 +140,11 @@
   "planApprovedAt": "2026-12-22T23:11:20.058Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T06:18:03Z",
-    "at": "2026-12-23T06:24:17.480Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T06:24:22Z",
+    "at": "2026-12-23T06:26:39.514Z"
   },
   "workStartedAt": "2026-12-23T06:18:57.178Z",
   "reviewStartedAt": "2026-12-23T06:23:53.735Z",
@@ -175,5 +179,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T06:26:14.058Z",
+  "reviewCompletedAt": "2026-12-23T06:26:14.058Z",
+  "reviewSummary": "Reviewed d596ecfcd242345282282bc3dc2155d049ded2d8 on moe/work-2026-10-24; its tree matches the candidate, scope is three planned files (+201/-5), and git diff --check is clean. Independently ran `node --test scripts/tests/usage-report.test.mjs` from the pinned Git archive on Windows Node v24.16.0: exit 0, 46 passed, 0 failed/skipped in 33.2 s. Verified all seven counters and record/launch attribution on deduplicated role buckets (including role:null and resumed conflicts); separate record-only task/tool/identity counts and wall times, standalone exclusion, and missing/empty/damaged/unfinished distinctions. Existing report fields, version and text output are preserved as planned; archived CQ-M04 JSON and Markdown reproduced byte for byte, with no baseline file changes. Usage documentation landed.",
+  "requiredCheckAtDone": null
 }
