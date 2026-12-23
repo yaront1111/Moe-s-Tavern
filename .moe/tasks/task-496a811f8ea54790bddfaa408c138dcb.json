@@ -49,24 +49,35 @@
     {
       "stepId": "step-3",
       "description": "In baselineRun.test.ts extend EX-23b’s fake CLI fixture with one fresh before/after pair. Use runBaselineWorkload and the shared scratch install via daemonCommand (init in the project cwd). One validated synthetic workload: correct a wrong total type in data/orders.json; freeze its digest and independent held-out assertion before either arm. Same source, EX-23 config, Moe revision, CLI, per-role model/effort, cap and fixture check environment. Before sees no tools. After alone discovers and runs the pinned orders-schema through the served worker’s task-scoped proxy before editing. Await its real advisory result with a deadline; require the expected finding. No hand-written receipt, live provider or VM.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
       ],
-      "startedAt": "2026-12-23T14:49:49.339Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ],
+      "note": "New row E12: one synthetic workload (data/orders.json, total \"12.5\" -> 12.5), its case digest written to the expected manifest and its held-out test fixed before either arm. Both arms run through runBaselineWorkload with the same config, fake CLI mode, disposable install (scripts/tests/toolbox-install.mjs via daemonCommand) and check environment 'vm'. Before: toolbox search answers total 0. After: the fake worker finds orders-schema, describes it, runs it through moe-call/moe-proxy with its own task scope and polls the real result with a 20 s deadline before it edits; the test compares the finding's fingerprint. No receipt is written by hand in this mode. The shared cap went from 50 s to 90 s because the after arm measured 43 s on this host; E7 still proves the config's cap replaces the 60 s default. Linux (WSL, Node 24.21.0), snapshot of HEAD plus my files: E7, E8 (2 rows) and E12 passed. 5 of 5 mutants killed (after arm not approved, before arm approved, fix that satisfies the schema but loses the amount, workload changed after the freeze, result not marked advisory); the unchanged control passed. The other E and U rows of this file have not been rerun yet; the final gate runs the whole file.",
+      "startedAt": "2026-12-23T14:49:49.339Z",
+      "completedAt": "2026-12-23T15:13:19.021Z"
     },
     {
       "stepId": "step-4",
       "description": "Feed both fresh record and usage directories to EX-23’s analyze-baseline.mjs comparison with the expected manifest. Assert one matched pair, held-out acceptance 1/1 in each arm, independent QA and 0 vs 1 diagnostic runs; keep per-role launches, retries, token/cache coverage and tool time separate. Reuse the existing gap, worse-acceptance and missing-counter negatives. Emit just counts, coverage and reasons. Mark actual savings unknown: scripted launches aren’t paid evidence. Never use cq-m04 as the before arm or commit raw logs, paths, sessions or receipts.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ],
+      "note": "Same row E12: both fresh record and usage folders go through the real scripts/analyze-baseline.mjs CLI with the expected manifest. Asserted: 1 matched pair with no gaps, held-out acceptance 1/1 in each arm, DONE with 1 QA approval by its own launch in each arm, 0 vs 1 tool runs, and per arm: launches per role [1,1,1], QA rejections 0, reopens 0, repairAttempts unknown (null), usage complete with reasoningTokens unknown, tool time apart. The test prints one line holding only those counts, the coverage and the comparison's reasons (none), plus savings \"unknown (scripted launches, no paid run)\". The equal token totals are made up by the fake CLI and say nothing about savings. No new negatives: gaps, worse acceptance and missing counters are already covered by scripts/tests/usage-report.test.mjs and row E8. cq-m04 is not used and no raw log, path, session or receipt is committed.",
+      "startedAt": "2026-12-23T15:13:19.067Z",
+      "completedAt": "2026-12-23T15:13:26.172Z"
     },
     {
       "stepId": "step-5",
       "description": "Sweep the five docs against landed contracts and EX-24 comments. Extend EX-17’s TOOLBOX.md (preserve its single tested js block) with a short operator runbook: off → owner-approved read-only pilot → separately approved fixes; disable, revoke, restore approved pins, stop Excellence. Cover JetBrains Refresh/Start/Stop/Restart, bounded project receipt IDs, VS Code limitation, proposal qualification by independent QA + exact protected check + owner, and matched measurement limits. Link to matched-workload-corpus.md. Fix SCHEMA’s recipe kinds, inputs, dual grants and reviewTaskId; MCP_SERVER’s inactive-consumer and repair wording; CONFIGURATION’s repairPolicy; ARCHITECTURE’s /ws lease, advisory previews, cancellation and authenticated repair. No production activation, certification or savings claim.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/SCHEMA.md",
         "docs/MCP_SERVER.md",
@@ -75,7 +86,8 @@
       ],
       "newFiles": [
         "docs/TOOLBOX.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T15:13:26.196Z"
     },
     {
       "stepId": "step-6",
@@ -214,7 +226,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T14:49:49.339Z",
+  "updatedAt": "2026-12-23T15:13:26.196Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -224,7 +236,7 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -240,7 +252,9 @@
   ],
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",
