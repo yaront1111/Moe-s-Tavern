@@ -54,26 +54,39 @@
     {
       "stepId": "step-4",
       "description": "In host.ts parseReply and invocation.ts perform, share one check from host.ts for a non-null unavailable ID: use text from manifest.ts with the exact check-dispatch.mjs pattern ^moe-local-vm-v1:[0-9a-f]{64}$ and require it outside the pinned approvals. Reject malformed replies through existing error paths. Persist only the validated environment alongside the usual redacted unavailable fields; readToolInvocation already projects them. Preserve null/no-ID, other outcomes and completed checks, including opaque approved IDs.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/invocation.ts"
       ],
-      "startedAt": "2026-12-23T09:46:39.939Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "note": "Host parser and receipt writer both call refusedEnvironment, using manifest.text with the dispatcher's exact lowercase ID pattern and excluding the pinned approvals. IPC still refuses output/exit or an ID on another failure; perform also refuses output or exit on a direct ID-bearing refusal and retains only the ID with the usual redacted fields. Opaque completed approvals untouched. Scratch direct-executor RED: 6 failed, 1 passed before changes (malformed/approved, stdout/exit, or lost ID). GREEN: npx vitest run src/toolbox/host.test.ts src/toolbox/refusal.scratch.test.ts --fsModuleCache=false --reporter=verbose -t 'clean VM refusal|unavailable reply|fails closed:|moe.toolbox reports|scratch:|forks with only pinned' → 35 passed, 66 filtered including controls outside that selection. The real MCP regression ran and passed.",
+      "startedAt": "2026-12-23T09:46:39.939Z",
+      "completedAt": "2026-12-23T09:51:11.033Z"
     },
     {
       "stepId": "step-5",
       "description": "Correct the completed-only wording under moe.toolbox Returns in MCP_SERVER.md. Distinguish approved completion from an unavailable moe-local-vm-v1: ID (64 lowercase hex) for owner review, not approval or output. Explain absent/null, the initial approved-environment requirement, settings.checkEnvironments and retry with a new invocationId.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "Updated moe.toolbox Returns: only completed has non-null exitCode and Git source; its ID is approved. Explained the refused environment syntax, the null/absent path, owner review vs approval or evidence, initial approval requirement, settings.checkEnvironments and retry with a new invocationId. Checked the rendered source paragraph and removed the old completed-only claim; git diff --check passed.",
+      "startedAt": "2026-12-23T09:51:11.110Z",
+      "completedAt": "2026-12-23T09:51:43.343Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify with executionContract.checkRefs[0] verbatim in Bash (Git Bash with native Node 24 on Windows). Record fresh typecheck and toolbox/MCP test results including the non-skipped refusal round trip.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T09:51:43.378Z"
     },
     {
       "stepId": "step-7",
@@ -99,7 +112,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:30:49.363Z",
-  "updatedAt": "2026-12-23T09:46:39.939Z",
+  "updatedAt": "2026-12-23T09:51:43.378Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:35:52.841Z",
@@ -109,7 +122,7 @@
     "firstClaimAt": "2026-12-23T09:36:03.513Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -122,7 +135,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:41:04.737Z",

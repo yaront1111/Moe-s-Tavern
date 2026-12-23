@@ -9,10 +9,21 @@
     "Run certificationEvidence.test.ts in a snapshot and record the result."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-5144b70d",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Verify only; 5e6dc526 (task-124632e5) already fixed packages/moe-daemon/src/delivery/certificationEvidence.test.ts. Make no edits. Confirm the HOME/USERPROFILE test still checks the exact OS account path and rejects the planted report, and that the relative-path check accepts different drives but not a child of the fake home. In a fresh full-repo snapshot of the worker revision under inherited seat TEMP, use native Windows x64 Node with os.tmpdir() and os.userInfo().homedir on different drives. From packages/moe-daemon run `npm test -- src/delivery/certificationEvidence.test.ts --reporter=verbose`. Record the revision, drive roots, passing HOME/USERPROFILE row (not skipped), totals and exit code as fresh evidence.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Verified existing fix on snapshot of 8d621b724cf14c7336186a541ab62547617305dc; native Windows Node v24.16.0, tmp D: and OS home C:. npm test ... passed 99, skipped 1; HOME/USERPROFILE row passed (not skipped).",
+      "startedAt": "2026-12-23T09:50:57.410Z",
+      "completedAt": "2026-12-23T09:51:54.935Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -24,16 +35,65 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:40:52.413Z",
-  "updatedAt": "2026-12-23T09:47:59.136Z",
+  "updatedAt": "2026-12-23T09:52:45.919Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:42:06.919Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T09:47:53.865Z"
+    "firstClaimAt": "2026-12-23T09:47:53.865Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 0,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
-  ]
+    "architect-5144b70d",
+    "worker-a1cc53b6"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T09:49:37.136Z",
+  "executionContract": {
+    "checkRefs": [
+      "npm test -- src/delivery/certificationEvidence.test.ts --reporter=verbose"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "8d621b724cf14c7336186a541ab62547617305dc",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T09:49:37.193Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "completion",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "worker-a1cc53b6@2026-12-23T09:49:37Z",
+    "at": "2026-12-23T09:52:45.919Z"
+  },
+  "workStartedAt": "2026-12-23T09:50:57.410Z",
+  "reviewStartedAt": "2026-12-23T09:52:24.138Z",
+  "verification": {
+    "command": "npm test -- src/delivery/certificationEvidence.test.ts --reporter=verbose",
+    "exitCode": 0,
+    "outputTail": "Test Files  1 passed (1)\nTests  99 passed | 1 skipped (100)\nDuration 798ms",
+    "reportedAt": "2026-12-23T09:52:24.138Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [],
+  "completionSummary": "No edits required: existing fix verified in fresh snapshot of 8d621b724cf14c7336186a541ab62547617305dc on native Windows Node v24.16.0 with TEMP/os.tmpdir on D: and OS account home on C:. npm ci --prefer-offline succeeded; HOME/USERPROFILE row passed and asserted exact OS account store path (not skipped). certificationEvidence test suite: 99 passed, 1 skipped. Quality gate `bash scripts/tests/parity-check.sh && npm run lint` also passed."
 }

@@ -14,13 +14,14 @@
     {
       "stepId": "step-1",
       "description": "Make a landing retry completable in the evidence gate.\n\n`assertCompletionEvidenceEligible` (util/executionAuthorization.ts; its one caller is completeTask.ts) also takes the daemon state. Evidence on the caller's own attempt counts as today. New: while `task.landingRetry` is set, a plan step also counts when its `completedAt` is at or before `landingRetry.at` and any attempt of this task (`listAttempts`) recorded evidence for it at the approved revision. The refusal's code, text and context stay as they are.\n\nWhy this rule: qa_reject, a reopen and a replan all clear `completedAt`, so an older stamp means the step was not redone since the completion that failed to land. Look across all attempts, not only the last: a retry attempt records no step evidence, so a second failed landing would otherwise be refused again. No new stored field is needed.\n\nCorrect the three texts this makes untrue: the function's doc comment, the `StepCompletionEvidence` comment in types/schema.ts (comment only) and the complete_task tool description.\n\nTests go in completionAuthorization.test.ts and drive the real claim_next_task (`executionRoute: 'vm'`, `worktreeMode: 'on'`), get_context, complete_task and finalize_attempt `unlanded`. That file pins real readiness, so mock it behind a toggle that is off by default, as tools/executionRoute.test.ts does. Cases:\n- accepted: after an unlanded landing, a new attempt that calls only get_context and complete_task reaches REVIEW, and so does a third attempt after a second unlanded landing. Assert both tools are in the worker list of scripts/local-runner/guest-mcp-tools.json.\n- refused, naming step-1: no landingRetry, step-1 done by a released attempt, step-2 by the next.\n- refused, naming both steps: landingRetry set, plan revision moved.\n- refused, naming step-1: landingRetry set, steps reset at the same revision, step-1 redone by one attempt and step-2 by the next.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/util/executionAuthorization.ts",
         "packages/moe-daemon/src/tools/completeTask.ts",
         "packages/moe-daemon/src/types/schema.ts",
         "packages/moe-daemon/src/tools/completionAuthorization.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T09:49:34.134Z"
     },
     {
       "stepId": "step-2",
@@ -60,7 +61,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T09:48:58.686Z",
+  "updatedAt": "2026-12-23T09:49:34.134Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
@@ -113,5 +114,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-23T09:28:37Z",
     "at": "2026-12-23T09:39:29.552Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T09:49:34.134Z"
 }
