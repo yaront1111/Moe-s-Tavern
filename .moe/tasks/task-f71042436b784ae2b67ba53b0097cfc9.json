@@ -11,19 +11,25 @@
     {
       "stepId": "step-1",
       "description": "In the one-shot socket-drop test, record Date.now() locally inside the existing 1000 ms later callback immediately before ws.terminate(). Require the drop to have occurred and assert 0 ≤ p.lines[0].at − actual drop time < 1500 ms. Keep the exact single connection-lost error and exit code 0. Remove mockDaemon’s now-unused arrivals tracking and correct the timing comments.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/index.test.ts"
       ],
-      "startedAt": "2026-12-23T04:04:32.158Z"
+      "modifiedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "note": "Socket-drop test now measures from Date.now() taken right before ws.terminate(), asserts the drop happened and 0 <= elapsed < 1500; unused arrivals tracking removed.",
+      "startedAt": "2026-12-23T04:04:32.158Z",
+      "completedAt": "2026-12-23T04:04:49.904Z"
     },
     {
       "stepId": "step-2",
       "description": "Run checkRefs[0] from the task root in Bash (Git Bash on Windows) to build and test src/index.test.ts in an isolated snapshot with the edited file.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-proxy/src/index.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T04:04:49.930Z"
     },
     {
       "stepId": "step-3",
@@ -48,7 +54,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T00:06:07.526Z",
-  "updatedAt": "2026-12-23T04:04:32.158Z",
+  "updatedAt": "2026-12-23T04:04:49.930Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T04:01:53.979Z",
@@ -57,7 +63,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T04:02:07.756Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 1
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -68,7 +75,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:03:30.184Z",
   "executionContract": {

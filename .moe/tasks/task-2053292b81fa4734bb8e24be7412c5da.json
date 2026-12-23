@@ -14,112 +14,68 @@
     {
       "stepId": "step-1",
       "description": "Test first (test-driven-development) with two candidate commits in a tiny Git fixture. Under EX16_REAL=1 the EX-06 executor fixture must run the actual guest script on committed bytes under pair/ in the archive. Change one line to export const positive = (n: number) => n > 0; leave a second mutable line unchanged. A nested Vitest check of positive(1) leaves n >= 0 alive; adding positive(0) is false kills that mutant. Assert both candidate IDs, exact mutant and covering/killing test locations, no other line mutated, and unchanged checkout/index.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/mutation.test.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.test.ts"
-      ],
-      "note": "Test first: real Git base and weak/strong candidates, pinned entry, exact EqualityOperator replacement digest, locations for both tests, checkout/index and scratch assertions. In a Node 24 disposable git archive, offline pair provision succeeded; native Stryker probe confirmed both locations and five mutants. EX16_REAL=1 Vitest mutation.test.ts RED (1 failed, missing runMutation module as expected).",
-      "startedAt": "2026-12-23T03:40:11.455Z",
-      "completedAt": "2026-12-23T03:43:13.763Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Add runMutation(state, candidateId, job, execute) at EX-06’s admitted executor boundary using its landed types. Match the request’s stored candidate to the task, attempt and bound tree, never a preview. Require a pinned on-demand Node diagnostics tool stryker with just target (path) and line (integer). Read one portable src/<simple-stem>.ts and its sibling .test.ts within scope using readRepositorySource at the captured commit. Require complete files. Via openProjectGit use bounded diff-tree -r -p -U0 --no-ext-diff --no-textconv --no-renames on the literal target from full baseRevision to that commit. Require a line ≤512 bytes within a nonempty added-side hunk. Test no launch for wrong binding, unsafe/test paths, unchanged/deleted line or incomplete reads.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.test.ts",
-        "packages/moe-daemon/src/toolbox/mutation.ts"
-      ],
-      "note": "Matched the admitted project, current attempt/generation/workspace, latest candidate and actual commit tree, checked the pin/arguments and complete in-scope blobs, then checked the bounded literal zero-context base diff. Extra changed test path is the step-1 test file, required by this step’s no-launch cases. Snapshot Vitest: initially RED on missing delegation, now 14 passed / 1 real test deferred until guest + decoder, scoped tsc exit 0. Git rev-parse --end-of-options needs --revs-only for multiple refs.",
-      "startedAt": "2026-12-23T03:43:13.792Z",
-      "completedAt": "2026-12-23T03:44:55.532Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Add the guest-only Node entry. Accept only --line=N and --target=path. Require approved project-local @stryker-mutator/core and @stryker-mutator/vitest-runner 10.2.0 with Vitest 5.1.2; missing or incompatible → exit 2, no install or fallback. Stage only those two regular files and fixed JSON config in a fresh directory under the disposable source root. Run node_modules/@stryker-mutator/core/bin/stryker.js via process.execPath and argv run <config>, Vitest plugin only, mutate [target:N-N], concurrency 1, inPlace/incremental/symlinkNodeModules false. Suppress child logs. Forward only fresh bounded native JSON privately on success, other failures exit 3. Clean in finally; EX-03 limits the whole process tree and removes the VM.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "scripts/toolbox/stryker.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/toolbox/stryker.mjs"
-      ],
-      "note": "Added a standalone guest script; no install, activation, dependency changes or host imports. Used the existing vitest-check.ts bounded-read pattern (guest cannot import daemon code). In the development archive a Node assertion probe failed before the entry existed, then passed absent-local-pair despite parent installation, unsafe/extra args, missing files, 5 real mutants, and failing Vitest baseline. Cwd unchanged and stderr empty for all. EX16_REAL integration remains RED at the absent normalized report as expected (14 passed/1 failed).",
-      "startedAt": "2026-12-23T03:44:55.548Z",
-      "completedAt": "2026-12-23T03:46:18.653Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Execute the unchanged job once. Only after completion with matching measured commit/tree and approved environment attach the stored candidateId to the advisory report. Validate schema 1.0, StrykerJS version, exact files and source bytes, and 1–64 unique in-range mutants. Join coveredBy/killedBy to testFiles[path].tests by ID. Emit EX-04 findings with mutator + replacement digest, one-based source span and bounded test path:line:column references in actual. Survived is a review warning (possibly equivalent), never proof of a bug; Killed is info. Return {result, report}; only normalized result goes to EX-06. No raw sources, test names or errors in either.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.ts"
-      ],
-      "note": "Only the original job runs. Verified environment + measured commit/tree, captured candidate, exact source/test bytes and Stryker metadata precede candidate-bound EX-04 diagnostics. Test references joined by ID (including static kills), spans and replacement digest preserved, guest text excluded. Typecheck plus EX16_REAL=1 scoped mutation.test.ts in Node 24 archive passed 15/15 after RED on absent report. Weak/strong candidate IDs, >= mutant and all five line-1 spans verified.",
-      "startedAt": "2026-12-23T03:46:18.669Z",
-      "completedAt": "2026-12-23T03:48:32.828Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Make executor timeout, native Timeout, unsupported-runner (exit 2) and tool failure explicit non-successes. Zero tests, NoCoverage or invalid evidence cannot count as tested. Bound input/output by pin limits and MAX_REPORT_BYTES; use fatal UTF-8, refuseRepeatedKeys and parseDiagnosticReport. Test each failure, duplicate/dangling IDs, truncated/oversized or stale reports, wrong environment/tree and forged guest ID. Exercise the callback through runToolInvocation/readToolInvocation: candidate-bound advisory receipt, no raw secrets or check writes. Assert scratch cleanup on success and failure.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/mutation.ts",
         "packages/moe-daemon/src/toolbox/mutation.test.ts",
         "scripts/toolbox/stryker.mjs"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.test.ts",
-        "packages/moe-daemon/src/toolbox/mutation.ts"
-      ],
-      "note": "First RED: native and executor timeouts plus unsupported runner were indistinguishable (3 failures). Now the adapter discards all untested/untrusted outputs, exposes timeout, unavailable/unsupported-runner (2), failed (3), and only normalizes measured success. Added boundary rows for evidence, source, IDs, schema, locations/size, forged identity, guest cleanup and EX-06 receipt-only writes. Node 24 archive: scoped tsc exit 0 + EX16_REAL=1 mutation.test.ts 47/47, including both real candidates; callback wrote just the advisory reservation/finalization and no guest text.",
-      "startedAt": "2026-12-23T03:48:32.842Z",
-      "completedAt": "2026-12-23T03:51:40.968Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review: race two scratch runs, dirty the checkout and substitute a stale report. Check that neither temporary files nor a result attributed to the wrong candidate can escape.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.test.ts",
-        "packages/moe-daemon/src/toolbox/mutation.ts",
-        "scripts/toolbox/stryker.mjs"
-      ],
-      "note": "Two simultaneous real guest executions used distinct, removed roots, ignored an old out.json and preserved dirty checkout and staged index. An in-flight supersession and replay of weak output against measured strong sources both returned no report. Other scratch probes passed: approval inputs, argument drift, source scope, pin bytes and both byte caps, incompatible Vitest exit 2, failing baseline cleanup. Self-review updates limited to the planned three files: real Stryker counted bare CR/U+2028 as an extra JS line vs Git (could mutate the wrong row), now refused. Added rows and fixed impossible survivor counts and mixed native timeout/NoCoverage precedence (3 RED → 51 green, scoped tsc clean). Last fixture refinement: 15/15 no-launch cases, 2/2 extra race and limit probes. EX-06 admission and EX-03 isolation remain assumptions; no active VM or auto-install.",
-      "startedAt": "2026-12-23T03:51:40.983Z",
-      "completedAt": "2026-12-23T03:57:39.824Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-7",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), Node 24. Require clean typecheck and passing focused suites including the real weak/strong test. Record fresh output for complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Fresh executionContract.checkRefs[0] verbatim in Windows Git Bash, Node v24.16.0, disposable git archive + offline pair: exit 0, scoped tsc clean, 4 files / 207 passed, 0 failed or skipped (39.81s Vitest). EX16_REAL=1 includes the weak/strong native candidate runs. Worktree qualityGate (bash scripts/tests/parity-check.sh && npm run lint) also exit 0. Reviewed final diff, 3 new files only, 398 added lines; no whitespace issues.",
-      "startedAt": "2026-12-23T03:57:39.844Z",
-      "completedAt": "2026-12-23T03:59:12.238Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": "Human requested moving the Excellence backlog to planning; implementation remains gated by the existing prerequisites.",
+  "reopenCount": 1,
+  "reopenReason": "Reviewed a3cf7173 (3 files, +398, tree 7df13b2d on moe/work-2026-10-24). In a pinned clone I reran checkRefs[0] verbatim with Git Bash / Node 24.16.0: scoped tsc clean, 207/207 passed across 4 files (49.53 s); parity-check.sh and npm run lint passed. The original pair, scratch/index cleanup, timeouts and unsupported runner work. An additional real Stryker 10.2.0 + Vitest 5.1.2 scratch regression failed: a valid weak test loses both the surviving comparison and its candidate report (DoD 1, 4). Separate edits to native output are accepted despite the epic's fail-closed schema and drift rail.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
@@ -131,7 +87,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T04:00:35.500Z",
+  "updatedAt": "2026-12-23T04:08:23.231Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.713Z",
@@ -141,27 +97,30 @@
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 7,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-5144b70d",
-    "worker-1a17a7fd",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Known weak test yields survivor, strong test kills it",
+      "rejectedAt": "2026-12-23T04:08:13.090Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "report verified candidate id.",
+      "rejectedAt": "2026-12-23T04:08:13.090Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:16:32.804Z",
   "executionContract": {
     "checkRefs": [
@@ -186,10 +145,11 @@
   "planApprovedAt": "2026-12-22T22:16:32.855Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T03:39:27Z",
-    "at": "2026-12-23T04:00:12.727Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T04:00:29Z",
+    "at": "2026-12-23T04:08:23.231Z"
   },
   "workStartedAt": "2026-12-23T03:40:11.455Z",
   "reviewStartedAt": "2026-12-23T03:59:41.604Z",
@@ -224,5 +184,63 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T04:08:13.090Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Known weak test yields survivor, strong test kills it",
+      "report verified candidate id."
+    ],
+    "issues": [
+      {
+        "type": "missing_feature",
+        "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+        "line": 84,
+        "description": "evidence(): use expect(positive(-1)).toBeFalsy() in the real fixture. Guest exits 0: >= survives with coveredBy ['0']; ArrowFunction also survives with static:true, testsCompleted:1, coveredBy:[]. Adapter returns failed/report:null. Removing just the static mutant restores 4 findings. Adding positive(0) false kills both. Support tested static survivors without inventing refs or relaxing NoCoverage/zero-test guards. Test that the covered warning, location and ID survive."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+        "line": 92,
+        "description": "findings() accepts malformed 1.0 evidence. Deleting thresholds OR files[target].language OR setting mutant.static = 'no' in real output independently still gave candidate-bound complete. The pinned mutation-testing-report-schema 3.8.4 requires thresholds.high/low (integers 0–100) and file language; static when present is boolean. Validate before publishing, fix native() in mutation.test.ts:132 which lacks both required fields, and cover malformed input."
+      },
+      {
+        "type": "other",
+        "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+        "line": 97,
+        "description": "Only testRunner and mutate are checked. Setting just config.incremental=true or just config.inPlace=true in the real report still produced complete, although scripts/toolbox/stryker.mjs:42–45 pins both false. Fail closed when native settings contradict the fixed scratch-only, nonincremental configuration; cover a drift case without exposing guest output."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "Reviewed a3cf7173 (3 files, +398, tree 7df13b2d on moe/work-2026-10-24). In a pinned clone I reran checkRefs[0] verbatim with Git Bash / Node 24.16.0: scoped tsc clean, 207/207 passed across 4 files (49.53 s); parity-check.sh and npm run lint passed. The original pair, scratch/index cleanup, timeouts and unsupported runner work. An additional real Stryker 10.2.0 + Vitest 5.1.2 scratch regression failed: a valid weak test loses both the surviving comparison and its candidate report (DoD 1, 4). Separate edits to native output are accepted despite the epic's fail-closed schema and drift rail.",
+      "rejectedAt": "2026-12-23T04:08:13.090Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Known weak test yields survivor, strong test kills it",
+        "report verified candidate id."
+      ],
+      "issues": [
+        {
+          "type": "missing_feature",
+          "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+          "line": 84,
+          "description": "evidence(): use expect(positive(-1)).toBeFalsy() in the real fixture. Guest exits 0: >= survives with coveredBy ['0']; ArrowFunction also survives with static:true, testsCompleted:1, coveredBy:[]. Adapter returns failed/report:null. Removing just the static mutant restores 4 findings. Adding positive(0) false kills both. Support tested static survivors without inventing refs or relaxing NoCoverage/zero-test guards. Test that the covered warning, location and ID survive."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+          "line": 92,
+          "description": "findings() accepts malformed 1.0 evidence. Deleting thresholds OR files[target].language OR setting mutant.static = 'no' in real output independently still gave candidate-bound complete. The pinned mutation-testing-report-schema 3.8.4 requires thresholds.high/low (integers 0–100) and file language; static when present is boolean. Validate before publishing, fix native() in mutation.test.ts:132 which lacks both required fields, and cover malformed input."
+        },
+        {
+          "type": "other",
+          "file": "packages/moe-daemon/src/toolbox/mutation.ts",
+          "line": 97,
+          "description": "Only testRunner and mutate are checked. Setting just config.incremental=true or just config.inPlace=true in the real report still produced complete, although scripts/toolbox/stryker.mjs:42–45 pins both false. Fail closed when native settings contradict the fixed scratch-only, nonincremental configuration; cover a drift case without exposing guest output."
+        }
+      ]
+    }
+  ]
 }
