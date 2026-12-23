@@ -100,8 +100,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -126,7 +126,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-23T00:08:32.912Z",
+  "updatedAt": "2026-12-23T00:15:46.617Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -136,7 +136,9 @@
     "firstClaimAt": "2026-12-22T21:00:23.796Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-23T00:15:19.252Z",
+    "wallClockMs": 11695456
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -183,10 +185,11 @@
   "planApprovedAt": "2026-12-22T21:06:34.682Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-22T23:50:18Z",
-    "at": "2026-12-23T00:08:04.333Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:08:29Z",
+    "at": "2026-12-23T00:15:46.617Z"
   },
   "workStartedAt": "2026-12-22T23:52:09.098Z",
   "reviewStartedAt": "2026-12-23T00:07:38.357Z",
@@ -231,5 +234,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T00:15:19.252Z",
+  "reviewCompletedAt": "2026-12-23T00:15:19.252Z",
+  "reviewSummary": "Verified git show 7759ec6c986d9e70e6f734c0b6c7b1a2b559c90c, git branch --contains (moe/work-2026-10-24), candidate tree f335e135a49381fcf067ef5d69acaaf7b40033e4; git diff --check 5e6dc526257a1f1b118dc2f05119513f505042d2 7759ec6c986d9e70e6f734c0b6c7b1a2b559c90c clean. 8 files +400/-114 (net +286, +249 packages). Pinned fresh clone, Windows Git Bash Node 24.16.0: re-ran task.verification.command = checkRefs[0] verbatim (both npm ci, proxy npm test incl build/typecheck 364 passed/8 skipped, daemon npx tsc -p tt.json and scoped npx vitest run 831 passed/2 skipped) exit 0. Verified all 8 archive overlays against Git blobs. bash scripts/tests/parity-check.sh && npm run lint passed. Real McpAdapter and deferred executor cover discovery, pin/trust, pending board access, owner/attempt/candidate/version refusal, explicit project scope, replay/restart and unchanged protected checks; all proxy spellings fence substitution on run/result only. Two daemons/three open proxies and stand-in IPC child verify unavailable/no fallback, pin and commit across reload, disable and readback. No live VM. Checked MCP/config/proxy docs against service. Scratch MCP probe passed: 24 retries/one execution, conflicting args and forged fields refused, 64 of 200 findings without guest text. Supplemental WSL: 61 daemon + 129 utils passed; Linux daemon on v9fs failed first owner reload on both parent and candidate (no native file events); polling diagnostic alone passed there. Reported pre-existing filesystem limitation to governors, not counted as passing WSL integration.",
+  "requiredCheckAtDone": null
 }
