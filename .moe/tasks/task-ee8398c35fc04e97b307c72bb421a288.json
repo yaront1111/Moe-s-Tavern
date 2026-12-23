@@ -10,12 +10,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-3d3fe1bb",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -23,5 +23,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:17:55.820Z",
-  "updatedAt": "2026-12-23T18:17:55.820Z"
+  "updatedAt": "2026-12-23T21:16:41.538Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T21:10:02.030Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T21:16:39.994Z"
+  },
+  "contextFetchedBy": [
+    "architect-3d3fe1bb"
+  ]
 }

@@ -1,0 +1,27 @@
+{
+  "id": "task-60d3cb623f82496f8850cf83dd172b9d",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "chore: 16 header comments in scripts/local-runner still say verified-local stays unavailable",
+  "description": "From QA's comment-2793214d on task-ba38ae04. Since CQ-M07 the daemon's held readiness decides, so \"verified-local stays unavailable\" (or \"stays off\") in these headers is out of date. What each header means is still true: the module itself never grants readiness. Comments only, no behaviour.\n\nFiles, all in scripts/local-runner: admission, agent-lifecycle, certify, certify-bridge, certify-canary, certify-containment, check-dispatch, check-evidence, check-session, guest-bootstrap, guest-bridge, guest-readiness, snapshot-import, snapshot-transfer, source-snapshot (.mjs) and guest-mcp-shim.py. check-session, certify-containment, guest-readiness and snapshot-transfer wrap the phrase over two lines.\n\nFor the planner: a plan holds 10 files, so this needs two plans of eight. The certified supervisor pin covers guest-supervisor.py only, which is not in the list. guest-mcp-shim.py is installed in the guest, so check what hashes or bounds its bytes before editing it.\n\nIn BACKLOG for the owner to decide whether the wording is worth two sessions.",
+  "definitionOfDone": [
+    "No header in scripts/local-runner says verified-local stays unavailable or stays off; each says instead that the module grants no readiness",
+    "The change is comments only, and the scripts/tests/local-runner-*.test.mjs suites for the edited modules pass"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 571.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:14:35.813Z",
+  "updatedAt": "2026-12-23T21:14:35.813Z"
+}

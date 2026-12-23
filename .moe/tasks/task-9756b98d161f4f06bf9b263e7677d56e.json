@@ -8,14 +8,30 @@
     "No assertion of the test is removed or weakened: it still goes past the cap and checks the count, the oldest entry kept and the newest."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `packages/moe-daemon/src/tools/recordCommit.test.ts`, make the test \"caps the ledger at MAX_COMMITS_PER_TASK\" start from a full ledger instead of filling it through 52 record calls. Pass `seed({ commits })` with MAX_COMMITS_PER_TASK checkpoint entries (typed `TaskCommit[]`, already imported) carrying shas 1..MAX in the test's existing sha format, then call `record` only for shas MAX+1 and MAX+2 (kind 'checkpoint', paths []). Keep the title and all three expects with the same expected values: count is MAX, oldest kept is sha 3, newest is sha MAX+2. Do not add a time limit as well: the same kind of limit in toolbox.test.ts had to go from 15 s to 60 s within a day, so this task removes the disk writes instead.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/tools/recordCommit.test.ts"
+      ],
+      "startedAt": "2026-12-23T21:13:59.101Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify in a whole-repo snapshot outside the checkout (mem:gotcha-daemon-linux-snapshot-gate): `cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts` passes. Then, in the snapshot only, run two probes with `-t \"caps the ledger\"` and put both results in the step note. (1) Add a 100 ms `setTimeout` wait at the top of the `record` helper: the old version of the test fails with \"Test timed out in 5000ms\" and the new one passes. (2) Remove the wait and replace `commits = trimCommits(commits)` in recordCommit.ts with a no-op: the new test fails on the count, which shows it still goes past the cap. Restore the snapshot before the final run you cite, and check that the task's diff is this one test file.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-ef737eee",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -23,5 +39,56 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:19:51.325Z",
-  "updatedAt": "2026-12-23T19:19:51.325Z"
+  "updatedAt": "2026-12-23T21:16:27.770Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T21:09:57.770Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T21:10:20.665Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8",
+    "worker-ef737eee"
+  ],
+  "tier": "light",
+  "effort": "medium",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:11:14.625Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/recordCommit.ts:414 is the only production call of trimCommits; StateManager does not trim or rewrite task.commits on load, so a seeded ledger of MAX entries reaches the handler intact."
+    ],
+    "checkRefs": [
+      "cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:11:14.663Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "worker-ef737eee@2026-12-23T21:15:54Z",
+    "at": "2026-12-23T21:16:27.770Z"
+  },
+  "workStartedAt": "2026-12-23T21:13:59.101Z"
 }

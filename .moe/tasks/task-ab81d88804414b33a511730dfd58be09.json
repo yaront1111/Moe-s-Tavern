@@ -103,19 +103,19 @@
     }
   ],
   "planRevision": 2,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-306f7beb",
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
-  "reopenReason": "DoD 1 fails on Windows when calls overlap and the results folder holds files older than 30 days. scripts/moe-tool.mjs:157 ignores only ENOENT. Windows gives EPERM for a file that another call has just deleted, and EBUSY for a file that a program holds open. The call then ends with exit 64, prints no verdict and never runs the job. Step 3 says to ignore a file that is already gone.\n\nMeasured with the real CLI on Windows: 2 calls at once with 10 old files, 2 of 22 calls refused; 4 at once with 20 old files, 5 of 44. An old log held open by another program blocks every call until it is closed. With every delete error ignored: 0 of 66, and the held log has no effect. Linux is not affected. The code is from 949f9e33, and round 1 missed it.\n\nAlso add one test for preserveTimestamps (issue 2). That code is right, but no test fails when it is removed.\n\nThe round 1 defect is fixed. Everything else passed: checkRefs[0] in a clean clone (exit 0), the WSL tests, the daemon toolbox tests, parity-check, lint and my own probes. Recipes for both tests are in my task comment (comment-11a03de9).\n\nSize is not a reason for this reject. prop-d8260532 is still waiting for the owner, and its text covers fixes that QA requires, so do not file another one. Change only the cleanup and the tests.",
+  "reopenReason": "The owner approved the size exception prop-d82605329a6341b597d7a23aa52672c6 at 21:08Z. QA round 3 passed everything else (comment-61015161): check that the rail is in allRails, run checkRefs[0] again, then approve.",
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
     "task-9c8e0bf8cf454916b9bd4fd495cec65b"
   ],
   "priority": "MEDIUM",
-  "order": 10.1,
+  "order": 1,
   "comments": [
     {
       "id": "comment-d5fc4b3fd0024344bb36495160ec5d42",
@@ -150,7 +150,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T20:31:58.683Z",
+  "updatedAt": "2026-12-23T21:09:54.561Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -167,7 +167,8 @@
   "contextFetchedBy": [
     "qa-1833b315",
     "worker-ef737eee",
-    "qa-ea1df29e"
+    "qa-ea1df29e",
+    "qa-306f7beb"
   ],
   "tier": "heavy",
   "effort": "max",
@@ -367,9 +368,10 @@
       ]
     }
   ],
-  "blockedReason": "QA round 3 on commit f0177a98: all six DoD items hold and the round 2 defect is fixed. Only the size rail is missing. The row is 585 net changed lines against QA's limit of 400, no rail waives that yet, and only the owner can decide the exception prop-d82605329a6341b597d7a23aa52672c6. Its text allows the growth from 543, because those 42 lines are fixes that QA required.\n\nIf the owner approves: set this row to REVIEW. QA then checks the rail, runs checkRefs[0] again and approves.\nIf the owner refuses: set this row to PLANNING.\n\nI found one small defect and did not reject for it. XA-14's architect was asked to fix it in that task. If you want it fixed here instead, set this row to WORKING. The evidence and the reasons are in comment-61015161 on this row.",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "REVIEW",
-  "blockedAt": "2026-12-23T20:31:53.450Z"
+  "blockedFromStatus": null,
+  "blockedAt": null,
+  "priorBlockedReason": "QA round 3 on commit f0177a98: all six DoD items hold and the round 2 defect is fixed. Only the size rail is missing. The row is 585 net changed lines against QA's limit of 400, no rail waives that yet, and only the owner can decide the exception prop-d82605329a6341b597d7a23aa52672c6. Its text allows the growth from 543, because those 42 lines are fixes that QA required.\n\nIf the owner approves: set this row to REVIEW. QA then checks the rail, runs checkRefs[0] again and approves.\nIf the owner refuses: set this row to PLANNING.\n\nI found one small defect and did not reject for it. XA-14's architect was asked to fix it in that task. If you want it fixed here instead, set this row to WORKING. The evidence and the reasons are in comment-61015161 on this row."
 }

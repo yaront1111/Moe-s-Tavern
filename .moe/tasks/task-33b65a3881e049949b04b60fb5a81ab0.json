@@ -46,14 +46,15 @@
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
-    "task-60cc22a6290f4b11a50c76b668e35802"
+    "task-60cc22a6290f4b11a50c76b668e35802",
+    "task-37e85c26ce524df18c8a8d53e2755c4d"
   ],
   "priority": "MEDIUM",
   "order": 9,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:18.451Z",
-  "updatedAt": "2026-12-23T19:14:30.717Z",
+  "updatedAt": "2026-12-23T21:14:43.912Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:27.346Z",

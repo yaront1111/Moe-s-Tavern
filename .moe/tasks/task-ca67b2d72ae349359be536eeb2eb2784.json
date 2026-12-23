@@ -10,12 +10,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "LOW",
@@ -23,5 +23,10 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:10.781Z",
-  "updatedAt": "2026-12-23T18:53:10.781Z"
+  "updatedAt": "2026-12-23T21:10:03.134Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T21:10:03.134Z",
+    "seq": 1
+  }
 }

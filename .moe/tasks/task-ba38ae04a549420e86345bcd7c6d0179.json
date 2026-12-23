@@ -8,14 +8,48 @@
     "docs/DEVELOPMENT.md and moe-vscode/README.md describe the new behaviour."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "VS Code view. task-37e85c26 lands the JetBrains half first; this step uses the same two sentences.\n\nIn `src/util/ManagedVm.ts` delete `strongProfile`, and drop it from the import and `getChildren` in `ManagedVmTreeProvider.ts`; keep the live `Profile:` line. vm-control always reports executionReady and verified as false, so also change the two negative texts in `readiness()` to exactly:\n- `Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.`\n- `Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.`\nBring the file's header comment in line. Do not add a readiness request to the view: Start Agent already asks the daemon.\n\nTests:\n- `managed-vm.test.cjs`: update `EXEC_NO` and `VERIFIED_NO`; replace the 'strong profile is blocked' test with one that no report (undefined, normal, both flags true, malformed) renders text matching /unavailable|certified/i, or naming verified-local as ready or available.\n- `managed-vm-verdicts.test.cjs`: drop `BLOCKED` and the `strongProfile` field; the corpus JSON stays as it is.\n- `managed-vm-runtime.test.cjs`: one test of the whole view. With `client.currentState` settings `executionProfile: 'verified-local'`, the labels from `getChildren()` hold `Profile: verified-local` and nothing that calls it unavailable or not certified. Set `f.provider.status` from `f.provider.execute('status', signal)` first, because `getChildren()` otherwise starts a refresh the fake vscode cannot run.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "moe-vscode/src/util/ManagedVm.ts",
+        "moe-vscode/src/providers/ManagedVmTreeProvider.ts",
+        "moe-vscode/tests/managed-vm.test.cjs",
+        "moe-vscode/tests/managed-vm-verdicts.test.cjs",
+        "moe-vscode/tests/managed-vm-runtime.test.cjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Docs, one entry each.\n- `docs/DEVELOPMENT.md`, client verification table, row '`verified-local` stays unavailable': the daemon decides, and refuses with `EXECUTION_PROFILE_NOT_READY` until its held readiness is ready. Neither Managed VMs view says whether it is ready; name the tests that prove it (`ManagedVmPresentationTest`, `managed-vm.test.cjs`, `managed-vm-runtime.test.cjs`). Keep the settings sentence and the last column.\n- `moe-vscode/README.md`, Managed VMs bullet: replace 'always shows as unavailable' with the same rule. Keep that the view never changes the execution profile or delivery policy.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/DEVELOPMENT.md",
+        "moe-vscode/README.md"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification, in the task worktree (never `npm ci` in the shared checkout): `cd moe-vscode && npm ci --no-audit --no-fund && npm run lint && npm run compile && npm test`. A few tests skip by platform; that is normal.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this diff: `git grep -n -i -E 'strongProfile|strong profile' -- moe-vscode moe-jetbrains/src` finds no code or text that still claims a state for verified-local, and the two sentences match the JetBrains bundle word for word.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -30,5 +64,48 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:51:40.363Z",
-  "updatedAt": "2026-12-23T19:19:55.731Z"
+  "updatedAt": "2026-12-23T21:15:11.092Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T21:09:55.666Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T21:11:04.563Z",
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 7
+  },
+  "contextFetchedBy": [
+    "architect-eef8457c"
+  ],
+  "dependsOn": [
+    "task-37e85c26ce524df18c8a8d53e2755c4d"
+  ],
+  "tier": "heavy",
+  "planSizeWarnings": [
+    "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:14:54.442Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:14:54.505Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T21:11:02Z",
+    "at": "2026-12-23T21:15:11.092Z"
+  }
 }

@@ -7,14 +7,39 @@
     "Task completed as described"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `packages/moe-proxy/src/toolbox.integration.test.ts`, delete the last test, \"passes the example project’s local author tests\", and drop `spawnSync` from the `child_process` import (that test is its only user). Keep the `examples` constant: `openExample` copies that folder.\nDecision: delete it, do not raise its 30 s limit. EX-17 added it (e5a04d63) only so that CI would run the example suite. Since 56c7ea45, ci.yml runs `examples/toolbox/tools.test.mjs` directly in the step \"Test the example toolbox tools\", in the same job as the proxy tests, so the wrapper runs the same 18 tests a second time under a wall-clock limit. Rule R8 in `scripts/tests/ci-workflows.test.mjs` fails if that CI step stops naming the file. Leave ci.yml, the example suite and the other three tests as they are.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "note": "Deleted the wrapper test and the spawnSync import. ci.yml already runs the example suite directly (R8 guards it).",
+      "startedAt": "2026-12-23T21:15:23.601Z",
+      "completedAt": "2026-12-23T21:15:30.388Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification: from the task worktree, in Bash (Git Bash on Windows), run executionContract.checkRefs[0] exactly. It takes 2 to 3 minutes. Pass = `EXIT=0`, 3 of 3 tests in toolbox.integration.test.ts, and 0 failed in the node --test run (27 passed, 1 skipped, R8 among the passed). Then read the diff once: only the one test and the one import name are gone.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] passed: EXIT=0, 57 s; toolbox.integration.test.ts 3/3; node --test 27 pass, 1 skip, 0 fail (R8 passed). Diff is only the test and the import name.",
+      "startedAt": "2026-12-23T21:15:30.406Z",
+      "completedAt": "2026-12-23T21:16:33.446Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -22,5 +47,89 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:01:03.073Z",
-  "updatedAt": "2026-12-23T19:01:03.073Z"
+  "updatedAt": "2026-12-23T21:17:22.136Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T21:09:59.925Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T21:12:08.405Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 2
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8",
+    "worker-9ed3085a"
+  ],
+  "tier": "light",
+  "effort": "medium",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:15:03.418Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      ".github/workflows/ci.yml: the unguarded step \"Test the example toolbox tools\" runs examples/toolbox/tools.test.mjs with node --test.",
+      "scripts/tests/ci-workflows.test.mjs: R8 requires every examples/**/*.test.mjs to be named by a ci.yml step, with no SKIP exception."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; P=packages/moe-proxy; git archive HEAD $D $P examples scripts docs .github | tar -x -C \"$S\"; cp --parents $P/src/toolbox.integration.test.ts \"$S\"; cd \"$S\"; export NO_COLOR=1; (cd $D; npm ci --no-audit --no-fund --loglevel=error) & N=$!; node --test examples/toolbox/tools.test.mjs scripts/tests/ci-workflows.test.mjs & C=$!; (cd $P; npm ci --no-audit --no-fund --loglevel=error; npm run build); wait $N; R=0; (cd $P; npx vitest run src/toolbox.integration.test.ts) || R=1; wait $C || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:15:03.480Z",
+  "approvedPlanRevision": 1,
+  "workStartedAt": "2026-12-23T21:15:23.602Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-23T21:15:00Z",
+    "at": "2026-12-23T21:17:22.136Z"
+  },
+  "reviewStartedAt": "2026-12-23T21:16:53.217Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; P=packages/moe-proxy; git archive HEAD $D $P examples scripts docs .github | tar -x -C \"$S\"; cp --parents $P/src/toolbox.integration.test.ts \"$S\"; cd \"$S\"; export NO_COLOR=1; (cd $D; npm ci --no-audit --no-fund --loglevel=error) & N=$!; node --test examples/toolbox/tools.test.mjs scripts/tests/ci-workflows.test.mjs & C=$!; (cd $P; npm ci --no-audit --no-fund --loglevel=error; npm run build); wait $N; R=0; (cd $P; npx vitest run src/toolbox.integration.test.ts) || R=1; wait $C || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": "tests 28, pass 27, fail 0, skipped 1 (R8 passed)\nTest Files  1 passed (1)\n      Tests  3 passed (3)\nSECS=57 EXIT=0",
+    "reportedAt": "2026-12-23T21:16:53.217Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-proxy/src/toolbox.integration.test.ts"
+  ],
+  "completionSummary": "Deleted the duplicate wrapper test \"passes the example project’s local author tests\" (and the spawnSync import) from packages/moe-proxy/src/toolbox.integration.test.ts; the limit was not raised. ci.yml already runs examples/toolbox/tools.test.mjs directly, guarded by R8 in ci-workflows.test.mjs. Gate on Windows: proxy file 3/3; node --test 27 pass, 1 skip, 0 fail. Quality gate (parity-check.sh, lint) passed.",
+  "commits": [
+    {
+      "sha": "a425bc37dadade700a51d0314026d48f2d3b4d0c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-23T21:15:00Z",
+      "paths": [
+        "packages/moe-proxy/src/toolbox.integration.test.ts"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-23T21:17:22.136Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

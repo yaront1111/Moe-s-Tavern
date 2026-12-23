@@ -1,0 +1,28 @@
+{
+  "id": "task-8867404c7a014e92b82c1c77dd1fd583",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "docs: three reference docs and four daemon comments still say verified-local is always unavailable",
+  "description": "From QA's comment-2793214d on task-ba38ae04. Since CQ-M07 the daemon's held readiness decides, so these are true only while it is not ready. Text only; none of it switches the profile.\n\n- docs/SCHEMA.md, `requiredCheckSatisfied`: \"which today includes every `verified-local` task\".\n- docs/PLAN_APPROVAL_FRESHNESS.md:105: \"`verified-local` itself stays unavailable\".\n- docs/MCP_SERVER.md, claim_next_task Dependency gating: a DONE verified-local prerequisite \"withholds its dependents\" with EXECUTION_PROFILE_NOT_READY.\n- Comments: packages/moe-daemon/src delivery/repairActivation.ts:11, server/runnerChannel.ts:18, util/executionAuthorization.ts:25 and tools/getContext.ts:166.\n\nTest files and benchmarks/defectWorkloads.ts use the same words on purpose; leave them.",
+  "definitionOfDone": [
+    "The three docs and four comments named in the description say verified-local is refused only while the daemon's held readiness is not ready",
+    "The change to the four daemon source files is comments only",
+    "The daemon tests that read these docs and comments pass"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 570.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:14:35.779Z",
+  "updatedAt": "2026-12-23T21:14:35.779Z"
+}

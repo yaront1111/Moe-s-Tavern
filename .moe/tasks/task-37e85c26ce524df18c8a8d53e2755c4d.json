@@ -1,0 +1,96 @@
+{
+  "id": "task-37e85c26ce524df18c8a8d53e2755c4d",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: the JetBrains Managed VMs tab always says verified-local is unavailable and not certified (JetBrains half of task-ba38ae04)",
+  "description": "Split from task-ba38ae04, because both IDEs and their docs together touch 11 files and a plan holds 10. That row depends on this one and does VS Code and the docs with the same two sentences.\n\nThe tab shows a fixed \"Strong profile (verified-local) is unavailable ... not certified\" line (ManagedVmPresentation.strongProfile, ManagedVmPanel.kt:67, MoeBundle.properties:371) whatever the daemon's held readiness is. The Execution and Verification lines have the same fault: vm-control.mjs always reports executionReady and verified as false, so they always read \"not ready\" and \"No isolation or runner evidence is certified\".\n\nFix: remove the strong-profile line, and make the two lines speak only for the VM report. The tab does not ask the daemon for readiness; Start Agent already does.",
+  "definitionOfDone": [
+    "The JetBrains Managed VMs tab has no strong-profile line, and ManagedVmPresentation.strongProfile, ManagedVmKeys.STRONG_PROFILE_BLOCKED and its MoeBundle key are gone",
+    "No moe.managedVm.* bundle text says verified-local, isolation or runner evidence is unavailable or not certified, and no vm-control report, including one with executionReady and verified true, renders a text that says verified-local is ready or available; both are tested",
+    "cd moe-jetbrains && ./gradlew test --rerun passes under the jetbrains-gradle lease"
+  ],
+  "taskRails": [],
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Remove the strong-profile line: `ManagedVmPresentation.strongProfile`, `ManagedVmKeys.STRONG_PROFILE_BLOCKED`, its `add(note()...)` in `ManagedVmPanel.kt` and the bundle key `moe.managedVm.strongProfile.blocked`.\n\nIn `MoeBundle.properties` set the two negative texts to exactly these (task-ba38ae04 copies them word for word into VS Code):\n- `moe.managedVm.execution.notReady`: `Execution: the VM report does not claim it ready. A ready provider does not make isolated execution ready.`\n- `moe.managedVm.notVerified`: `Verification: the VM report does not claim it. The Moe daemon decides whether verified-local is ready.`\nKeep the two positive texts and the `readiness()` logic. In the `ManagedVmPresentation` KDoc, replace the strong-profile bullet: the tab never says whether verified-local is ready, the daemon's held readiness decides, and Start Agent asks for it. Add no readiness request to the tab.\n\nTests:\n- `ManagedVmPresentationTest`: replace the `strongProfile` part of P4 and keep its last two assertions (no activation action or command). For null, a normal status, a status with both flags true, malformed, refused and cleanup reports, render `readiness()` plus `notes()` through the bundle (lift P6's local `render`): the only text naming verified-local is the exact notVerified sentence, and the both-true report has none. Compare the whole sentence, because it contains the words 'verified-local is ready'.\n- Same class: no `moe.managedVm.*` bundle value matches `unavailable|certified` (ignore case), and only `moe.managedVm.notVerified` names verified-local.\n- `ClientVerdictCorpusTest.vmMismatch`: drop the `strongProfile` element and its `true` in `expected`. Leave `client-verdicts.json` as it is; VS Code reads the same file.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPresentation.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ManagedVmPanel.kt",
+        "moe-jetbrains/src/main/resources/messages/MoeBundle.properties",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ManagedVmPresentationTest.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ClientVerdictCorpusTest.kt"
+      ],
+      "startedAt": "2026-12-23T21:17:17.020Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification, in the task worktree under the `jetbrains-gradle` lease: `cd moe-jetbrains && ./gradlew test --rerun`. Lease calls, JDK 21 and the WSL form are in `mem:convention-jetbrains-gradle-lease`.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this diff: `git grep -n -E 'strongProfile|STRONG_PROFILE' -- moe-jetbrains/src` finds nothing, the two sentences match step 1 exactly, and the new tests fail when the old bundle texts are put back. `plugin.xml` says the tab never enables the strong profile; that is still true, so leave it. VS Code and the docs belong to task-ba38ae04.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "ARCHITECT",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 566.6,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T21:14:35.724Z",
+  "updatedAt": "2026-12-23T21:17:17.020Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T21:15:46.214Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 5
+  },
+  "contextFetchedBy": [
+    "architect-eef8457c",
+    "worker-82ddd80a"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T21:16:50.312Z",
+  "executionContract": {
+    "checkRefs": [
+      "cd moe-jetbrains && ./gradlew test --rerun"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T21:16:50.343Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-eef8457c@2026-12-23T21:15:42Z",
+    "at": "2026-12-23T21:17:16.183Z"
+  },
+  "workStartedAt": "2026-12-23T21:17:17.020Z"
+}
