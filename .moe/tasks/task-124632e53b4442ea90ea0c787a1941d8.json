@@ -79,7 +79,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:55:21.907Z",
-  "updatedAt": "2026-12-23T00:04:35.836Z",
+  "updatedAt": "2026-12-23T00:04:55.763Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T23:54:41.852Z",
@@ -127,11 +127,10 @@
   "planApprovedAt": "2026-12-23T00:00:27.686Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T23:58:17Z",
-    "at": "2026-12-23T00:00:47.288Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T00:00:42Z",
+    "at": "2026-12-23T00:04:55.763Z"
   },
   "workStartedAt": "2026-12-23T00:01:14.126Z",
   "reviewStartedAt": "2026-12-23T00:04:35.834Z",
@@ -146,5 +145,23 @@
     "packages/moe-daemon/src/util/gitExecutable.test.ts",
     "packages/moe-daemon/src/delivery/certificationEvidence.test.ts"
   ],
-  "completionSummary": "Fixed two Windows-sensitive test assertions only. A path is outside the fixture when its relative result is absolute (cross-drive), exactly '..', or begins with '..' plus the path separator. Kept all three Git runner checks and the exact OS-account store / planted-evidence checks. Native Windows Node 24.16.0 in a seat-TEMP git archive with both edits and lockfile install: D: TEMP / D: Git (scratch copy) and D: TEMP / C: Git both exit 0 (111 passed, 1 unrelated symlink skip), with both planted Git rows and the HOME/USERPROFILE case executed. Fresh D:/C: run matched. Unedited baseline failed all three; disposable planted-path mutants failed precisely the three new containment checks. Worktree parity + lint and git diff --check passed."
+  "completionSummary": "Fixed two Windows-sensitive test assertions only. A path is outside the fixture when its relative result is absolute (cross-drive), exactly '..', or begins with '..' plus the path separator. Kept all three Git runner checks and the exact OS-account store / planted-evidence checks. Native Windows Node 24.16.0 in a seat-TEMP git archive with both edits and lockfile install: D: TEMP / D: Git (scratch copy) and D: TEMP / C: Git both exit 0 (111 passed, 1 unrelated symlink skip), with both planted Git rows and the HOME/USERPROFILE case executed. Fresh D:/C: run matched. Unedited baseline failed all three; disposable planted-path mutants failed precisely the three new containment checks. Worktree parity + lint and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "5e6dc526257a1f1b118dc2f05119513f505042d2",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T00:00:42Z",
+      "paths": [
+        "packages/moe-daemon/src/delivery/certificationEvidence.test.ts",
+        "packages/moe-daemon/src/util/gitExecutable.test.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T00:04:55.763Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
