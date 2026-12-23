@@ -295,6 +295,15 @@ describe('shared commands', () => {
   const command = (over: Json = {}): Json => ({ id: 'daemon-tests', purpose: 'Run the daemon tests', run: 'node scripts/daemon-tests.mjs <files>', ...over });
   const shared = (commands: unknown, over: Json = {}): string => JSON.stringify({ protocol: 1, commands, ...over });
 
+  it.each([1, 1000])('preserves a command output limit of %i lines', lines => {
+    const commands = [command({ lines })];
+    expect(parseToolboxManifest(shared(commands)).commands).toStrictEqual(commands);
+  });
+
+  it.each([0, 1001, 1.5, '40', null])('refuses an invalid command output limit: %j', lines => {
+    expect(outcome(shared([command({ lines })]))).toBe('commands[0].lines: must be an integer from 1 to 1000');
+  });
+
   it('parses only commands, only tools, or both, and leaves the identity of a tool alone', () => {
     const commands = [command(), command({ id: 'build' })];
     expect(parseToolboxManifest(shared(commands))).toStrictEqual({ protocol: 1, tools: [], commands });

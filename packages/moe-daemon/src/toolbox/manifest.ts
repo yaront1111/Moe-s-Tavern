@@ -5,7 +5,8 @@
  *
  * A tool runs in a Moe VM. A shared command is one line that an agent runs in its own shell: the daemon only lists it, so
  * it has no identity and needs no approval. Ids are unique across both lists. tools may be absent or empty only beside
- * commands, and the parsed manifest has a commands key only when the text has one.
+ * commands, and the parsed manifest has a commands key only when the text has one. A command's optional lines sets
+ * how many lines from the end of the output moe-tool prints (40 by default).
  *
  * Tool identity: 'sha256:' + hex sha256 of 'moe-toolbox-tool\0' + the canonical JSON of {protocol, tool}, where tool is the
  * normalized spec without identity. Canonical JSON sorts object keys by UTF-16 code unit and has no whitespace. Normalized:
@@ -61,7 +62,7 @@ export interface ToolboxTool {
   readonly identity: string;
 }
 /** purpose says what the command does. run is the text for the agent's shell and may hold <placeholders>. */
-export interface ToolboxCommand { readonly id: string; readonly purpose: string; readonly run: string }
+export interface ToolboxCommand { readonly id: string; readonly purpose: string; readonly run: string; readonly lines?: number }
 export interface ToolboxManifest {
   readonly protocol: typeof PROTOCOL;
   readonly tools: readonly ToolboxTool[];
@@ -216,11 +217,12 @@ function parseTool(field: string, value: unknown): ToolboxTool {
 }
 
 function parseCommand(field: string, value: unknown): ToolboxCommand {
-  const raw = fields(field, value, ['id', 'purpose', 'run']);
+  const raw = fields(field, value, ['id', 'purpose', 'run', 'lines']);
   return {
     id: text(`${field}.id`, raw.id, TOOL_ID),
     purpose: text(`${field}.purpose`, raw.purpose, PURPOSE),
     run: text(`${field}.run`, raw.run, RUN),
+    ...(raw.lines === undefined ? {} : { lines: integer(`${field}.lines`, raw.lines, 1, 1000) }),
   };
 }
 

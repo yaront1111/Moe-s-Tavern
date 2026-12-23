@@ -9,6 +9,7 @@
         "moe-agent.sh",
         "moe-agent-scratch.mjs",
         "moe-call.sh",
+        "moe-tool.mjs",
         "prompt-cache.mjs",
         "prompt-cache-policy.mjs",
         "prompt-cache-usage.mjs",
