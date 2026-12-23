@@ -109,14 +109,17 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race public and automatic ids, cancellation and owner/source changes against pending and terminal writes. Check for a second launch, early release, stale disclosure or protected credit.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T02:44:36.227Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the diff and repeated the red/green comparison in scratch. Parent invocation.ts failed the permanent regression and all three queued drift variants (preview, tool bytes, invalid manifest), 7 controls passed. Fixed overlay passed 63/63: 38 invocation + 25 scratch probes including 20 callers vs public ids both ways, restart, abort/owner/source changes during both writes, post-save remeasurement and replacement of a checksummed receipt. One launch, no stale disclosure, lock held for neither pin nor host, no gate credit. These are point-in-time checks; a later notification still needs its own eligibility check. Deferred host, not a live VM. Fresh checkRefs[0] scoped tsc clean and 106/106 passed; parity, lint, diff check and cmp clean. Reopen net +5, task net +400.",
+      "startedAt": "2026-12-23T02:44:36.227Z",
+      "completedAt": "2026-12-23T02:46:42.297Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -140,12 +143,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T02:44:36.227Z",
+  "updatedAt": "2026-12-23T02:47:25.470Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 15,
+    "executedStepCount": 16,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -164,7 +167,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [
     {
@@ -196,27 +200,25 @@
   "planApprovedAt": "2026-12-22T21:58:41.344Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T02:25:09Z",
-    "at": "2026-12-23T02:37:21.355Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T02:37:13Z",
+    "at": "2026-12-23T02:47:25.470Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
-  "reviewStartedAt": "2026-12-23T02:19:34.840Z",
+  "reviewStartedAt": "2026-12-23T02:47:04.622Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && (set -eo pipefail; [[ $(node -v) == v24.* ]]; S=$(mktemp -d); P=packages/moe-daemon; git archive HEAD \"$P\" scripts/local-runner | tar -x -C \"$S\"; for f in tools/toolbox.ts toolbox/invocation{,.test}.ts; do cp \"$P/src/$f\" \"$S/$P/src/$f\"; done; cd \"$S/$P\"; test -f src/toolbox/comparison.test.ts; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/invocation*.ts\",\"src/tools/toolbox*.ts\",\"src/toolbox/comparison*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts)",
     "exitCode": 0,
-    "outputTail": "\n Test Files  3 passed (3)\n      Tests  105 passed (105)\n   Start at  04:18:20\n   Duration  3.24s (tests 60%, transform 33%, import 6%)\n\n",
-    "reportedAt": "2026-12-23T02:19:34.840Z",
+    "outputTail": " Test Files  3 passed (3)\n      Tests  106 passed (106)\n   Start at  04:44:07\n   Duration  3.49s (tests 71%, transform 24%, import 5%)\n\n",
+    "reportedAt": "2026-12-23T02:47:04.622Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "packages/moe-daemon/src/toolbox/invocation.test.ts",
-    "packages/moe-daemon/src/tools/toolbox.ts",
     "packages/moe-daemon/src/toolbox/invocation.ts"
   ],
-  "completionSummary": "EX-13b: exported readManifest and added the internal awaitable runMilestoneInvocation. It shares EX-06 admission, reservation, projection, finalization and owner readback. Automatic keys bind the candidate or isolated preview, approved tool, arguments, revision and environments, not the step or trigger. Only a newly persisted, still-authorized terminal run returns {state:'fresh',receipt,hints}. Fresh does not mean passed: use receipt.result.outcome and invocationSide(receipt). No new MCP action, hook, notification, polling or gate credit. Public runs stay detached.\n\nEX-13 callers must detach before scheduling; a held board lock is refused. Capture candidate as the latest task {id,tree:treeSha} or null. The host and remeasurement run outside the lock. Duplicate or interrupted ids never relaunch. Numeric hints use 1-based plan/file ordinals and optional line, keyed severity:fingerprint. See Serena handoff for API.\n\nFinal checkRefs[0] verbatim in Windows Git Bash Node 24.16.0: fresh archive, offline npm ci, scoped tsc clean, 3 files / 105 passed, exit 0. All 3 overlays byte-identical, +395 net. git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed. 14/14 supplemental scratch probes including 20 concurrent requests against public ids both ways, replacement, ownership and abort races during writes, cleanup and a reentrant-lock regression. Deferred host; no live VM certification.",
+  "completionSummary": "EX-13b reopen: fixed the final board-lock race. The awaitable milestone waits for board authorization before remeasuring the source and repinning the manifest/tool outside the mutex. Final cancellation, current session/owner, policy, candidate, approval, original persisted receipt and hint checks run without another await. No change to public detached execution, advisory receipt format, replay, or gate stores.\n\nThe new deferred regression holds the real board lock after the terminal write, waits for the next acquire and edits the tool. It returned fresh/completed with one finding before the fix and now returns only refused. The final acquire now precedes the post-save measurement. EX-13 must still check eligibility at any later notification boundary.\n\nFresh Windows Git Bash Node 24.16.0 checkRefs[0] verbatim: clean archive, 3 overlays byte-matched, npm ci --offline, npx tsc -p tt.json clean, 106/106 Vitest tests passed in 3 files. git diff --check and bash scripts/tests/parity-check.sh && npm run lint passed. Scratch parent reproduced preview, tool and manifest drift failures. Corrected overlay passed 38 invocation tests plus 25 scratch probes, including 20-way races with public ids in both directions, late abort/owner changes and receipt replacement. Deferred host, no live VM. Reopen net +5, cumulative +400 across 3 planned files.",
   "commits": [
     {
       "sha": "8e8a08a307d6ffc6a34c3a25e781faae26b5bea3",
@@ -231,6 +233,21 @@
       ],
       "recordedBy": "worker-26ae7953",
       "recordedAt": "2026-12-23T02:20:16.335Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "bf0b5b408e093799a567d23b95b4b63d08eebf4e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T02:37:13Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T02:47:25.470Z",
       "status": "REVIEW",
       "pushed": true
     }

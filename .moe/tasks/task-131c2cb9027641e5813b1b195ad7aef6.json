@@ -51,15 +51,19 @@
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0 with every test file in examples/native-starters run and none skipped. A dry run with a stand-in took 5 s. If it stops right after printing file names, those files have CRLF line endings.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T02:46:02.550Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim from the worktree in Git Bash on Node v24.16.0 (new seat-temp archive with worktree examples, npm ci). Exit 0; all three *.test.mjs files ran: build 6, contracts 10, native 14. Node summary: tests 30, pass 30, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 6741.4717. Worktree quality gate `bash scripts/tests/parity-check.sh && npm run lint` exit 0 (parity PASS; role-doc lengths 40, 35, 39).",
+      "startedAt": "2026-12-23T02:46:02.550Z",
+      "completedAt": "2026-12-23T02:46:28.271Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no skipped row, missing tool, empty output or disagreeing exit code gives a clean report; (b) the fixtures' tests fail when the parity comparison or the `--config` argument is removed; (c) only examples/native-starters changed.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T02:46:28.287Z"
     }
   ],
   "planRevision": 1,
@@ -90,7 +94,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.957Z",
-  "updatedAt": "2026-12-23T02:46:02.550Z",
+  "updatedAt": "2026-12-23T02:46:28.287Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.813Z",
@@ -100,7 +104,7 @@
     "firstClaimAt": "2026-12-22T22:25:34.536Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 10,
+    "executedStepCount": 11,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -113,7 +117,8 @@
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [
     {

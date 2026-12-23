@@ -104,8 +104,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -122,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-23T02:45:33.965Z",
+  "updatedAt": "2026-12-23T02:47:26.571Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -199,12 +199,12 @@
     "at": "2026-12-23T01:24:33.369Z"
   },
   "workStartedAt": "2026-12-22T23:18:06.403Z",
-  "reviewStartedAt": "2026-12-22T23:34:18.894Z",
+  "reviewStartedAt": "2026-12-23T02:47:26.569Z",
   "verification": {
     "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents \"$P\"/{scripts/vitest-check.ts,src/toolbox/vitestAdapter{,.test}.ts} \"$S\" && cd \"$S/$P\" && npm ci --no-audit --no-fund -q && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"rootDir\":\".\",\"types\":[\"node\"]},\"include\":[\"scripts/vitest-check.ts\",\"src/toolbox/vitestAdapter.test.ts\"],\"exclude\":[]}' > tt.json && { npx --no-install tsc -p tt.json & t=$!; NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/vitestAdapter src/toolbox/diagnostics src/delivery/architectureRules src/state/checkObservationStore src/delivery/requiredChecks.delivery 2>&1 | tail -n 35; r=$?; wait $t && exit $r; } )",
     "exitCode": 0,
-    "outputTail": " Test Files  7 passed (7)\n      Tests  355 passed (355)\n   Start at  01:33:04\n   Duration  14.35s (tests 93%, transform 6%, import 1%)",
-    "reportedAt": "2026-12-22T23:34:18.894Z",
+    "outputTail": " Test Files  7 passed (7)\n      Tests  403 passed (403)\n   Start at  04:39:22\n   Duration  46.38s (tests 97%, transform 2%)\n",
+    "reportedAt": "2026-12-23T02:47:26.569Z",
     "source": "agent-reported"
   },
   "filesModified": [
@@ -212,7 +212,7 @@
     "packages/moe-daemon/src/toolbox/vitestAdapter.ts",
     "packages/moe-daemon/scripts/vitest-check.ts"
   ],
-  "completionSummary": "EX-08 delivered the opt-in guest command node --import tsx scripts/vitest-check.ts and a Vitest 5 JSON adapter in packages/moe-daemon. No arguments runs full. Literal --advisory and --changed can narrow only to the one approved, statically related test. Dynamic, unknown, partial or ambiguous graphs fall back broad. Focus always reports incomplete, even if the child passes. Only a clean full report exits 0. No changes to approvals, protected gates, dispatch, receipts or delivery policy. Requires pre-provisioned pinned dependencies; no activation, install or live VM certification.\n\nThe fixture compared IDs, locations, coverage and failures with native passing and failing full gates. A passing focus hid nothing from the full run. Checked stale output and a real substring collision. Two RED→GREEN review fixes: .js can shadow .ts despite resolveImport preference; CI=1 stops missing snapshots auto-passing. Also exercised 768 scratch report probes, concurrent private outputs, junction refusal and real 120s timeout cleanup.\n\nFresh checkRefs[0] verbatim Git Bash archive Node 24.16.0: exit 0, scoped tsc clean, Vitest 7 files / 355 tests passed (42 adapter), 0 skipped or failed. Worktree parity-check.sh && npm run lint and diff whitespace checks passed. Three new files, +374 lines. Unusable or over-cap data (262144 bytes), unresolved suite counts and duplicate test IDs fail closed.",
+  "completionSummary": "Round 2 after QA rejected f0c67929. All three issues are fixed, each with rows in the test tables.\n1 and 2: selectTest narrows only on './x.js' that resolves to x.ts with no x.js beside it in any letter case. './other', a target that exists only as .mjs, index files, .tsx and aliases all run everything. Ordinary .js to .ts focus still works.\n3: vitestReport accepts a pass only if snapshot total equals matched and every other counter is zero, false or empty. filesRemoved may be any non-negative integer, because Vitest passes with an empty .snap file. Real failed assertions still exit 1.\n\nFor review:\n- An advisory run first calls `vitest list --filesOnly`, which the plan's argv text does not mention. If Vitest's file list differs from our src/**/*.test.ts inventory, nothing is narrowed.\n- Only nine Node built-ins are allowed, not all of them as the plan says: fs, child_process and others can read or run any project file. A config that imports a local file also runs everything.\n- The temp folder is resolved first. With a linked one, as on macOS, a green project used to exit 2.\n- Size is 380 lines, the whole budget.\n\nVerification: checkRefs[0] verbatim, exit 0, tsc clean, 7 files / 403 tests passed. parity-check.sh and npm run lint exit 0. The same suites also passed (403) on this branch merged with target tip 8e8a08a3, and the 118 adapter and report tests passed on Linux. macOS was not run.\n\nLimits, all ending in exit 2: a package with tests outside src/**/*.test.ts never gets exit 0, even for a full run. Same-named sibling describes and tests that passed on a retry should also give 2 (from reading the code, not run).",
   "commits": [
     {
       "sha": "f0c67929278fe1523e5cab2ea04f3942bc893645",
