@@ -290,3 +290,43 @@ describe('toolbox manifest limits', () => {
     expect(outcome('['.repeat(MAX_BYTES / 2) + ']'.repeat(MAX_BYTES / 2))).toMatch(/^manifest: /);
   });
 });
+
+describe('shared commands', () => {
+  const command = (over: Json = {}): Json => ({ id: 'daemon-tests', purpose: 'Run the daemon tests', run: 'node scripts/daemon-tests.mjs <files>', ...over });
+  const shared = (commands: unknown, over: Json = {}): string => JSON.stringify({ protocol: 1, commands, ...over });
+
+  it('parses only commands, only tools, or both, and leaves the identity of a tool alone', () => {
+    const commands = [command(), command({ id: 'build' })];
+    expect(parseToolboxManifest(shared(commands))).toStrictEqual({ protocol: 1, tools: [], commands });
+    expect(parseToolboxManifest(shared(commands, { tools: [] }))).toStrictEqual({ protocol: 1, tools: [], commands });
+    const toolsOnly = parseToolboxManifest(manifest(tool()));
+    expect(Object.keys(toolsOnly)).toStrictEqual(['protocol', 'tools']);
+    expect(parseToolboxManifest(shared(commands, { tools: [tool()] }))).toStrictEqual({ ...toolsOnly, commands });
+  });
+
+  it.each<[string, string]>([
+    ['commands: must be an array of 1 to 64 items', shared([])],
+    ['commands: must be an array of 1 to 64 items', shared(null)],
+    ['commands: must be an array of 1 to 64 items', shared(times(65, i => command({ id: `c${i}` })))],
+    ['tools: must be an array', shared([command()], { tools: null })],
+    ['commands[0]: must be an object', shared(['SECRET'])],
+    ['commands[0]: unknown key "sha256"', shared([command({ sha256: 'SECRET' })])],
+    ['commands[0].id: must match', shared([command({ id: 'SECRET' })])],
+    ['commands[1].id: duplicate', shared([command(), command({ run: 'SECRET' })])],
+    ['commands[0].id: duplicate', shared([command({ id: 'lint' })], { tools: [tool()] })],
+  ])('refuses with "%s" and never echoes the value', (expected, text) => {
+    const message = outcome(text);
+    expect(message.slice(0, expected.length)).toBe(expected);
+    expect(message).not.toContain('SECRET');
+  });
+
+  it.each([['purpose', 200], ['run', 300]])('%s is one visible line of at most %i characters', (key, max) => {
+    const withText = (value: unknown): string => outcome(shared([command({ [key]: value })]));
+    expect(['x', 'x'.repeat(max), '\u{1f600}'.repeat(max), 'caf\u00e9 "x" | tee <log>'].map(withText)).toEqual(times(4, () => 'accepted'));
+    for (const value of [undefined, 7, '', ' \u00a0 ', 'x'.repeat(max + 1), 'SECRET\n', 'SECRET\r', 'a\tSECRET', 'SECRET\u2028', 'SECRET\u2029', 'SECRET\ud800']) {
+      const message = withText(value);
+      expect(message.startsWith(`commands[0].${key}: must match `)).toBe(true);
+      expect(message).not.toContain('SECRET');
+    }
+  });
+});

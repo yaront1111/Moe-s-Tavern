@@ -159,6 +159,62 @@ describe('moe.toolbox', () => {
   });
 });
 
+describe('moe.toolbox shared commands', () => {
+  const command = (id: string, purpose = 'Run the Daemon tests, print a short result') => ({ id, purpose, run: `node scripts/${id}.mjs <files>` });
+  const tests = command('pytest-qa');
+  /** Adds commands to the manifest that declare wrote, or writes one that holds only commands. */
+  const share = (...commands: object[]): void => {
+    const declared = fs.existsSync(manifestFile()) ? JSON.parse(fs.readFileSync(manifestFile(), 'utf8')) as object : { protocol: 1 };
+    fs.writeFileSync(manifestFile(), JSON.stringify({ ...declared, commands }));
+  };
+
+  it.each([
+    ['', true], ['PYTEST', true], ['  short\tQA   daemon ', true], ['daemon cargo', false], ['scripts', false],
+  ])('query %j matches by words in the id or purpose: %s', async (query, found) => {
+    declare([spec('lint')]);
+    share(tests);
+    const tools = query === '' ? [row('lint')] : [];
+    expect(await call({ action: 'search', query })).toEqual({ total: tools.length + (found ? 1 : 0), tools, commands: found ? [tests] : [] });
+  });
+
+  it('search counts both kinds and returns at most 20 together, commands first', async () => {
+    const commands = Array.from({ length: 15 }, (_, i) => command(`job-${i}`));
+    declare(Array.from({ length: 15 }, (_, i) => spec(`lint-${i}`)));
+    share(...commands);
+    expect(await call({ action: 'search' })).toEqual({ total: 30, commands, tools: Array.from({ length: 5 }, (_, i) => row(`lint-${i}`)) });
+    const many = Array.from({ length: 21 }, (_, i) => command(`job-${i}`));
+    share(...many);
+    expect(await call({ action: 'search' })).toEqual({ total: 36, commands: many.slice(0, 20), tools: [] });
+  });
+
+  it.each([undefined, 'architect-1', 'worker-1', 'qa-1', 'governor-1', 'excellence-1'])('workerId %j without a task finds and describes a command', async workerId => {
+    share(tests);
+    expect(await call({ action: 'search', query: 'pytest', workerId })).toEqual({ total: 1, tools: [], commands: [tests] });
+    expect(await call({ action: 'describe', tool: tests.id, workerId })).toEqual(tests);
+  });
+
+  it('run refuses a command with its run text, and starts and records nothing', async () => {
+    share(tests);
+    const createToolExecutor = vi.spyOn(host, 'createToolExecutor');
+    const request = { ...run, tool: tests.id };
+    await expect(rpc(new McpAdapter(h.state), request)).rejects.toThrow(/^\[TOOL_NOT_CALLABLE\].* in your own shell: node scripts\/pytest-qa\.mjs <files>$/);
+    expect(createToolExecutor).not.toHaveBeenCalled();
+    expect(fs.existsSync(receipts())).toBe(false);
+  });
+
+  it('settings.toolbox.disabled hides a command, and describe and run refuse it', async () => {
+    share(tests, command('build'));
+    setToolbox({ disabled: [tests.id] });
+    expect(await call({ action: 'search' })).toEqual({ total: 1, tools: [], commands: [command('build')] });
+    for (const action of ['describe', 'run']) expect(await refusal({ action, tool: tests.id })).toMatch(/^\[TOOL_DISABLED\]/);
+  });
+
+  it('the description holds the search-first rule', () => {
+    expect(toolboxTool(h.state).description).toContain('efore you run a big job (tests, a build, a benchmark) or write a script for one, '
+      + 'search moe.toolbox and use a shared command that fits');
+  });
+});
+
 const invocationId = 'inv-' + 'a'.repeat(32);
 const identity = parseToolboxManifest(manifest(spec('lint'))).tools[0].identity;
 const project = { scope: 'project', invocationId };

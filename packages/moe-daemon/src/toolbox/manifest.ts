@@ -1,7 +1,11 @@
 /**
- * Project toolbox manifest, protocol 1: {protocol: 1, tools: ToolboxTool[]}, declarative tool specs a project commits.
- * Pure: text in, normalized specs out, no IO and no module state. The first violation throws invalidInput with the
- * field's path. A refusal never echoes a value; an unknown or repeated key name is escaped and cut.
+ * Project toolbox manifest, protocol 1: {protocol: 1, tools: ToolboxTool[], commands?: ToolboxCommand[]}, declarative
+ * specs a project commits. Pure: text in, normalized specs out, no IO and no module state. The first violation throws
+ * invalidInput with the field's path. A refusal never echoes a value; an unknown or repeated key name is escaped and cut.
+ *
+ * A tool runs in a Moe VM. A shared command is one line that an agent runs in its own shell: the daemon only lists it, so
+ * it has no identity and needs no approval. Ids are unique across both lists. tools may be absent or empty only beside
+ * commands, and the parsed manifest has a commands key only when the text has one.
  *
  * Tool identity: 'sha256:' + hex sha256 of 'moe-toolbox-tool\0' + the canonical JSON of {protocol, tool}, where tool is the
  * normalized spec without identity. Canonical JSON sorts object keys by UTF-16 code unit and has no whitespace. Normalized:
@@ -29,6 +33,9 @@ const ARGUMENT_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 // No control characters, and no lone surrogates: spawn would replace one, so the argv run would not be the argv approved.
 const ARGV = /^[^\p{Cc}\p{Cs}]{1,256}$/u;
+// One line that is not blank. Zl and Zp are U+2028 and U+2029, which some readers show as a line break.
+const PURPOSE = /^(?!\s+$)[^\p{Cc}\p{Cs}\p{Zl}\p{Zp}]{1,200}$/u;
+const RUN = /^(?!\s+$)[^\p{Cc}\p{Cs}\p{Zl}\p{Zp}]{1,300}$/u;
 
 /** A committed file pinned by the lowercase hex sha256 of its bytes. */
 export interface ToolboxFile { readonly path: string; readonly sha256: string }
@@ -53,7 +60,13 @@ export interface ToolboxTool {
   /** Depends on content only, so one spec has one identity in every project. */
   readonly identity: string;
 }
-export interface ToolboxManifest { readonly protocol: typeof PROTOCOL; readonly tools: readonly ToolboxTool[] }
+/** purpose says what the command does. run is the text for the agent's shell and may hold <placeholders>. */
+export interface ToolboxCommand { readonly id: string; readonly purpose: string; readonly run: string }
+export interface ToolboxManifest {
+  readonly protocol: typeof PROTOCOL;
+  readonly tools: readonly ToolboxTool[];
+  readonly commands?: readonly ToolboxCommand[];
+}
 
 type Fields = Record<string, unknown>;
 // Same folding as snapshotManifest.ts, so two paths one case-insensitive checkout merges are one path here.
@@ -202,6 +215,15 @@ function parseTool(field: string, value: unknown): ToolboxTool {
   return { ...tool, identity: `sha256:${digest}` };
 }
 
+function parseCommand(field: string, value: unknown): ToolboxCommand {
+  const raw = fields(field, value, ['id', 'purpose', 'run']);
+  return {
+    id: text(`${field}.id`, raw.id, TOOL_ID),
+    purpose: text(`${field}.purpose`, raw.purpose, PURPOSE),
+    run: text(`${field}.run`, raw.run, RUN),
+  };
+}
+
 // JSON.parse silently keeps the last of a repeated key. json is already valid JSON here, so a string followed by ':' is a
 // key, and decoding each one also catches a repeat hidden in an escape.
 export function refuseRepeatedKeys(json: string): void {
@@ -229,7 +251,10 @@ export function parseToolboxManifest(json: string): ToolboxManifest {
   refuseRepeatedKeys(json);
   // Before the key check: a later major may add root keys, and its version is the useful refusal.
   if (record('manifest', parsed).protocol !== PROTOCOL) throw invalidInput('protocol', 'unsupported protocol major');
-  const tools = list('tools', fields('manifest', parsed, ['protocol', 'tools']).tools, 1, 64, parseTool);
-  refuseDuplicates(tools.map(tool => tool.id), i => `tools[${i}].id`);
-  return { protocol: PROTOCOL, tools };
+  const raw = fields('manifest', parsed, ['protocol', 'tools', 'commands']);
+  const commands = raw.commands === undefined ? undefined : list('commands', raw.commands, 1, 64, parseCommand);
+  const tools = commands && raw.tools === undefined ? [] : list('tools', raw.tools, commands ? 0 : 1, 64, parseTool);
+  refuseDuplicates([...tools, ...(commands ?? [])].map(({ id }) => id),
+    i => (i < tools.length ? `tools[${i}].id` : `commands[${i - tools.length}].id`));
+  return { protocol: PROTOCOL, tools, ...(commands && { commands }) };
 }

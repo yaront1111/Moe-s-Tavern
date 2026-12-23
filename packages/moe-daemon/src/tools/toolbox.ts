@@ -2,6 +2,9 @@
  * moe.toolbox: the one MCP entry point to a project's own tools. tools/list never names a project tool, so an open
  * session reaches a newly approved one on its next call. Discovery and run read the manifest from the daemon's project root,
  * not from .moe/: a worktree landing never carries a .moe/ path, so a tool change there could not be reviewed and landed.
+ *
+ * The manifest's shared commands are only listed: any caller finds and describes one, and runs its text in its own shell.
+ * run refuses a command before anything is pinned, recorded or started.
  */
 import { isUtf8 } from 'node:buffer';
 import { constants } from 'node:fs';
@@ -61,8 +64,8 @@ const inputSchema = {
   type: 'object',
   properties: {
     action: { type: 'string', enum: ACTIONS },
-    query: { type: 'string', maxLength: MAX_QUERY, description: 'search only: part of a tool id, in any case' },
-    tool: { type: 'string', maxLength: 64, description: 'describe and run: a tool id that search returned' },
+    query: { type: 'string', maxLength: MAX_QUERY, description: 'search only, in any case: words that all occur in the id or purpose of a shared command, or part of a tool id' },
+    tool: { type: 'string', maxLength: 64, description: 'describe: an id that search returned; run: a tool id, never a shared command' },
     identity: { type: 'string', description: 'run: exact tool identity returned by describe' },
     args: { type: 'object', description: 'run: declared argument values by name, or {} for none' },
     invocationId: { type: 'string', pattern: '^inv-[0-9a-f]{32}$', description: 'run and result: caller-chosen id; reuse for retries' },
@@ -81,9 +84,12 @@ const inputSchema = {
 export function toolboxTool(_state: StateManager): ToolDefinition {
   return {
     name: 'moe.toolbox',
-    description: 'Find this project\'s own approved tools, which tools/list never names. search lists the ones you can use (at most '
-      + `${MAX_RESULTS}; narrow with query), describe returns one tool's identity, arguments, scope and limits. `
-      + 'run starts a read-only invocation and returns its id. Poll result for the advisory receipt, never required-check evidence.',
+    description: 'Find this project\'s shared commands and approved tools, which tools/list never names. Before you run a big job '
+      + '(tests, a build, a benchmark) or write a script for one, search moe.toolbox and use a shared command that fits. '
+      + 'A shared command does one whole job and prints a short result: run its `run` text in your own shell, with the <placeholders> filled in. '
+      + `search lists what you can use (at most ${MAX_RESULTS}; narrow with query). describe returns a command's purpose and run text, `
+      + 'or a tool\'s identity, arguments, scope and limits. '
+      + 'run is for tools only: it starts a read-only invocation and returns its id. Poll result for the advisory receipt, never required-check evidence.',
     inputSchema,
     // Hashing and execution stay outside the mutex. The invocation service serializes its own writes.
     blocking: true,
@@ -101,8 +107,13 @@ export function toolboxTool(_state: StateManager): ToolDefinition {
       const { project } = state;
       if (!project) throw invalidState('Project', 'not loaded', 'loaded');
 
+      const { disabled } = readToolboxTrust(project.settings); // a malformed setting refuses even a search that has no tool to check
+
       if (action === 'search') {
-        readToolboxTrust(project.settings); // a malformed setting refuses even a search that has no tool to check
+        const words = query.toLowerCase().split(/\s+/); // an empty word matches every command
+        const commands = manifest.commands?.filter(({ id, purpose }) => !disabled.includes(id)
+          && words.every(word => id.includes(word) || purpose.toLowerCase().includes(word)));
+        const shown = commands?.slice(0, MAX_RESULTS);
         const found = manifest.tools.flatMap(({ id }) => {
           try {
             return [assertCallable(state, project, manifest, id, workerId)];
@@ -111,7 +122,19 @@ export function toolboxTool(_state: StateManager): ToolDefinition {
             throw error;
           }
         }).filter(({ id }) => id.includes(query.toLowerCase()));
-        return { total: found.length, tools: found.slice(0, MAX_RESULTS).map(({ id, version, outcomes }) => ({ id, version, outcomes })) };
+        return {
+          total: found.length + (commands?.length ?? 0),
+          tools: found.slice(0, MAX_RESULTS - (shown?.length ?? 0)).map(({ id, version, outcomes }) => ({ id, version, outcomes })),
+          ...(shown && { commands: shown }),
+        };
+      }
+
+      const command = manifest.commands?.find(({ id }) => id === toolId);
+      if (command) {
+        const refuse = (reason: string, code: string) => new MoeError(MoeErrorCode.NOT_ALLOWED, reason, undefined, code);
+        if (disabled.includes(toolId)) throw refuse(`The project owner disabled command ${toolId} in settings.toolbox`, 'TOOL_DISABLED');
+        if (action === 'describe') return command;
+        throw refuse(`${toolId} is a shared command, which the daemon never runs. Run it in your own shell: ${command.run}`, 'TOOL_NOT_CALLABLE');
       }
 
       const { id, version, identity, outcomes, arguments: parameters, scope, limits } = assertCallable(state, project, manifest, toolId, workerId);
