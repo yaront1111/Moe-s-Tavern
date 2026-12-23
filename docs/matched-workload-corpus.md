@@ -124,6 +124,29 @@ for (const { workload } of MATCHED_CORPUS.cases) {
 // Reset a case: createCodingSnapshot(workload) again returns a new directory with the frozen bytes and digest.
 ```
 
+## Comparing recorded runs
+
+Use one config for both arms. Replace the example pins with the actual Moe commit, requested models and tool identity; only the after arm enables the listed tools.
+
+```json
+{
+  "version": 1, "corpusVersion": 1, "moeCommit": "35cf53c8444ebe1ca27e68bfbe8c5ca4896bac71", "wallClockCapMs": 3600000,
+  "roles": [
+    {"role": "architect", "cli": "claude", "model": "claude-opus-5-6", "effort": "max"},
+    {"role": "worker", "cli": "claude", "model": "claude-opus-5-6", "effort": "max"},
+    {"role": "qa", "cli": "claude", "model": "claude-opus-5-6", "effort": "max"}
+  ],
+  "tools": [{"tool": "lint", "identity": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]
+}
+```
+
+```sh
+node scripts/analyze-baseline.mjs --records before/records --project before/usage --expected expected.json \
+  --comparison comparison.json --after-records after/records --after-project after/usage
+```
+
+A gap (missing evidence or a mismatched pin) excludes the pair, not just one run; matched failures and rejections still count. An avoided invocation is the signed before-minus-after launch count only when both runs passed the held-out assessment and both logs are complete. A report is conclusive only when every workload matches, both arms have complete usage and the after arm loses no held-out acceptance. This is one observation per arm, not a cost or subscription-quota estimate. Missing tool stores are unknown; an observed empty store does not prove tools were enabled.
+
 ## What this corpus is not
 
 - Validating or assembling it is not baseline execution and not model-quality evidence. Savings or quality claims

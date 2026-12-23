@@ -561,6 +561,8 @@ test('each isolated delivery-record defect is incomplete, never a recorded deliv
 // CQ-M04 baseline outcome report. Acceptance comes only from the held-out
 // assessment; Moe status, QA counts and tokens are record-only. Unknown stays null.
 import * as baseline from '../baseline-report.mjs';
+import * as baselineRecord from '../baseline-record.mjs';
+import * as comparison from '../baseline-comparison.mjs';
 import { statSync } from 'node:fs';
 
 const baselineCli = fileURLToPath(new URL('../analyze-baseline.mjs', import.meta.url));
@@ -621,6 +623,29 @@ const unknownUsage = (taskId, reason) => ({ status: 'unknown', reason, taskId, r
   totals: Object.fromEntries(fields.map(field => [field, metric(null, null)])), coverageScope: null, codexStreamCoverage: null });
 const manifestOf = ids => ({ corpusVersion: 1, workloads: ids.map(id => ({ id, category: categoryOf(id), caseDigest: digestOf('1') })) });
 const RECORD_ONLY = 'Moe task status, QA approvals, rejections and reopen counts are record-only; acceptance comes only from the held-out assessment.';
+
+const comparisonConfig = () => ({ version: 1, corpusVersion: 1, moeCommit: commitA, wallClockCapMs: 3600000,
+  roles: baseline.BASELINE_ROLES.map(role => ({ role, cli: 'claude', model: 'claude-opus-5-6', effort: 'max' })),
+  tools: [{ tool: 'lint', identity: digestOf('a') }] });
+
+test('comparison config is strict and detaches and freezes both arms’ pins', () => {
+  const config = comparisonConfig();
+  const read = baselineRecord.readComparisonConfig(config);
+  assert.deepEqual(read, config);
+  assert.notEqual(read.roles[0], config.roles[0]);
+  assert.ok(Object.isFrozen(read.tools[0]));
+  for (const [edit, error] of [
+    [c => { c.extra = true; }, /comparison.extra/],
+    [c => { c.roles[0].model = null; }, /roles\[0\].model/],
+    [c => c.roles.pop(), /comparison.roles/],
+    [c => c.tools.push(c.tools[0]), /tools\[1\].tool: is a duplicate/],
+    [c => { c.tools[0].identity = digestOf('A'); }, /tools\[0\].identity/],
+  ]) {
+    const invalid = comparisonConfig();
+    edit(invalid);
+    assert.throws(() => baselineRecord.readComparisonConfig(invalid), error);
+  }
+});
 
 test('baseline record contract returns a detached deep-frozen copy and keeps unknown counters null', () => {
   assert.equal(baseline.BASELINE_RECORD_VERSION, 1);
@@ -952,6 +977,122 @@ test('an overflowed workload total stays unknown in the baseline summary instead
   }
   assert.deepEqual(build(10, 5).summary.efficiency, { observedTokens: 15, acceptedChanges: 2, observedTokensPerAcceptedChange: 7.5, complete: true });
   assert.deepEqual(build(10, 5, ['codex']).summary.efficiency, { observedTokens: 15, acceptedChanges: 2, observedTokensPerAcceptedChange: 7.5, complete: false });
+});
+
+const comparisonId = 'maintenance-a';
+function comparisonFixture(t, extra = {}) {
+  const config = comparisonConfig(), root = scratch(t, 'comparison'), ids = [comparisonId, ...Object.keys(extra)];
+  const arm = (side, roles) => {
+    const project = path.join(root, side), records = [], receipts = {};
+    for (const id of ids) {
+      const taskId = `task-${id}`, pins = config.roles.map(pin => ({ ...pin, model: 'served-model', launches: Number(roles.includes(pin.role)) }));
+      records.push(outcome(id, { 'run.cliVersion': '2.0', 'run.roles': pins, ...(extra[id]?.[side] ?? {}) }));
+      receipts[id] = roles.map(role => row({ taskId, role, launchId: role, sessionId: role, eventId: role,
+        requestedModel: config.roles.find(pin => pin.role === role).model, reportedModels: ['served-model'], usage: measured }));
+      if (side === 'after') receipts[id].push({ ...receipts[id][0], eventId: 'resumed-qa' });
+      writeToolboxReceipts(path.join(project, id), side === 'before' ? [] : [diagnostic(1, taskId, config.tools[0])]);
+    }
+    return { records, usageByWorkload: writeUsage(project, receipts) };
+  };
+  return { root, config, expected: manifestOf(ids), before: arm('before', baseline.BASELINE_ROLES), after: arm('after', ['qa']) };
+}
+
+test('matched comparison attributes deduplicated usage and signed avoidance, with tool time separate', t => {
+  const input = comparisonFixture(t), report = comparison.buildComparisonReport(input);
+  assert.equal(report.conclusive, true);
+  assert.deepEqual(report.pairs[0].invocationsAvoided, { reason: null, total: 2, byRole: { architect: 1, worker: 1, qa: 0 } });
+  const { before, after } = report.metrics;
+  for (const field of fields) assert.deepEqual(after.byRole.qa.usage[field], metric(measured[field], 0));
+  assert.equal(after.byRole.qa.launches.observed, 1);
+  assert.equal(after.byRole.worker.usage.totalTokens.observedTokens, 0);
+  assert.equal(before.efficiency.observedTokensPerAcceptedChange, 3600);
+  assert.equal(after.efficiency.observedTokensPerAcceptedChange, 1200);
+  assert.equal(report.delta.tokensPerAcceptedChange, -2400);
+  assert.equal(report.delta.latency.endToEndMs, 0);
+  assert.equal(after.latency.endToEndMs.observed, 1800000);
+  assert.equal(report.diagnosticTools.before.invocations.observed, 0);
+  assert.equal(report.diagnosticTools.after.invocations.observed, 1);
+  assert.equal(report.diagnosticTools.after.durationMs.observedMs, 40);
+  assert.doesNotMatch(JSON.stringify(report) + comparison.formatComparisonReport(report), /\$\d|["']?(?:price|savings|costUSD)["']?\s*:/i);
+  input.after.records[0].notes.push('malformed receipt lines skipped');
+  assert.equal(comparison.buildComparisonReport(input).pairs[0].invocationsAvoided.total, null);
+});
+
+test('each comparison gap independently excludes the pair and its metrics', t => {
+  const input = comparisonFixture(t);
+  for (const [gap, edit] of [
+    ['after.record', a => a.records.pop()], ['after.usage', a => { a.usageByWorkload = {}; }],
+    ['after.caseDigest', (a, r) => { r.workload.caseDigest = digestOf('b'); }],
+    ['after.corpusVersion', (a, r) => { r.workload.corpusVersion = 2; }],
+    ['after.moeCommit', (a, r) => { r.run.moeCommit = 'a'.repeat(40); }],
+    ['after.wallClockCapMs', (a, r) => { r.run.wallClockCapMs++; }],
+    ...['snapshotDigest', 'platform', 'nodeVersion', 'cliVersion'].map(key =>
+      [key, (a, r) => { (key === 'snapshotDigest' ? r.workload : r.run)[key] = key === 'snapshotDigest' ? digestOf('b') : 'other'; }]),
+    ['cliVersion', (a, r) => { r.run.cliVersion = null; }],
+    ['after.roles.qa.cli', (a, r) => { r.run.roles[2].cli = 'codex'; }],
+    ['after.roles.qa.model', (a, r, u) => { u.byRole[0].requestedModels = ['other']; }],
+    ['after.roles.qa.effort', (a, r, u) => { u.byRole[0].requestedEfforts = ['low']; }],
+    ['roles.qa.servedModels', (a, r, u) => { u.byRole[0].reportedModels = ['other']; }],
+    ['after.usage.role', (a, r, u) => { u.byRole[0].role = null; }],
+    ['after.toolStore', (a, r, u) => { delete u.diagnosticTools; }],
+    ['after.toolStore', (a, r, u) => { u.diagnosticTools.status = 'incomplete'; }],
+    ['before.toolInvocations', (a, r, u, b) => { b.diagnosticTools = u.diagnosticTools; }],
+    ['after.toolIdentity', (a, r, u) => { u.diagnosticTools.tools[0].identity = identity2; }],
+    ['after.toolIdentity', (a, r, u) => { u.diagnosticTools.tools[0].tool = 'other'; }],
+  ]) {
+    const sample = structuredClone(input), { after, before } = sample;
+    edit(after, after.records[0], after.usageByWorkload[comparisonId].wholeTasks[0], before.usageByWorkload[comparisonId].wholeTasks[0]);
+    const report = comparison.buildComparisonReport(sample);
+    assert.equal(report.pairs[0].matched, false, gap);
+    assert.ok(report.pairs[0].gaps.includes(gap), gap);
+    assert.equal(report.pairs[0].invocationsAvoided.total, null, gap);
+    assert.equal(report.metrics.before.efficiency.observedTokens, null, gap);
+    assert.equal(report.conclusive, false, gap);
+  }
+});
+
+test('a newly rejected workload lowers tokens but its usage still counts and acceptance regresses', t => {
+  const input = comparisonFixture(t, { 'defect-a': { after: { 'assessment.criteria.0.result': 'fail' } } });
+  const report = comparison.buildComparisonReport(input);
+  assert.deepEqual(report.reasons, ['lost-acceptance']);
+  assert.equal(report.delta.acceptedChanges, -1);
+  assert.equal(report.metrics.after.efficiency.observedTokensPerAcceptedChange, 2400);
+  assert.equal(report.metrics.before.efficiency.observedTokensPerAcceptedChange, 3600);
+  assert.equal(report.pairs[1].invocationsAvoided.reason, 'not-accepted-in-both');
+});
+
+test('an unknown launch keeps known usage but invalidates deltas and avoidance', t => {
+  const input = comparisonFixture(t), project = path.join(input.root, 'after'), taskId = `task-${comparisonId}`;
+  const qa = row({ role: 'qa', taskId, requestedModel: input.config.roles[2].model, reportedModels: ['served-model'] });
+  input.after.usageByWorkload = writeUsage(project, { [comparisonId]: [qa, { ...qa, launchId: 'failed', sessionId: null,
+    eventId: 'failed-event', usage: unknown, outcome: 'unknown' }] });
+  input.after.records[0].run.roles[2].launches = 2;
+  const report = comparison.buildComparisonReport(input);
+  assert.equal(report.pairs[0].matched, true);
+  assert.equal(report.pairs[0].invocationsAvoided.reason, 'incomplete-usage');
+  assert.equal(report.pairs[0].invocationsAvoided.total, null);
+  assert.deepEqual(report.metrics.after.byRole.qa.usage.totalTokens, metric(1200, 1));
+  assert.deepEqual(report.metrics.after.byRole.worker.launches, { observed: null, unknownRecords: 1 });
+  assert.equal(report.delta.usage.totalTokens, null);
+  assert.match(comparison.formatComparisonReport(report), /worker: launches \| 1 \| unknown/);
+});
+
+test('comparison CLI is opt-in, refuses incomplete flags and reads both arms', t => {
+  const input = comparisonFixture(t);
+  const write = (name, value) => { const file = path.join(input.root, name); writeFileSync(file, JSON.stringify(value)); return file; };
+  const cli = (...args) => spawnSync(process.execPath, [baselineCli, ...args], { encoding: 'utf8' });
+  const config = write('comparison.json', input.config), expected = write('expected.json', input.expected);
+  for (const side of ['before', 'after']) write(`${side}/record.json`, input[side].records[0]);
+  const before = path.join(input.root, 'before'), after = path.join(input.root, 'after');
+  for (const flags of [['--after-records', after], ['--after-project', after], ['--comparison', config, '--after-records', after],
+    ['--comparison', config, '--expected', expected]]) {
+    const run = cli('--records', before, ...flags);
+    assert.equal(run.status, 1); assert.equal(run.stdout, ''); assert.match(run.stderr, /Usage: .*--after-project/);
+  }
+  const run = cli('--records', before, '--project', before, '--comparison', config, '--expected', expected,
+    '--after-records', after, '--after-project', after, '--json');
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), comparison.buildComparisonReport(input));
 });
 
 // CQ-M04c archived baseline: the committed n=1 execution under docs/baselines/cq-m04.

@@ -188,3 +188,27 @@ export function readExpectedManifest(raw) {
   unique(workloads, 'id', 'expected.workloads');
   return freeze({ corpusVersion, workloads });
 }
+
+// One set of pins for both arms; only the after arm enables these tools.
+export function readComparisonConfig(raw) {
+  const value = plain(raw, 'comparison', ['version', 'corpusVersion', 'moeCommit', 'wallClockCapMs', 'roles', 'tools']);
+  if (value.version !== 1) fail('comparison.version', 'must be 1');
+  const roles = Array.from(list(value.roles, 'comparison.roles', 3, 3), (entry, index) => {
+    const at = `comparison.roles[${index}]`;
+    const item = plain(entry, at, ['role', 'cli', 'model', 'effort']);
+    return { role: oneOf(item.role, `${at}.role`, BASELINE_ROLES),
+      cli: text(item.cli, `${at}.cli`, 64), model: text(item.model, `${at}.model`, 128),
+      effort: text(item.effort, `${at}.effort`, 32) };
+  });
+  const tools = Array.from(list(value.tools, 'comparison.tools', 1, 16), (entry, index) => {
+    const at = `comparison.tools[${index}]`;
+    const item = plain(entry, at, ['tool', 'identity']);
+    return { tool: pattern(item.tool, `${at}.tool`, /^[a-z][a-z0-9-]{0,63}$/, 'must match [a-z][a-z0-9-]{0,63}'),
+      identity: pattern(item.identity, `${at}.identity`, DIGEST, DIGEST_RULE) };
+  });
+  unique(roles, 'role', 'comparison.roles');
+  unique(tools, 'tool', 'comparison.tools');
+  return freeze({ version: 1, corpusVersion: int(value.corpusVersion, 'comparison.corpusVersion', 1),
+    moeCommit: pattern(value.moeCommit, 'comparison.moeCommit', /^[0-9a-f]{40}$/, 'must be 40 lowercase hex characters'),
+    wallClockCapMs: int(value.wallClockCapMs, 'comparison.wallClockCapMs', 1), roles, tools });
+}
