@@ -54,8 +54,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -67,12 +67,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:14:35.724Z",
-  "updatedAt": "2026-12-23T21:22:36.057Z",
+  "updatedAt": "2026-12-23T21:26:20.060Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:15:46.214Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:26:08.037Z",
+    "wallClockMs": 621823
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -109,10 +111,11 @@
   "planApprovedAt": "2026-12-23T21:16:50.343Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T21:16:49Z",
-    "at": "2026-12-23T21:22:16.869Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T21:22:27Z",
+    "at": "2026-12-23T21:26:20.060Z"
   },
   "workStartedAt": "2026-12-23T21:17:17.020Z",
   "reviewStartedAt": "2026-12-23T21:21:57.385Z",
@@ -151,5 +154,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:26:08.037Z",
+  "reviewCompletedAt": "2026-12-23T21:26:08.037Z",
+  "reviewSummary": "Reviewed completion a556894a (on moe/work-2026-10-24; tree b787a421 equals the candidate treeSha). 5 files, +25/-22, matches the plan, no drift.\n\nRe-run: `cd moe-jetbrains && ./gradlew test --rerun` on a git archive snapshot of a556894a, JDK 21, under the jetbrains-gradle lease: BUILD SUCCESSFUL, 54 suites, 788 tests, 0 failures, 0 errors, 6 skipped (ManagedVmPresentationTest 9/0, ClientVerdictCorpusTest 3/0).\n\nDoD 1: panel line removed; git grep for strongProfile|STRONG_PROFILE in moe-jetbrains/src at the commit finds nothing; bundle key gone.\nDoD 2: the only moe.managedVm.* value matching unavailable|certified|verified-local|isolation|runner evidence is notVerified (\"The Moe daemon decides whether verified-local is ready\"), which claims no state. Both halves are tested (bundle-text test and P4). Mutant with the old texts restored: 2 of 9 fail, those two.\nDoD 3: gate above.\n\ndocs/DEVELOPMENT.md client verification row still describes the old line for both IDEs; task-ba38ae04 step 2 covers it. Not verified: the tab in a running IDE.",
+  "requiredCheckAtDone": null
 }
