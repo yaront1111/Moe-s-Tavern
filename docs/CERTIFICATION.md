@@ -74,7 +74,7 @@ node <repo>\scripts\local-runner\cli.mjs certify --work-dir C:\moe-certify
 **Resources and duration.** A run launches nine VMs: the certify VM, three for `check-containment`, one each for
 `cancellation` and `recovery`, and three for `canary-check`. Two run at once, each with 2 CPUs, 4 GiB of memory and a
 20 GiB disk, so the host needs room for twice that. Readiness waits up to 15 minutes for each VM. The recorded runs
-below took about 16 minutes (linux x64) and about 6 minutes (win32 x64); each report's `startedAt` and `finishedAt`
+below took about 17 minutes (linux x64) and about 8 minutes (win32 x64); each report's `startedAt` and `finishedAt`
 record its own.
 
 **Network.** The first run downloads the pinned image (about 600 MB, from cloud-images.ubuntu.com), the pinned Node
@@ -215,28 +215,32 @@ A host with no recorded report is unsupported. Each recorded report follows the 
 
 | Platform | Arch | Multipass | Image sha256 | Supervisor sha256 | Finished | Report sha256 |
 |---|---|---|---|---|---|---|
-| `win32` | `x64` | `1.17.0+win` | `04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94` | `616463b7d33cf5d0efa79d5540d0911a5c56a6899b63b244ce60116e1aec0c0e` | `2026-11-01T14:55:29.922Z` | `48dd267538e707af6d9b830b6dd855049229879d5dbbf2da8adf8c8a05beb9a0` |
-| `linux` | `x64` | `1.17.0` | `04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94` | `616463b7d33cf5d0efa79d5540d0911a5c56a6899b63b244ce60116e1aec0c0e` | `2026-11-01T14:45:57.726Z` | `e793c7c6b4468fe2f33ab7c41f299800af382334e09f7c48d22cc70cc0181b12` |
+| `win32` | `x64` | `1.17.0+win` | `04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94` | `adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb` | `2026-12-23T09:12:41.475Z` | `94b2a21e3d5abadc04958977e396c30d0a9935e2e27f398b4d809d3255af4ee2` |
+| `linux` | `x64` | `1.17.0` | `04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94` | `adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb` | `2026-12-23T09:02:39.035Z` | `999c33098f6fa243663dd9d048132b2fb1d34f03cb0f26322de822c1f1c279ad` |
 | `darwin` | `x64` | unsupported: no report | | | | |
 | `darwin` | `arm64` | unsupported: no report | | | | |
 
-Both reports come from native `cli.mjs certify` runs of commit `106284b0dd736a1000e1e70ab00a3bd8a71005a9`. Each block
+Both reports come from native `cli.mjs certify` runs of commit `41cf94969f11eaa9b25f7c606d841299819a3987`. Each block
 below is the report file's one JSON line; with its trailing newline it hashes to the table's report sha256.
 
 ### `win32` `x64`
 
-`certification-win32-x64-20261101T144956Z-5dc2a2.json`, from Windows x64 with Multipass 1.17.0+win (`hcs`). The host's
-`qgc` /32 network adapter was disabled during the run (canonical/multipass#5486):
+
+`certification-win32-x64-20261223T090441Z-b0a309.json`, from Windows x64 with Multipass 1.17.0+win (`hcs`) and Node v24.16.0.
+On this host, the Windows hosts file pinned `cloud-images.ubuntu.com` to IPv4 (`185.125.190.37`) because the IPv6
+route did not connect. The host's `~/.moe` ACL was restricted to the account owner, SYSTEM and Administrators
+so OpenSSH would accept the per-VM private key. Neither workaround changed Moe code:
 
 ```json
-{"kind":"isolation-certification","version":1,"platform":"win32","arch":"x64","transport":"native","provider":{"name":"multipass","version":"1.17.0+win"},"image":{"sourceSha256":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94","providerImageHash":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"},"supervisorSha256":"616463b7d33cf5d0efa79d5540d0911a5c56a6899b63b244ce60116e1aec0c0e","startedAt":"2026-11-01T14:49:56.153Z","finishedAt":"2026-11-01T14:55:29.922Z","checks":[{"id":"provision","result":"passed","code":null},{"id":"readiness","result":"passed","code":null},{"id":"no-mounts","result":"passed","code":null},{"id":"bridge-framing","result":"passed","code":null},{"id":"bridge-eof","result":"passed","code":null},{"id":"guest-network","result":"passed","code":null},{"id":"writer-containment","result":"passed","code":null},{"id":"check-containment","result":"passed","code":null},{"id":"controller-replacement","result":"passed","code":null},{"id":"cancellation","result":"passed","code":null},{"id":"recovery","result":"passed","code":null},{"id":"canary-check","result":"passed","code":null},{"id":"teardown","result":"passed","code":null}],"certified":true,"executionReady":false}
+{"kind":"isolation-certification","version":1,"platform":"win32","arch":"x64","transport":"native","provider":{"name":"multipass","version":"1.17.0+win"},"image":{"sourceSha256":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94","providerImageHash":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"},"supervisorSha256":"adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb","startedAt":"2026-12-23T09:04:41.554Z","finishedAt":"2026-12-23T09:12:41.475Z","checks":[{"id":"provision","result":"passed","code":null},{"id":"readiness","result":"passed","code":null},{"id":"no-mounts","result":"passed","code":null},{"id":"bridge-framing","result":"passed","code":null},{"id":"bridge-eof","result":"passed","code":null},{"id":"guest-network","result":"passed","code":null},{"id":"writer-containment","result":"passed","code":null},{"id":"check-containment","result":"passed","code":null},{"id":"controller-replacement","result":"passed","code":null},{"id":"cancellation","result":"passed","code":null},{"id":"recovery","result":"passed","code":null},{"id":"canary-check","result":"passed","code":null},{"id":"teardown","result":"passed","code":null}],"certified":true,"executionReady":false}
 ```
 
 ### `linux` `x64`
 
-`certification-linux-x64-20261101T142954Z-2a9fc9.json`, from Ubuntu 24.04 x64 under WSL2 with the Multipass 1.17.0 snap
-(`qemu`):
+
+`certification-linux-x64-20261223T084527Z-00ca70.json`, from Linux x64 under WSL with Multipass 1.17.0 and Node v24.21.0.
+No workaround was used:
 
 ```json
-{"kind":"isolation-certification","version":1,"platform":"linux","arch":"x64","transport":"native","provider":{"name":"multipass","version":"1.17.0"},"image":{"sourceSha256":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94","providerImageHash":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"},"supervisorSha256":"616463b7d33cf5d0efa79d5540d0911a5c56a6899b63b244ce60116e1aec0c0e","startedAt":"2026-11-01T14:29:54.550Z","finishedAt":"2026-11-01T14:45:57.726Z","checks":[{"id":"provision","result":"passed","code":null},{"id":"readiness","result":"passed","code":null},{"id":"no-mounts","result":"passed","code":null},{"id":"bridge-framing","result":"passed","code":null},{"id":"bridge-eof","result":"passed","code":null},{"id":"guest-network","result":"passed","code":null},{"id":"writer-containment","result":"passed","code":null},{"id":"check-containment","result":"passed","code":null},{"id":"controller-replacement","result":"passed","code":null},{"id":"cancellation","result":"passed","code":null},{"id":"recovery","result":"passed","code":null},{"id":"canary-check","result":"passed","code":null},{"id":"teardown","result":"passed","code":null}],"certified":true,"executionReady":false}
+{"kind":"isolation-certification","version":1,"platform":"linux","arch":"x64","transport":"native","provider":{"name":"multipass","version":"1.17.0"},"image":{"sourceSha256":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94","providerImageHash":"04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94"},"supervisorSha256":"adee5b3d7c577e37271e56a9423a8611f7aafe084d62b0a6fbb4931b04211fcb","startedAt":"2026-12-23T08:45:27.187Z","finishedAt":"2026-12-23T09:02:39.035Z","checks":[{"id":"provision","result":"passed","code":null},{"id":"readiness","result":"passed","code":null},{"id":"no-mounts","result":"passed","code":null},{"id":"bridge-framing","result":"passed","code":null},{"id":"bridge-eof","result":"passed","code":null},{"id":"guest-network","result":"passed","code":null},{"id":"writer-containment","result":"passed","code":null},{"id":"check-containment","result":"passed","code":null},{"id":"controller-replacement","result":"passed","code":null},{"id":"cancellation","result":"passed","code":null},{"id":"recovery","result":"passed","code":null},{"id":"canary-check","result":"passed","code":null},{"id":"teardown","result":"passed","code":null}],"certified":true,"executionReady":false}
 ```

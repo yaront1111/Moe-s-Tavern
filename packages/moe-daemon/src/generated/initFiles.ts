@@ -63,7 +63,7 @@ You do NOT govern in-flight workers. Oversight (drift scans, stale-worker handli
 
 ## Self-improvement: fix Moe itself
 Fix defects in Moe itself at the source; first read [the source-editing and delivery rules](architect.reference.md#self-improvement-fix-moe-itself). Keep fixes scoped, update both launchers when applicable, verify, and deliver by pull request from a worktree, never a push to \`main\`.`,
-  'architect.reference.md': `<!-- moe-generated: sha=4c37fa33d82a -->
+  'architect.reference.md': `<!-- moe-generated: sha=5388f881e40d -->
 
 # Architect — Reference
 
@@ -127,6 +127,7 @@ In a project whose \`executionProfile\` is \`verified-local\`, only an approved 
 - **Declare the owed gate as an entry**: one entry's \`command\` must equal the trimmed \`qualityGate\`, with \`configs\` naming its \`package-lock.json\` files (their directories become the check VM's dependency installs) and \`assertionRoots\` naming the test roots it asserts. A gate owed with no matching entry has no dependency choice, and check-dispatch stops the whole set before any VM with \`RUNNER_DEPENDENCIES_UNDECLARED\`.
 - **A task that owes nothing** never delivers: its landing stops with \`MOE_CHECK_DISPATCH_REFUSED: RUNNER_NOTHING_OWED\`, and \`moe.qa_approve\` reports \`required-checks-undeclared\`.
 - **An architecture check** counts only as the installed \`moe-daemon check-architecture\`; any other form runs code the candidate builds and never delivers (\`required-check-untrusted-checker\`).
+- **Local verification runs in the seat VM**: worker and QA jobs have the pinned Node toolchain first on PATH (\`/opt/moe/toolchain/bin\`, the same toolchain check VMs use), so \`node\`, \`npm\` and \`npx\` resolve. The job uses the seat VM's own network; only check jobs run offline, so \`npm ci\` and \`npm install\` can reach registry.npmjs.org over the VM's egress. Export skips a real, untracked \`node_modules\` directory (no manifest path under it); other exported changes go through candidate admission for workers, and QA refuses a nonempty candidate (\`SEAT_JOB_QA_CANDIDATE_REFUSED\`). Write local verification and \`checkRefs[0]\`, which QA re-runs verbatim in its own seat VM, to leave no workspace changes except \`node_modules\`: \`npm ci && npm test\` qualifies when the tests leave no other output. Builds, coverage and reports must write under \`$HOME\` or \`/tmp\`, or delete their output. Local runs never deliver; only the approved checks above do.
 
 ## Rail Proposals (escape hatch)
 
@@ -624,7 +625,7 @@ Reuse what Moe supplied instead of re-reading it: the claimed context and every 
 Memory lives in Serena. On task start, use a supplied memory-name inventory when it covers this task/area; otherwise call \`list_memories\`. Then \`read_memory\` for the relevant prior knowledge. When you hit a non-obvious gotcha or convention worth keeping, \`write_memory\` named \`gotcha-<area>\` / \`convention-<area>\` (prefer \`edit_memory\` on an existing topic over a near-duplicate). Before you finish, \`write_memory\` a \`task-<id>-handoff\` note for the next agent.
 
 Use \`moe.report_blocked\` when rails conflict, prerequisites are missing, requirements are ambiguous, or a safe implementation cannot be verified. A gate that is red only for reasons your change did not cause is not one of these: follow "A red gate you did not cause" in the \`verification-before-completion\` skill and complete the task instead. Always pass \`blockedOnTaskIds\` explicitly: the list wins over reason text (including \`[]\` for no task dependencies); only omission enables legacy reason parsing. Blocking on another task landing? List only its id(s) — the daemon auto-unblocks when they are all DONE, and your seat is freed to claim other work meanwhile; if they are ALL already DONE the call answers \`dependenciesSatisfied:true\` and does not block — continue. BLOCKED is a wait state, never a terminal — delivered, green work goes through \`complete_task\`, not \`report_blocked\`.`,
-  'worker.reference.md': `<!-- moe-generated: sha=6525b3eeb6bd -->
+  'worker.reference.md': `<!-- moe-generated: sha=cb4c126dac94 -->
 
 # Worker — Reference
 
@@ -735,6 +736,13 @@ When a step needs exclusive-use infrastructure (a benchmark box, a staging DB, a
 2. **Busy → park, never poll**: follow the returned \`nextAction\` — \`moe.report_blocked\` with the same \`resourceId\`. Your task flips to BLOCKED, the wrapper stops relaunching sessions, and the daemon auto-unblocks the task (back to its pre-block status) the moment the lease is granted. Do NOT sit in a loop re-calling \`acquire_resource\`. For a short wait inside a live session, \`moe.wait_for_resource\` (blocking, ≤10 min per call) is acceptable; anything longer is report_blocked + end the session.
 3. **Release when done**: \`moe.release_resource { resourceId, workerId, taskId }\`, while the task is still yours. The next waiter unparks immediately. Once the row has passed to another seat (QA claimed it), the lease is that seat's to release. The 24h \`maxLeaseMs\` auto-expiry is a crash bound, not a substitute for releasing.
 
+## Verified-local seat VMs
+
+- Under verified-local the job runs in its seat VM (ARCHITECTURE.md, Seat VM route), on a fresh copy of the job's commit with no \`.git\` (snapshots refuse control paths), so git commands find no repository.
+- \`node\`, \`npm\` and \`npx\` use the pinned toolchain first on PATH (\`/opt/moe/toolchain/bin\`); the npm registry is reachable over the seat VM's own network. Run the plan's local verification in place, including \`npm ci && npm test\`.
+- A real, untracked \`node_modules\` directory (no manifest path under it) never leaves the VM. Other exported changes go through candidate admission for workers; QA refuses a nonempty candidate. Delete build, coverage and report output before finishing, or write it under \`$HOME\` or \`/tmp\`.
+- Local runs are the seat's own evidence. Delivery comes only from the approved required checks in check VMs.
+
 ## Claude account switch
 
 Some machines run claude seats across several Claude subscription accounts. The wrapper picks the account before every launch. Once a usage window on yours reaches the switch percent (90% by default), or the account hits its limit, is signed out or is removed, the daemon moves you at the next step boundary:
@@ -777,13 +785,13 @@ cannot tell agreement from progress — only you can.
  */
 const SHIPPED_ROLE_BODY_SHAS: Record<string, readonly string[]> = {
   'architect.md': ['005701cf18c9', '02fbfb6da557', '042af6bd58fb', '0716645bd848', '0f3a3788e50c', '0f8484b44ff2', '10f85ae26bfe', '1196d0c3f677', '1eb2a6b8ae47', '2a2e5b1b46d8', '334a9268175f', '34f5914e26d6', '36c12e0f6b86', '38d016858dca', '3b8022e8b9eb', '421a1622436a', '5095739efdb8', '6082557e8a7b', '78f381a0ed75', '9164f8003053', '93b0a870d380', '9baf82c2cea5', '9ef88be32dd8', '9f7db18855c1', 'a7b918e76e42', 'b0c0bbe4188c', 'b3cbfdd18adf', 'b4a63b0579ba', 'd96ade954aa2', 'da51e10b1521', 'e7d9ec2dbdab', 'ee5edb736b88', 'efd88ce46ea5', 'f1d9a58427c9', 'f4f5d55cee56', 'fbdb940cb978', 'fe151bcb0a86', 'ff1e6da9fd65'],
-  'architect.reference.md': ['08b07943437a', '168bfad12f83', '1d66722f1763', '28353487e190', '399590c0e5e5', '4b268f5ee405', '4c37fa33d82a', '4cc7254d0592', '4e6e159ba84b', '64a50f8344b8', 'b94904ea606a', 'bbb60a02bce5', 'c016fd59a81e', 'c16de6533b52', 'c342299c94ea', 'c540e2042420', 'da49d54ff8fe', 'e2a8f3f9711d', 'e66914283b7c'],
+  'architect.reference.md': ['08b07943437a', '168bfad12f83', '1d66722f1763', '28353487e190', '399590c0e5e5', '4b268f5ee405', '4c37fa33d82a', '4cc7254d0592', '4e6e159ba84b', '5388f881e40d', '64a50f8344b8', 'b94904ea606a', 'bbb60a02bce5', 'c016fd59a81e', 'c16de6533b52', 'c342299c94ea', 'c540e2042420', 'da49d54ff8fe', 'e2a8f3f9711d', 'e66914283b7c'],
   'governor.md': ['0a7989883e31', '169df925b8fe', '2556278c295b', '2bb8f8dcffe4', '3aa528c96f55', '3cc74da53e14', '47cd96f6320d', '51008a3c3b0f', '5b0e3fc9406b', '5d0001f387ef', '6542c9ae745b', '669f916cafc6', '6a424808f431', '6cedbe83add8', '7c3cbd419aa0', '950057755174', '9b4b1f77fc16', 'a0c5bc216e41', 'a4a2b1250609', 'b1c15c152e75', 'c23118a34d21', 'c9d4b13ad50b', 'ca538e6ae2e0', 'cdba5a508ed7', 'ce9e493456b0', 'd048b3fddbf1', 'd3da43241c7d', 'f7b48a339d0b', 'f882385984d6'],
   'governor.reference.md': ['00267f739525', '2621926c807a', '62d4b73873ab', '656141cc44f8', '81ea7e05636b', '86f01763da81', '8c117a8d61d4', '93549db35473', '9a404246e6ed', 'ad9aa1bf6271', 'b613fb62e997', 'c4d8411512a0', 'c6bbadd9b263', 'd95b284d3f3c', 'e0ec62c46b0a', 'f57ea78fcf8c'],
   'qa.md': ['01fddd0ac2e9', '110188570bd8', '213db26d2afe', '238cdf8a5a75', '30ac5f670af8', '33353d0a6b31', '36b05245a387', '3807a4f08ba9', '3d85e1e8146a', '3fe8f5bc58c7', '5267e2ff5337', '52ffd8f5e35c', '546f3f3da3d2', '63bc69fbfc61', '6473c77edf4c', '6c93ce3fa773', '6cf327f722c6', '7a4154466321', '7f0344ccc9be', '8719e56dc532', '91114123fce3', '92c2a20e7089', '9a582b89c068', '9b836c3f6cec', '9d69be0c41a9', 'a6f9de8de220', 'ab2a9113b813', 'b9c7e994dc61', 'bdf6c4fed023', 'bed60d21289f', 'ce63bc2f01b1', 'd1a0ce0b5964', 'd663617d2440', 'e07cffb350ef', 'e13f67cfacdd', 'ed2d54b4a630', 'fe6ee0d3b5a0'],
   'qa.reference.md': ['20b816870e69', '2165e20c17b9', '4d6939825dc7', '5450908dd463', '5a68f996e738', '5e2aadd58b09', '66ac995104cc', '685c51fb5510', '7a888e2b306e', '953f8694c26d', 'a3d65d5877c5', 'aa24f568c869', 'ab03843f0899', 'b3eec7c94327', 'b6ca1c8adb25', 'b76b2621db21', 'bc29ef40972d', 'cf7009d61bb7', 'e8b6300b7f5b', 'e9cd45cbf530'],
   'worker.md': ['03443ab80607', '05799e86c64e', '06cd2d9fb4ac', '0d4a56256314', '0f3ec8f95bbf', '1927aae853c5', '231c9f69ff5b', '2901ab4e47c9', '2b22d0d22444', '3001e8ef81e6', '31e7962b6c43', '4351f8a02fb9', '4c65ffa9e027', '4f23b6eae966', '53d0feedcec3', '57e140cb3f62', '5840723dccb6', '59506c02e30f', '67000c4957ee', '6872916d110c', '6c1965e0baf5', '800173e263f7', '820199a90c00', '8775c3536190', '91be315a1190', '946c8fa3826c', '9e4aab4ea7e2', 'a5557290ca4a', 'a7e172e84fd7', 'a936b3d0bc20', 'ab2095649a81', 'b1c51bebaf0a', 'b3d6ccf701eb', 'bb8c2906ee23', 'bbff0ab435ae', 'bf811c95a7da', 'cc80dfca78c5', 'cdab9a8dac41', 'd303e1f53e05', 'e038bb840bf7', 'e4fa2a4da833', 'e747f82d160d', 'e8f98a76488c', 'f9e6abd6e1a2'],
-  'worker.reference.md': ['00d768586ec5', '2345e537ca85', '27bec85d5275', '3ad09db475d0', '3b7b35d18aed', '4818eaa4d242', '4b041787b980', '51eab04ce01a', '5e59f4256fa5', '6525b3eeb6bd', '67ee4edbcc31', '6b8e906e69d9', '73eb0762edac', '7642fd40403b', '766ecf9aea21', '7a2b7f00dfd3', '9a727a066966', 'a2e203c12ef7', 'a383dbfc5ab3', 'b0ef035a319f', 'd1ecaf93c4eb', 'de20c773900d', 'e6856d2d3801', 'eed9b381756d', 'eef302e11e5d']
+  'worker.reference.md': ['00d768586ec5', '2345e537ca85', '27bec85d5275', '3ad09db475d0', '3b7b35d18aed', '4818eaa4d242', '4b041787b980', '51eab04ce01a', '5e59f4256fa5', '6525b3eeb6bd', '67ee4edbcc31', '6b8e906e69d9', '73eb0762edac', '7642fd40403b', '766ecf9aea21', '7a2b7f00dfd3', '9a727a066966', 'a2e203c12ef7', 'a383dbfc5ab3', 'b0ef035a319f', 'cb4c126dac94', 'd1ecaf93c4eb', 'de20c773900d', 'e6856d2d3801', 'eed9b381756d', 'eef302e11e5d']
 };
 
 /**
