@@ -15,42 +15,70 @@
     {
       "stepId": "step-1",
       "description": "Add build_checks.py beside native.py, with manifest entries `shellcheck` (0.9.0) and `actionlint` (1.7.12) in moe-toolbox.json. Commands, exit codes and captures are in mem:decision-toolbox-check-packs; use them as they are.\nShared rules for all four tools:\n- Import native.py's version probe, bounded run and report functions, and pin native.py as a config. If one lacks something needed here, extend it there and refresh its sha256 pins. Exit codes and incomplete reports follow native.py.\n- Walk the working directory for the tool's files (`*.sh`; `.github/workflows/*.yml` and `*.yaml`) and pass each as `./path`, so a name starting with `-` is not an option. Coverage counts files. No file found is incomplete.\n- Trust the exit code before the JSON, and refuse a pair that disagrees.\n- ShellCheck: code 1071 makes that file skipped, with a warning finding. Style maps to info.\n- actionlint: every finding is an error; leave out a column of 0; accept a leading `v` in the version.\nTests in a new build-checks.test.mjs reuse native.test.mjs's stub of the native process and read reports with parseDiagnosticReport and isCleanReport. Per tool: clean, finding and corrupted output, missing binary, other version, exact argv (`--norc`, `-config-file`). Also a zsh script next to a good one, ShellCheck's exit 2 with `{\"comments\":[]}`, and no matching file.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/build_checks.py",
         "examples/native-starters/build-checks.test.mjs",
         "examples/native-starters/moe-toolbox.json"
       ],
-      "startedAt": "2026-12-23T01:27:04.647Z"
+      "modifiedFiles": [
+        "examples/native-starters/build_checks.py",
+        "examples/native-starters/build-checks.test.mjs",
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/native.test.mjs"
+      ],
+      "note": "Added ShellCheck and actionlint with explicit configuration isolation, checked-file coverage and closed exit/report validation. Extended the existing native subprocess replay fixture (one additional example-only file) for argv arrays, temporary configs, and the daemon's advisory-only clean semantics. RED 3/3 new groups failed absent adapter; fresh snapshot GREEN 17/17 with no skips.",
+      "startedAt": "2026-12-23T01:27:04.647Z",
+      "completedAt": "2026-12-23T01:29:17.034Z"
     },
     {
       "stepId": "step-2",
       "description": "Add `psscriptanalyzer` (module 1.25.0 on pwsh 7.7.1) and `osv-scanner` (2.8.1) to the same three files, under the same rules.\n- PSScriptAnalyzer: one constant -Command script for `*.ps1` and `*.psm1`. File names go in as JSON in an environment variable, never in the command text. It imports the module from one fixed path and returns both versions plus the findings per file; another version, or a file missing from the answer, is incomplete. Pass `-Settings @{}`: without it a PSScriptAnalyzerSettings.psd1 beside a script hides findings (reproduced). Severity 0 is info, 1 warning, 2 and 3 error.\n- OSV: every `package-lock.json`, npm only, always `--offline`. The database is the config `osv-db/osv-scalibr/npm/all.zip`, found next to the script. It belongs to the project, so ship an all-zero sha256, which Moe refuses until the author pins a real file. The header says so, and that a pinned database gets old. One error finding per package and advisory: rule = advisory id, symbol = package, path = lockfile.\nTests per tool: the same cases as step 1, plus a missing module, a script name with `$(x)` and `;` that reaches pwsh only as data, and OSV exit 127 with its clean-looking package list (incomplete). Also check that parseToolboxManifest accepts the manifest, every sha256 of a shipped file matches, all four entries have an empty scope.write, and no argv has a download or install option.\nKeep the task's whole diff at or under 380 net lines: QA rejects over 400.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/build_checks.py",
         "examples/native-starters/build-checks.test.mjs",
         "examples/native-starters/moe-toolbox.json"
-      ]
+      ],
+      "modifiedFiles": [
+        "examples/native-starters/build_checks.py",
+        "examples/native-starters/build-checks.test.mjs",
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/native.test.mjs"
+      ],
+      "note": "Added fixed-command PSScriptAnalyzer and offline npm OSV captures, advisory normalization and read-only manifest entries. PS proves both versions and per-file responses; OSV rejects non-0/1 before parsing, requires pinned DB presence and matches every lockfile. RED added groups detected missing implementation; GREEN fresh snapshot 20/20, no skips, all shipped pins match and DB placeholder remains zero.",
+      "startedAt": "2026-12-23T01:29:17.055Z",
+      "completedAt": "2026-12-23T01:32:14.707Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] exactly, in Bash (Git Bash on Windows), from the task worktree. Pass = exit 0 with every test file in examples/native-starters run and none skipped. If it stops right after printing file names, those files contain CR bytes: CRLF line endings, or a `__pycache__` folder to delete.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash against a fresh seat-temp archive from this task worktree. Exit 0, both example test files, 20 passed, 0 failed or skipped; CR-byte check passed.",
+      "startedAt": "2026-12-23T01:32:14.727Z",
+      "completedAt": "2026-12-23T01:32:29.252Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review this task's diff with adversarial-self-review. Check that (a) no missing tool, module or database, empty output or disagreeing exit code gives a clean report; (b) a test fails when `--norc`, `-config-file`, OSV's `--config` or `-Settings @{}` is removed; (c) only examples/native-starters changed.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "examples/native-starters/native.test.mjs",
+        "examples/native-starters/build-checks.test.mjs"
+      ],
+      "note": "Adversarial review: closed exit/schema checks, literal argv and PS JSON paths, private per-run config, bounded subprocess, runner-pinned read-only inputs; warning/info still advisory under isCleanReport, skip is non-clean. Four isolated flag removals (--norc, -config-file, OSV --config, -Settings @{}) each killed its focused test; restored 4/4. Shared replay now stages the pinned native.py sibling and only checks temporary configs when requested by a fixture. Final checkRefs[0] exit 0, 20/20, 0 skipped; parity/lint and git diff --check pass. Four example files only, +321/-10 (311 net).",
+      "startedAt": "2026-12-23T01:32:29.272Z",
+      "completedAt": "2026-12-23T01:34:10.005Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-a1cc53b6",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -65,11 +93,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:40:34.687Z",
-  "updatedAt": "2026-12-23T01:27:04.647Z",
+  "updatedAt": "2026-12-23T01:35:00.069Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:42:02.781Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -79,7 +108,12 @@
   "effort": "xhigh",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:54:22.358Z",
   "executionContract": {
@@ -113,11 +147,45 @@
   "planApprovedAt": "2026-12-22T22:54:22.392Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T22:42:00Z",
-    "at": "2026-12-22T22:55:02.131Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-a1cc53b6@2026-12-23T01:26:24Z",
+    "at": "2026-12-23T01:35:00.069Z"
   },
-  "workStartedAt": "2026-12-23T01:27:04.647Z"
+  "workStartedAt": "2026-12-23T01:27:04.647Z",
+  "reviewStartedAt": "2026-12-23T01:34:36.081Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && E=examples/native-starters && git archive HEAD $D | tar -x -C \"$S\" && cp -r --parents $E \"$S\" && ! grep -rlU $'\\r' \"$S/$E\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error >/dev/null && node --import tsx --test ../../$E/*.test.mjs )",
+    "exitCode": 0,
+    "outputTail": "✔ shellcheck: captures, coverage, argv and unavailable tool (475.6847ms)\n✔ actionlint: captures, coverage, argv and unavailable tool (496.218ms)\n✔ ShellCheck skips unsupported scripts and rejects exit 2 even with empty comments (111.4632ms)\n✔ PSScriptAnalyzer: exact script and data-only paths, versions, coverage and failure (830.424ms)\n✔ OSV: offline pinned npm database, explicit config and all lockfiles (666.7925ms)\n✔ manifest accepts the four read-only build tools and pins all shipped sources (2.5926ms)\n✔ go-test: pins, clean, finding, corrupt (156.2555ms)\n✔ go-vet: pins, clean, finding, corrupt (153.2833ms)\n✔ golangci-lint: pins, clean, finding, corrupt (164.6285ms)\n✔ pytest: pins, clean, finding, corrupt (166.1386ms)\n✔ ruff: pins, clean, finding, corrupt (176.929ms)\n✔ cargo-check: pins, clean, finding, corrupt (168.8242ms)\n✔ clippy: pins, clean, finding, corrupt (168.1023ms)\n✔ rustfmt: pins, clean, finding, corrupt (175.7056ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (221.4934ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (591.6342ms)\n✔ Go requires closed package and test results, not just exit 0 (533.4788ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (475.0839ms)\n✔ cargo-check: library evidence, final status and diagnostic spans (844.1607ms)\n✔ clippy: library evidence, final status and diagnostic spans (869.5283ms)\nℹ tests 20\nℹ suites 0\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 5470.2494\n",
+    "reportedAt": "2026-12-23T01:34:36.081Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "examples/native-starters/build_checks.py",
+    "examples/native-starters/build-checks.test.mjs",
+    "examples/native-starters/moe-toolbox.json",
+    "examples/native-starters/native.test.mjs"
+  ],
+  "completionSummary": "Added opt-in, read-only ShellCheck 0.9.0, actionlint 1.7.12, PSScriptAnalyzer 1.25.0 on pwsh 7.7.1, and offline npm OSV 2.8.1. They reuse native.py’s version/exec/report helpers, ignore checked-tree config via explicit argv/settings, preserve coverage/severity, and fail incomplete on absent/drifted tools or malformed/inconsistent results. OSV needs an owner-supplied database and sha256 in place of the all-zero placeholder; a pinned database ages. No installation, registration or live guest certification.\n\nFour files only in examples/native-starters (+321/-10, net 311); the extra path native.test.mjs extends the existing subprocess replay rather than duplicating it. Manifest parser and all shipped hashes verified. Advisory-only exit 1 may be clean per isCleanReport; a skipped SC1071 is not. Fresh checkRefs[0] verbatim in Git Bash, seat-temp snapshot: exit 0, 20 passed, no skips. Project parity/lint and git diff --check passed. Four scratch removal mutants (--norc, -config-file, OSV --config, -Settings @{}) each failed their focused test; restored 4/4 passed.",
+  "commits": [
+    {
+      "sha": "49e4b029583ef464f10a9144d3b87ed23c39d634",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-a1cc53b6@2026-12-23T01:26:24Z",
+      "paths": [
+        "examples/native-starters/build-checks.test.mjs",
+        "examples/native-starters/build_checks.py",
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/native.test.mjs"
+      ],
+      "recordedBy": "worker-a1cc53b6",
+      "recordedAt": "2026-12-23T01:35:00.069Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

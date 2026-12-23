@@ -32,27 +32,40 @@
     {
       "stepId": "step-2",
       "description": "Host half: createMilestoneExecutor(projectPath) in host.ts returns a frozen { measure(job, signal), run(input, measurement, signal) } on the private lookup and one-child exchange, which gains an optional signal.\n- measure resolves exactly { commit, tree, digest } and rejects like EX-12c's stage: INVALID_STATE with a fixed code.\n- run settles as EX-06b's execute does (same result type, same mapping of refusals and loss), so EX-13b can pass it to EX-06's finalization.\n- An abort before launch forks nothing. A later abort disconnects the child, and the promise settles only once the child has exited, because EX-13 holds its slot on it. Never kill the child: that would strand its VM.\n- After an abort any reply is ignored, even one already received. measure rejects with CHECK_ABORTED; run resolves outcome 'cancelled', failure 'CHECK_ABORTED', stdout null, as runTool does.\n- Keep EX-06b's one-hour watchdog. Remove the abort listener on every end.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts"
       ],
-      "startedAt": "2026-12-23T01:22:40.226Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Added frozen createMilestoneExecutor(projectPath) sharing the installed host, fixed argv and EX-06 reply validation. Measurement rejects INVALID_STATE / TOOL_RUNNER_UNAVAILABLE or CHECK_ABORTED. Only signal-bound jobs wait for exit after disconnect (close may be suppressed); abort supersedes any reply and the 1 h watchdog still disconnects. Tests advanced from step 3: missing factory failed 10 cases before implementation; missing signal also reproduced a raw TypeError then fixed to refuse before fork. Scratch Node 24.16 archive npx tsc -p tt.json silent; npx vitest run src/toolbox/host.test.ts -t 'measures the full|pre-aborted|invalid measurements|pending reply|keeps the slot|requires the installed child|one-hour deadline|fails closed' passed 33/33 including held VM deletion, sent replies before abort/deadline, and no listener leaks.",
+      "startedAt": "2026-12-23T01:22:40.226Z",
+      "completedAt": "2026-12-23T01:29:06.570Z"
     },
     {
       "stepId": "step-3",
       "description": "Tests in host.test.ts, written before each half, on the existing scratch installation with a real fork, temporary Git and simulated VM.\n- Preview: a linked worktree with an edited, a new and a deleted file, dirty .moe and .claude files, and other dirt in the shared checkout. The digest matches an independent validateImport, and the VM gets exactly those bytes within the tool's scope.\n- Candidate: a dirty checkout still runs only the committed bytes; a wrong tree is refused, with no preview instead.\n- Zero VM sessions for: a file edited between the calls, HEAD moved (also to a commit with the same tree), another task's or project's worktree, wrong branch, shared preview, null owner, altered measurement, extra keys, and a committed 120000 entry (made with update-index --cacheinfo, so it runs on Windows).\n- Each operation refuses the others' messages: tool run, stage, check, measure, milestone.\n- Abort before launch: no fork. Abort during measure, provision and run: still pending while cleanup is held, then cancelled, simulated VM removed, recorded child pid gone, late reply ignored.\n- After success and after refusal, every file under the project's .git (it holds the linked index and HEAD) and every worktree file is byte-identical.\nKeep the whole diff under 380 net lines: QA rejects over 400.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Completed the real-fork matrix, including independent digests vs scoped VM files, byte comparisons of the project (including .git and linked files), all 20 crossed message pairs, a foreign clone under the exact task path/branch at the same commit, moved HEAD during export and cancellation during measurement, provision and session. Child exit checked before fixture teardown even on assertion failure. Node 24 scratch scoped tsc clean, 21 selected cases passed, then 2 export races added; final held/exiting selection 7/7. Two scratch mutants: removing post-export validation produced unexpected completion; releasing capacity on disconnect failed both pending-reply and held-deletion tests. git diff --check clean; net +368 across 4 files. Test file already 509 lines; extended its single shared fixture as planned.",
+      "startedAt": "2026-12-23T01:29:06.586Z",
+      "completedAt": "2026-12-23T01:34:15.118Z"
     },
     {
       "stepId": "step-4",
       "description": "Verification: run executionContract.checkRefs[0] verbatim once from the task worktree in Bash (Git Bash on Windows, Node 24). On Windows it runs the same checks in Windows and in Ubuntu-24.04 WSL at the same time. Pass = exit 0, no tsc output, and host.test.ts plus both local-runner suites green on each system. It extends the description's command with EX-12b's dispatch suite, because approved-patch.mjs changes. Submit that output with complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T01:34:15.137Z"
     },
     {
       "stepId": "step-5",
@@ -79,12 +92,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:22:40.226Z",
+  "updatedAt": "2026-12-23T01:34:15.137Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -95,7 +108,9 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:59:32.258Z",

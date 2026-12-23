@@ -95,25 +95,37 @@
     {
       "stepId": "step-6",
       "description": "Export policy.ts’s existing trustedPassedOn unchanged. After clean dispatch, recheck the binding and latest candidate under lock and require that predicate for every owed check in a still-approved environment. Test missing, reported-only, failed, wrong-revision, revoked and superseded evidence. Only success returns candidateId plus {commit: base commit, baseTree, tree} for existing wrapper landing. Assert no step/task completion, QA verdict, delivery receipt or publication, even on success.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/policy.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
       ],
-      "startedAt": "2026-12-23T01:26:18.110Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+        "packages/moe-daemon/src/delivery/policy.ts"
+      ],
+      "note": "Exported trustedPassedOn without changing the predicate. After a clean check, the final locked read requires the same authorization and latest candidate plus a trusted pass for each owed definition and gate. Returns only candidateId/commit/baseTree/tree. Nine clean-dispatch counterexamples were RED first, then green, including an unauthenticated runner-observed claim. Hardened spaced and camel-case rail names (two REDs), exercised a prior attempt's late candidate during stage and after checks, and asserted unchanged step, attempt evidence, QA, receipts and checkout. Latest scratch archive: scoped tsc clean; 34/34 approvedPatch tests passed.",
+      "startedAt": "2026-12-23T01:26:18.110Z",
+      "completedAt": "2026-12-23T01:33:14.516Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify once: run executionContract.checkRefs[0] verbatim from the task worktree in Bash (Git Bash on Windows, Node 24). Require clean typecheck and all five test files green; use fresh output for complete_task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Fresh checkRefs[0] verbatim from the task worktree under Git Bash -c, Node 24.16.0, offline archive + overlay: exit 0 in 59 s. npx tsc -p tt.json silent, no TS errors. Vitest 5 files / 256 passed, 0 failures or skips (53.58 s). Worktree bash scripts/tests/parity-check.sh && npm run lint exit 0. git diff --check and both new file whitespace checks clean; 378 net lines.",
+      "startedAt": "2026-12-23T01:33:14.539Z",
+      "completedAt": "2026-12-23T01:34:37.387Z"
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: supersede the attempt between awaits, swap the staged commit and replay a passing report. Confirm none can release an unchecked tree, alter the checkout or approve delivery.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T01:34:37.406Z"
     }
   ],
   "planRevision": 1,
@@ -152,7 +164,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-23T01:26:18.110Z",
+  "updatedAt": "2026-12-23T01:34:37.406Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
@@ -162,7 +174,7 @@
     "firstClaimAt": "2026-12-22T21:27:56.791Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 5
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -177,7 +189,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:36:55.126Z",
