@@ -138,43 +138,47 @@ def pytest_check(env):
             == list(map(str, (len(suite), failures, errors, skipped))))
     return [finding('test-failed')]*failures + [finding('test-error')]*errors, len(suite)-skipped, skipped
 
-def cargo_report(code, out):
+def cargo_report(code, out, library):
     *events, end = map(parse, out.splitlines())
     require(code in (0, 101) and end['reason'] == 'build-finished' and end['success'] is (code == 0))
-    found, error = [], False
+    found, error, target = [], False, None
     for event in events:
-        if event['reason'] == 'compiler-artifact': continue
+        if event['reason'] == 'compiler-artifact':
+            target = event['target']
+            require(target['kind'] == ['lib'] and target['src_path'] == library)
+            continue
         require(event['reason'] == 'compiler-message')
         msg = event['message']
-        if msg['level'] == 'failure-note' and error and not msg['code'] and not msg['spans']: continue
+        if msg['level'] == 'failure-note' and error and msg['code'] is None and msg['spans'] == []: continue
         require(msg['level'] in ('error', 'warning'))
         error |= msg['level'] == 'error'
+        rule = 'rustc-uncoded' if msg['code'] is None else msg['code']['code']
         primary = [s for s in msg['spans'] if s['is_primary'] is True]
         require(primary)
-        found.extend(finding(msg['code']['code'], s['file_name'], s['line_start'], s['column_start']) for s in primary)
-    require(error == bool(code) and (error or any(e['reason'] == 'compiler-artifact' for e in events)))
+        found.extend(finding(rule, s['file_name'], s['line_start'], s['column_start']) for s in primary)
+    require(error == bool(code) and (error or target is not None))
     return found, 1, 0
 
 def rust_check(tool, env):
     root, lib = '/opt/moe/rust/bin/', 'src/lib.rs'
     env.update(PATH=root, CARGO_NET_OFFLINE='true', CARGO_TARGET_DIR=env['HOME']+'/target')
-    def binary(name, version):
+    def binary(name, version=VERSIONS['cargo-check']):
         prefix = re.escape(name.removeprefix('cargo-') + ' ' + version)
         probe([root+name, '--version'], env, lambda s: re.fullmatch(prefix + r'( \([a-f0-9]+ \d{4}-\d\d-\d\d\))?', s))
         return root+name
     require(Path(lib).is_file())
+    absolute = Path(lib).absolute().as_posix()
     if tool == 'rustfmt':
         fmt = binary('rustfmt', VERSIONS[tool])
         code, out, err = run([fmt, '--check', '--files-with-diff', '--edition', '2021', lib], env)
         require(not err and code == bool(out))
-        if code: require(out.splitlines() in ([lib], [Path(lib).absolute().as_posix()]))
+        if code: require(out.splitlines() in ([lib], [absolute]))
         return [finding('format', lib)] * code, 1, 0
-    env['RUSTC'] = binary('rustc', VERSIONS['cargo-check'])
-    env['CARGO'] = binary('cargo', VERSIONS['cargo-check'])
+    env.update(RUSTC=binary('rustc'), CARGO=binary('cargo'))
     flags = ['--frozen', '--lib', '--message-format=json']
     cmd = [env['CARGO'], 'check', *flags] if tool == 'cargo-check' else [
         binary('cargo-clippy', VERSIONS[tool]), 'clippy', *flags, '--', '-D', 'warnings']
-    return cargo_report(*run(cmd, env)[:2])
+    return cargo_report(*run(cmd, env)[:2], absolute)
 
 def dispatch(tool, env):
     if tool.startswith('go'): return go_check(tool, env)

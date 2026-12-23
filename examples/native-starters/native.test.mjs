@@ -98,10 +98,12 @@ const skip = '<testcase classname="test_mod" name="test_skipped"><skipped type="
 const issue = '{"FromLinter":"govet","Text":"PRIVATE","Pos":{"Filename":"src/sample.go","Line":3,"Column":26}}';
 const unused = '{"code":"F401","location":{"row":1,"column":8},"filename":"/project/src/pkg/mod.py","message":"PRIVATE","fix":{"edits":["PRIVATE"]}}';
 const finish = success => JSON.stringify({ reason: 'build-finished', success });
-const cargo = code => JSON.stringify({ reason: 'compiler-message', message: { level: 'error', code: { code }, message: 'PRIVATE',
-  spans: [{ file_name: 'src/lib.rs', line_start: 1, column_start: 13, is_primary: false },
-    { file_name: 'src/lib.rs', line_start: 1, column_start: 19, is_primary: true }] } });
-const built = '{"reason":"compiler-artifact"}\n' + finish(true);
+const span = (column_start, is_primary = true) => ({ file_name: 'src/lib.rs', line_start: 1, column_start, is_primary });
+const cargo = (code, spans = [span(13, false), span(19)], level = 'error') =>
+  JSON.stringify({ reason: 'compiler-message', message: { level, code, message: 'PRIVATE', spans } });
+const mismatch = cargo({ code: 'E0308' });
+const lib = { kind: ['lib'], src_path: '/project/src/lib.rs' };
+const build = target => JSON.stringify({ reason: 'compiler-artifact', target }) + '\n' + finish(true);
 const cases = {
   'go-test': [events('start', 'run TestOne', 'pass TestOne', 'pass'),
     events('start', 'run TestOne', 'fail TestOne', 'run TestTwo', 'skip TestTwo', 'fail'), 1, 'test-failed'],
@@ -109,26 +111,24 @@ const cases = {
   'golangci-lint': ['{"Issues":[]}', `{"Issues":[${issue}]}`, 1, 'govet', sources[0], 3, 26],
   pytest: [suite(1, 0, 0, '<testcase name="test_example"/>'), suite(2, 1, 1, failure + skip), 1, 'test-failed'],
   ruff: ['[]', `[${unused}]`, 1, 'F401', sources[1], 1, 8],
-  'cargo-check': [built, cargo('E0308') + '\n{"reason":"compiler-message","message":{"level":"failure-note","code":null,"spans":[]}}\n' +
-    finish(false), 101, 'E0308', sources[2], 1, 19],
-  clippy: [built, cargo('clippy::needless_bool') + '\n' + finish(false), 101, 'clippy::needless_bool', sources[2], 1, 19],
+  'cargo-check': [build(lib), [mismatch, cargo(null, [], 'failure-note'), finish(false)].join('\n'), 101, 'E0308', sources[2], 1, 19],
+  clippy: [build(lib), cargo({ code: 'clippy::needless_bool' }) + '\n' + finish(false), 101, 'clippy::needless_bool', sources[2], 1, 19],
   rustfmt: ['', '/project/src/lib.rs\n', 1, 'format', sources[2]],
 };
 if (import.meta.main) {
   const { tools } = parseToolboxManifest(readFileSync(new URL('moe-toolbox.json', import.meta.url), 'utf8'));
   const sha256 = createHash('sha256').update(readFileSync(new URL('native.py', import.meta.url))).digest('hex');
-  for (const [id, [clean, bad, code, rule, path, startLine, startColumn]] of Object.entries(cases)) {
-    test(`${id}: pins, clean, finding, corrupt`, () => {
-      const t = tools.find(t => t.id === id);
-      assert.deepEqual(t.entry, { path: 'native.py', runtime: 'python3', sha256 });
-      assert.deepEqual([t.version, ...t.args], [commands[id][0], id, t.version]);
-      assert.deepEqual([t.arguments, t.scope.write, t.triggers, t.outcomes], [[], [], ['on-demand'], ['diagnostics']]);
-      check(id, clean, 0, 0);
-      const f = check(id, bad, code, 1, [rule], 1, path ? 0 : 1);
-      assert.deepEqual([f.path, f.range], [path, startLine ? { startLine, startColumn } : undefined]);
-      check(id, bad + '!', 0, 3);
-    });
-  }
+  for (const [id, sample] of Object.entries(cases)) test(`${id}: pins, clean, finding, corrupt`, () => {
+    const [clean, bad, code, rule, path, startLine, startColumn] = sample;
+    const t = tools.find(t => t.id === id);
+    assert.deepEqual(t.entry, { path: 'native.py', runtime: 'python3', sha256 });
+    assert.deepEqual([t.version, ...t.args], [commands[id][0], id, t.version]);
+    assert.deepEqual([t.arguments, t.scope.write, t.triggers, t.outcomes], [[], [], ['on-demand'], ['diagnostics']]);
+    check(id, clean, 0, 0);
+    const f = check(id, bad, code, 1, [rule], 1, path ? 0 : 1);
+    assert.deepEqual([f.path, f.range], [path, startLine ? { startLine, startColumn } : undefined]);
+    check(id, bad + '!', 0, 3);
+  });
   test('absent or wrong version stops at probe; unsafe arguments never launch', () => {
     const [version, [[probe]]] = commands.ruff;
     for (const out of [null, 'ruff 0.15.210'])
@@ -141,6 +141,7 @@ if (import.meta.main) {
     check('ruff', '[]' + ' '.repeat(1048576), 0, 3);
     check('ruff', '[' + Array(2000).fill(unused).join(',') + ']', 1, 3);
     replay('native.py', ['ruff', commands.ruff[0]], commands.ruff[1], [], 3);
+    for (const path of ['', 'src/other.rs']) check('rustfmt', path, 1, 3);
     for (const bad of [unused.replace('F401', 'PRIVATE'), unused.replace('src/', 'src/../src/'), unused.replace('row":1', 'row":0'),
       unused.replace('"row":1,"column":8', '"row":null,"column":null')]) check('ruff', `[${bad}]`, 1, 3);
   });
@@ -158,11 +159,14 @@ if (import.meta.main) {
     check('pytest', suite(1, 0, 1, skip), 0, 3, [], 0, 1);
     check('pytest', suite(1, 0, 0, '<testcase name="t"><error/></testcase>').replace('errors="0"', 'errors="1"'), 1, 1, ['test-error']);
   });
-  test('Cargo needs a consistent final event and evidence of a checked library', () => {
-    const message = cargo('E0308');
-    check('cargo-check', cargo('E0408').replace('false', 'true') + '\n' + finish(false), 101, 1, ['E0408', 'E0408']);
-    for (const [out, code] of [[finish(true), 0], [message, 101], [message + '\n' + finish(true), 101],
-      [finish(false), 101], [message + '\n' + built, 0]]) check('cargo-check', out, code, 3);
-    for (const path of ['', 'src/other.rs']) check('rustfmt', path, 1, 3);
+  for (const id of ['cargo-check', 'clippy']) test(`${id}: library evidence, final status and diagnostic spans`, () => {
+    for (const t of [undefined, null, { ...lib, kind: ['bin'] }, { ...lib, src_path: '/other/src/lib.rs' }]) check(id, build(t), 0, 3);
+    for (const [out, code] of [[finish(true), 0], [mismatch, 101], [mismatch + '\n' + finish(true), 101], [finish(false), 101],
+      [mismatch + '\n' + build(lib), 0], [[mismatch, cargo({}, [], 'failure-note'), finish(false)].join('\n'), 101]]) check(id, out, code, 3);
+    check(id, cargo({ code: 'E0408' }, [span(13), span(19)]) + '\n' + finish(false), 101, 1, ['E0408', 'E0408']);
+    const syntax = code => cargo(code, [span(35)]) + '\n' + finish(false);
+    for (const code of [undefined, {}, { code: null }]) check(id, syntax(code), 101, 3);
+    const f = check(id, syntax(null), 101, 1, ['rustc-uncoded']);
+    assert.deepEqual([f.path, f.range], [sources[2], { startLine: 1, startColumn: 35 }]);
   });
 }
