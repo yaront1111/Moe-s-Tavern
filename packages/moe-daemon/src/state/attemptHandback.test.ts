@@ -212,6 +212,7 @@ describe('attempt close on hand-back', () => {
   const cleanups = ['DEAD worker deletion', 'startup orphan purge'];
   describe.each([
     'deregister', 'reconcile expiry', 'deregister after a failed REVIEW write', 'reload hold expiry after a failed REVIEW write',
+    'unblock_worker',
     ...cleanups,
   ])('worker lost after the last step, before complete_task: %s', (loss) => {
     const first = { taskId: 'task-W', workerId: 'worker-1' };
@@ -248,9 +249,25 @@ describe('attempt close on hand-back', () => {
       expect(phases(first.taskId)).toEqual([[1, 'finalizing']]);
     }
 
+    /** A resource park keeps the seat; set_task_status returns the row to it and leaves the worker BLOCKED. */
+    async function unblockParkedSeat() {
+      // REVIEW, so the next status-only WORKING claim cannot take the holder.
+      h.createTask({ id: 'task-holder', status: 'REVIEW', order: 2 });
+      await h.state.load();
+      const resourceId = 'bench-box';
+      await call(acquireResourceTool(h.state), { resourceId, taskId: 'task-holder', workerId: 'worker-holder' });
+      await call(reportBlockedTool(h.state), { ...first, resourceId, reason: 'Waiting for bench-box' });
+      await call(setTaskStatusTool(h.state), { taskId: first.taskId, status: 'WORKING' });
+      expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'WORKING', assignedWorkerId: first.workerId });
+      expect(h.state.getWorker(first.workerId)?.status).toBe('BLOCKED');
+      await call(unblockWorkerTool(h.state), { workerId: first.workerId, resolution: 'bench-box is no longer needed' });
+    }
+
     async function loseSeat() {
       if (loss.endsWith('failed REVIEW write')) await failReviewWrite();
-      if (loss.startsWith('deregister')) {
+      if (loss === 'unblock_worker') {
+        await unblockParkedSeat();
+      } else if (loss.startsWith('deregister')) {
         await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'terminal_closed' });
       } else if (loss.startsWith('reload hold')) {
         const held = await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'wrapper_restart' });
@@ -337,7 +354,7 @@ describe('attempt close on hand-back', () => {
       expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'REVIEW', assignedWorkerId: null });
     });
 
-    if (cleanups.includes(loss)) {
+    if (cleanups.includes(loss) || loss === 'unblock_worker') {
       it('still sends a completed plan to REVIEW when the attempt has no workspace mode', async () => {
         h.createTask({ id: first.taskId, status: 'WORKING', assignedWorkerId: first.workerId, implementationPlan: DONE_PLAN });
         h.createWorker({ id: first.workerId, status: 'CODING', currentTaskId: first.taskId });

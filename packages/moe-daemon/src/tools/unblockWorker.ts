@@ -2,7 +2,7 @@ import type { ToolDefinition } from './index.js';
 import type { StateManager } from '../state/StateManager.js';
 import type { TaskStatus } from '../types/schema.js';
 import { missingRequired, notFound, invalidState } from '../util/errors.js';
-import { dropBlockedResourceQueueEntry, nextStatusForRelease } from '../state/workerLifecycle.js';
+import { assignedWorkspaceMode, dropBlockedResourceQueueEntry, nextStatusForRelease } from '../state/workerLifecycle.js';
 
 export function unblockWorkerTool(_state: StateManager): ToolDefinition {
   return {
@@ -105,7 +105,7 @@ export function unblockWorkerTool(_state: StateManager): ToolDefinition {
           // blockedFromStatus and blockedAt untouched); assignedWorkerId must be
           // explicit because the status does not change, so updateTask would
           // not clear it on its own.
-          const nextStatus = nextStatusForRelease(owned);
+          const nextStatus = nextStatusForRelease(owned, 'requeue', assignedWorkspaceMode(state, owned));
           await state.updateTask(owned.id, {
             assignedWorkerId: null,
             status: nextStatus,
