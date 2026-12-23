@@ -14,68 +14,44 @@
     {
       "stepId": "step-1",
       "description": "EX-06b creates these three files; extend them. The landed host.ts, tool-host.mjs and EX-12b's approved-patch.mjs win over names here.\n- host.ts: export createPatchExecutor(projectPath) returning a frozen { stage, check }. Give EX-06b's private lookup-and-exchange function one new parameter, the operation, passed as a constant fork argument ('stage' or 'check'; none for a tool run, which stays byte for byte as it is). No message content can then select an operation.\n- tool-host.mjs: choose the handler from that argument alone, before reading the message. An unknown argument does no work. Each handler accepts only its own exact keys and refuses the rest before Git or a VM. The two new handlers pass approved-patch.mjs the job and the local abort signal, never its test seams.\n- projectPath comes from the factory; a caller's job that names one is refused.\nTests in host.test.ts, real fork, with the real approved-patch.mjs in EX-06b's scratch installation and a clean linked worktree on moe/task/<id>:\n- stage of one BOM/CRLF file returns a commit on the base whose tree differs in that path only; HEAD, refs, index, worktree list and file bytes are unchanged\n- uninstalled, project-local and linked host: TOOL_RUNNER_UNAVAILABLE, nothing forked\n- a tool run carrying an edit, a stage carrying a pin or args, and a second edit are refused with no Git write",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.ts",
-        "packages/moe-daemon/src/toolbox/host.test.ts",
-        "scripts/local-runner/tool-host.mjs"
-      ],
-      "note": "Extended the three existing EX-06b paths (listed as new when planned). Both factories share installation/stamp validation and the one-shot advanced IPC exchange. The frozen patch executor adds only stage/check and supplies projectPath; the child selects via argv and uses the landed EX-12b exact job readers with its own signal. Ordinary tool input now needs its exact top-level keys. RED in a Git Bash scratch archive: missing patch factory and a tool carrying an edit completing instead of refusing. GREEN: npx tsc -p tt.json clean; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts 31/31, including real Git BOM/CRLF, index, refs, worktree and mixed jobs. git diff --check clean. Keeping fixture cases together in host.test.ts beyond 300 lines because checkRefs[0] overlays/runs this single suite. Step 2 still owns bound check reply, deadlines, cleanup and loopback proof.",
-      "startedAt": "2026-12-23T00:23:05.236Z",
-      "completedAt": "2026-12-23T00:27:54.223Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Replies and lifetime.\n- stage resolves only { postCommit, tree }; check resolves EX-12b's landed success shape (proposed: { candidateId, tree }). Copy field by field; the host requires exact keys, full ids, and a check reply naming the requested candidate and tree.\n- Every other end rejects with MoeError INVALID_STATE and a fixed code: EX-12b's when it matches /^[A-Z][A-Z0-9_]{0,63}$/, else EX-06b's. A failed check never resolves.\n- Stage keeps EX-06b's one-hour watchdog. Check gets 24 h, because one dispatch runs every owed check in turn, each with its own one-hour budget.\n- Only the check child also gets MOE_RUNNER_KEY_DIR: openRunnerChannel finds its key there.\n- On disconnect the child aborts, lets EX-12b's cleanup settle, then exits.\nTests:\n- check through the real runner client against a loopback /health and ws /runner stand-in with a temporary key dir. Replace only check-lifecycle.mjs in the scratch installation with a scripted runCheckJob. The calls are the context read, then one dispatch and one observation per owed check for that candidate, and nothing else\n- attempt, plan revision or candidate changed after stage, and a failing check: rejected\n- stand-in child: malformed, duplicate or mismatched reply, and early exit: one launch, rejected\n- disconnect and watchdog during a check: the simulated VM is removed and the recorded child pid is gone\nKeep the whole diff under 380 net lines: QA rejects over 400.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/host.ts",
         "packages/moe-daemon/src/toolbox/host.test.ts",
         "scripts/local-runner/tool-host.mjs"
-      ],
-      "modifiedFiles": [
-        "packages/moe-daemon/src/toolbox/host.ts",
-        "packages/moe-daemon/src/toolbox/host.test.ts",
-        "scripts/local-runner/tool-host.mjs"
-      ],
-      "note": "Single IPC reply provisional through clean close. Stage returns only postCommit/tree, check validates the candidateId/tree acknowledgement against the sent request then returns EX-12b's {ok:true}. Only the exact operation-specific PATCH_*_REFUSED is relayed, otherwise INVALID_STATE/TOOL_RUNNER_UNAVAILABLE. Check-only runner key directory (including relative daemon config); stage 1 h/check 24 h watchdogs. Lost IPC aborts and exits after awaited cleanup, including outstanding unrelated handles. RED against step 1: mixed ID widths and bare check ok accepted, no configured key so no calls, check deadline 1 h not 24 h, PID remained after cancellation. GREEN Git Bash snapshot: npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/host.test.ts src/toolbox/invocation.test.ts src/tools/toolbox.test.ts exit 0, 118/118. Real Git + fork, real runner client and authenticated loopback stand-in, scripted VM only; checks fail on identity drift and code failure. node --check tool-host and git diff --check clean, +333 net across the three step-1 paths.",
-      "startedAt": "2026-12-23T00:27:54.249Z",
-      "completedAt": "2026-12-23T00:39:19.820Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verification: run executionContract.checkRefs[0] verbatim once from the task worktree, in Bash (Git Bash on Windows) with Node 24. Pass = exit 0, a clean typecheck, and EX-06b's existing host rows green beside the new ones. Submit that output with complete_task.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Ran executionContract.checkRefs[0] verbatim through Git Bash -c from the task worktree on Node v24.16.0. Exit 0 in 68s including fresh archive, 75 packages installed offline, npx tsc -p tt.json clean (no TS errors), Vitest 1 file / 57 of 57 passed in 54.58s, including the prior 28. bash scripts/tests/parity-check.sh && npm run lint also exited 0.",
-      "startedAt": "2026-12-23T00:39:19.870Z",
-      "completedAt": "2026-12-23T00:40:46.625Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this diff: can any tool-run input reach stage or check; can a lost, late or second reply look like success; can a child or VM outlive a disconnect; does any refusal carry a path, Git text or guest output.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed git diff end to end, including concurrency and failure paths. No public tool/args can set fork argv. EX-12b receives the complete job and only a local signal; no caller seams or project override. Replies are provisional until successful send and clean close, duplicates/timeout fail, and only fixed MoeError names with no context escape. The installed child aborts on loss, waits for VM removal/channel close then exits even with residual handles. Trust limit remains EX-06b's trusted installation plus stamp recheck at launch, not a lock against an installer changing bytes during fork. EX-12 owns authorization, recording and evidence; no retry, receipt or approval here. Additional scratch compiled dist smoke: two concurrent real stages with daemon path spelling produced distinct bytes and unchanged refs/clean workspace; 7 malformed/null/unserializable/throwing jobs rejected with sanitized INVALID_STATE. No new edits. checkRefs[0]: clean tsc and 57/57 host tests, exit 0. Scope regression 118/118; parity/lint, node --check and git diff --check passed.",
-      "startedAt": "2026-12-23T00:40:46.643Z",
-      "completedAt": "2026-12-23T00:43:04.474Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "DoD 2 (no orphan) failed. 744f1341 vs d1d16668, matching candidate tree, +333 net. Git Bash -c checkRefs[0] verbatim in pinned clone passed (tsc, 57/57); invocation + tools/toolbox 61/61; parity, lint, node --check and git diff --check passed. Compiled installed bridge: stage a valid job. In serveRunner send a stale get_context response ({} suffices), then immediately client.pause(). The child sends PATCH_CHECK_REFUSED and disconnects IPC, clearing its timer, but runner-client.mjs:107 only initiates WebSocket close. Parent waits for clean exit; firing its 24h watchdog yielded TOOL_RUNNER_UNAVAILABLE and host.ts:102–105 unrefed the already disconnected child. Windows Node 24.16 PID 75416 was alive 65s later, Linux Node 24.21 PID 3337010 after 5.5s. Both exited on fixture socket teardown. Normal peer exited promptly. No VM launched in this repro.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -94,29 +70,31 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T00:44:44.475Z",
+  "updatedAt": "2026-12-23T00:53:32.963Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-81b5b197",
-    "worker-a1cc53b6",
+    "worker-79284a81",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Reuse EX-06b trusted installation lookup, private child lifecycle and refusal codes; test uninstalled/project-local host, changed identity, mixed tool/patch payload, malformed and duplicate replies, disconnect and timeout. No retry, fallback or orphan.",
+      "rejectedAt": "2026-12-23T00:53:23.820Z",
+      "rejectedBy": "qa-a19b17a1"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:44:56.745Z",
   "executionContract": {
     "sourceAssumptions": [
@@ -142,10 +120,11 @@
   "planApprovedAt": "2026-12-22T21:44:56.777Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T00:22:28Z",
-    "at": "2026-12-23T00:44:04.259Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T00:44:36Z",
+    "at": "2026-12-23T00:53:32.963Z"
   },
   "workStartedAt": "2026-12-23T00:23:05.236Z",
   "reviewStartedAt": "2026-12-23T00:43:29.033Z",
@@ -180,5 +159,37 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-23T00:53:23.820Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Reuse EX-06b trusted installation lookup, private child lifecycle and refusal codes; test uninstalled/project-local host, changed identity, mixed tool/patch payload, malformed and duplicate replies, disconnect and timeout. No retry, fallback or orphan."
+    ],
+    "issues": [
+      {
+        "type": "other",
+        "file": "scripts/local-runner/tool-host.mjs",
+        "line": 48,
+        "description": "Lines 47–51 exit explicitly only if IPC was lost before send. On self-disconnect a pending /runner close can leave an orphan. Ensure bounded exit after helper/VM cleanup and IPC send completion even with a residual socket. Preserve nonzero exit for failed send or abort and the parent's clean-close rule. Add a paused-peer regression in host.test.ts requiring the single refusal and prompt child exit before socket teardown."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "DoD 2 (no orphan) failed. 744f1341 vs d1d16668, matching candidate tree, +333 net. Git Bash -c checkRefs[0] verbatim in pinned clone passed (tsc, 57/57); invocation + tools/toolbox 61/61; parity, lint, node --check and git diff --check passed. Compiled installed bridge: stage a valid job. In serveRunner send a stale get_context response ({} suffices), then immediately client.pause(). The child sends PATCH_CHECK_REFUSED and disconnects IPC, clearing its timer, but runner-client.mjs:107 only initiates WebSocket close. Parent waits for clean exit; firing its 24h watchdog yielded TOOL_RUNNER_UNAVAILABLE and host.ts:102–105 unrefed the already disconnected child. Windows Node 24.16 PID 75416 was alive 65s later, Linux Node 24.21 PID 3337010 after 5.5s. Both exited on fixture socket teardown. Normal peer exited promptly. No VM launched in this repro.",
+      "rejectedAt": "2026-12-23T00:53:23.820Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Reuse EX-06b trusted installation lookup, private child lifecycle and refusal codes; test uninstalled/project-local host, changed identity, mixed tool/patch payload, malformed and duplicate replies, disconnect and timeout. No retry, fallback or orphan."
+      ],
+      "issues": [
+        {
+          "type": "other",
+          "file": "scripts/local-runner/tool-host.mjs",
+          "line": 48,
+          "description": "Lines 47–51 exit explicitly only if IPC was lost before send. On self-disconnect a pending /runner close can leave an orphan. Ensure bounded exit after helper/VM cleanup and IPC send completion even with a residual socket. Preserve nonzero exit for failed send or abort and the parent's clean-close rule. Add a paused-peer regression in host.test.ts requiring the single refusal and prompt child exit before socket teardown."
+        }
+      ]
+    }
+  ]
 }

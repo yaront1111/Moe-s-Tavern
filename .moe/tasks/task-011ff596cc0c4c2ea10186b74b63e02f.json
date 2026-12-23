@@ -126,9 +126,16 @@
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: can a version probe trigger a download, concurrent runs share a stale report, or an empty, partial or conflicting native result look clean?",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T00:45:59.831Z"
+      "modifiedFiles": [
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs",
+        "examples/native-starters/moe-toolbox.json"
+      ],
+      "note": "Reviewed final diff and tightened the same three paths (re-pinned the entry). Real scratch runs exposed silent filtering by Ruff ignores and pytest.ini; disabled both, and checked nested Python sources. Added coverage for golangci-lint Report.Error, orphan Go pause, malformed labels and Rust E0408 with multiple primary spans. Direct guest binaries, local Go, frozen Cargo and a fresh HOME per run avoid implicit installation or report reuse. Checks remain advisory; native tests can execute project code in the existing isolated runner, not a source of trusted evidence.\n8 concurrent WSL pytest runs: identical reports, stale JUnit untouched, no leftovers. Both real subprocess pipes rejected overflow. 24 extra absent/drift cases returned 2 without checking. Sibling import/replay smoke passed. Fresh checkRefs[0] verbatim after fixes: exit 0, all 13 passed, none skipped. Parity + lint exit 0, diff check clean. +400 lines.",
+      "startedAt": "2026-12-23T00:45:59.831Z",
+      "completedAt": "2026-12-23T00:53:14.633Z"
     }
   ],
   "planRevision": 1,
@@ -157,7 +164,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T00:45:59.831Z",
+  "updatedAt": "2026-12-23T00:53:14.633Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -167,7 +174,7 @@
     "firstClaimAt": "2026-12-22T22:17:40.336Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 7
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -184,7 +191,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T22:25:39.898Z",
