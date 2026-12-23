@@ -99,8 +99,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -124,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T21:59:28.792Z",
+  "updatedAt": "2026-12-23T22:15:42.615Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:25.340Z",
@@ -134,7 +134,9 @@
     "firstClaimAt": "2026-12-23T19:10:43.170Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T22:15:33.010Z",
+    "wallClockMs": 11089840
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -184,10 +186,11 @@
   "planApprovedAt": "2026-12-23T19:28:01.158Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-23T21:28:37Z",
-    "at": "2026-12-23T21:58:44.812Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T21:59:15Z",
+    "at": "2026-12-23T22:15:42.615Z"
   },
   "workStartedAt": "2026-12-23T21:30:07.567Z",
   "reviewStartedAt": "2026-12-23T21:58:14.841Z",
@@ -230,5 +233,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:15:33.010Z",
+  "reviewCompletedAt": "2026-12-23T22:15:33.010Z",
+  "reviewSummary": "Reviewed completion 1e0b7e7b (on origin/moe/work-2026-10-24, 7 planned paths, +236/-33).\n\nRe-run by QA:\n- checkRefs[0] verbatim, Windows Git Bash, task worktree with the same tree: exit 0; 477 passed, 0 failed, 2 skipped; both parity checks PASS.\n- excellence-seat.test.mjs in WSL: 5/5.\n- Mutations in a scratch copy made the new test fail: no prompt branch, prompt body, default team, Copilot guard, forced -NoLoop, role case, disallow list. Some were applied together, so not each was isolated.\n\nDoD:\n1. Bash, PS 5.1 and pwsh: create_team Excellence, join_team, one CLI start, deregister_worker; no claim_next_task, also with a loop requested.\n2. Claude and Codex get the same contract 4 text in both launchers, without claim_next_task.\n3. A CLI that exits 7 starts once. By reading: only an account relaunch still continues for this role.\n4. 3 built-in and 12 Serena editing tools are disallowed; an option follows the list in every Claude launch line. Worker model arguments are still only --model; new branches are role-guarded.\n5. Pin, then settings.models.excellence, then claude-opus-5-6: all tested.\n6. Named in the ci.yml node --test step.\n7. Exit 0 as above.\n\nNot run: a real provider CLI, a live daemon, an account relaunch for this role.\n\nNot blocking: the 12 Serena names now stand twice in each launcher, so the parity check \"Serena TOOL-tier tools\" no longer notices one lost from the TOOL-evidence list (shown by mutation against the parent). The plan required these names and the launchers are correct. Filed as task-89aacb7e (BACKLOG, LOW); it can be folded into XA-12.",
+  "requiredCheckAtDone": null
 }
