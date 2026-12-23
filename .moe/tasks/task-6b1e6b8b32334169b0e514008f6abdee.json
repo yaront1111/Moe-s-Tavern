@@ -35,8 +35,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -58,7 +58,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:10.123Z",
-  "updatedAt": "2026-12-23T19:12:31.000Z",
+  "updatedAt": "2026-12-23T19:17:15.956Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:11.837Z",
@@ -68,7 +68,9 @@
     "firstClaimAt": "2026-12-23T18:48:30.427Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-23T19:16:50.079Z",
+    "wallClockMs": 1699652
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -103,10 +105,11 @@
   "planApprovedAt": "2026-12-23T18:50:59.670Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-23T19:07:35Z",
-    "at": "2026-12-23T19:12:22.231Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T19:12:11Z",
+    "at": "2026-12-23T19:17:15.955Z"
   },
   "workStartedAt": "2026-12-23T19:08:03.002Z",
   "reviewStartedAt": "2026-12-23T19:11:35.937Z",
@@ -145,5 +148,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:16:50.079Z",
+  "reviewCompletedAt": "2026-12-23T19:16:50.079Z",
+  "reviewSummary": "Reviewed landed commit 21f5548b (on moe/work-2026-10-24; tree = candidate 1f08ddd2). DoD 1: rule in all 4 guides and 4x in initFiles.ts, wording matches epic contract 1; architect.md also says to name the command in plan and verification. DoD 2: lint OK (architect 40, worker 35, qa 39); docs/roles numstat 1/1 per guide, only the scratch-file line. DoD 3: at the real parent b8dae838 the unmodified generator gives no diff; with the new guides its output blob 59251d59 equals the committed one (--no-filters). DoD 4: checkRefs[0] verbatim EXIT=0, 5 files/46 tests. Extra: getContext, blockedSeatGuidance, governorQuestionGuidance, approvedPatch 112/112 in a clone at 21f5548b; parity-check.sh exit 0. Diff is 16/16 lines, 5 files; no duplication or dead code.",
+  "requiredCheckAtDone": null
 }

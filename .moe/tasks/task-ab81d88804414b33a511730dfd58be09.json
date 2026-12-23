@@ -32,23 +32,30 @@
     {
       "stepId": "step-2",
       "description": "Create `scripts/moe-tool.mjs`, a plain CLI with Node built-ins only: `moe-tool <id> [arguments]`.\n\n- Control checkout: `MOE_PROJECT_PATH` (every launcher exports it). Project root: the Git top of the cwd plus the `--show-prefix` of the control checkout. Read `moe-toolbox.json` there, and `settings.toolbox.disabled` from `<control>/.moe/project.json`; a task worktree has no `.moe`.\n- Check only what is used: valid JSON, protocol 1, the entry with this id, its `run` and `lines`. The daemon's parser stays the full check.\n- Placeholder: `<name>`, starting with a letter, spaces allowed inside but not before `>`; also when it stands alone in quotes (`\"<name>\"`). A repeated name gets the same value. Extra arguments go at the end.\n- Run the text once with `shell: true` (sh, or cmd.exe on Windows) in the project root, stdout and stderr both to one log file descriptor. Quote each argument: single quotes for sh; for cmd.exe double quotes with trailing backslashes doubled, and refuse an argument with `\"`, `%` or a line break, which cmd.exe cannot pass safely.\n- Print the verdict line (`passed` or `failed`, exit code, duration), the last `lines` lines, then the absolute log path. Read only the last 1 MiB of the log and cut a line at 500 characters. Exit with the job's code, or 128 + the signal number.\n- Every refusal happens before anything runs or is written: one line on stderr, exit 64. This includes no `MOE_PROJECT_PATH`, no Git work tree and no commit.\n\nTests run the real CLI in a throwaway repository: DoD 1 and 2, with a job that prints 60 lines to both streams, and arguments with spaces, `&`, `|`, `$` and a trailing backslash that arrive unchanged. For a refusal, the file that the job would write is absent.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "newFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/moe-tool.mjs",
+        "scripts/tests/moe-tool.test.mjs"
+      ],
+      "note": "Added the Node-only CLI with worktree manifest/control settings lookup, validation, quoted placeholders and extras, one merged output log, bounded tail and exit propagation. node --test scripts/tests/moe-tool.test.mjs: Windows and WSL each passed 7 with 1 platform skip; extra WSL case for embedded/escaped arguments failed before the quote-context guard, then 8 passed/1 skipped. Full cross-platform recheck in step 5.",
+      "startedAt": "2026-12-23T19:12:26.153Z",
+      "completedAt": "2026-12-23T19:16:02.231Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run: sha256 over the commit and, for each path of `git --no-optional-locks status --porcelain=v1 -z -uall --no-renames`, the path and its content (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
       "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
       ],
-      "startedAt": "2026-12-23T19:12:26.153Z"
-    },
-    {
-      "stepId": "step-3",
-      "description": "Save the result in `<control>/logs/moe-tools/` as `<id>.<UTC time>.<random>.json`, with the log beside it as `.log`. The folder gets a `.gitignore` with `*`. Write the JSON to a temporary name and rename it, so a reader never sees half a file. If saving fails after the run, warn on stderr and keep the job's exit code.\n\nFields, which XA-14 and XA-15 read: `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`. `run` is the entry's text before arguments are filled in. `text` is the printed lines, dropping the first ones until it is at most 4096 bytes. `workerId` is `MOE_WORKER_ID`. No launcher exports a task id, so `taskId` is `currentTaskId` in `<control>/.moe/workers/<workerId>.json`. Both are null when unknown.\n\n`source`, taken before the run: sha256 over the commit and, for each path of `git --no-optional-locks status --porcelain=v1 -z -uall --no-renames`, the path and its content (link target for a link, a marker for a deleted file, a random value for a directory such as a submodule). Raise `maxBuffer`. Leave out what Moe itself writes, or a control checkout would never match a worktree: `.moe`, `.worktrees`, `.mcp.json`, `.codex`, `.gemini`, `.grok`, `.serena`, `.claude/agents`, `.claude/skills`, `.claude/settings.local.json`, `logs/moe-usage`. `localChanges` uses the same list.\n\nAt each start delete files in this folder older than 30 days, except `.gitignore`; ignore a file that is already gone.\n\nTests: DoD 3 from the control checkout and from a real `git worktree add` tree, with `git status` equal before and after; same content in both gives the same source; a changed or new file changes it, an ignored file or a `.moe` file does not; an old file is deleted and a new one stays.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "scripts/moe-tool.mjs",
-        "scripts/tests/moe-tool.test.mjs"
-      ],
+      "startedAt": "2026-12-23T19:16:02.263Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -100,7 +107,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:52:59.234Z",
-  "updatedAt": "2026-12-23T19:14:04.090Z",
+  "updatedAt": "2026-12-23T19:16:02.263Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:05.274Z",
@@ -110,7 +117,7 @@
     "firstClaimAt": "2026-12-23T19:03:58.193Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -124,7 +131,8 @@
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:10:13.295Z",
