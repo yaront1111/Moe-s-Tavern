@@ -16,113 +16,75 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development in ExcellencePanelTest. Drive real Swing controls on the EDT with a recording request lambda and deferred futures. Assert no initial traffic, exact Refresh/Start/Stop/Restart calls and latest ifRevision, no double send, no optimistic success on an unchanged reply, and explicit Restart after exhaustion. Cover default 16, 1/32 vs 0/33, blank, 8 vs 9 ids, duplicates, wrong case and malformed input. Invalid inputs must not block Stop.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ],
-      "modifiedFiles": [
-        "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ],
-      "note": "Rework of landed 46d6cad1. Confirmed controls, call shapes and current source contracts. Added invalid Start while stopped followed by corrected input. In a private archive removing Start’s options check failed at the new assertion (ExcellencePanelTest.kt:52); current worktree ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun --tests com.moe.toolwindow.ExcellencePanelTest passed 9/9 under the lease. Modal issue addressed at lifecycle step 5.",
-      "startedAt": "2026-12-23T12:06:50.039Z",
-      "completedAt": "2026-12-23T12:10:34.789Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Test visible text with all three grants, empty vs unavailable inventory, a different historical pin, partial/truncated coverage, grouped counts, repeated pins with 0 vs unknown ms, and a review-only draft. Assert decisions unavailable and savings unknown with or without drafts. Table-test wrong types, fractions, unsafe numbers, over-limit lists/strings, markup, paths and secret sentinels in fields, extras and errors. Check bounds and no leaks including tooltips/revision. Bad core disables changes; bad optional data or no report never implies zero findings or disables Stop on valid running status.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ],
-      "modifiedFiles": [],
-      "note": "The existing rendering cases in ExcellencePanelTest are intact. Reviewed visible(), untrusted core and optional-section tables against the landed inventory, proposal, runtime and truncation shapes; 9/9 panel tests include bounded text/tooltip and error non-disclosure, advisory vs current pins, no-report, independent failures and Stop. No review gap in this step.",
-      "startedAt": "2026-12-23T12:10:34.806Z",
-      "completedAt": "2026-12-23T12:11:00.996Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "In ExcellencePanel.kt project the landed payload into control state and bounded plain text. Require role excellence, known status, valid opaque revision and consistent budget with exactly zero model calls. Check JSON types and literal lengths before conversion, exact nonnegative integers within field limits, and collection sizes before walking. Reject malformed core. Render inventory and report independently; distinguish empty, absent, truncated and unavailable. Ignore extras, never stringify JSON. Use the daemon’s manifest id/version forms, trust/severity enums, sha256 pins/fingerprints and exc- draft format.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
-      ],
-      "modifiedFiles": [],
-      "note": "Checked the landed Dashboard projection against server/excellence.ts, WebSocketServer.ts, toolbox/excellenceReport.ts and manifest.ts. Stopped 0/16, exhausted equality, typed decimal limits, inventory id/version, trust and advisory truncation are consistent; raw fields and revisions never go to Swing. Kept the already-tested projection unchanged on this DoD 6 retry.",
-      "startedAt": "2026-12-23T12:11:01.023Z",
-      "completedAt": "2026-12-23T12:12:04.069Z"
+      ]
     },
     {
       "stepId": "step-4",
       "description": "Build a plain JPanel with Refresh, Start, Stop (pause), Restart (renew), budget and optional comma-separated project IDs. Validate edits and recheck on click: 1–32 default 16, blank or ≤8 distinct inv- plus 32 lowercase hex; fixed feedback without echo. Start only when stopped; let running pause or renew, exhausted renew only explicitly. In a scrollable read-only JTextArea show project status, used/max and model limit, live manifest grants (≤64, not readiness), then last advisory coverage/truncation, ≤32 severity/fingerprint/count groups and ≤8 elapsed times by historical pin. Show ≤8 draft ids/versions/counts as review only, not board proposals; accepted/rejected unavailable, savings unknown.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
-      ],
-      "modifiedFiles": [],
-      "note": "Rechecked options(), controls(), button() and the panel layout. Validation on edit and click, stopped/running/exhausted permissions, Stop despite invalid input and read-only plain text already pass, including the strengthened invalid-Start test. No control, schema, model or action changes required for the modal bug.",
-      "startedAt": "2026-12-23T12:12:04.093Z",
-      "completedAt": "2026-12-23T12:12:57.622Z"
+      ]
     },
     {
       "stepId": "step-5",
       "description": "Default the panel’s injectable request lambda to service.requestExcellence so ExcellencePanel(service) works standalone. Send only the action on status, add ifRevision on changes, budget and ids only for Start/Restart. Allow one pending call; apply only its current reply via SwingUtilities on the EDT. After a valid change reply read status once for inventory, never poll. On null, invalid core or disconnect invalidate pending results and clear authority until fresh status; never replay. Use MoeStateListener.onStatus to invalidate on connection changes, ignoring board updates and message text. Test off-EDT completion, offline/old-daemon null, timed-out change, disconnect mid-call then retry, late reply and disposal. Assert EDT rendering and listener count restored.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ],
-      "modifiedFiles": [
-        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
-        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
-        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ],
-      "note": "DoD 6 rework requires the service and dispatcher as QA noted: Application.invokeLater(action) on the socket thread defers an idle disconnect until Settings is disposed. Only publishStatus now uses ModalityState.any(); all other notifications share the original post + listener loop. Verified onStatus consumers only update UI or request data. Kept panel fencing, listener cleanup and no-polling behavior. Reused MoeProjectConnectionTest’s private loopback fixture (already in checkRefs) rather than duplicate it in the panel test. Its new test uses the real service default, a proxy Application, LaterInvocator.enterModal and the platform’s accepts() on the EDT. Exact archived 46d6cad1: 'Disconnect was held by the dialog'; current green. The queued-reply case also kills removal of the isConnected guard. Scratch follow-up with IU 2026.2.3’s full LaterInvocator pump and a control event: status cleared while still modal, ordinary event only after leave. Full plugin ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process test --rerun: exit 0 in 84s, 775 passed/6 skipped/0 failures or errors, including 37 connection and 22 dispatcher cases. Released lease.",
-      "startedAt": "2026-12-23T12:12:57.659Z",
-      "completedAt": "2026-12-23T12:25:51.046Z"
+      ]
     },
     {
       "stepId": "step-6",
       "description": "In MoeSettingsDialog.createCenterPanel return a JTabbedPane with the unchanged form first and Excellence second. Factor just the tab assembly for a headless selection test: entering Excellence requests status, returning to the form does not. Initialize the panel before calling init(), leave createActions and policy rows alone. Dispose the panel and detach listeners before super.dispose(); queued callbacks become inert, never send Stop.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/MoeSettingsDialog.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt"
-      ],
-      "modifiedFiles": [],
-      "note": "Confirmed MoeToolWindowPanel opens MoeSettingsDialog via show(), the form still comes first, selection alone refreshes the second tab, and excellence.dispose() precedes super.dispose(). The dialog, save/cancel, policy rows and tab test need no rewrite: 11 Settings, 2 policy and 9 panel tests passed in the full run. Dispatch now reaches the listener before modal disposal.",
-      "startedAt": "2026-12-23T12:25:51.077Z",
-      "completedAt": "2026-12-23T12:25:59.017Z"
+      ]
     },
     {
       "stepId": "step-7",
       "description": "Verify from task root in Bash (Git Bash on Windows, JDK 21) under the jetbrains-gradle lease: `cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest`. Capture fresh exit-0 results for complete_task; release even on failure.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Git Bash from the task worktree, JDK 21.0.11, GRADLE_OPTS disabled the Gradle daemon and set in-process Kotlin compilation. Fresh exact checkRefs[0]: cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest. Exit 0, BUILD SUCCESSFUL in 35s. XML: 59/59 passed (9 panel, 11 Settings, 2 policy, 37 connection), 0 skips/errors/failures. Released jetbrains-gradle in finally. No Java process remained. bash scripts/tests/parity-check.sh && npm run lint exit 0; diff --check clean.",
-      "startedAt": "2026-12-23T12:25:59.056Z",
-      "completedAt": "2026-12-23T12:26:59.293Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-8",
       "description": "Adversarial self-review: race a queued reply against disconnect, replacement and close; check malformed advisory data cannot hide Stop, restore stale authority or leak text. Stay within 400 net lines across all three files.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed the full diff and every onStatus consumer. Notification iteration stays on the EDT at delivery, not captured before listener removal; polling, ordinary board/error modality, pending/disposal fencing, opaque revisions and optional-section validation remain unchanged. On a real socket, an idle drop under LaterInvocator.enterModal disabled Stop and Restart before leave; an already queued reply cannot enable Stop even with notification suppressed. Existing replacement/close, redaction and malformed advisory tests passed. Archived negative controls failed precisely on old scheduling, missing connection check and missing Start validation. 59/59 required; 775 passed/6 skipped in full plugin run. git diff 46d6cad1^ --numstat -- moe-jetbrains: +515/-115 across six paths (400 net; retry +109/-109). No live IDE or real Node daemon claim.",
-      "startedAt": "2026-12-23T12:26:59.315Z",
-      "completedAt": "2026-12-23T12:27:35.779Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "Fails DoD 6, \"Clear stale authority\", in the shipped dialog. Everything else I checked passes.\n\nCause: the panel is mounted only in MoeSettingsDialog, a DialogWrapper(project), so it is modal. MoeProjectService.invokeLater (MoeProjectService.kt:146-153) calls Application.invokeLater(action) without a ModalityState. From the socket thread the platform uses nonModal and holds the event until the dialog closes, after dispose() has removed the listener. With no request pending, onStatus never reaches the open panel.\n\nRepro on 46d6cad1 with the real panel, service and a loopback socket, dispatching through the platform's own LaterInvocator (IU 2026.2.3):\n- No modal entity (control): the socket drops and the panel clears.\n- Modal entity active, also with a modal JDialog: no status event in 3 s; the panel still shows running 5/16 with Stop and Restart enabled. Connected to a second daemon that reports stopped 0/16, it still shows 5/16, and Stop sends the first daemon's revision.\n- Status sent with AnyModalityState: the panel clears while still modal.\n\nTo pass: a connection change clears the panel in the open dialog without a click, and a test that fails on 46d6cad1 covers it. One way that works is sending status with ModalityState.any(). Every onStatus listener today only updates Swing or sends socket requests; I did not check the other callbacks, so limit it to status. Editing MoeProjectService.kt or MoeMessageDispatcher.kt is fine: plugin code, outside the plan's three files but inside the DoD's scope. No polling. The diff is at exactly 400 net, so offset added lines.\nTest recipe: mem:gotcha-jetbrains-modal-dialog-blocks-service-events.\n\nVerified, no rework needed: checkRefs[0] exit 0, 57/57; full plugin suite 779 tests, 0 failures, 6 skipped; 252 payloads captured from the daemon's own socket tests render correctly.\n\nOptional: no test covers Start with invalid input; dropping options != null from start.isEnabled passes them all.",
+  "reopenCount": 2,
+  "reopenReason": "DoD 6, “Clear stale authority”: e19343f4 fixes the idle modal disconnect, but a disconnect followed by reconnect while the EDT is busy still accepts a retired reply and can send a change on the replacement socket.\n\nReproduced on the candidate with headless MoeSettingsDialog, the production service, loopback WebSocket fixture and the SDK LaterInvocator queue (ApplicationEx proxy, active modal entity, ordinary event held). Starting at running 5/16, I held the EDT after Refresh, allowed socket A's 7/16 reply to queue, queued a Stop click, closed A, waited for reconnectFuture, connected B and released the EDT. The panel rendered 7/16 and enabled Stop. Recorded order: A HELLO → status → status, B HELLO → stop with A's ifRevision, with no fresh B status. The UI cleared afterward. I verified transmission, not that the daemon applied the change. A queued change reply alone also sent the automatic inventory read on B.\n\nThe original idle modal case now passes (also checked the real dialog headlessly); it fails against 46d6cad1 with “Disconnect was held by the dialog”. Both completions on moe/work-2026-10-24; a91c93d8 matches candidate, +515/-115 = 400 net. Pinned Git Bash/JDK 21 checkRefs[0] exit 0 (59/59, 2m39), full plugin test --rerun 775 passed, 6 skipped, no errors/failures. Lease released. Parity-check, npm run lint and diff --check clean. Only this reconnect gap remains. See mem:gotcha-jetbrains-websocket-request-source.",
   "createdBy": "ARCHITECT",
   "parentTaskId": null,
   "dependsOn": [
@@ -153,39 +115,34 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T12:29:47.897Z",
+  "updatedAt": "2026-12-23T12:44:20.631Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 16,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "worker-69e55210",
-    "qa-d3526356",
+    "architect-5144b70d",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4",
-    "step-5",
-    "step-6",
-    "step-7",
-    "step-8"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [
     {
       "item": "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines.",
       "rejectedAt": "2026-12-23T12:05:46.093Z",
       "rejectedBy": "qa-d3526356"
+    },
+    {
+      "item": "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines.",
+      "rejectedAt": "2026-12-23T12:44:09.354Z",
+      "rejectedBy": "qa-a19b17a1"
     }
   ],
   "planSubmittedAt": "2026-12-22T23:13:10.341Z",
@@ -214,10 +171,11 @@
   "planApprovedAt": "2026-12-22T23:13:10.379Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T12:05:40Z",
-    "at": "2026-12-23T12:29:31.363Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T12:29:27Z",
+    "at": "2026-12-23T12:44:20.631Z"
   },
   "workStartedAt": "2026-12-23T11:28:55.502Z",
   "reviewStartedAt": "2026-12-23T12:28:01.748Z",
@@ -271,27 +229,49 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T12:05:46.093Z",
+  "reviewCompletedAt": "2026-12-23T12:44:09.354Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines."
     ],
     "issues": [
       {
-        "type": "missing_feature",
+        "type": "regression",
         "file": "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
-        "line": 180,
-        "description": "A dropped daemon connection does not clear the panel in the open Settings dialog. onStatus is dispatched by MoeProjectService.invokeLater (line 151) with no ModalityState, so the platform holds it until the modal dialog closes. An idle panel keeps \"running 5/16\" with Stop and Restart enabled, even after a restarted daemon reports stopped. Make the connection change reach the panel while the dialog is open."
+        "line": 165,
+        "description": "isConnected() is true on both A and B. The generation at lines 164/181 changes only when onStatus runs, behind queued replies/clicks. Bind replies and displayed authority to a service identity/epoch that changes at socket turnover. Discard retired replies before display or inventory refresh; prevent changes using a retired revision at the actual socket send (MoeProjectService.requestExcellence). Require fresh status on B; preserve modal clearing and ifRevision."
       },
       {
         "type": "other",
-        "file": "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ExcellencePanelTest.kt",
-        "line": 163,
-        "description": "The disconnect tests use MoeProjectService(project) { it() }, which calls listeners at once. The IDE never does that, so they pass while the dialog fails. Add one case with IDE dispatch and a modal entity active: idle running panel, socket drops, Stop and Restart are disabled before the dialog closes. It must fail on 46d6cad1. Also untested: removing service.isConnected() == connected (ExcellencePanel.kt:165) fails no test."
+        "file": "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+        "line": 708,
+        "description": "The queued-reply test stops at disconnected. Exercise replacement: add fixture.connect(41055) right after fixture.service.disconnect() in the same invokeAndWait, keeping the suppressed notifications and assertion. On the compiled fixture, disconnect alone cleared but reconnect showed retired running 5/16 with Stop and Restart enabled. Require this case red on e19343f4 and green on the fix. Check before delayed status delivery: the final UI hides the stale send."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 6, “Clear stale authority”: e19343f4 fixes the idle modal disconnect, but a disconnect followed by reconnect while the EDT is busy still accepts a retired reply and can send a change on the replacement socket.\n\nReproduced on the candidate with headless MoeSettingsDialog, the production service, loopback WebSocket fixture and the SDK LaterInvocator queue (ApplicationEx proxy, active modal entity, ordinary event held). Starting at running 5/16, I held the EDT after Refresh, allowed socket A's 7/16 reply to queue, queued a Stop click, closed A, waited for reconnectFuture, connected B and released the EDT. The panel rendered 7/16 and enabled Stop. Recorded order: A HELLO → status → status, B HELLO → stop with A's ifRevision, with no fresh B status. The UI cleared afterward. I verified transmission, not that the daemon applied the change. A queued change reply alone also sent the automatic inventory read on B.\n\nThe original idle modal case now passes (also checked the real dialog headlessly); it fails against 46d6cad1 with “Disconnect was held by the dialog”. Both completions on moe/work-2026-10-24; a91c93d8 matches candidate, +515/-115 = 400 net. Pinned Git Bash/JDK 21 checkRefs[0] exit 0 (59/59, 2m39), full plugin test --rerun 775 passed, 6 skipped, no errors/failures. Lease released. Parity-check, npm run lint and diff --check clean. Only this reconnect gap remains. See mem:gotcha-jetbrains-websocket-request-source.",
+      "rejectedAt": "2026-12-23T12:44:09.354Z",
+      "reopenCount": 2,
+      "failedDodItems": [
+        "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines."
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt",
+          "line": 165,
+          "description": "isConnected() is true on both A and B. The generation at lines 164/181 changes only when onStatus runs, behind queued replies/clicks. Bind replies and displayed authority to a service identity/epoch that changes at socket turnover. Discard retired replies before display or inventory refresh; prevent changes using a retired revision at the actual socket send (MoeProjectService.requestExcellence). Require fresh status on B; preserve modal clearing and ifRevision."
+        },
+        {
+          "type": "other",
+          "file": "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+          "line": 708,
+          "description": "The queued-reply test stops at disconnected. Exercise replacement: add fixture.connect(41055) right after fixture.service.disconnect() in the same invokeAndWait, keeping the suppressed notifications and assertion. On the compiled fixture, disconnect alone cleared but reconnect showed retired running 5/16 with Stop and Restart enabled. Require this case red on e19343f4 and green on the fix. Check before delayed status delivery: the final UI hides the stale send."
+        }
+      ]
+    },
     {
       "reason": "Fails DoD 6, \"Clear stale authority\", in the shipped dialog. Everything else I checked passes.\n\nCause: the panel is mounted only in MoeSettingsDialog, a DialogWrapper(project), so it is modal. MoeProjectService.invokeLater (MoeProjectService.kt:146-153) calls Application.invokeLater(action) without a ModalityState. From the socket thread the platform uses nonModal and holds the event until the dialog closes, after dispose() has removed the listener. With no request pending, onStatus never reaches the open panel.\n\nRepro on 46d6cad1 with the real panel, service and a loopback socket, dispatching through the platform's own LaterInvocator (IU 2026.2.3):\n- No modal entity (control): the socket drops and the panel clears.\n- Modal entity active, also with a modal JDialog: no status event in 3 s; the panel still shows running 5/16 with Stop and Restart enabled. Connected to a second daemon that reports stopped 0/16, it still shows 5/16, and Stop sends the first daemon's revision.\n- Status sent with AnyModalityState: the panel clears while still modal.\n\nTo pass: a connection change clears the panel in the open dialog without a click, and a test that fails on 46d6cad1 covers it. One way that works is sending status with ModalityState.any(). Every onStatus listener today only updates Swing or sends socket requests; I did not check the other callbacks, so limit it to status. Editing MoeProjectService.kt or MoeMessageDispatcher.kt is fine: plugin code, outside the plan's three files but inside the DoD's scope. No polling. The diff is at exactly 400 net, so offset added lines.\nTest recipe: mem:gotcha-jetbrains-modal-dialog-blocks-service-events.\n\nVerified, no rework needed: checkRefs[0] exit 0, 57/57; full plugin suite 779 tests, 0 failures, 6 skipped; 252 payloads captured from the daemon's own socket tests render correctly.\n\nOptional: no test covers Start with invalid input; dropping options != null from start.isEnabled passes them all.",
       "rejectedAt": "2026-12-23T12:05:46.093Z",
@@ -314,5 +294,10 @@
         }
       ]
     }
-  ]
+  ],
+  "planningEntry": {
+    "from": "REVIEW",
+    "at": "2026-12-23T12:44:09.357Z",
+    "seq": 1
+  }
 }

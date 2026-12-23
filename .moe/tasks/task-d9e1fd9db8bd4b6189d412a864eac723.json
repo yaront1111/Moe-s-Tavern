@@ -1,0 +1,26 @@
+{
+  "id": "task-d9e1fd9db8bd4b6189d412a864eac723",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: waiter registration and SPEED approval tests assume short wall-clock delays on a loaded Windows host",
+  "description": "On Windows Node 24.16, daemon full Vitest at 1de77c87 + task-8a8f5caf (3 workers), tools/waitForTask.test.ts:312,345 read activeWaiters=false after fixed 50 ms and __e2e__/plannerBoundaries.e2e.test.ts:142 B1 timed out awaiting WORKING. Host under heavy contention, many other tests timed out. Same candidate passed these in three prior full runs.\nUse deterministic waits for registration and timer-driven transitions, without changing production delays or losing the pre-approval assertion.",
+  "definitionOfDone": [
+    "Keep both wake paths and the CONTROL/SPEED before/after assertions and verify under load, without weakening production or global timeouts."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 554.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T12:42:07.453Z",
+  "updatedAt": "2026-12-23T12:42:07.453Z"
+}
