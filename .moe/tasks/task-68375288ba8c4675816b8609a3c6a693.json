@@ -1,0 +1,31 @@
+{
+  "id": "task-68375288ba8c4675816b8609a3c6a693",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: README sends new users to a release with no plugin files, and docs/index.html still says Moe never reads a credential",
+  "description": "1. README.md \"Install a release\" links releases/latest for the plugin ZIP and .vsix. That is now 0.9.0 (2026-11-29), and `gh release view 0.9.0 --json assets` returns an empty list. The README's \"not in v0.8.0, before the next release\" notes also predate 0.9.0, whose tag already contains account rotation. A human must choose: attach the files to 0.9.0, or point the README at v0.8.0.\n2. docs/index.html:79 says \"Moe never reads, copies, or stores a credential\". That is false for a Claude VM seat (docs/ARCHITECTURE.md, Credentials). Scope it to ordinary host launches, as README.md now does.",
+  "definitionOfDone": [
+    "Following README.md's \"Install a release\" steps leads to a release that has the JetBrains ZIP and the .vsix attached, and the version notes for newer features match the published releases",
+    "The credential statement in docs/index.html matches the Credentials section of docs/ARCHITECTURE.md",
+    "Every changed link and anchor resolves, and npm run lint passes"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-fd80842642c84b62b81ec4a4ea885b06"
+  ],
+  "priority": "MEDIUM",
+  "order": 551.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T19:27:37.975Z",
+  "updatedAt": "2026-12-23T19:27:37.975Z"
+}

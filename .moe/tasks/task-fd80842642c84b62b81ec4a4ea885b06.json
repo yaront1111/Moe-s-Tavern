@@ -16,32 +16,47 @@
     {
       "stepId": "step-1",
       "description": "After EX-24 and CQ-M07 land, check the claims against their merged guides and code, especially the Decision in docs/baselines/cq-m06/README.md (still non-promotion at planning). Keep one short “New on `main`” callout linking Claude rotation and the three opt-ins. Update “Install a release” to point all four to #1-build-from-source, not v0.8.0. Add a benefit-led “What you get” row per new feature linking to its short section before “Extend Moe”. Keep the existing image and rotation walkthrough.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
       ],
-      "startedAt": "2026-12-23T19:26:30.079Z"
+      "modifiedFiles": [],
+      "note": "Round 2: each of QA's three issues checked against the landed docs (ARCHITECTURE.md Credentials, CERTIFICATION.md Activation step 2, TOOLBOX.md Operate step 3, CONFIGURATION.md Settings Reference). All three are correct. The callout and the \"What you get\" rows are unchanged from 9fdb2729.",
+      "startedAt": "2026-12-23T19:26:30.079Z",
+      "completedAt": "2026-12-23T19:27:27.823Z"
     },
     {
       "stepId": "step-2",
       "description": "Write the Project Toolbox and Excellence dashboard sections in the rotation example’s voice. Link docs/TOOLBOX.md and its landed Excellence heading. Show how to share a project check via moe-toolbox.json: off until the owner approves that version, runs need the installed toolbox host and an approved VM environment. Advisory only, never a required check; no Moe command runs patch recipes. For recurring findings from selected project runs: JetBrains only, Moe gear → Project Settings → Excellence → Start. Off until started, no model calls or board edits; drafts grant nothing. Check docs/matched-workload-corpus.md: no paid comparison, savings unknown; promise no token, cost or speed gains.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md"
+      ],
+      "note": "Toolbox: \"no Moe command runs a patch recipe yet\" replaces the \"proposals\" wording, matching docs/TOOLBOX.md. Excellence: the path now starts at the gear in the Moe tool window (tooltip \"Project Settings\"), then the Excellence tab, then Start; labels checked in MoeToolWindowPanel.kt, MoeSettingsDialog.kt and ExcellencePanel.kt.",
+      "startedAt": "2026-12-23T19:27:27.897Z",
+      "completedAt": "2026-12-23T19:27:33.704Z"
     },
     {
       "stepId": "step-3",
       "description": "Add VM mode: legacy stays default. Explain isolating Claude/Codex worker and QA sessions in local VMs, with required checks in separate VMs. Link docs/CERTIFICATION.md#activation for certification, readiness and opting in via executionProfile: verified-local; verify against docs/CONFIGURATION.md. Link the rollout record: Windows x64 tested end to end, Linux x64 certification under WSL2 only (no seat run), macOS unsupported. Scope the existing blanket credential statements to ordinary host launches, not VM authentication. Review the diff for overclaims and exact link casing; run checkRefs[0] from the repo root in PowerShell 7 or Bash for the local link/anchor test and npm run lint. Record fresh output.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md"
+      ],
+      "note": "README.md:242 now limits \"never reads, copies, or stores a login\" to ordinary host launches and says what a Claude VM seat receives. README.md:261 links docs/CONFIGURATION.md#settings-reference, which holds the executionProfile, deliveryPolicy and checkEnvironments rows. checkRefs[0] and parity-check.sh both exit 0 on the final bytes. Filed task-68375288ba8c4675816b8609a3c6a693 for two problems outside this diff: release 0.9.0 has no plugin files attached, and docs/index.html:79 still has the unscoped credential claim.",
+      "startedAt": "2026-12-23T19:27:33.727Z",
+      "completedAt": "2026-12-23T19:28:10.003Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-f7e5d48e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -57,12 +72,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T19:26:30.079Z",
+  "updatedAt": "2026-12-23T19:28:41.468Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:00:34.486Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 3,
+    "executedStepCount": 6,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -75,7 +90,11 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [
     {
       "item": "Every statement matches the landed code and docs, including the defaults (all three off), the supported platforms and the JetBrains-only limit of Excellence, and the README makes no savings, cost or speed claim for them",
@@ -103,25 +122,24 @@
   "planApprovedAt": "2026-12-23T17:03:15.085Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-ea1df29e@2026-12-23T19:23:34Z",
-    "at": "2026-12-23T19:26:10.323Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-f7e5d48e@2026-12-23T19:25:52Z",
+    "at": "2026-12-23T19:28:41.468Z"
   },
   "workStartedAt": "2026-12-23T19:21:16.549Z",
-  "reviewStartedAt": "2026-12-23T19:22:54.893Z",
+  "reviewStartedAt": "2026-12-23T19:28:20.493Z",
   "verification": {
-    "command": "bash scripts/tests/parity-check.sh && npm run lint",
+    "command": "node -e 'const fs=require(\"fs\"),read=f=>fs.readFileSync(f,\"utf8\");for(const [,url] of read(\"README.md\").matchAll(/\\]\\((?!https?:)([^)]+)\\)/g)){const [p,a]=url.split(\"#\"),f=p||\"README.md\";if(!fs.existsSync(f)||a&&!Array.from(read(f).matchAll(/^#{1,6} +(.+)$/gm),m=>m[1].trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")).includes(a))throw Error(url);console.log(\"OK\",url)}' && npm run lint",
     "exitCode": 0,
-    "outputTail": "PASS parity-check.sh\n> lint\n> npm run docs:lint\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)",
-    "reportedAt": "2026-12-23T19:22:54.893Z",
+    "outputTail": "OK docs/TOOLBOX.md\nOK docs/TOOLBOX.md#excellence\nOK docs/CERTIFICATION.md#activation\nOK docs/CONFIGURATION.md#settings-reference\n...\nOK CONTRIBUTING.md\nOK LICENSE\n\n> lint\n> npm run docs:lint\n\n> docs:lint\n> bash scripts/lint-role-docs.sh\n\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\nEXIT=0",
+    "reportedAt": "2026-12-23T19:28:20.493Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "README.md"
   ],
-  "completionSummary": "README now introduces Toolbox, Excellence and VM mode, with opt-in behavior, platform constraints and guide links; retained existing rotation walkthrough and image. Local-link check plus npm lint passed, as did quality gate.",
+  "completionSummary": "Round 2. README.md only, 4 lines changed (+4/-4) on top of 9fdb2729.\n\nQA issues:\n1. Line 242: \"never reads, copies, or stores a login\" now applies to ordinary host launches only. The bullet adds that a Claude seat in VM mode receives the account's short-lived access token, or a VM token the user chose to store (docs/ARCHITECTURE.md, Credentials).\n2. Line 261: the VM mode \"configuration\" link now goes to docs/CONFIGURATION.md#settings-reference, the section with the executionProfile, deliveryPolicy and checkEnvironments rows.\n3. Line 253: now says no Moe command runs a patch recipe yet, as docs/TOOLBOX.md does.\nOptional item, line 257: the path now starts at the gear in the Moe tool window (Project Settings), then the Excellence tab, then Start. Labels checked in the Kotlin source.\n\nChecks on the final bytes: checkRefs[0] exit 0 (every local link and anchor OK, role-doc lint OK); parity-check.sh exit 0.\n\nNot changed here, filed as task-68375288ba8c4675816b8609a3c6a693: GitHub's latest release, 0.9.0, has no plugin files attached, so the README's \"Install a release\" steps find nothing to download; and docs/index.html:79 still has the unscoped credential claim.",
   "commits": [
     {
       "sha": "9fdb272949b9a32eac746fa097f4d6e35ad8fc51",
@@ -134,6 +152,20 @@
       ],
       "recordedBy": "worker-0208be19",
       "recordedAt": "2026-12-23T19:23:30.123Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "41a202f661106fd4dcc8bee5b72757c715a9129a",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-f7e5d48e@2026-12-23T19:25:52Z",
+      "paths": [
+        "README.md"
+      ],
+      "recordedBy": "worker-f7e5d48e",
+      "recordedAt": "2026-12-23T19:28:41.468Z",
       "status": "REVIEW",
       "pushed": true
     }
