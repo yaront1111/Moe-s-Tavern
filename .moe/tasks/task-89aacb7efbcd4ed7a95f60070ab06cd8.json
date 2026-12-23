@@ -1,0 +1,27 @@
+{
+  "id": "task-89aacb7efbcd4ed7a95f60070ab06cd8",
+  "epicId": "epic-92a2d462e1434f809253bd7702b0c7cd",
+  "title": "bug: the parity checks no longer notice when a launcher loses a Serena editing tool from its TOOL-evidence list",
+  "description": "Found by qa-1833b315 while reviewing XA-8 (task-60cc22a6, commit 1e0b7e7b).\n\nscripts/tests/parity-check.sh and parity-check.ps1 check the group \"Serena TOOL-tier tools\" by looking for each bare tool name anywhere in each launcher. Since XA-8 the same 12 names also stand in the --disallowedTools list of the Excellence seat, in both launchers. So a name can disappear from the list that decides TOOL evidence, and the check still passes.\n\nProof: with 'insert_at_line' misspelled in the evidence list of moe-agent.sh (line 12589 at 1e0b7e7b), parity-check.sh passes. The same edit at the parent commit 1f317081 fails with \"Serena TOOL-tier tools 'insert_at_line' missing from: moe-agent.sh\". No other test in scripts/tests names replace_symbol_body, insert_after_symbol, insert_before_symbol, replace_regex, delete_lines, replace_lines or insert_at_line, except excellence-seat.test.mjs, which checks only the disallow list.\n\nEffect if a name is lost: edits made with that tool leave no TOOL evidence, so a contested path is held at landing. The launchers are correct today; only the check is weaker.",
+  "definitionOfDone": [
+    "parity-check.sh and parity-check.ps1 each fail when one of the 12 Serena editing tools is removed from the TOOL-evidence list of either launcher while it stays in the --disallowedTools list.",
+    "Both checks pass on the unmodified launchers."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 557.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T22:15:15.018Z",
+  "updatedAt": "2026-12-23T22:15:15.018Z"
+}

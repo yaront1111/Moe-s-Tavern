@@ -39,8 +39,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -52,7 +52,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:18:07.285Z",
-  "updatedAt": "2026-12-23T22:08:25.723Z",
+  "updatedAt": "2026-12-23T22:15:17.586Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:55.915Z",
@@ -62,7 +62,9 @@
     "firstClaimAt": "2026-12-23T21:10:25.528Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T22:14:54.437Z",
+    "wallClockMs": 3868909
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -99,10 +101,11 @@
   "planApprovedAt": "2026-12-23T21:59:47.498Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T21:59:49Z",
-    "at": "2026-12-23T22:07:35.342Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T22:08:13Z",
+    "at": "2026-12-23T22:15:17.586Z"
   },
   "workStartedAt": "2026-12-23T21:18:06.607Z",
   "reviewStartedAt": "2026-12-23T22:07:09.094Z",
@@ -133,5 +136,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:14:54.437Z",
+  "reviewCompletedAt": "2026-12-23T22:14:54.437Z",
+  "reviewSummary": "Reviewed completion b4c2b3a1 (tree ee81a022 and base 3c6be12e match the candidate; on origin/moe/work-2026-10-24). One test file, +5/-2; scripts/local-runner untouched (DoD 4). Re-ran task.verification verbatim in WSL on the clean file at HEAD: exit 0, whole file 9/9, then G1 in 12 lanes for 150 s, 5140 runs, 0 failures (DoD 3). DoD 1: a pinned scratch copy with `keep = open(report)` in JOB fails G1 after 20 s, actual [0,1,2,3] vs [0,1,2]. DoD 2: reaping a child between open and read of its stat makes the delivered alive() return False; the parent version raises ProcessLookupError (errno 3). The unfixed test file also reproduces the flake: 9 of 12 lanes failed on the fd assertion within 60 s. parity-check.sh and npm run lint exit 0. No duplication or dead code; both waits stay bounded by the existing deadline.",
+  "requiredCheckAtDone": null
 }

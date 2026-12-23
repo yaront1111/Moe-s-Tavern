@@ -12,10 +12,53 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "`docs/TOOLBOX.md`. In all steps take facts from the landed code, not from the plans of the sibling tasks.\n- Begin with shared commands: one example from the `commands` entry to `moe-tool <id>` and its printed result. Choose a `run` text that works in sh and in cmd.exe, such as `node --test <file>`, and paste real output from a run of the landed `scripts/moe-tool.mjs` in a scratch project.\n- Then: `<placeholders>` and `lines`; who can use them (every role, with or without a task, without approval or VM); when a saved result is returned; `--fresh`, which goes before the id; exit 75 and the next call; `last` and `result` in `moe.toolbox`. A result is information, not proof.\n- Say when a VM tool is the better choice.\n- Say that a worker or QA seat in a Moe VM can run the `run` text of an entry in its own shell, but has no `moe.toolbox` and no `moe-tool`.\n- Correct the VM guide: step 5 (a seat without a task can use project scope) and `Operate the toolbox` (approvals are for VM tools only; `disabled` also hides a command).\n- Under `Excellence`, explain the agent (a role that the owner starts, uses a model, files BACKLOG tasks) against the tab (an observer without a model). Keep the headings `Operate the toolbox` and `Excellence`, because other documents link to them.\n\nA moe-proxy test executes this file (mem:gotcha-toolbox-guide-is-executed-by-proxy-test): it needs exactly one `js` block, and the first `json` block must be the VM tool's manifest. Fence the new entry as `jsonc` and the output as `text`.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/TOOLBOX.md"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "`docs/MCP_SERVER.md`:\n- \"Role-scoped `tools/list`\": add the `excellence-` prefix and the calls of this role from `TOOL_AUDIENCE` and `excellenceMayCall`. Any other call is refused NOT_ALLOWED, for this role only, so \"`tools/call` still serves every registered tool\" is no longer true. It is a guard against mistakes, not a security boundary. The list of wrapper-only tools in this bullet is out of date too. `get_context` gives this role no `nextAction`.\n- `moe.toolbox`: the command fields in search, describe and result, how a query matches commands and tools, the shared limit of 20, and the refusals for a command. The daemon reads the manifest in the project root, but `moe-tool` reads the one in the caller's worktree.\n- Project scope: a seat that holds no task can start a run. The daemon checks its own records, for `run` only. Correct the `Project` bullet and the INVALID_INPUT row.\n- `moe.create_task`: \"creation never hard-fails\" has one exception now. An Excellence task is always BACKLOG with createdBy EXCELLENCE, and is refused while three are open. Add the value to `createdBy`.\n- `moe.set_task_status`: only a call without workerId moves such a task out of BACKLOG.\n- At the sentence that the guest bridge does not offer `moe.toolbox`, add what a VM seat can still do (step 1).\n\nDo not give `moe-tool` a heading that starts with `### moe.`: a test compares those headings with the tool registry.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "`docs/SCHEMA.md`: `excellence` in TeamRole, with the note that no team has this role (`create_team` refuses it) and the worker id gives it; EXCELLENCE in `createdBy`; a short section with the `commands` entry of `moe-toolbox.json` and its limits, and the result file in `logs/moe-tools/` that `moe-tool` writes and the daemon only reads.\n\n`docs/CONFIGURATION.md`: the `toolbox` row says that `disabled` also hides a command and that `moe-tool` refuses it; the `models.{role}` row names `excellence`; the environment table gets `MOE_TOOL_WAIT_SECONDS` (default 540), which no document names today.\n\n`docs/DEVELOPMENT.md`: add `excellence` to `-Role` / `--role`, with an example and its launch facts: one pass, never claims, no loop even with `-Loop` / `--loop`, team Excellence by default, Claude opens a TUI and Codex runs once. Correct the flag lines that list which roles are interactive or run once.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/SCHEMA.md",
+        "docs/CONFIGURATION.md",
+        "docs/DEVELOPMENT.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Five roles in the three overviews:\n- `README.md`: the role table, the \"Agents with distinct jobs\" row and the role guide links. \"Project Toolbox\" (the row and the section) also covers shared commands, which need no approval and no VM. \"Excellence dashboard\" is the JetBrains tab only: \"makes no model calls\" is true of the tab, not of the agent, so name the agent separately and link `docs/TOOLBOX.md#excellence`.\n- `CLAUDE.md`: the Roles line, the launch paragraph (default mode by role), the note on the role guides without a line limit, and the role guide row in the reference table. Add one sentence on `moe-tool`. Keep it short, because every agent loads this file.\n- `docs/ARCHITECTURE.md`: it has no list of roles today. Add a short \"Agent roles\" part after the Moe Proxy part: the five roles, how the daemon finds a role (team role, else the id prefix), and that only Excellence is limited at call time. Add the way of a shared command: agent shell, `moe-tool`, `logs/moe-tools/`, read by the daemon. At the paragraph on the Excellence observer, say that it is not the agent.\n\nMake no claim about savings, cost or speed in any of the eight files.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "README.md",
+        "CLAUDE.md",
+        "docs/ARCHITECTURE.md"
+      ]
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verification: run `executionContract.checkRefs[0]` in Git Bash from the root of the task worktree. It checks every relative link and anchor in the eight files, then runs lint, the three daemon test files that pin these documents, and the moe-proxy test that executes `docs/TOOLBOX.md`, in a snapshot outside the repository. Pass: `EXIT=0`. It took 120 s at 3c6be12e.\n\nIt cannot see a wrong statement. So check each name, limit, refusal code and default in your added lines against the code, and search the eight files for old text: lists of four roles, \"standalone\" as the only way to project scope, and approval as a condition for everything in the toolbox.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -56,16 +99,61 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-23T22:03:32.285Z",
+  "updatedAt": "2026-12-23T22:11:47.010Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:22.432Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T22:03:30.470Z"
+    "firstClaimAt": "2026-12-23T22:03:30.470Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 8
   },
   "contextFetchedBy": [
     "architect-1e17afb8"
-  ]
+  ],
+  "tier": "heavy",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "lowEffortEligible": true,
+  "planSizeWarnings": [
+    "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:11:23.078Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/src/tools/index.ts: TOOL_AUDIENCE and excellenceMayCall hold the calls of the Excellence role; McpAdapter.ts refuses the others before the handler.",
+      "packages/moe-daemon/src/toolbox/invocation.ts admit: project scope refuses taskId, attemptId, generation and candidateId; run also refuses a seat that holds a task.",
+      "scripts/moe-tool.mjs: a saved result needs the same id, run text, arguments, platform and source; --fresh is read only before the id; the wait limit is MOE_TOOL_WAIT_SECONDS, default 540, then exit 75.",
+      "scripts/local-runner/guest-bridge.mjs TOOLS: neither VM role has moe.toolbox.",
+      "XA-9, XA-15 and XA-16 had not landed when this was planned; dependsOn holds the claim until they are DONE."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; set -- {README,CLAUDE}.md docs/{ARCHITECTURE,TOOLBOX,MCP_SERVER,SCHEMA,CONFIGURATION,DEVELOPMENT}.md; S=$(mktemp -d); git archive HEAD | tar -x -C \"$S\"; cp --parents \"$@\" \"$S\"; cd \"$S\"; node -e 'const{readFileSync:r,existsSync:e}=fs;for(const f of process.argv.slice(1))for(const[,u]of r(f,\"utf8\").matchAll(/\\]\\((?!https?:)([^)\\s]+)\\)/g)){const[p,a]=u.split(\"#\"),t=p?path.join(f,\"..\",p):f;if(!e(t)||a&&!r(t,\"utf8\").split(/\\r?\\n/).some(l=>/^#+ /.test(l)&&l.replace(/^#+ /,\"\").trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")==a))throw f+\" \"+u}' \"$@\"; npm run -s lint; cd packages; i(){ cd moe-$1; npm ci -s --no-audit --no-fund; }; (i proxy; npm run -s build)& B=$!; (i daemon); wait $B; V=\"npx vitest run\"; R=0; (cd moe-proxy; $V src/toolbox.integration.test.ts -t project-authored)& I=$!; (cd moe-daemon; $V src/util/{daemonGit,executionContract,taskTimeBudget}Docs)||R=1; wait $I||R=1; echo SECS=$SECONDS EXIT=$R; exit $R)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b4c2b3a17cc07815b16ebcf32197e1820fd55bed",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:11:23.119Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T22:03:25Z",
+    "at": "2026-12-23T22:11:47.010Z"
+  }
 }

@@ -8,9 +8,20 @@
     "The daemon tests that read these docs pass"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Text only. In each passage the description names, say that the daemon refuses verified-local (`EXECUTION_PROFILE_NOT_READY`) only while its held readiness is not ready. Reuse the wording under claim_next_task **Dependency gating**. Keep `INVALID_INPUT` for a malformed snapshot or setting unconditional: it does not depend on readiness.\n\nPoints the code decides:\n- claim_next_task **Execution profile admission**: the condition also covers \"The ranked pool skips such rows\" and the re-claim of a task that has since become strict. Once ready, the next paragraph (**Execution route**) applies.\n- qa_approve **Delivery evidence gate** and the `deliveryPolicy` comment in SCHEMA.md: once ready, the task's checks are judged under every policy, `legacy` included.\n- SCHEMA.md `executionProfile` comment (\"until ... certified\") is already conditional. Leave it.\n\nThree more sentences have the same fault. Correct them too:\n- MCP_SERVER.md, moe.complete_task: \"is still refused `EXECUTION_PROFILE_NOT_READY`: attempt-level strictness\". The strict inputs stay required after a rollback; only the refusal depends on readiness.\n- MCP_SERVER.md, /ws: \"Store readiness runs first and still refuses such writes\".\n- CONFIGURATION.md, `executionProfile` row: \"`moe.complete_task` keeps refusing such an attempt\".\n\nVerify in the task worktree, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. Then read every `git grep -n EXECUTION_PROFILE_NOT_READY` hit in the three files: none may state the refusal without the condition.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/CONFIGURATION.md"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -19,17 +30,54 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "dependsOn": [
-    "task-8867404c7a014e92b82c1c77dd1fd583"
+    "task-8867404c7a014e92b82c1c77dd1fd583",
+    "task-7d18411bbfe649f3aa486353109affc7"
   ],
   "priority": "LOW",
   "order": 553.7,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:34:54.025Z",
-  "updatedAt": "2026-12-23T22:00:21.834Z",
+  "updatedAt": "2026-12-23T22:14:24.318Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:21.834Z",
     "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T22:12:21.617Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:13:55.651Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b4c2b3a17cc07815b16ebcf32197e1820fd55bed",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:13:55.686Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T22:12:18Z",
+    "at": "2026-12-23T22:14:24.318Z"
   }
 }
