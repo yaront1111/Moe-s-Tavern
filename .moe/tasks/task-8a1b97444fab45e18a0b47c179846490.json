@@ -21,7 +21,17 @@
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
-      ]
+      ],
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "Move the job of scripts/moe-tool.mjs (from XA-13) to a background process, so that it outlives the call (contract 6, point 5).\n- Each run has a number. Its files share one stem, <id>.<key>.<n>, with .job, .log and .json; the key is the SHA-256 of id, run text, arguments, platform and `source`. The dot after the id is required: XA-15 finds the results of a command by the prefix `<id>.`, and an id can hold a hyphen but no dot. A call claims a run by creating <stem>.job with flag 'wx', with what the job needs as content. Never delete or reuse a .job file to take a run over: claim n+1. On EEXIST, look at the folder again.\n- The call starts this same script detached (internal option, stdio 'ignore', windowsHide). That process runs the job in the caller's worktree, writes the log, then renames the finished .json into place. It sets the mtime of its .job every 10 s. A .job without a .json and older than 60 s means the process is gone. Do not use a PID: a reused one makes a dead job look alive for ever.\n- The call waits for the .json, then prints and exits as in XA-13. The limit is MOE_TOOL_WAIT_SECONDS, default 540; not a key in settings.toolbox, because readToolboxTrust refuses unknown keys there. At the limit it prints that the job still runs, since when, the log path, and to run the command again without --fresh. Exit code 75, which moe-tool uses for nothing else.\n- The 30-day cleanup also takes .job files.\nTests in scripts/tests/moe-tool.test.mjs: a job that waits for a release file, with a limit of 1 s, gives 75; the next call prints its result and the counter is 1. Wait for the 'close' event of the first call with piped output, which proves that the job does not hold the agent's pipe. Keep counters and release files outside the fixture worktree, because a new file there changes the source.",
+          "reason": "Only the file stem changes: <id>.<key>.<n> instead of <id>-<key>-<n>. XA-13 already puts a dot after the id. With a hyphen, the results of command `a-b` would look like results of command `a` to the reader in XA-15.",
+          "amendedBy": "architect-3c03da39",
+          "amendedAt": "2026-12-23T19:18:30.436Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-2",
@@ -52,7 +62,7 @@
       ]
     }
   ],
-  "planRevision": 1,
+  "planRevision": 2,
   "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
@@ -82,7 +92,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T19:10:29.016Z",
+  "updatedAt": "2026-12-23T19:18:30.436Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",

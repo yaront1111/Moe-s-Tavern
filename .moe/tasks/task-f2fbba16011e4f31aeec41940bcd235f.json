@@ -64,20 +64,27 @@
     {
       "stepId": "step-4",
       "description": "Run executionContract.checkRefs[0] verbatim in Bash from the task root (Git Bash on Windows). A pass is exit 0 with every listed test file green.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T19:14:29.856Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim in Git Bash from the task root: exit 0. account-trust-docs 6/6; tsc --noEmit clean; vitest 8 files passed, 146 tests passed, 8 skipped, 74 s. Quality gate parts run separately: parity-check.sh exit 0, npm run lint exit 0. Extra: cli.test.ts and accountStore.test.ts on Linux (WSL, node 24.21.0) from a separate snapshot: 53 passed, 2 skipped. Not run on macOS.",
+      "startedAt": "2026-12-23T19:14:29.856Z",
+      "completedAt": "2026-12-23T19:17:32.013Z"
     },
     {
       "stepId": "step-5",
       "description": "Adversarial self-review of this diff. Look at: a measurement that ends after the account was removed or while a launcher report is being written; a codex that hangs (no child may survive its timeout in a way that piles up each interval); and that nothing but the state, the windows and fixed reason text reaches stdout, stderr or the daemon log.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review of the whole diff; no further change needed.\n- Removed meanwhile: the registry is read again before the write (test, and a mutant without the check fails it).\n- Launcher report at the same time: both sides write by atomic rename, so the last one wins and no file is torn. If the older, higher reading wins, a pool that is still spent is measured again 10 minutes later. By reading, not tested.\n- Hung codex: on Windows the daemon ends the whole tree after 45 s (test with real processes). Left over in that case: one empty moe-codex-usage-* temp folder per attempt. A manual refresh with a hung codex.cmd still leaves that process: filed as task-0bd1783765894987b0ba88d6b2a18301.\n- Output: stdout, stderr and the daemon log carry the account id and label, usage windows and fixed reason text, never the helper's or codex's own output. A crash of the CLI itself would log its stack trace.\n- Sign-in: the helper asks with refreshToken:false.\n- A provider refusal with a reading below the switch point is cleared by a successful measurement, as the DoD's replace rule asks; if the provider still refuses, the seat waits again and the next try is at least 10 minutes later.\n- Theoretical only, no code added: a daemon restart forgets failed attempts, so one extra attempt can follow a restart.",
+      "startedAt": "2026-12-23T19:17:32.040Z",
+      "completedAt": "2026-12-23T19:17:48.618Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-9ed3085a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -89,12 +96,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:09:51.351Z",
-  "updatedAt": "2026-12-23T19:14:29.856Z",
+  "updatedAt": "2026-12-23T19:18:39.127Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:10:42.016Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -115,7 +122,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T17:15:34.748Z",
@@ -147,11 +156,51 @@
   "planApprovedAt": "2026-12-23T17:15:34.802Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T17:10:24Z",
-    "at": "2026-12-23T17:16:05.518Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-23T19:00:07Z",
+    "at": "2026-12-23T19:18:39.127Z"
   },
-  "workStartedAt": "2026-12-23T19:00:50.364Z"
+  "workStartedAt": "2026-12-23T19:00:50.364Z",
+  "reviewStartedAt": "2026-12-23T19:17:57.924Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; node --test scripts/tests/account-trust-docs.test.mjs; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD \"$D\" scripts docs | tar -xf - -C \"$S\"; tar -cf - \"$D\"/src/accounts \"$D\"/src/state/accountStore{,.test}.ts | tar -xf - -C \"$S\"; cd \"$S/$D\"; npm ci --no-audit --no-fund -q; npx tsc --noEmit; npm test -- src/accounts src/state/accountStore.test.ts src/state/accountStore.readRetry.test.ts src/tools/accountTools.test.ts 2>&1 | tee \"$S/vitest.log\" | tail -n 24)",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 6\nℹ pass 6\nℹ fail 0\n[...]\n Test Files  8 passed (8)\n      Tests  146 passed | 8 skipped (154)\n   Start at  21:15:06\n   Duration  74.05s (tests 99%, transform 1%)\n\nEXIT=0",
+    "reportedAt": "2026-12-23T19:17:57.924Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/accounts/cli.ts",
+    "packages/moe-daemon/src/accounts/cli.test.ts",
+    "packages/moe-daemon/src/state/accountStore.ts",
+    "packages/moe-daemon/src/state/accountStore.test.ts",
+    "docs/MCP_SERVER.md",
+    "docs/TROUBLESHOOTING.md",
+    "packages/moe-daemon/CLAUDE.md"
+  ],
+  "completionSummary": "Moe now notices an early Codex usage reset.\n- `accounts refresh [codex.N]`, which Recheck usage runs, measures Codex accounts and replaces the stored reading, also with a lower one in the same window.\n- While every Codex account is spent, the daemon measures each one again every 10 minutes through its own accounts CLI, so parked seats resume without anyone acting.\n- A failed, empty or signed-out measurement keeps the stored usage and gives the reason (MOE_ACCOUNT_USAGE_UNKNOWN, also in the daemon log).\n- Docs updated. No launcher, helper or Kotlin change.\n\nChecks: plan command exit 0 on Windows (146 passed, 8 skipped; tsc clean; account-trust-docs 6/6). parity-check.sh and npm run lint exit 0. The two changed test files also pass on Linux (WSL): 53 passed, 2 skipped. The new refresh and pool tests failed before the change, except the removed-account one, which a mutant proves. Built CLI with the real codex.exe and an empty CODEX_HOME: \"it is signed out\", exit 1.\n\nDifferences from the plan:\n1. The 10 minutes count per account, not per round; otherwise accounts could alternate and be measured only every 20 minutes.\n2. On Windows the daemon ends the measurement's whole process tree after 45 s. A hung npm codex.cmd otherwise outlived it, one more process per interval. The helper's own fault is filed as task-0bd17837; until then a manual refresh with a hung codex.cmd still leaves that process.\n\nNot covered: macOS; a real signed-in Codex account (tests use a fake app server); the button in a running IDE.\nLimits: a daemon installed from npm cannot measure Codex, because the package has no helper script (it says so). A tree-killed run leaves one empty temp folder.",
+  "commits": [
+    {
+      "sha": "3b326828599bead1ed7b1679d5cbedabfc3fc86f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-23T19:00:07Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/TROUBLESHOOTING.md",
+        "packages/moe-daemon/CLAUDE.md",
+        "packages/moe-daemon/src/accounts/cli.test.ts",
+        "packages/moe-daemon/src/accounts/cli.ts",
+        "packages/moe-daemon/src/state/accountStore.test.ts",
+        "packages/moe-daemon/src/state/accountStore.ts"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-23T19:18:39.127Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

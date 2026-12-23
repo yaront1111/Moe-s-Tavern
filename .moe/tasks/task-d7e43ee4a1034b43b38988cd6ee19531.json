@@ -23,7 +23,8 @@
   "parentTaskId": null,
   "dependsOn": [
     "task-ab81d88804414b33a511730dfd58be09",
-    "task-33065d01227f46e9a22779ed139bbe5a"
+    "task-33065d01227f46e9a22779ed139bbe5a",
+    "task-3871d9c115254d2a888565601a9ee0ce"
   ],
   "priority": "MEDIUM",
   "order": 10.4,
@@ -37,7 +38,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-23T19:15:23.673Z",
+  "updatedAt": "2026-12-23T19:18:30.466Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:13.536Z",

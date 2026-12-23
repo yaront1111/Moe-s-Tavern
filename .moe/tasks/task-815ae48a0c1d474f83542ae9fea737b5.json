@@ -15,20 +15,27 @@
     {
       "stepId": "step-1",
       "description": "Write docs/roles/excellence.md (title `# Excellence`, at most 80 lines) from contract 3 of the epic notes: the nine steps in order and every limit. It is the only system prompt of this seat, so also say what the role is, that it never claims, plans, approves or changes a status, and which 14 calls of contract 2 it can use, each written as `moe.<name>`.\n\nDecisions:\n- Running a shared command: \"run the `run` text that `moe.toolbox` search returns\". This stays true when XA-13 and XA-15 change that text to `moe-tool <id>`.\n- Say what a good command is (contract 1): one call does the whole job and prints a short result.\n- `moe.create_task` always gives BACKLOG and is refused at three open tasks of this role. Then report the proposal to the owner instead.\n- Add to step 3 of the procedure what I saw in real transcripts: a Claude transcript can hold the same call twice (lines of type `api-request-blob` repeat it), so count `tool_use` in `assistant` lines, once per id. A task worktree has its own transcript folder, which starts with the project's folder name; another project can share that start, so check `cwd`. Codex keeps all projects in one folder; `cwd` is in `session_meta`.\n- `.scratch/` needs a `.gitignore` that holds `*`.\n- No name, path or figure from the epic notes that belongs to one project (OSIOS, 215,000). The limits (7 days, three) stay.\n- getContext.test.ts and daemonGitDocs.test.ts scan this file: do not write \"full context\" or \"never runs git\".",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "docs/roles/excellence.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/roles/excellence.md"
+      ],
+      "note": "Guide written, 55 lines: nine steps, all limits, the 14 calls.",
+      "startedAt": "2026-12-23T19:17:34.621Z",
+      "completedAt": "2026-12-23T19:18:14.344Z"
     },
     {
       "stepId": "step-2",
       "description": "In packages/moe-daemon/src/util/initFiles.test.ts, next to 'creates every bundled role doc', add one test for `excellence.md` by name: writeInitFiles on an empty folder creates it; after only that file is removed (an older project), a second call writes it again, equal to ROLE_DOCS['excellence.md']. See it fail before the next part.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts as in mem:convention-role-doc-edits-regenerate-initfiles, in a clone at the base commit, and bring the result back with Edit. The diff only adds lines: the guide in ROLE_DOCS and one entry in SHIPPED_ROLE_BODY_SHAS. A changed line for another guide means a wrong base.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/util/initFiles.test.ts",
         "packages/moe-daemon/src/generated/initFiles.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T19:18:14.371Z"
     },
     {
       "stepId": "step-3",
@@ -54,7 +61,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:14.334Z",
-  "updatedAt": "2026-12-23T19:16:57.615Z",
+  "updatedAt": "2026-12-23T19:18:14.371Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.958Z",
@@ -63,7 +70,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T18:54:03.494Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -73,7 +81,9 @@
   "effort": "high",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:00:39.044Z",
   "executionContract": {
@@ -104,5 +114,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3c03da39@2026-12-23T18:54:00Z",
     "at": "2026-12-23T19:03:16.529Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T19:17:34.621Z"
 }
