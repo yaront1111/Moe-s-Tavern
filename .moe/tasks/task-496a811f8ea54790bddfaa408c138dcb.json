@@ -16,11 +16,12 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development to extend EX-12d’s approvedPatch.test.ts. For one docs-literal-replace, assert instantiateRecipe records the recipe actor. Drive the approved WORKING claim, served session, linked worktree, start_step and applyApprovedPatch in process: a worker identity is required, neither architect nor worker model is launched. Check exact bytes and authenticated protected passes; a missing check with only a clean advisory must fail. Success alone leaves WORKING without a verdict. Follow deliveryBypass.acceptance.test.ts for completion, recording the fixture’s actual checked tree, finalization and separate REVIEW claim/context. Wrong candidate refuses; independent QA of that candidate reaches DONE. Exercise real unready refusal; use local-branch delivery on the ordinary profile for success, not a readiness override.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:21:28.034Z"
     },
     {
       "stepId": "step-2",
@@ -200,7 +201,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T14:17:49.240Z",
+  "updatedAt": "2026-12-23T14:21:28.035Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -257,5 +258,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-22T23:14:26Z",
     "at": "2026-12-22T23:23:18.411Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T14:21:28.035Z"
 }

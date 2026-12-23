@@ -13,22 +13,30 @@
     {
       "stepId": "step-1",
       "description": "Bash wrapper. In `verified_local_gate` (scripts/moe-agent.sh), a well-formed `legacy` or `observe` reply keeps today's `return 0`, and `verified-local` goes on as today. Everything else (failed or refused call, unparseable or malformed reply, profile `unreadable`) must check the project's own declaration before returning.\n\nAdd one small helper beside `vm_route_worktree_mode`, with the same read rules (BOM and NaN refused, a non-object `settings` counts as no keys). `settings.executionProfile` absent, `legacy` or `observe`: today's path, silently. Anything else: `verified_local_refuse MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE \"the daemon gave no usable readiness answer and settings.executionProfile <clause>; refusing to start this seat.\"` Clauses: `is 'verified-local'`, `is invalid` (any other value, null included), `cannot be read (.moe/project.json is missing or not a JSON object)`. An unreadable file refuses because a strict project cannot be ruled out. Update the comment above the gate.\n\nTests in postflight-vm-route.sh, after the refusal rows, using VMR_SETUP to rewrite project.json (worktreeMode on) and `vmr_refused`:\n- U1 worker, `fail`, FAKE_CLAIM_MODE=idle, FAKE_MENTION=1\n- U2 worker, `refuse`, held task (FAKE_CLAIM_MODE=resume, FAKE_TASK_STATUS=WORKING)\n- U3 qa, `unknown`, held task in REVIEW\n- U4 qa, malformed `ready:\"true\"`, mention\n- U5 worker, FAKE_READINESS unset (fields missing)\n- U6 `Verified-Local` declared, `fail`\n- U7 project.json not JSON, `fail`\n- U8 `verified-local` declared, `unreadable` reply\n- controls UL and UO: `legacy` and `observe` declared, `fail`; `vmr_launched` and the same CLI record as T-base.\nRun U1 and U2 against the unchanged wrapper first and note that the host CLI ran. The existing T rows declare no profile and must pass unedited. Correct the file's header comment.\n\nAdd the new code's row to the Verified-local table in docs/TROUBLESHOOTING.md. Fix: check that the daemon is running and current, and that project.json is valid, then relaunch.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/tests/postflight-vm-route.sh",
         "docs/TROUBLESHOOTING.md"
       ],
-      "startedAt": "2026-12-23T14:18:40.612Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/tests/postflight-vm-route.sh",
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "WSL targeted harness on unchanged wrapper and isolated fixture Git projects: U1 (routed mention) and U2 (held WORKING task) both exit 0, fake host CLI recorded. After fix, targeted U1–U11 all exit 1 with the exact refusal and no claim/CLI; UL/UO exit 0 and normalized CLI records match T-legacy. U9–U11 also pin JSON null, BOM, and missing file; U7 uses NaN as invalid JSON. Full approved gate in step 3.",
+      "startedAt": "2026-12-23T14:18:40.612Z",
+      "completedAt": "2026-12-23T14:21:27.236Z"
     },
     {
       "stepId": "step-2",
       "description": "PowerShell twin. In `Invoke-MoeVerifiedLocalGate` (scripts/moe-agent.ps1), every early `return` inside the `try`, and the `catch`, currently means legacy. Give them step 1's rule through a twin helper beside `Get-MoeVmRouteWorktreeMode`, with the same code, detail and clauses byte for byte. Only a well-formed `legacy` or `observe` reply returns without reading the declaration. Do the check after the try/catch, not inside it. Compare the value with `-ceq` on a `[string]`, and read the property through `PSObject.Properties` so that a JSON null counts as invalid and not as absent.\n\nTests in postflight-vm-route.ps1: rows U1-U8, UL and UO as in step 1, through `$script:VmrSetup` and `Assert-VmrRefused` / `Assert-VmrLaunched` plus the baseline comparison. Clear VmrSetup and the FAKE_CLAIM_MODE, FAKE_MENTION and FAKE_TASK_STATUS knobs in a `finally`, because A1/G1 run after them. Run U1 and U2 against the unchanged wrapper first: this side was only read, never reproduced.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "startedAt": "2026-12-23T14:21:27.256Z"
     },
     {
       "stepId": "step-3",
@@ -70,7 +78,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T14:18:40.612Z",
+  "updatedAt": "2026-12-23T14:21:27.256Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T14:12:27.294Z",
@@ -79,7 +87,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T14:12:55.112Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -89,7 +98,9 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T14:17:46.441Z",
   "executionContract": {
