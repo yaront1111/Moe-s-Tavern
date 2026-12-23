@@ -65,8 +65,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -83,12 +83,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:43.106Z",
-  "updatedAt": "2026-12-23T06:41:16.752Z",
+  "updatedAt": "2026-12-23T07:05:45.829Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:55:34.863Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T07:05:31.928Z",
+    "wallClockMs": 29397065
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -133,8 +135,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T06:29:25Z",
-    "at": "2026-12-23T06:41:16.752Z"
+    "sessionId": "qa-d3526356@2026-12-23T06:41:23Z",
+    "at": "2026-12-23T07:05:45.829Z"
   },
   "workStartedAt": "2026-12-23T06:18:55.329Z",
   "reviewStartedAt": "2026-12-23T06:28:33.250Z",
@@ -169,5 +171,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T07:05:31.928Z",
+  "reviewCompletedAt": "2026-12-23T07:05:31.928Z",
+  "reviewSummary": "Reviewed 30cf6dc4 (tree 726b3db0 = candidate tree; on origin/moe/work-2026-10-24 after a fresh fetch). 3 planned files, +175 net; production is 3 changed call lines.\n\nGATE: checkRefs[0] verbatim, Git Bash, Node 24.16.0, DEFAULT vitest concurrency: tsc clean, 26 files, 1352 passed, 3 skipped, exit 0. The worker's two 5s timeouts (task-2eb19654) did not recur. parity-check.sh, npm run lint and git diff --check exit 0.\n\nDoD 1: owner approval alone, self-review and the overbroad adapter are omitted from search and refused TOOL_NOT_APPROVED on describe and run, with no receipt or execution, also with forged reviewTaskId/review/passed/approval fields. Removing the matching trust.ts rule turns exactly that row red.\nDoD 2: a real Node fixture exits 0 for precise and 2 for overbroad, on the unrelated input only; that exit code goes through the check store. Exact owner grant plus independent review gives search, describe and one run.\nDoD 3: revocation and supersession after a real pin are refused at admission before any receipt. In flight, the pin keeps its bytes and result stays readable; a new id is refused. A changed identity needs its own check, review and observation.\nDoD 4: ordinary, task, milestone and no-runner rows are unedited and green. Milestone pins pass no state, so proposals fail closed. No launcher, proxy, schema, authority or readiness change.\n\nMUTANTS (mine, module cache off, baseline 53/53): dropping state at discovery, pin or admission, deleting the admission recheck, using the first candidate, and re-admitting on result are all killed.\n\nNot covered: the host executor is mocked, as planned, so this is no live VM evidence.",
+  "requiredCheckAtDone": null
 }
