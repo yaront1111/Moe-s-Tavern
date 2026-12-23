@@ -36,7 +36,8 @@
     "task-8a1b97444fab45e18a0b47c179846490",
     "task-d7e43ee4a1034b43b38988cd6ee19531",
     "task-33065d01227f46e9a22779ed139bbe5a",
-    "task-7d18411bbfe649f3aa486353109affc7"
+    "task-7d18411bbfe649f3aa486353109affc7",
+    "task-67c26d783eed4cdd8d673b0923b66148"
   ],
   "priority": "MEDIUM",
   "order": 555.7,
@@ -50,7 +51,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-23T22:08:46.399Z",
+  "updatedAt": "2026-12-23T22:22:41.196Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",

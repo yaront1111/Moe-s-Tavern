@@ -39,8 +39,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -65,7 +65,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T22:19:30.560Z",
+  "updatedAt": "2026-12-23T22:22:40.220Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:17.826Z",
@@ -106,11 +106,39 @@
   "planApprovedAt": "2026-12-23T22:16:02.749Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-eef8457c@2026-12-23T22:00:48Z",
-    "at": "2026-12-23T22:16:34.167Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T22:16:03Z",
+    "at": "2026-12-23T22:22:38.360Z"
   },
-  "workStartedAt": "2026-12-23T22:16:42.434Z"
+  "workStartedAt": "2026-12-23T22:16:42.434Z",
+  "reviewStartedAt": "2026-12-23T22:22:10.200Z",
+  "verification": {
+    "command": "p=(); for n in '^powershell' '^pwsh' 'bash.exe' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex' '^pwsh.exe.*Codex'; do (set -o pipefail; node --test --test-reporter=tap --test-name-pattern=\"$n\" scripts/tests/usage-launcher.test.mjs 2>&1 | grep -E '^(not ok|# (pass|fail) )') & p+=($!); done; r=0; for x in \"${p[@]}\"; do wait \"$x\" || r=1; done; (exit $r)",
+    "exitCode": 0,
+    "outputTail": "# pass 8\n# fail 0\n# pass 8\n# fail 0\n# pass 8\n# fail 0\n# pass 8\n# fail 0\n# pass 8\n# fail 0\n# pass 8\n# fail 0\n# pass 15\n# fail 0\n# pass 16\n# fail 0\n# pass 16\n# fail 0",
+    "reportedAt": "2026-12-23T22:22:10.200Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/usage-launcher.test.mjs"
+  ],
+  "completionSummary": "Raised only the usage-launcher test helper timeout from 20s to 120s, documented the measured host-wide Windows Node power-notification serialization, and added spawnSync.error to failure diagnostics while retaining stdout/stderr. Final fresh Windows Git Bash gate passed: 9 partitions, counts 16, 16, 15, and six × 8; every partition reported fail 0; exit code 0. Host-wide Node wait (about 0.2s per instance; 19.4s row with 14 copies while CPU was 0–19% busy) is detailed in task comment-6201eb5f241b4f9eb6f4b37bb8ca749c.",
+  "commits": [
+    {
+      "sha": "bfb7fc1f7f90a8ef2c177a2db8fde97c1ad625ba",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T22:16:03Z",
+      "paths": [
+        "scripts/tests/usage-launcher.test.mjs"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T22:22:38.360Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

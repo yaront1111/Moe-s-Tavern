@@ -30,25 +30,32 @@
     {
       "stepId": "step-2",
       "description": "In `scripts/moe-agent.sh`, add `prepare_moe_tool_shell`, called right after `prepare_agent_git_guard`. It makes a private folder `moe-tool.XXXXXX` with one executable file, `moe-tool`:\n```\n#!/bin/sh\nexec \"$MOE_TOOL_NODE\" \"$MOE_TOOL_SCRIPT\" \"$@\"\n```\n`agent_git_exec` exports PATH with the folder at the end and the two variables: the absolute node, and moe-tool.mjs in $SCRIPT_DIR. Paths stay out of the file, so they need no quoting. The wrapper's own PATH does not change, so a hot reload cannot add the folder twice.\n\nFolder: under $SECURE_TEMP_DIR. In protected mode only if `protected_trusted_dir` accepts that place, else under $HOME/.moe after the same check.\n\nIf no place works or moe-tool.mjs is missing, print `[WARN] MOE_TOOL_SHELL_UNAVAILABLE: <reason>; this CLI starts without the moe-tool command` and launch anyway.\n\nRemove the folder after the guard's own cleanup line that follows the CLI, and in `cleanup_temp`. Set the variable that names it to empty beside `SECURE_TEMP_DIR=\"\"`: an inherited value must never reach `rm -rf`.\n\nLeave the launch lines as they are. Three test files cut `agent_git_exec` and the launch blocks out and run them without your new variables (mem:gotcha-launcher-test-extracts-codex-exec-blocks).",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
       ],
-      "startedAt": "2026-12-23T22:19:20.091Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "note": "Bash creates a private start file, appends only to the CLI environment, and cleans it on post-launch and exit paths. VM path does not prepare it. WSL Bash role tests passed 5/5. The test uses --fresh so identical checkout contents cannot reuse a result and mask the job cwd.",
+      "startedAt": "2026-12-23T22:19:20.091Z",
+      "completedAt": "2026-12-23T22:20:31.299Z"
     },
     {
       "stepId": "step-3",
       "description": "The same in `scripts/moe-agent.ps1`: `Initialize-MoeToolShell` after `Initialize-MoeAgentGitGuard`, and `Invoke-MoeGuardedCommand` sets PATH and the two variables through `Set-MoeGitEnv`, so its `finally` restores them.\n\nTwo files: the same `moe-tool` for Git Bash (LF, no BOM, executable outside Windows) and `moe-tool.ps1`:\n```\n& $env:MOE_TOOL_NODE $env:MOE_TOOL_SCRIPT @args\nexit $LASTEXITCODE\n```\nDo not write a `.cmd`: cmd.exe turns the argument `foo|bar` into a pipe (measured, mem:decision-moe-tool-start-files).\n\nFolder: under the temp folder, with the same protected rule and the same fallback, `.moe` in $moeScratchProfile. For the check, give `Find-MoeProtectedFile` an optional search path that defaults to $env:PATH, and ask it about that one folder; with an empty name it returns the trusted entries.\n\nRemove the folder after both `Remove-MoeAgentGitGuard` calls. A removal that fails must not stop the seat. Same warning line as in Bash.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T22:20:31.317Z"
     },
     {
       "stepId": "step-4",
@@ -103,7 +110,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T22:19:20.091Z",
+  "updatedAt": "2026-12-23T22:20:31.317Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -113,7 +120,7 @@
     "firstClaimAt": "2026-12-23T19:06:14.477Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -124,7 +131,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:43:07.414Z",
