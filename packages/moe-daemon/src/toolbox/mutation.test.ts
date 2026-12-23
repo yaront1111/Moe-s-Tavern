@@ -111,7 +111,7 @@ it.each<Partial<ToolExecution>>([
 });
 
 const tests = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 7), name: 'SECRET' + i, location: { start: { line: 2, column: 28 + i } } }));
-const [t] = tests, framework = { name: 'StrykerJS', version: '10.2.0' };
+const [t] = tests, framework = { name: 'StrykerJS', version: '10.2.0' }, emptyKill = { status: 'Killed', coveredBy: [], killedBy: ['7'] };
 const m = { id: '0', mutatorName: 'EqualityOperator', replacement: 'n >= 0', status: 'Survived', statusReason: 'SECRET',
   testsCompleted: 1, coveredBy: ['7'], location: { start: { line: 1, column: 40 }, end: { line: 1, column: 45 } } };
 const config = { testRunner: 'vitest', plugins: ['@stryker-mutator/vitest-runner'], reporters: ['json'], jsonReporter: { fileName: 'out.json' },
@@ -143,7 +143,7 @@ it.each([
   ...[{ branding: {} }, { branding: { homepageUrl: 'https://stryker-mutator.io/a b' } }, { branding: { homepageUrl: 'https://other.test' } },
     { dependencies: { x: 1 } }].map(extra => native([m], [t], { framework: { ...framework, ...extra } })),
   ...[{ static: 'no' }, { statusReason: null }, { description: 1 }, { duration: '1' }, { coveredBy: ['8'] }, { coveredBy: [] },
-    { status: 'Killed' }, { status: 'Killed', killedBy: ['8'] }, { testsCompleted: 0 }, { status: 'NoCoverage' },
+    { status: 'Killed' }, { status: 'Killed', killedBy: ['8'] }, { ...emptyKill, static: false }, { testsCompleted: 0 }, { status: 'NoCoverage' },
     { static: true, coveredBy: [], testsCompleted: 0 }, { static: true, coveredBy: [], status: 'NoCoverage' }].map(extra => native([{ ...m, ...extra }])),
   native([]), native([m], []), native([m, { ...m, replacement: 'false' }]), native([m, { ...m, id: '1' }]), native([m], [t, t]),
   native([{ ...m, coveredBy: ['7', '8'] }], [t, { ...t, id: '8' }]),
@@ -161,20 +161,20 @@ it.each([
 it('persists only candidate-bound advisory references, not native output or checks', async () => {
   const { state } = h, { pin, args } = job, writes = vi.spyOn(state, 'writeEntity');
   const mutants = [{ static: true, coveredBy: [] }, { testsCompleted: 3 }, { status: 'Killed', testsCompleted: 13, killedBy: ['7', '7'] },
-    { testsCompleted: 12, coveredBy: tests.map(t => t.id) },
+    { ...emptyKill, static: true }, { testsCompleted: 12, coveredBy: tests.map(t => t.id) },
     ...['NoCoverage', 'RuntimeError', 'Ignored'].map(status => ({ status, testsCompleted: undefined, coveredBy: status === 'Ignored' ? undefined : [] })),
   ].map((extra, i) => ({ ...m, ...extra, id: String(i + 1), replacement: String(i) }));
   const ref = test + ':2:28', ten = tests.slice(0, 10).map(t => test + ':2:' + t.location.start.column).join(', ');
   await runToolInvocation(state, { ...seat, tool, identity: pin.tool.identity, args, candidateId }, pin, async input => {
     const { result, report } = await runMutation(state, candidateId, input, reply({ stdout: Buffer.from(native([m, ...mutants], tests)) }));
-    expect(report).toMatchObject({ candidateId, coverage: { total: 8, checked: 5, skipped: 3 }, findings: [{ rule, actual: 'coveredBy: ' + ref },
+    expect(report).toMatchObject({ candidateId, coverage: { total: 9, checked: 6, skipped: 3 }, findings: [{ rule, actual: 'coveredBy: ' + ref },
       { actual: 'static; testsCompleted: 1' }, { actual: `coveredBy: ${ref}; testsCompleted: 3` },
-      { actual: `coveredBy: ${ref}; killedBy: ${ref}` }, { actual: `coveredBy: ${ten}, ...; testsCompleted: 12` }] });
+      { actual: `coveredBy: ${ref}; killedBy: ${ref}` }, { actual: `killedBy: ${ref}` }, { actual: `coveredBy: ${ten}, ...; testsCompleted: 12` }] });
     expect(JSON.stringify(report) + result.stdout).not.toMatch(/SECRET|export const|n >= 0/);
     return result;
   });
   await vi.waitFor(async () => expect(await readToolInvocation(state, seat)).toMatchObject({ advisory: true, outcome: 'completed',
-    report: { status: 'complete', findings: ['warning', 'warning', 'warning', 'info', 'warning'].map(severity => ({ severity })) } }), { timeout: 5000 });
+    report: { status: 'complete', findings: ['warning', 'warning', 'warning', 'info', 'info', 'warning'].map(severity => ({ severity })) } }), { timeout: 5000 });
   expect(writes.mock.calls.map(([dir]) => dir)).toEqual(['receipts/toolbox', 'receipts/toolbox']);
   const saved = fs.readFileSync(path.join(h.moePath, 'receipts/toolbox', seat.invocationId + '.json'), 'utf8');
   expect(saved).toContain(candidateId);

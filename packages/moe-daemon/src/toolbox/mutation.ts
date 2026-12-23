@@ -79,11 +79,11 @@ function evidence(m: Record<string, unknown>, refs: Map<string, string>) {
   const covered = ids(coveredBy, status === 'Survived' ? completed : max), killed = ids(killedBy, status === 'Killed' ? completed : 0);
   assert([...covered, ...killed].every(key => refs.has(key)));
   if (status === 'NoCoverage' || status === 'RuntimeError' || status === 'Ignored') return;
-  assert(completed && m.coveredBy !== undefined);
+  assert(completed && m.coveredBy !== undefined && (covered.length > 0 || m.static === true));
   const show = (keys: string[]) => keys.slice(0, displayLimit).map(key => refs.get(key)).join(', ') + (keys.length > displayLimit ? ', ...' : '');
   const coverage = covered.length ? 'coveredBy: ' + show(covered) : '';
   if (status === 'Killed' && killed.length) return (coverage && coverage + '; ') + 'killedBy: ' + show(killed);
-  assert(status === 'Survived' && (coverage || m.static === true));
+  assert(status === 'Survived');
   return (coverage || 'static') + (completed > Math.min(displayLimit, covered.length) ? '; testsCompleted: ' + completed : '');
 }
 
