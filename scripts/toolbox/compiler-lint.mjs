@@ -7,6 +7,7 @@
 // inside it, and so must the node_modules that holds the tool. It installs nothing and writes nothing to the project.
 // Exit 0: no error. 1: the tool found errors. 2: nothing was checked or the tool could not run; the report is then
 // incomplete, and its one finding is tool-unavailable or tool-failed.
+// With TypeScript 5.5 or older the tsc report is always incomplete: its build record cannot show that the type check ran.
 //
 // --fixable names the ESLint rules whose fix a finding may carry, as actual (the text now) and expected (its replacement).
 // No fix is ever applied here.

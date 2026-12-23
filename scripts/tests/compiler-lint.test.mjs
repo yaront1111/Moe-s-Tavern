@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 // Runs the adapter on temp projects with moe-vscode's real compilers and ESLint (`npm ci` there first), and reads its stdout
@@ -22,9 +23,11 @@ const bundle = createRequire(join(INSTALLED, 'x.js'))('esbuild').buildSync({
 });
 const daemon = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
-const snapshot = (root) => Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
-  .map((file) => [file, readFileSync(file, 'utf8')]));
+/** The project's own files. On Node 22 and later a recursive readdir would also read everything behind the node_modules link. */
+const snapshot = (root) => Object.fromEntries(readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+  const path = join(root, entry.name);
+  return entry.isDirectory() ? Object.entries(snapshot(path)) : entry.isFile() ? [[path, readFileSync(path, 'utf8')]] : [];
+}));
 
 /** A temp project of {path: text}. The `installed` folder, '' for none, gets a node_modules linked to moe-vscode's. */
 function project(t, files, installed = '.') {
@@ -49,6 +52,9 @@ const fake = (command, script) => ({
   [`node_modules/.bin/${command}`]: `#!/bin/sh\nexec node  "$basedir/../fake/${command}.cjs" "$@"\n`,
   ...(script === null ? {} : { [`node_modules/fake/${command}.cjs`]: script }),
 });
+
+/** What a fake tsc runs to write its build record. The adapter's last argument names that file. */
+const writeRecord = (text) => `require('fs').writeFileSync(process.argv.at(-1), '${text}');`;
 
 /** One adapter run. Every run must leave the project and its temp folder as they were. */
 async function run(t, cwd, args, onStart = () => {}) {
@@ -170,7 +176,8 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
         'shared/b.ts': 'export const b: number = f;\n',
       }, 'app');
       const { exit, report } = await run(t, join(root, 'app'), ['typescript']);
-      assert.equal(exit, 1);
+      // Complete, although this project is neither composite nor incremental and so writes no build record of its own.
+      assert.deepEqual([exit, report.status], [1, 'complete']);
       const found = Object.fromEntries(report.findings.map((finding) => [finding.rule, bare(finding)]));
       assert.deepEqual(found.TS5083, { rule: 'TS5083', severity: 'error', message: "Cannot read file '../missing.json'." });
       assert.deepEqual(found.TS2304, { rule: 'TS2304', severity: 'error', message: "Cannot find name 'f'." });
@@ -182,13 +189,17 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
       for (const { message } of report.findings) assertNoHostPath(message, root);
     });
 
-    // tsc skips its type check after these, so the type errors it would report are missing, not fixed.
+    // tsc skips its type check after the first five, so the type errors it would report are missing, not fixed. The last two
+    // cannot show whether it ran.
+    const failing = "console.log('a.ts(1,1): error TS1: no\\n' + process.cwd() + '/a.ts'); process.exitCode = 1;";
     for (const [name, rules, files, installed] of [
       ['a syntax error', ['TS1109'], { 'packages/app/src/broken.ts': 'export const c = ;\n' }],
       ['a mismatched JSX tag', ['TS17002'], { ...app({ jsx: 'preserve' }), 'packages/app/src/a.tsx': 'export const a = <div></span>;' }],
       ['a type in a JS file (tsc 6)', ['TS8010'], { ...app({ allowJs: true }), ...tsc6, 'packages/app/src/a.js': 'export const a: number = 1;' }, ''],
       ['an unusable option', ['TS2688'], app({ types: ['nope'] })],
       ['noCheck', [], app({ noCheck: true })],
+      ['a missing build record', ['TS1'], fake('tsc', failing), ''],
+      ['a build record from tsc 5.5', ['TS1'], fake('tsc', failing + writeRecord('{"program":{"fileNames":["a.ts"]}}')), ''],
     ]) {
       test(`${name} hides the type errors, so the report is incomplete`, async (t) => {
         const { exit, report } = await run(t, project(t, { ...app(), ...files }, installed), ['typescript', TARGET]);
@@ -285,15 +296,10 @@ describe('compiler and lint adapter', { concurrency: 4 }, () => {
   });
 
   test('SIGTERM ends the tool, reports it and still deletes the temp folder', { skip: process.platform === 'win32' && 'Windows cannot send SIGTERM' }, async (t) => {
-    const root = project(t, { 'tsconfig.json': {}, ...fake('tsc', `
-      require('fs').writeFileSync(process.argv[process.argv.indexOf('--tsBuildInfoFile') + 1], '');
-      setTimeout(() => {}, 60_000);`) }, '');
-    const result = await run(t, root, ['typescript'], (child, temp) => {
-      const poll = setInterval(() => {
-        if (!readdirSync(temp, { recursive: true }).some((name) => name.includes('/'))) return;
-        clearInterval(poll);
-        child.kill('SIGTERM');
-      }, 20);
+    const root = project(t, { 'tsconfig.json': {}, ...fake('tsc', `${writeRecord('')} setTimeout(() => {}, 60_000);`) }, '');
+    const result = await run(t, root, ['typescript'], async (child, temp) => {
+      while (child.exitCode === null && !readdirSync(temp, { recursive: true }).some((name) => name.includes('/'))) await sleep(20);
+      child.kill('SIGTERM');
     });
     assertNotRun(result, 'typescript', 'tool-failed', /tsc was ended by SIGTERM/);
   });
