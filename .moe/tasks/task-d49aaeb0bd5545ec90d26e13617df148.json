@@ -74,15 +74,19 @@
     {
       "stepId": "step-5",
       "description": "Adversarial self-review: check wrong-id or late replies cannot relabel another failure, and malformed replies cannot leak host data or break the next call.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T09:55:41.440Z"
+      "modifiedFiles": [],
+      "note": "Reviewed each changed path: per-call socket/id captured before awaits and first settlement wins; no shared name slot. Late replies cannot change another request. Invalid envelopes never supply a code; private branding ignores ordinary throws. Timers, abort/close, queue teardown and session TIMEOUT are unchanged. The loopback daemon remains trusted for code meaning, not message text; only the bounded ASCII code crosses. Supervisor digest matches certificationEvidence.ts. WSL node --test --test-name-pattern=\"^(H1[01]|I[23]|SH[567]|AE1) \" scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs → 8/8 passed, no skips (malformed then valid, wrong-id/late, correlation, reconnect and both message forms). No edits.",
+      "startedAt": "2026-12-23T09:55:41.440Z",
+      "completedAt": "2026-12-23T09:56:35.139Z"
     },
     {
       "stepId": "step-6",
       "description": "From the worktree root on non-root Linux/WSL (Node 24, Python 3.11+; Windows skips the shim), run node --test scripts/tests/local-runner-seat.test.mjs scripts/tests/local-runner-bridge.test.mjs scripts/tests/local-runner-agents.test.mjs and record fresh totals with AE1 and SH5 executed.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T09:56:35.291Z"
     }
   ],
   "planRevision": 1,
@@ -99,12 +103,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:37:52.033Z",
-  "updatedAt": "2026-12-23T09:55:41.440Z",
+  "updatedAt": "2026-12-23T09:56:35.291Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:42:07.543Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -118,7 +122,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:46:43.116Z",

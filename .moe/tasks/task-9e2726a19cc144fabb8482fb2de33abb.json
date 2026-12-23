@@ -84,20 +84,27 @@
     {
       "stepId": "step-6",
       "description": "Verify with executionContract.checkRefs[0] verbatim in Bash (Git Bash with native Node 24 on Windows). Record fresh typecheck and toolbox/MCP test results including the non-skipped refusal round trip.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T09:51:43.378Z"
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in Git Bash / native Windows Node v24.16.0, fresh HEAD archive plus all five overlays: exit 0 in 259s. Docs marker present, npx tsc -p tt.json clean; Vitest 5.1.2: 18/18 files passed, 927 passed, 0 failed, 1 skipped (928; opt-in EX16_REAL mutation). The new moe.toolbox refusal → explicit approval → fresh completion test ran, including the expected INVOCATION_CONFLICT on the old ID; focused verbose run also confirmed it directly. bash scripts/tests/parity-check.sh && npm run lint: exit 0, parity and all three guide caps passed.",
+      "startedAt": "2026-12-23T09:51:43.378Z",
+      "completedAt": "2026-12-23T09:56:37.001Z"
     },
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: check a malformed executor result bypassing IPC, cleanup failure after refusal, and replay across changed approvals. The refused ID alone never grants approval, leaks output or counts as evidence.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed full git diff and git diff --check (clean). In the disposable archive npx vitest run src/toolbox/host.test.ts src/toolbox/refusal.scratch.test.ts --fsModuleCache=false --reporter=verbose -t 'clean VM refusal|moe.toolbox reports|scratch:' → 14 passed, 90 filtered. Direct invalid/non-string/pinned IDs or ID plus stdout/exitCode stored only failed, not check evidence; valid/null results survived a settings change and restart. Five concurrent calls shared one reservation/cleanup, no session. New approvals conflicted with replay, original result stayed advisory, and fresh ID completed once. Failed removal, unrelated failures, output/tail redaction and opaque completed IDs all checked. No live VM claim. Fresh checkRefs[0] on unchanged deliverables: 18 files, 927 passed / 1 unrelated opt-in skip, tsc and quality gate exit 0.",
+      "startedAt": "2026-12-23T09:56:37.104Z",
+      "completedAt": "2026-12-23T09:57:40.932Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -112,7 +119,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:30:49.363Z",
-  "updatedAt": "2026-12-23T09:51:43.378Z",
+  "updatedAt": "2026-12-23T09:59:01.511Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T09:35:52.841Z",
@@ -122,7 +129,7 @@
     "firstClaimAt": "2026-12-23T09:36:03.513Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 5
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -137,7 +144,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T09:41:04.737Z",
@@ -163,11 +172,47 @@
   "planApprovedAt": "2026-12-23T09:41:04.773Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T09:35:45Z",
-    "at": "2026-12-23T09:41:31.842Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T09:41:04Z",
+    "at": "2026-12-23T09:59:01.511Z"
   },
-  "workStartedAt": "2026-12-23T09:42:01.114Z"
+  "workStartedAt": "2026-12-23T09:42:01.114Z",
+  "reviewStartedAt": "2026-12-23T09:58:18.988Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; if command -v cygpath >/dev/null; then TMPDIR=$(cygpath -u \"$TEMP\"); export TMPDIR; fi; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD | tar -x -C \"$S\"; tar -cf - $D/src/toolbox/{host,host.test,invocation}.ts scripts/local-runner/tool-host.mjs docs/MCP_SERVER.md | tar -xf - -C \"$S\"; cd \"$S/$D\"; grep -Fq 'moe-local-vm-v1:' ../../docs/MCP_SERVER.md; npm ci --no-audit --no-fund --loglevel=error; printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/host.test.ts\",\"src/toolbox/invocation.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json & p=$!; r=0; NO_COLOR=1 npx vitest run src/toolbox src/tools/toolbox src/server/McpAdapter || r=$?; wait \"$p\"; exit \"$r\" )",
+    "exitCode": 0,
+    "outputTail": "Test Files  18 passed (18)\n      Tests  927 passed | 1 skipped (928)\n   Start at  11:52:01\n   Duration  249.52s (tests 99%, transform 1%)",
+    "reportedAt": "2026-12-23T09:58:18.988Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/host.test.ts",
+    "scripts/local-runner/tool-host.mjs",
+    "packages/moe-daemon/src/toolbox/host.ts",
+    "packages/moe-daemon/src/toolbox/invocation.ts",
+    "docs/MCP_SERVER.md"
+  ],
+  "completionSummary": "moe.toolbox result now exposes the runner’s environment ID on a clean approval refusal without running the tool. The child only forwards it for unavailable + TOOL_ENVIRONMENT_NOT_APPROVED. IPC and receipt validation require the exact moe-local-vm-v1: format outside the pinned approvals. No tool output, failure text, exit code or source is exposed in the refusal receipt. Null-ID failures and opaque approved completions remain compatible. Documented owner review, settings.checkEnvironments and a fresh invocationId in docs/MCP_SERVER.md.\n\nThe new project-scope MCP test reproduced the missing ID before the fix. Real Git, McpAdapter, installed child and runTool with simulated VM/dependency cache now return the exact digest-bound ID, no session until approval, conflict on replay after approval and one successful fresh run. No live VM certification claimed.\n\nFresh checkRefs[0] verbatim (Git Bash / Windows Node 24.16.0): exit 0 in 259s, docs marker and scoped tsc passed, Vitest 18/18 files, 927 passed, 0 failed, 1 skipped (unrelated opt-in EX16_REAL). Five files match the tested archive byte-for-byte. Parity/lint and git diff --check passed. Additional archive-only adversarial selection: 14 passed, including malformed direct executor, failed removal, concurrent replay, restart and changed approvals.",
+  "commits": [
+    {
+      "sha": "94306d978b6795472bb205c4f38d0dc1aef00dac",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T09:41:04Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/toolbox/host.test.ts",
+        "packages/moe-daemon/src/toolbox/host.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "scripts/local-runner/tool-host.mjs"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T09:59:01.511Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
