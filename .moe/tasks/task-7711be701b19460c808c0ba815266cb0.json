@@ -108,8 +108,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-69e55210",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -125,7 +125,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:48:29.739Z",
-  "updatedAt": "2026-12-23T02:15:37.113Z",
+  "updatedAt": "2026-12-23T02:16:38.686Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:52:23.760Z",
     "plannedStepCount": 7,
@@ -170,11 +170,41 @@
   "planApprovedAt": "2026-12-22T22:55:35.123Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:52:04Z",
-    "at": "2026-12-22T22:55:59.535Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T01:49:59Z",
+    "at": "2026-12-23T02:16:38.686Z"
   },
-  "workStartedAt": "2026-12-23T01:50:47.965Z"
+  "workStartedAt": "2026-12-23T01:50:47.965Z",
+  "reviewStartedAt": "2026-12-23T02:16:16.289Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents $D/src/toolbox/trust{,.test}.ts \"$S\" && cd \"$S/$D\" && npm ci --no-audit --no-fund --loglevel=error && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/trust.test.ts\"],\"exclude\":[]}' > tt.json && npx tsc -p tt.json && NO_COLOR=1 npx vitest run src/toolbox src/tools/{toolbox,recordCheckObservation} src/state/{checkObservationStore,validators} src/delivery/{requiredChecks,reviewBinding} src/__acceptance__/deliveryBypass )",
+    "exitCode": 0,
+    "outputTail": " Test Files  21 passed (21)\n      Tests  1137 passed | 2 skipped (1139)\n   Start at  04:13:14\n   Duration  97.96s (tests 94%, transform 5%, import 1%)\n\n",
+    "reportedAt": "2026-12-23T02:16:16.289Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/trust.test.ts",
+    "packages/moe-daemon/src/toolbox/trust.ts"
+  ],
+  "completionSummary": "EX-21a adds independent qualification to trust.ts and trust.test.ts only (318 net lines). Ordinary EX-02 grants keep their strict shape. Only ^exc-[0-9a-f]{60}$ proposals need one live owner grant binding project, tool, identity and reviewTaskId. They must be read-only, on-demand diagnostics. Missing state or unqualified evidence refuses with TOOL_NOT_APPROVED. The named DONE task must belong to the project, with current approved revision, latest candidate, its own producer, current-round independent approval and satisfied delivery policy. Even on legacy the full identity H must have an intact protected node tests/excellence/H.mjs definition, matching candidate entries and trustedPassedOn in a still-approved environment. The independent reviewer checks the script's semantics; trust never executes it. EX-21b passes daemon state to assertToolTrusted(project, manifest, toolId, state?) and pinTool({..., state?}) at discovery, pin and admission.\n\nReal stores with test-owned Node fixtures: 94/94 trust tests passed, including overbroad negative, spoofed success, same-revision replay, grant and environment revocation. No live VM certification. Scratch-only compound mutant failed 8 intended cases. Git Bash/Windows Node 24.16.0 checkRefs[0] first run: 5 failures in requiredChecks.strong UC5/6 and approvedPatch write/cancel/cleanup (Git/hook timeouts and unavailable fixtures). Fresh unchanged verbatim rerun exit 0: tsc clean, 21 files passed, 1137 passed, 0 failed, 2 pre-existing win32 skips, Vitest 97.96s. Worktree parity + lint and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "537997c9fc674c3674ee1b3a34a4eb3bd19a2264",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T01:49:59Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/trust.test.ts",
+        "packages/moe-daemon/src/toolbox/trust.ts"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T02:16:38.686Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
