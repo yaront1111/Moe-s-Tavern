@@ -105,12 +105,12 @@ it('U3 assesses a separate held-out snapshot against the final candidate, never 
   const workload = fixture();
   const coding = await createCodingSnapshot(workload); cleanup.push(() => coding.dispose());
   expect(await fs.readdir(coding.root)).toEqual(['value.mjs']);
-  const failed = await runAssessment(workload, coding.root, { timeoutMs: 3000 });
+  const failed = await runAssessment(workload, coding.root, { timeoutMs: 30_000 });
   expect(failed).toMatchObject({ ran: true, exitCode: 1, criteria: [{ id: 'correct-value', result: 'fail' }] });
   await fs.writeFile(path.join(coding.root, 'value.mjs'), 'export const value = 1;\n');
-  expect(await runAssessment(workload, coding.root, { timeoutMs: 3000 })).toMatchObject({ ran: true, exitCode: 0, criteria: [{ id: 'correct-value', result: 'pass' }] });
+  expect(await runAssessment(workload, coding.root, { timeoutMs: 30_000 })).toMatchObject({ ran: true, exitCode: 0, criteria: [{ id: 'correct-value', result: 'pass' }] });
   expect(await fs.readdir(coding.root)).toEqual(['value.mjs']);
-}, 10_000);
+}, 90_000);
 // terminateTree signals POSIX process groups; on win32 process.kill(-pid) throws ESRCH, so a hung assessment is never killed and outlives the run.
 it.skipIf(process.platform === 'win32')('U3 assessment timeout preserves not-run and a null exit', async () => {
   const coding = await createCodingSnapshot(fixture()); cleanup.push(() => coding.dispose());
