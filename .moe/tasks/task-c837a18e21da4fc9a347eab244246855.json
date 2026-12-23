@@ -49,8 +49,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -62,7 +62,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:23:32.254Z",
-  "updatedAt": "2026-12-23T21:39:40.185Z",
+  "updatedAt": "2026-12-23T21:50:34.587Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:00.979Z",
@@ -72,7 +72,9 @@
     "firstClaimAt": "2026-12-23T21:16:06.792Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:50:09.117Z",
+    "wallClockMs": 2042325
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -110,10 +112,11 @@
   "planApprovedAt": "2026-12-23T21:26:49.672Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-23T21:27:05Z",
-    "at": "2026-12-23T21:39:18.679Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T21:39:20Z",
+    "at": "2026-12-23T21:50:34.587Z"
   },
   "workStartedAt": "2026-12-23T21:27:51.505Z",
   "reviewStartedAt": "2026-12-23T21:38:53.403Z",
@@ -144,5 +147,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:50:09.117Z",
+  "reviewCompletedAt": "2026-12-23T21:50:09.117Z",
+  "reviewSummary": "Reviewed completion 04318d8e (on origin/moe/work-2026-10-24; one file, scripts/tests/postflight-vm-route.sh, +21/-4). moe-agent.sh and the shared fake are unchanged. Scope matches the plan.\n\nCommands I ran:\n- `wsl.exe -d Ubuntu-24.04 -e bash scripts/tests/postflight-vm-route.sh`: exit 0 in 542 s, last line PASS, 0 SKIP lines.\n- parity-check.sh and `npm run lint`: both exit 0.\n- My own SGU-only slices in WSL, cut from the pinned commit and its parent.\n\nDoD 1 (U5 and U7 pass when the fake starts after more than 1 s), shown with an injected start delay:\n- Parent bytes + 1.5 s delay: U5 fails (no TERM row). With U5 removed, U7 fails too.\n- Landed bytes: pass with the built-in 1.5 s delay (18 s) and with 16 s (47 s).\n\nDoD 2 (the rows still catch a wrong wrapper), mutants of stop_check_dispatch, each failing at its row:\n- No TERM: U5 (0 TERMs), and U7 when U5 is removed.\n- TERMED guard dropped: U7 (2 TERMs). TERM re-sent in the grace loop: U5 (2 TERMs).\n- Pid cleared on entry, or right after the TERM: U7 (outlived its stop).\n- KILL dropped: U5 (outlived its stop).\n\nNo assertion was weakened: the 1 s bounds, the graces and the one-TERM checks are unchanged, U5's 15 s limit now counts from the fake's start, and U7 gained an `rc=` check.\n\nNot covered, and outside this DoD: SG-timeout in the same file has a 2 s bound and by reading may have the same race. Nobody has reproduced it.",
+  "requiredCheckAtDone": null
 }
