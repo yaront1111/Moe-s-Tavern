@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { buildUsageReport, formatUsageReport } from '../usage-report.mjs';
 
 const cli = fileURLToPath(new URL('../analyze-usage.mjs', import.meta.url));
 const fields = ['inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'uncachedInputTokens',
@@ -292,6 +294,13 @@ test('whole-task rows combine every participating role and provider after retry 
   assert.deepEqual(taskA.usage.totalTokens, { observedTokens: 10100, unknownRecords: 1 });
   assert.deepEqual(taskA.usage.cacheReadTokens, { observedTokens: 1000, unknownRecords: 7 });
   assert.deepEqual(taskA.usage.outputTokens, { observedTokens: 2260, unknownRecords: 1 });
+  assert.deepEqual(taskA.byRole.map(({ role, records, launches, unknownLaunchRecords, usage }) =>
+    [role, records, launches, unknownLaunchRecords, Object.keys(usage), fields.map(field => Object.values(usage[field]))]), [
+    ['architect', 1, 1, 0, fields, [[800, 0], [null, 1], [null, 1], [null, 1], [200, 0], [null, 1], [1000, 0]]],
+    ['qa', 2, 2, 0, fields, [[600, 1], [null, 2], [null, 2], [null, 2], [100, 1], [null, 2], [700, 1]]],
+    ['worker', 5, 4, 0, fields, [[6440, 0], [1000, 4], [null, 5], [500, 4], [1960, 0], [null, 5], [8400, 0]]],
+  ]);
+  assert.equal(taskA.byRole.reduce((sum, entry) => sum + entry.records, 0), taskA.records);
   assert.equal(taskA.coverageScope, 'observed-log-records-only');
   assert.deepEqual(taskA.correlation.tuples, [
     tuple({ role: 'architect', workerId: 'architect-1', planRevision: 1, workKind: 'planning', plannerInvocationId: 'planner-1' }),
@@ -338,6 +347,128 @@ test('conflicting correlation stays visibly ambiguous without splitting or inven
   assert.equal(task.correlation.unknownRecords.planRevision, 0);
   assert.equal(report.unattributed.length, 1);
   assert.match(report.warnings.join(' '), /correlation .*ambiguous/i);
+});
+
+test('whole-task role attribution keeps each deduplicated observation in exactly one bucket', t => {
+  const ambiguous = row({ sessionId: 'session-amb', eventId: 'event-amb' });
+  const resumed = row({ sessionId: 'session-resume', eventId: 'event-first', launchId: 'launch-first' });
+  const { project } = fixture(t, { 'a.jsonl': [ambiguous, { ...ambiguous, role: 'qa' }, resumed,
+    { ...resumed, eventId: 'event-resumed', launchId: 'launch-resumed', usage: tokens(2000, 500) },
+    row({ role: null, launchId: null, sessionId: 'session-unowned', eventId: 'event-unowned' }),
+  ] });
+  const [task] = run(project).wholeTasks;
+  assert.equal(task.records, 3);
+  assert.deepEqual(task.byRole.map(({ role, records, launches, unknownLaunchRecords, usage }) =>
+    [role, records, launches, unknownLaunchRecords, usage.totalTokens]), [
+    ['worker', 1, 2, 0, { observedTokens: null, unknownRecords: 1 }],
+    [null, 2, 1, 1, { observedTokens: 2400, unknownRecords: 0 }],
+  ]);
+});
+
+const toolboxKind = 'receipts/toolbox';
+const identity1 = `sha256:${'1'.repeat(64)}`;
+const identity2 = `sha256:${'2'.repeat(64)}`;
+const diagnostic = (id, taskId, { tool = 'rules', identity = identity1, milestone, ...times } = {}) => ({
+  key: { invocationId: `inv-${id.toString(16).padStart(32, '0')}`, tool, identity, milestone,
+    binding: { owner: taskId === null ? null : { taskId, attemptId: 'attempt-private', generation: 2 },
+      workerId: 'private-tool-worker', sessionId: 'private-tool-session', workspace: 'private-tool-workspace' } },
+  startedAt: 1000, finishedAt: 1040, ...times,
+});
+const envelope = receipt => ({ receipt, sha256: createHash('sha256').update(JSON.stringify(receipt)).digest('hex') });
+const writeToolboxReceipts = (project, receipts) => writeRecords(project, toolboxKind,
+  Object.fromEntries(receipts.map(receipt => [receipt.key.invocationId, envelope(receipt)])));
+const diagnosticFixture = (t, ...taskIds) => fixture(t, { 'tools.jsonl': taskIds.map(taskId =>
+  row({ taskId, sessionId: `session-${taskId}`, eventId: `event-${taskId}`, launchId: `launch-${taskId}` })) });
+
+test('diagnostic receipts are task-local, grouped by exact identity and separate from model usage', t => {
+  const { project } = diagnosticFixture(t, 'task-A', 'task-B');
+  const before = run(project);
+  writeToolboxReceipts(project, [
+    diagnostic(1, 'task-A', { identity: identity2, finishedAt: 1050 }),
+    diagnostic(2, 'task-A', { milestone: ['preview', hex, 'f'.repeat(64)], finishedAt: 1060 }),
+    diagnostic(3, 'task-A'), diagnostic(4, 'task-A', { tool: 'alpha', finishedAt: 1015 }),
+    diagnostic(5, 'task-B', { finishedAt: 1005 }), diagnostic(6, null, { tool: 'standalone' }),
+  ]);
+  const after = run(project);
+  assert.deepEqual(after.wholeTasks.map(task => [task.taskId, task.diagnosticTools]), [
+    ['task-A', { evidence: 'record-only', status: 'observed', invocations: 4, durationMs: { observedMs: 165, unknownRecords: 0 },
+      tools: [{ tool: 'alpha', identity: identity1, invocations: 1 }, { tool: 'rules', identity: identity1, invocations: 2 },
+        { tool: 'rules', identity: identity2, invocations: 1 }] }],
+    ['task-B', { evidence: 'record-only', status: 'observed', invocations: 1, durationMs: { observedMs: 5, unknownRecords: 0 },
+      tools: [{ tool: 'rules', identity: identity1, invocations: 1 }] }],
+  ]);
+  const withoutTools = report => ({ ...report, wholeTasks: report.wholeTasks.map(({ diagnosticTools, ...task }) => task) });
+  assert.deepEqual(withoutTools(after), withoutTools(before));
+  assert.doesNotMatch(JSON.stringify(after), /private-tool-(worker|session|workspace)|attempt-private|standalone/);
+});
+
+test('diagnostic coverage distinguishes a missing or unreadable store from a readable empty one', t => {
+  const { project } = diagnosticFixture(t, 'task-A');
+  const store = path.join(project, '.moe', toolboxKind);
+  const unknown = { evidence: 'record-only', status: 'unknown', invocations: null,
+    durationMs: { observedMs: null, unknownRecords: null }, tools: [] };
+  const inspect = expected => {
+    const report = buildUsageReport(project);
+    assert.deepEqual(report.wholeTasks[0].diagnosticTools, expected);
+    assert.deepEqual(report.warnings, []);
+  };
+  inspect(unknown);
+  mkdirSync(path.dirname(store), { recursive: true });
+  writeFileSync(store, 'not a directory');
+  inspect(unknown);
+  rmSync(store);
+  writeToolboxReceipts(project, []);
+  inspect({ evidence: 'record-only', status: 'observed', invocations: 0,
+    durationMs: { observedMs: 0, unknownRecords: 0 }, tools: [] });
+});
+
+const badDiagnostic = diagnostic(2, 'task-B');
+const editedDiagnostic = envelope(badDiagnostic);
+editedDiagnostic.receipt = { ...badDiagnostic, finishedAt: 1234 };
+for (const [reason, name, contents] of [
+  ['invalid JSON', badDiagnostic.key.invocationId, '{private damaged text'],
+  ['changed since checksum', badDiagnostic.key.invocationId, editedDiagnostic],
+  ['file name mismatch', diagnostic(3, 'task-B').key.invocationId, envelope(badDiagnostic)],
+  ['missing tool', badDiagnostic.key.invocationId, envelope({ ...badDiagnostic, key: { ...badDiagnostic.key, tool: '' } })],
+  ['missing identity', badDiagnostic.key.invocationId, envelope({ ...badDiagnostic, key: { ...badDiagnostic.key, identity: '' } })],
+  ['missing task ID', badDiagnostic.key.invocationId, envelope({ ...badDiagnostic, key: { ...badDiagnostic.key, binding: { owner: {} } } })],
+  ['non-file entry', badDiagnostic.key.invocationId, null],
+]) {
+  test(`damaged diagnostic receipt makes every task incomplete: ${reason}`, t => {
+    const { project } = diagnosticFixture(t, 'task-A', 'task-B');
+    writeToolboxReceipts(project, [diagnostic(1, 'task-A')]);
+    const before = formatUsageReport(buildUsageReport(project));
+    if (contents === null) mkdirSync(path.join(project, '.moe', toolboxKind, `${name}.json`));
+    else writeRecords(project, toolboxKind, { [name]: contents });
+    const report = buildUsageReport(project);
+    assert.deepEqual(report.wholeTasks.map(task => task.diagnosticTools), [
+      { evidence: 'record-only', status: 'incomplete', invocations: 1, durationMs: { observedMs: 40, unknownRecords: 0 },
+        tools: [{ tool: 'rules', identity: identity1, invocations: 1 }] },
+      { evidence: 'record-only', status: 'incomplete', invocations: null, durationMs: { observedMs: null, unknownRecords: 0 }, tools: [] },
+    ]);
+    assert.deepEqual(report.warnings, ['Toolbox attribution is incomplete: one or more invocation receipts are unreadable or invalid.']);
+    assert.equal(formatUsageReport(report), before);
+  });
+}
+
+test('diagnostic wall time sums measured runs without treating unmeasured runs as zero', t => {
+  const { project } = diagnosticFixture(t, 'task-A', 'task-B', 'task-C', 'task-D', 'task-E', 'task-F', 'task-G');
+  writeToolboxReceipts(project, [diagnostic(1, 'task-A'), diagnostic(2, 'task-A', { finishedAt: undefined }),
+    diagnostic(3, 'task-B', { finishedAt: undefined }), diagnostic(4, 'task-C', { finishedAt: 999 }),
+    diagnostic(5, 'task-D', { finishedAt: '1040' }), diagnostic(6, 'task-E', { startedAt: null }),
+    diagnostic(7, 'task-F', { finishedAt: 1000 }),
+    diagnostic(8, 'task-G', { startedAt: 0, finishedAt: Number.MAX_SAFE_INTEGER }), diagnostic(9, 'task-G'),
+  ]);
+  assert.deepEqual(buildUsageReport(project).wholeTasks.map(({ taskId, diagnosticTools: { status, invocations, durationMs } }) =>
+    [taskId, status, invocations, durationMs]), [
+    ['task-A', 'observed', 2, { observedMs: 40, unknownRecords: 1 }],
+    ['task-B', 'observed', 1, { observedMs: null, unknownRecords: 1 }],
+    ['task-C', 'observed', 1, { observedMs: null, unknownRecords: 1 }],
+    ['task-D', 'observed', 1, { observedMs: null, unknownRecords: 1 }],
+    ['task-E', 'observed', 1, { observedMs: null, unknownRecords: 1 }],
+    ['task-F', 'observed', 1, { observedMs: 0, unknownRecords: 0 }],
+    ['task-G', 'observed', 2, { observedMs: null, unknownRecords: 0 }],
+  ]);
 });
 
 test('delivery correlation joins only the matching candidate and attempt as record-only evidence', t => {
@@ -430,7 +561,6 @@ test('each isolated delivery-record defect is incomplete, never a recorded deliv
 // CQ-M04 baseline outcome report. Acceptance comes only from the held-out
 // assessment; Moe status, QA counts and tokens are record-only. Unknown stays null.
 import * as baseline from '../baseline-report.mjs';
-import { buildUsageReport } from '../usage-report.mjs';
 import { statSync } from 'node:fs';
 
 const baselineCli = fileURLToPath(new URL('../analyze-baseline.mjs', import.meta.url));

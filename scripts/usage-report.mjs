@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeUsageContext, readMoeRecord } from './usage-receipt.mjs';
@@ -230,11 +231,71 @@ function taskDelivery(taskId, rows, records) {
   return { evidence: 'record-only', status, candidates: joined.slice(0, MAX_LISTED), omittedCandidates: Math.max(0, joined.length - MAX_LISTED) };
 }
 
+const toolboxWarning = 'Toolbox attribution is incomplete: one or more invocation receipts are unreadable or invalid.';
+
+function readToolboxRecords(project) {
+  const directory = path.join(project, '.moe/receipts/toolbox');
+  let files;
+  try { files = readdirSync(directory, { withFileTypes: true }); }
+  catch { return null; }
+  const byTask = new Map();
+  let incomplete = false;
+  for (const file of files) {
+    if (!file.name.endsWith('.json')) continue;
+    try {
+      if (!file.isFile()) throw new Error('not a regular file');
+      const { receipt, sha256 } = JSON.parse(readFileSync(path.join(directory, file.name), 'utf8'));
+      const { key: { invocationId, tool, identity, binding: { owner } }, startedAt, finishedAt } = receipt;
+      if (invocationId !== file.name.slice(0, -5) || sha256 !== createHash('sha256').update(JSON.stringify(receipt)).digest('hex')
+        || !text(tool) || !text(identity) || (owner !== null && (!object(owner) || !text(owner.taskId)))) {
+        throw new Error('invalid toolbox receipt');
+      }
+      if (owner === null) continue;
+      const duration = count(startedAt) && count(finishedAt) && finishedAt >= startedAt ? finishedAt - startedAt : null;
+      if (!byTask.has(owner.taskId)) byTask.set(owner.taskId, []);
+      byTask.get(owner.taskId).push({ tool, identity, duration });
+    } catch { incomplete = true; }
+  }
+  return { byTask, incomplete };
+}
+
+function taskDiagnosticTools(taskId, records) {
+  const status = !records ? 'unknown' : records.incomplete ? 'incomplete' : 'observed';
+  const rows = records?.byTask.get(taskId) ?? [];
+  const tools = new Map();
+  let elapsed = 0;
+  let unknownRecords = 0;
+  for (const { tool, identity, duration } of rows) {
+    const id = key(tool, identity);
+    if (!tools.has(id)) tools.set(id, { tool, identity, invocations: 0 });
+    tools.get(id).invocations++;
+    if (duration === null) unknownRecords++;
+    else elapsed += duration;
+  }
+  const knownEmpty = status === 'observed' && !rows.length;
+  const observedMs = (knownEmpty || rows.length > unknownRecords) && count(elapsed) ? elapsed : null;
+  return { evidence: 'record-only', status, invocations: knownEmpty || rows.length ? rows.length : null,
+    durationMs: { observedMs, unknownRecords: records ? unknownRecords : null },
+    tools: [...tools.keys()].sort().map(id => tools.get(id)) };
+}
+
+function usageByRole(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const role = row.roles.length === 1 ? row.roles[0] : null;
+    if (!groups.has(role)) groups.set(role, []);
+    groups.get(role).push(row);
+  }
+  return [...groups].sort(([a], [b]) => a === null ? 1 : b === null ? -1 : a.localeCompare(b))
+    .map(([role, entries]) => ({ role, unknownLaunchRecords: entries.filter(row => !row.launches.length).length,
+      ...aggregate(entries) }));
+}
+
 // One row per taskId across roles and providers, from already-deduplicated
 // observations: retries never add tokens, separate planning/context/repair
 // sessions do. Coverage is observed log records only (not proof that every
 // participant was captured); a cumulative session is never split by phase.
-function wholeTasks(rows, taskMap, records) {
+function wholeTasks(rows, taskMap, records, toolboxRecords) {
   const groups = new Map();
   for (const row of rows) if (row.taskId) groups.set(row.taskId, [...(groups.get(row.taskId) ?? []), row]);
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([taskId, entries]) => {
@@ -243,7 +304,8 @@ function wholeTasks(rows, taskMap, records) {
       correlation: { tuples: tuples.slice(0, MAX_LISTED), omittedTuples: Math.max(0, tuples.length - MAX_LISTED),
         ambiguousRecords: entries.filter(row => row.correlations.length > 1).length,
         unknownRecords: Object.fromEntries(tupleFields.map(field => [field, entries.filter(row => row.correlations.every(tuple => tuple[field] === null)).length])) },
-      delivery: taskDelivery(taskId, entries, records), taskRecord: taskMap.get(taskId) ?? null };
+      delivery: taskDelivery(taskId, entries, records), taskRecord: taskMap.get(taskId) ?? null,
+      byRole: usageByRole(entries), diagnosticTools: taskDiagnosticTools(taskId, toolboxRecords) };
   });
 }
 
@@ -272,9 +334,11 @@ export function buildUsageReport(project) {
   if (hasCodex) warnings.push('Codex completed turns do not prove the usage stream closed; launch/stream coverage is unconfirmed.');
   const taskMap = taskRecords(project, warnings);
   const groups = grouped(rows, taskMap);
-  const whole = wholeTasks(rows, taskMap, deliveryRecords(project));
+  const toolboxRecords = readToolboxRecords(project);
+  const whole = wholeTasks(rows, taskMap, deliveryRecords(project), toolboxRecords);
   if (stats.ambiguousCorrelationGroups) warnings.push('Some deduplicated records carry conflicting correlation metadata; their revision, packet, attempt or work-kind association is ambiguous.');
   if (whole.some(task => task.delivery.status === 'incomplete')) warnings.push('Delivery correlation is incomplete: candidate or delivery receipt records are unreadable, malformed, conflicting, or mismatched.');
+  if (toolboxRecords?.incomplete) warnings.push(toolboxWarning);
   const providers = [...new Set(rows.map(row => row.provider))].sort().map(provider =>
     ({ provider, ...aggregate(rows.filter(row => row.provider === provider)) }));
   return { version: 1, project: path.resolve(project), summary, providers,
@@ -297,7 +361,7 @@ export function formatUsageReport(report) {
     lines.push(`  correlation tuples=${row.correlation.tuples.length + row.correlation.omittedTuples}; ambiguous records=${row.correlation.ambiguousRecords}; unknown plan revision records=${row.correlation.unknownRecords.planRevision}`);
   }
   if (report.wholeTasks.length) lines.push('Whole-task rows cover observed log records only: planning, context or repair participation may be missing, and a cumulative session is never split between phases or revisions.');
-  for (const warning of report.warnings) lines.push(`Warning: ${warning}`);
+  for (const warning of report.warnings) if (warning !== toolboxWarning) lines.push(`Warning: ${warning}`);
   lines.push('Token observations do not establish subscription quota consumption or monetary cost.');
   return lines.join('\n');
 }
