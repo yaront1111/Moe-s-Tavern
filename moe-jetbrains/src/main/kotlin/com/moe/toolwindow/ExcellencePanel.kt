@@ -15,7 +15,7 @@ import javax.swing.*
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
 
-private class Dashboard(val state: String, val revision: String, val text: String)
+private class Dashboard(val source: Any?, val state: String, val revision: String, val text: String)
 private const val PIN = "sha256:[0-9a-f]{64}"
 private const val VERSION = "[0-9A-Za-z][0-9A-Za-z.+-]{0,31}"
 
@@ -65,7 +65,7 @@ private fun JsonObject.advisory() = buildString {
     }
 }
 
-private fun JsonObject.dashboard() = validated {
+private fun JsonObject.dashboard(source: Any?) = validated {
     require(get("role") == JsonPrimitive("excellence"))
     val state = token("status", "stopped|running|exhausted")
     val revision = token("revision", "[A-Za-z0-9_.:-]+")
@@ -79,14 +79,14 @@ private fun JsonObject.dashboard() = validated {
         require(!flag("unavailable"))
         if (get("report")?.isJsonNull == true) "No report yet" else obj("report").advisory()
     }?.takeUnless { revision in it } ?: "unavailable"
-    Dashboard(state, revision, "Project Excellence: $state    Batches: $used/$max    Model calls allowed: 0\n\n" +
+    Dashboard(source, state, revision, "Project Excellence: $state    Batches: $used/$max    Model calls allowed: 0\n\n" +
         "Live manifest grants (not readiness)\nInventory: $inventory\n\nHistorical advisory pins\nReport: $report\n" +
         "Drafts: review only, not board proposals. Accepted/rejected: unavailable. Savings: unknown.")
 }
 
 internal class ExcellencePanel(
     private val service: MoeProjectService,
-    private val request: (String, String?, Int?, List<String>?) -> CompletableFuture<JsonObject?> = service::requestExcellence
+    private val request: ((String, String?, Int?, List<String>?) -> CompletableFuture<JsonObject?>)? = null
 ) : JPanel(BorderLayout(0, 6)), MoeStateListener {
     private class Options(val batches: Int, val sources: List<String>)
     private val connection = AtomicLong()
@@ -149,20 +149,22 @@ internal class ExcellencePanel(
     private fun button(label: String, action: String) = JButton(label).apply {
         addActionListener {
             val options = controls()?.takeIf { action == "start" || action == "restart" }
-            if (isEnabled) send(action, options)
+            if (isEnabled) send(action, options, if (action == "status") service.excellenceSource else current?.source)
         }
     }
 
-    private fun send(action: String, options: Options?) {
+    private fun send(action: String, options: Options?, source: Any?) {
+        if (source !== service.excellenceSource) return display(null)
         val token = session
-        val connected = service.isConnected()
         pending = true
         controls()
         val revision = current?.revision.takeUnless { action == "status" }
-        request(action, revision, options?.batches, options?.sources).whenComplete { reply, _ ->
+        val result = request?.invoke(action, revision, options?.batches, options?.sources)
+            ?: service.requestExcellence(action, revision, options?.batches, options?.sources, expectedSource = source)
+        result.whenComplete { reply, _ ->
             SwingUtilities.invokeLater {
                 if (closed || token != connection.get()) return@invokeLater
-                val data = if (service.isConnected() == connected) reply?.dashboard() else null
+                val data = reply?.dashboard(source)?.takeIf { source === service.excellenceSource }
                 display(data, data != null && action != "status")
             }
         }
@@ -173,7 +175,7 @@ internal class ExcellencePanel(
         pending = reloadInventory
         output.text = data?.text ?: "Project Excellence unavailable. Refresh for current status."
         output.caretPosition = 0
-        if (reloadInventory) send("status", null) else controls()
+        if (reloadInventory) send("status", null, data?.source) else controls()
     }
 
     override fun onState(state: MoeState) {}

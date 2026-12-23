@@ -403,44 +403,22 @@ class MoeProjectService @JvmOverloads constructor(
                     }
                 }
 
-                override fun onClose(code: Int, reason: String?, remote: Boolean) {
-                    wsLock.withLock {
-                        if (wsClient === this) {
-                            // A daemon that is shutting down refuses a new socket with 1001 and no DAEMON_SHUTTING_DOWN.
-                            if (code == CloseFrame.GOING_AWAY) followingDaemonRestart = true
-                            connecting = false
-                            connected = false
-                            wsClient = null
-                            boardVersion = null
-                            stopAutoRefresh()
-                        } else {
-                            log.debug("Ignoring onClose from stale WebSocket client")
-                            return
-                        }
-                    }
-                    failPendingExcellence(this)
-                    failPendingReadiness(ReadinessFailure.DISCONNECTED)
-                    publishStatus(false, reason ?: "Disconnected")
-                    scheduleReconnect()
-                }
+                override fun onClose(code: Int, reason: String?, remote: Boolean) =
+                    retire(code) { reason ?: "Disconnected" }
+                override fun onError(ex: Exception?) = retire(null) { ex?.message ?: "WebSocket error" }
 
-                override fun onError(ex: Exception?) {
+                private fun retire(closeCode: Int?, message: () -> String) {
                     wsLock.withLock {
-                        if (wsClient === this) {
-                            connecting = false
-                            connected = false
-                            wsClient = null
-                            boardVersion = null
-                            stopAutoRefresh()
-                        } else {
-                            log.debug("Ignoring onError from stale WebSocket client")
-                            return
-                        }
+                        if (wsClient !== this) return log.debug("Ignoring retirement of stale WebSocket client")
+                        // A daemon that is shutting down refuses a new socket with 1001 and no DAEMON_SHUTTING_DOWN.
+                        if (closeCode == CloseFrame.GOING_AWAY) followingDaemonRestart = true
+                        detachClient()
+                        stopAutoRefresh()
                     }
                     failPendingExcellence(this)
                     failPendingReadiness(ReadinessFailure.DISCONNECTED)
-                    closeQuietly(this)
-                    publishStatus(false, ex?.message ?: "WebSocket error")
+                    if (closeCode == null) closeQuietly(this)
+                    publishStatus(false, message())
                     scheduleReconnect()
                 }
             }
@@ -454,10 +432,7 @@ class MoeProjectService @JvmOverloads constructor(
             log.warn("WebSocket connect() failed", ex)
             wsLock.withLock {
                 if (wsClient !== newClient) return
-                connecting = false
-                connected = false
-                wsClient = null
-                boardVersion = null
+                detachClient()
             }
             closeQuietly(newClient)
             failPendingExcellence(newClient)
@@ -468,9 +443,15 @@ class MoeProjectService @JvmOverloads constructor(
         }
     }
 
-    fun disconnect() {
-        disconnect(notifyStatus = true)
+    /** Called under wsLock. Complete requests on the detached client only after releasing it. */
+    private fun detachClient() = wsClient.also {
+        connecting = false
+        connected = false
+        wsClient = null
+        boardVersion = null
     }
+
+    fun disconnect() = disconnect(notifyStatus = true)
 
     private fun disconnect(notifyStatus: Boolean) {
         val currentClient = wsLock.withLock {
@@ -478,12 +459,7 @@ class MoeProjectService @JvmOverloads constructor(
             reconnectAttempts = 0
             stopAutoRefresh()
             cancelConnectionTimers()
-            val client = wsClient
-            wsClient = null
-            boardVersion = null
-            connected = false
-            connecting = false
-            client
+            detachClient()
         }
         closeQuietly(currentClient)
         failPendingExcellence(currentClient)
@@ -525,18 +501,20 @@ class MoeProjectService @JvmOverloads constructor(
     private fun failPendingReadiness(reason: ReadinessFailure) =
         completeReadiness(ReadinessReply.Failed(reason))
 
+    /** Opaque identity: a revision may be unchanged across a reconnect. */
+    internal val excellenceSource: Any? get() = wsClient
+
     /** One explicit dashboard request; null means unavailable. No reconnect or retry. */
     internal fun requestExcellence(
         action: String,
         ifRevision: String? = null,
         maxBatches: Int? = null,
         invocationIds: List<String>? = null,
-        timeoutMs: Long = EXCELLENCE_TIMEOUT_MS
+        timeoutMs: Long = EXCELLENCE_TIMEOUT_MS,
+        expectedSource: Any? = excellenceSource
     ): CompletableFuture<JsonObject?> {
         val ids = invocationIds?.toList()
-        if (!validExcellenceRequest(action, ifRevision, maxBatches, ids)) {
-            return CompletableFuture.completedFuture(null)
-        }
+        if (!validExcellenceRequest(action, ifRevision, maxBatches, ids)) return CompletableFuture.completedFuture(null)
         val requestId = UUID.randomUUID().toString().replace("-", "")
         val payload = JsonObject().apply {
             addProperty("requestId", requestId)
@@ -547,7 +525,7 @@ class MoeProjectService @JvmOverloads constructor(
         }
         val pending: PendingExcellence
         val sent = wsLock.withLock {
-            val client = wsClient
+            val client = wsClient?.takeIf { it === expectedSource }
             if (disposed.get() || !connected || client == null) return CompletableFuture.completedFuture(null)
             pending = PendingExcellence(client, CompletableFuture())
             pendingExcellence[requestId] = pending

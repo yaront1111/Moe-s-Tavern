@@ -150,13 +150,11 @@ class MoeProjectConnectionTest {
                 assertTrue("Open callback did not publish", publishingOpen.await(5, TimeUnit.SECONDS))
                 disconnectThread.start()
                 val lock = fixture.service.field("wsLock") as ReentrantLock
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                 // Wait until disconnect either finishes or waits on the open callback's
                 // lock; no timing guess about which thread reached the critical section.
-                while (disconnected.count != 0L && !lock.hasQueuedThread(disconnectThread) && System.nanoTime() < deadline) {
-                    Thread.sleep(10)
+                awaitUntil("Disconnect did not reach the connection transition") {
+                    disconnected.count == 0L || lock.hasQueuedThread(disconnectThread)
                 }
-                assertTrue("Disconnect did not reach the connection transition", disconnected.count == 0L || lock.hasQueuedThread(disconnectThread))
                 resumeOpen.countDown()
                 assertTrue("Disconnect did not finish", disconnected.await(5, TimeUnit.SECONDS))
                 assertTrue("The client did not close", closeWithin(client))
@@ -325,15 +323,20 @@ class MoeProjectConnectionTest {
         fixture.assertNoPendingExcellence()
         assertTrue(closeWithin(oldClient))
         awaitUntil("Successor socket did not open") { service.isConnected() }
-
+        for (source in listOf(oldClient, null)) {
+            val refused = service.requestExcellence("stop", "rev", expectedSource = source)
+            assertNull("Must refuse immediately", refused.getNow(JsonObject()))
+            fixture.assertNoPendingExcellence()
+        }
         val current = service.requestExcellence("status")
-        val id = fixture.awaitExcellenceId(1)
-        val reply = excellenceStatus(id, "successor")
+        val first = fixture.awaitFrame("EXCELLENCE", 1).getAsJsonObject("payload")
+        assertEquals("status", first.get("action").asString)
+        val reply = excellenceStatus(first.get("requestId").asString, "successor")
         oldClient.onClose(CloseFrame.NORMAL, "late close", true)
         oldClient.onMessage(reply)
         assertFalse(current.isDone)
         fixture.sendFrames(reply)
-        assertEquals(JsonParser.parseString(reply).asJsonObject.get("payload"), current.get(5, TimeUnit.SECONDS))
+        assertEquals(excellencePayload(reply), current.get(5, TimeUnit.SECONDS))
         fixture.assertNoPendingExcellence()
     }
 
@@ -699,15 +702,44 @@ class MoeProjectConnectionTest {
     private fun runningExcellence(id: String) = JsonParser.parseString("""{"requestId":"$id","role":"excellence",
         "revision":"rev","status":"running","budget":{"maxBatches":16,"batchesUsed":5,"maxModelCalls":0}}""").asJsonObject
 
-    @Test fun `queued reply loses authority even before disconnect notification`() = withConnection(invokeLater = {}) { fixture ->
+    private enum class Race { DISCONNECT, STATUS_REPLY, STOP_REPLY, STOP_CLICK }
+    @Test fun `queued reply loses authority even before disconnect notification`() = turnover(Race.DISCONNECT)
+    @Test fun `queued reply from retired socket cannot enable changes`() = turnover(Race.STATUS_REPLY)
+    @Test fun `queued reply to Stop cannot refresh inventory on successor`() = turnover(Race.STOP_REPLY)
+    @Test fun `stale Stop click cannot use displayed revision on successor`() = turnover(Race.STOP_CLICK)
+
+    private fun turnover(race: Race) = withConnection(invokeLater = {}) { fixture ->
         fixture.connect(41054)
+        val actions = mutableListOf<String>()
         lateinit var panel: ExcellencePanel
+        fun edt(block: ExcellencePanel.() -> Unit) = invokeAndWait { panel.block() }
         invokeAndWait {
-            panel = ExcellencePanel(fixture.service) { _, _, _, _ -> CompletableFuture.completedFuture(runningExcellence("old")) }
-            panel.refresh.doClick(0)
-            fixture.service.disconnect()
+            panel = ExcellencePanel(fixture.service) { action, _, _, _ ->
+                actions.add(action)
+                CompletableFuture.completedFuture(runningExcellence("same-revision"))
+            }
+            if (race == Race.STOP_REPLY || race == Race.STOP_CLICK) panel.refresh.doClick(0)
         }
-        invokeAndWait { assertTrue(panel.refresh.isEnabled && !panel.stop.isEnabled); panel.dispose() }
+        edt {
+            when (race) {
+                Race.STOP_REPLY -> stop.doClick(0)
+                Race.STOP_CLICK -> assertTrue(stop.isEnabled)
+                else -> refresh.doClick(0)
+            }
+            fixture.service.disconnect()
+            if (race != Race.DISCONNECT) fixture.connect(41055)
+            if (race == Race.STOP_CLICK) stop.doClick(0)
+        }
+        edt {
+            assertEquals(if (race == Race.STOP_REPLY) listOf("status", "stop") else listOf("status"), actions)
+            assertTrue(output.text, refresh.isEnabled && !stop.isEnabled && !start.isEnabled && !restart.isEnabled)
+            assertFalse(output.text.contains("running"))
+            if (race != Race.DISCONNECT) refresh.doClick(0)
+        }
+        edt {
+            if (race != Race.DISCONNECT) assertTrue(stop.isEnabled && restart.isEnabled)
+            dispose()
+        }
     }
 
     // Use the IDE's modal stack and the same accepts() gate as NonBlockingFlushQueue.
@@ -832,15 +864,10 @@ class MoeProjectConnectionTest {
             assertTrue("Loopback server did not start", started.await(5, TimeUnit.SECONDS))
         }
 
-        fun connect(pid: Int): WebSocketClient {
-            val client = startConnection(pid)
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while ((!service.isConnected() || service.field("refreshFuture") == null) && System.nanoTime() < deadline) {
-                Thread.sleep(10)
-            }
+        fun connect(pid: Int) = startConnection(pid).also {
+            pollUntil(5_000) { service.isConnected() && service.field("refreshFuture") != null }
             assertTrue("Service did not connect to loopback server", service.isConnected())
             assertTrue("Connection callback did not finish", service.field("refreshFuture") != null)
-            return client
         }
 
         fun startConnection(pid: Int): WebSocketClient {
@@ -854,12 +881,9 @@ class MoeProjectConnectionTest {
 
         /** Bounded wait for the received frame of [type] at [index], counting from zero. */
         fun awaitFrame(type: String, index: Int = 0): JsonObject {
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (System.nanoTime() < deadline) {
-                frameObjects().filter { it.get("type").asString == type }.getOrNull(index)?.let { return it }
-                Thread.sleep(10)
-            }
-            throw AssertionError("No $type frame within 5 s; got ${frames.toList()}")
+            fun received() = frameObjects().filter { it.get("type").asString == type }.getOrNull(index)
+            pollUntil(5_000) { received() != null }
+            return received() ?: throw AssertionError("No $type frame within 5 s; got ${frames.toList()}")
         }
 
         fun awaitExcellenceId(index: Int = 0): String =
@@ -977,11 +1001,7 @@ class MoeProjectConnectionTest {
             return false
         }
 
-        private fun awaitUntil(message: String, condition: () -> Boolean) {
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (!condition() && System.nanoTime() < deadline) Thread.sleep(10)
-            assertTrue(message, condition())
-        }
+        private fun awaitUntil(message: String, condition: () -> Boolean) = assertTrue(message, pollUntil(5_000, condition))
 
         private fun MoeProjectService.field(name: String): Any? =
             MoeProjectService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(this)
