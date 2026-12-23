@@ -82,7 +82,7 @@ function admit(state: StateManager, request: unknown, pin?: ToolPin) {
     const { tool } = pin;
     if (pin.projectId !== project.id || raw.tool !== tool.id || raw.identity !== tool.identity)
       throw invalidInput('tool', 'project, tool or version does not match the pin');
-    assertToolTrusted(project, { protocol: 1, tools: [tool] }, tool.id);
+    assertToolTrusted(project, { protocol: 1, tools: [tool] }, tool.id, state);
     if (!tool.triggers.includes('on-demand') || tool.outcomes.includes('patch'))
       throw new MoeError(MoeErrorCode.NOT_ALLOWED, 'Expected an on-demand advisory tool', undefined, 'TOOL_NOT_CALLABLE');
   }

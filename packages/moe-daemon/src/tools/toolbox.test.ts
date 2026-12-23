@@ -1,18 +1,23 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as basis from '../context/planReuseState.js';
-import { evaluateDeliveryEvidence } from '../delivery/policy.js';
+import { captureExecutionPolicySnapshot, evaluateDeliveryEvidence } from '../delivery/policy.js';
 import { definitionDigest } from '../delivery/requiredChecks.js';
 import { McpAdapter } from '../server/McpAdapter.js';
-import { openAttempt, recordContextReceipt } from '../state/attemptStore.js';
+import { openAttempt, recordContextReceipt, setAttemptPhase } from '../state/attemptStore.js';
 import { recordCandidate } from '../state/candidateStore.js';
+import { recordCheckDispatch, recordCheckObservation } from '../state/checkObservationStore.js';
+import { recordReview } from '../state/reviewStore.js';
 import { StateManager } from '../state/StateManager.js';
 import * as host from '../toolbox/host.js';
 import type { ToolExecutionResult, ToolExecutor } from '../toolbox/invocation.js';
 import { MAX_MANIFEST_BYTES, parseToolboxManifest } from '../toolbox/manifest.js';
-import { CURRENT_SCHEMA_VERSION } from '../types/schema.js';
+import * as trust from '../toolbox/trust.js';
+import { CURRENT_SCHEMA_VERSION, type Candidate } from '../types/schema.js';
 import { toolboxTool } from './toolbox.js';
 import { ToolTestHarness } from './toolTestHarness.js';
 
@@ -171,6 +176,75 @@ async function rpc(adapter: McpAdapter, args: object, name = 'moe.toolbox'): Pro
   return JSON.parse((reply.result as { content: [{ text: string }] }).content[0].text);
 }
 
+const proposal = 'exc-' + 'a'.repeat(60);
+const precise = 'export default text => text.includes("problem") ? ["hit"] : [];';
+const overbroad = 'export default () => ["hit"];';
+const runNode = promisify(execFile);
+
+function writeProposal(source: string) {
+  const entry = { ...spec(proposal).entry, sha256: createHash('sha256').update(source).digest('hex') };
+  const json = manifest(spec(proposal, { entry }));
+  fs.writeFileSync(path.join(h.testDir, ENTRY), source);
+  fs.writeFileSync(manifestFile(), json);
+  return { ...run, tool: proposal, identity: parseToolboxManifest(json).tools[0].identity };
+}
+
+async function runQualificationFixture(script: string, source: string) {
+  const check = `
+    import assert from 'node:assert/strict';
+    import { readFileSync } from 'node:fs';
+    assert.equal(readFileSync('${ENTRY}', 'utf8'), ${JSON.stringify(source)});
+    const { default: scan } = await import('../../${ENTRY}');
+    assert.deepEqual(scan('a problem'), ['hit']);
+    if (scan('unrelated').length !== 0) process.exitCode = 2;
+  `;
+  const file = path.join(h.testDir, script);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, check);
+  let exitCode = 0;
+  try {
+    await runNode(process.execPath, [script], { cwd: h.testDir, env: {}, timeout: 5000 });
+  } catch (error) {
+    // Only the fixture's dedicated unrelated-input failure is expected.
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 2) throw error;
+    exitCode = error.code;
+  }
+  expect(exitCode).toBe(source === overbroad ? 2 : 0);
+  const oid = createHash('sha1').update(`blob ${Buffer.byteLength(check)}\0${check}`).digest('hex');
+  return { exitCode, entries: [{ path: script, oid }] };
+}
+
+async function recordQualification(source: string, identity: string, reviewerId = 'qa-1', taskId = 'task-qualification') {
+  const { state, testDir: workspace } = h;
+  const checkId = identity.slice('sha256:'.length);
+  const script = `tests/excellence/${checkId}.mjs`, command = `node ${script}`;
+  const { exitCode, entries } = await runQualificationFixture(script, source);
+  const requiredChecks = [{ id: checkId, command, scripts: [script] }];
+  const planRevision = 1;
+  h.createEpic();
+  h.createTask({ id: taskId, status: 'DONE', planRevision, approvedPlanRevision: planRevision,
+    executionContract: { requiredChecks },
+    requiredCheckSnapshot: { version: 1, revision: commit, definitionDigest: definitionDigest(requiredChecks), entries } });
+  await state.load();
+  const environment = 'vm', runner = { runnerId: 'runner-0123456789abcdef' };
+  const { settings } = state.project!;
+  settings.checkEnvironments = [environment];
+  const producer = await openAttempt(state, { ...runner, taskId, workspace, workerId: seat.workerId,
+    executionPolicySnapshot: captureExecutionPolicySnapshot(settings, planRevision) });
+  const { candidate } = await recordCandidate(state, { taskId, attemptId: producer.id, baseRevision: commit, treeSha: tree,
+    deliveryTarget: 'refs/heads/main', protectedEntries: entries });
+  const binding = { taskId, candidateId: candidate.id };
+  const { dispatch } = await recordCheckDispatch(state, runner, { ...binding, planRevision, command, checkId, environment });
+  await recordCheckObservation(state, runner, { id: `check-${taskId}`, dispatchId: dispatch.id, environment, exitCode,
+    outcome: exitCode === 0 ? 'passed' : 'code-failure' });
+  await setAttemptPhase(state, producer.id, 'closed');
+  const review = await recordReview(state, { ...binding, reviewerId, decision: 'approve', summary: 'Reviewed fixture' });
+  return { candidate, review, grant: { project: state.project!.id, tool: proposal, identity, reviewTaskId: taskId } };
+}
+
+// A lexically later id wins even when both records share the same clock tick.
+const supersede = (candidate: Candidate) => recordCandidate(h.state, { ...candidate, id: candidate.id + '-next' });
+
 describe('moe.toolbox invocation over MCP', () => {
   let adapter: McpAdapter, finish: (result: ToolExecutionResult) => void;
   const execute = vi.fn<ToolExecutor>(() => new Promise(resolve => { finish = resolve; }));
@@ -185,6 +259,107 @@ describe('moe.toolbox invocation over MCP', () => {
     adapter = new McpAdapter(h.state);
     vi.spyOn(basis, 'capturePlanSourceBasis').mockResolvedValue({ commit });
     vi.spyOn(host, 'createToolExecutor').mockReturnValue(execute.mockClear());
+  });
+
+  async function completeProposal(identity: string) {
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    const stdout = Buffer.from(JSON.stringify({ moeReport: 1, tool: proposal, complete: true,
+      coverage: { total: 1, checked: 1, skipped: 0 }, findings: [] }));
+    finish({ outcome: 'completed', exitCode: 0, environment: 'vm', source: { commit, tree }, stdout });
+    await vi.waitFor(async () => expect(await rpc(adapter, result)).toMatchObject({
+      invocationId, tool: proposal, identity, outcome: 'completed', report: { status: 'complete' },
+    }));
+  }
+
+  it('discovers and runs an independently qualified proposal with exact owner approval', async () => {
+    const request = writeProposal(precise);
+    const { grant } = await recordQualification(precise, request.identity);
+    setToolbox({ approvals: [grant] });
+
+    expect(await rpc(adapter, { action: 'search' })).toEqual({ total: 1, tools: [row(proposal)] });
+    expect(await rpc(adapter, { action: 'describe', tool: proposal })).toMatchObject({ id: proposal, identity: request.identity });
+    expect(await rpc(adapter, request)).toEqual({ invocationId });
+    await completeProposal(request.identity);
+  });
+
+  it.each([
+    { label: 'owner approval alone', source: precise, reviewerId: 'qa-1', bindReview: false },
+    { label: 'self-review', source: precise, reviewerId: seat.workerId, bindReview: true },
+    { label: 'a check that fails on unrelated input', source: overbroad, reviewerId: 'qa-1', bindReview: true },
+  ])('refuses discovery and execution with $label, even with caller-supplied authority', async ({ source, reviewerId, bindReview }) => {
+    const request = writeProposal(source);
+    const { grant: { reviewTaskId, ...approval }, review } = await recordQualification(source, request.identity, reviewerId);
+    setToolbox({ approvals: [bindReview ? { ...approval, reviewTaskId } : approval] });
+    const forged = { reviewTaskId, review: { ...review, reviewerId: 'qa-other' }, passed: true, approval: { ...approval, reviewTaskId } };
+    for (const supplied of [{}, forged]) {
+      expect(await rpc(adapter, { action: 'search', ...supplied })).toEqual({ total: 0, tools: [] });
+      await expect(rpc(adapter, { action: 'describe', tool: proposal, ...supplied })).rejects.toThrow(/^\[TOOL_NOT_APPROVED\]/);
+      await expect(rpc(adapter, { ...request, ...supplied })).rejects.toThrow(/^\[TOOL_NOT_APPROVED\]/);
+    }
+    expect(execute).not.toHaveBeenCalled();
+    expect(fs.existsSync(receipts())).toBe(false);
+  });
+
+  it.each([
+    { label: 'owner revocation', change: () => setToolbox({ approvals: [] }) },
+    { label: 'candidate supersession', change: supersede },
+  ])('rechecks $label at admission after a successful pin', async ({ change }) => {
+    const request = writeProposal(precise);
+    const { candidate, grant } = await recordQualification(precise, request.identity);
+    setToolbox({ approvals: [grant] });
+    const { pinTool } = trust;
+    let pinnedIdentity: string | undefined;
+    vi.spyOn(trust, 'pinTool').mockImplementationOnce(async input => {
+      const pin = await pinTool(input);
+      await change(candidate);
+      pinnedIdentity = pin.tool.identity;
+      return pin;
+    });
+
+    await expect(rpc(adapter, request)).rejects.toThrow(/^\[TOOL_NOT_APPROVED\]/);
+    expect(pinnedIdentity).toBe(request.identity);
+    expect(fs.existsSync(receipts())).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('retains the bound pin and readable result after in-flight revocation and supersession', async () => {
+    const request = writeProposal(precise);
+    const { candidate, grant } = await recordQualification(precise, request.identity);
+    setToolbox({ approvals: [grant] });
+    expect(await rpc(adapter, request)).toEqual({ invocationId });
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    expect(await rpc(adapter, result)).toMatchObject({ identity: request.identity, outcome: 'pending' });
+
+    await supersede(candidate);
+    setToolbox({ approvals: [] });
+    fs.writeFileSync(path.join(h.testDir, ENTRY), overbroad);
+    expect(execute.mock.calls[0][0].pin.entry.data).toEqual(Buffer.from(precise));
+    await completeProposal(request.identity);
+
+    await expect(rpc(adapter, { ...request, invocationId: 'inv-' + 'b'.repeat(32) })).rejects.toThrow(/^\[TOOL_NOT_APPROVED\]/);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(fs.readdirSync(receipts())).toEqual([`${invocationId}.json`]);
+  });
+
+  it('requires separate qualification when the owner approves a changed identity', async () => {
+    const original = writeProposal(precise);
+    const { grant } = await recordQualification(precise, original.identity);
+    setToolbox({ approvals: [grant] });
+    expect(await rpc(adapter, { action: 'describe', tool: proposal })).toMatchObject({ identity: original.identity });
+
+    const changed = precise + '\n// revised adapter\n';
+    const request = writeProposal(changed);
+    expect(request.identity).not.toBe(original.identity);
+    setToolbox({ approvals: [{ ...grant, identity: request.identity }] });
+    expect(await rpc(adapter, { action: 'search' })).toEqual({ total: 0, tools: [] });
+    await expect(rpc(adapter, request)).rejects.toThrow(/^\[TOOL_NOT_APPROVED\]/);
+    expect(fs.existsSync(receipts())).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
+
+    const { grant: qualified } = await recordQualification(changed, request.identity, 'qa-1', 'task-qualification-v2');
+    setToolbox({ approvals: [qualified] });
+    expect(await rpc(adapter, request)).toEqual({ invocationId });
+    await completeProposal(request.identity);
   });
 
   it('advertises both actions and all the caller inputs but no result submission', () => {

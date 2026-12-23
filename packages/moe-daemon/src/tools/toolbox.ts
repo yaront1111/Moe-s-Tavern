@@ -48,7 +48,7 @@ export async function readManifest(projectRoot: string): Promise<ToolboxManifest
 
 /** Discovery and run require trust, an on-demand trigger and a permitted role. */
 function assertCallable(state: StateManager, project: Project, manifest: ToolboxManifest, toolId: string, workerId?: string): ToolboxTool {
-  const tool = assertToolTrusted(project, manifest, toolId);
+  const tool = assertToolTrusted(project, manifest, toolId, state);
   const refuse = (reason: string) => new MoeError(MoeErrorCode.NOT_ALLOWED, `Tool ${tool.id} ${reason}`, undefined, 'TOOL_NOT_CALLABLE');
   if (!tool.triggers.includes('on-demand')) throw refuse('has no on-demand trigger, so no caller can use it');
   if (tool.outcomes.includes('patch') && workerId !== undefined && !workerHasRole(state, workerId, 'worker')) {
@@ -116,7 +116,7 @@ export function toolboxTool(_state: StateManager): ToolDefinition {
 
       const { id, version, identity, outcomes, arguments: parameters, scope, limits } = assertCallable(state, project, manifest, toolId, workerId);
       if (action === 'describe') return { id, version, identity, outcomes, arguments: parameters, scope, limits };
-      const pin = await pinTool({ projectRoot: state.projectPath, project, manifest, toolId });
+      const pin = await pinTool({ projectRoot: state.projectPath, project, manifest, toolId, state });
       return runToolInvocation(state, params, pin, createToolExecutor(state.projectPath));
     },
   };
