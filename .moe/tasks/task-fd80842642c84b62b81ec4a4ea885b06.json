@@ -55,7 +55,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -72,18 +72,21 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T19:28:41.468Z",
+  "updatedAt": "2026-12-23T19:30:59.038Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:00:34.486Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
     "executedStepCount": 6,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T19:30:47.363Z",
+    "wallClockMs": 9012877
   },
   "contextFetchedBy": [
     "worker-f7e5d48e",
-    "qa-ea1df29e"
+    "qa-ea1df29e",
+    "qa-306f7beb"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -122,10 +125,11 @@
   "planApprovedAt": "2026-12-23T17:03:15.085Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-23T19:25:52Z",
-    "at": "2026-12-23T19:28:41.468Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T19:29:16Z",
+    "at": "2026-12-23T19:30:59.038Z"
   },
   "workStartedAt": "2026-12-23T19:21:16.549Z",
   "reviewStartedAt": "2026-12-23T19:28:20.493Z",
@@ -171,7 +175,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T19:25:48.806Z",
+  "reviewCompletedAt": "2026-12-23T19:30:47.363Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Every statement matches the landed code and docs, including the defaults (all three off), the supported platforms and the JetBrains-only limit of Excellence, and the README makes no savings, cost or speed claim for them"
@@ -226,5 +230,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T19:30:47.363Z",
+  "reviewSummary": "Round 2, reviewed completion 41a202f6 (README.md only, +4/-4; whole task +19/-4 against c8a1111b). The commit is the head of origin/moe/work-2026-10-24 and its tree cfeb8c71 is the candidate's tree.\n\nRe-run by me: checkRefs[0] verbatim, exit 0 (every local link and anchor OK, role-doc lint OK); scripts/tests/parity-check.sh, exit 0.\n\nRound 1 issues, all fixed:\n1. README.md:242 limits \"never reads, copies, or stores a login\" to ordinary host launches and says what a Claude VM seat receives. Matches docs/ARCHITECTURE.md, Credentials.\n2. README.md:261 links CONFIGURATION.md#settings-reference, the section that holds the executionProfile, deliveryPolicy and checkEnvironments rows.\n3. README.md:253 says no Moe command runs a patch recipe yet, as docs/TOOLBOX.md does.\nOptional path wording: the gear's tooltip \"Project Settings\", the \"Excellence\" tab and the \"Start\" button match MoeBundle.properties, MoeSettingsDialog.kt and ExcellencePanel.kt.\n\nDoD 1: each feature has a \"What you get\" row, a short section with how to turn it on, and a guide link. DoD 2: defaults off, platform support (the Decision in docs/baselines/cq-m06/README.md), JetBrains only, advisory only, and no savings, cost or speed claim, all checked against the landed docs. DoD 3: link check and lint pass. Task rails hold: docs only, short text.\n\nNot blocking: the Toolbox section covers approved VM tools, not the shared commands of XA-1 and XA-13, which no guide describes yet. I noted this on XA-11 (task-7d18411b), which owns those documents. The release without plugin files and docs/index.html:79 are filed as task-68375288.",
+  "requiredCheckAtDone": null
 }

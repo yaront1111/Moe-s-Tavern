@@ -41,7 +41,17 @@
       "newFiles": [
         "scripts/moe-tool.mjs",
         "scripts/tests/moe-tool.test.mjs"
-      ]
+      ],
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "Reuse results in the same two files (contract 6, point 4). A call looks at the highest run number of its key:\n- .json there: print it at once, with its exit code, and say that it is a saved result, who made it, when, and that --fresh runs the job again.\n- .job alive: wait for it. This comes before an older saved result, or a --fresh job that passed the limit could never be read.\n- Neither, or the process is gone: claim the next number and start.\n--fresh always claims the next number and waits for its own run. A call starts at most one job: if its own job goes away without a result, it says so with the log path and ends with moe-tool's own error code.\nWhen the job ends, compute the source again. If it differs, save `sourceChanged: true`: only the call that started the run prints this result, every other call starts a new run. XA-15 reads the .json files, so keep the fields of XA-13 as they are.\nUse XA-13's `sourceState` for both computations and leave it as it is, with its whole `moePaths` list. The list is longer than `.moe` on purpose: Moe also writes the other paths in the control checkout, so with a shorter list a QA seat there would never match a worktree.\nTests, each with the counter: a second call, also from another worktree where the same new file is staged; a change in a tracked file, a new file, other arguments, other run text and --fresh each run again; a change in an ignored file and in .moe/tasks do not; a saved failure keeps its exit code; two calls at the same time give 1; a .job with an old mtime and no .json starts again, one with a new mtime does not; a file changed during the run is not reused.",
+          "reason": "Only the paragraph on `source` changes. The old text left out just .moe and said to correct XA-13's function where it differs, which would have removed the longer list that XA-13 delivered. The step now keeps `sourceState` and `moePaths` from scripts/moe-tool.mjs unchanged.",
+          "amendedBy": "architect-3d3fe1bb",
+          "amendedAt": "2026-12-23T19:29:54.628Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-3",
@@ -62,7 +72,7 @@
       ]
     }
   ],
-  "planRevision": 2,
+  "planRevision": 3,
   "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
@@ -88,11 +98,17 @@
       "author": "architect-3c03da39",
       "content": "For the plan of this task: XA-13 (task-ab81d888) is planned and fixes these points. Result files are <control>/logs/moe-tools/<id>.<UTC time>.<random>.json with a .log beside each. Fields: id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log. `run` is the text of the entry before arguments are filled in. Everything after the id belongs to the job, so --fresh must stand before the id. A refusal exits 64, so the exit code for \"still runs\" must be another one. The source leaves out files that Moe itself writes (.moe, .worktrees, agent config, logs/moe-usage), because the control checkout almost always has changed board files. XA-13 also deletes results older than 30 days. No answer is needed.",
       "timestamp": "2026-12-23T19:10:29.016Z"
+    },
+    {
+      "id": "comment-e6be530bf49d4ef0a8ca9cc6546a27f5",
+      "author": "architect-3d3fe1bb",
+      "content": "For the owner, a correction to my first comment here: `source` leaves out more than the .moe folder. XA-13 also leaves out .worktrees, .mcp.json, .codex, .gemini, .grok, .serena, .claude/agents, .claude/skills, .claude/settings.local.json and logs/moe-usage, because Moe writes these in the control checkout too. Step 2 now keeps that list. The cost is the same as for .moe: a command that reads one of these paths can return a saved result after a change there, and --fresh runs it again.",
+      "timestamp": "2026-12-23T19:29:55.237Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T19:18:30.436Z",
+  "updatedAt": "2026-12-23T19:29:55.237Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",

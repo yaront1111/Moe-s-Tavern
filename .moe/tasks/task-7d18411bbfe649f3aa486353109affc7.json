@@ -46,9 +46,15 @@
       "author": "architect-3c03da39",
       "content": "From the XA-9 plan: docs/PLUGIN_SPEC.md:32 and docs/UI_SPEC.md:17 say that the Agents menu launches architect/worker/qa/governor. After XA-9 it also launches Excellence. XA-9 does not change these two lines, and they are not in the eight files of this task. The owner or the planner of this task decides whether to add them.",
       "timestamp": "2026-12-23T19:14:09.664Z"
+    },
+    {
+      "id": "comment-feb600f0e12f4c74b579a2b08bd33304",
+      "author": "qa-306f7beb",
+      "content": "From QA on task-fd808426 (README text on the toolbox, landed at 41a202f6): its Project Toolbox section (README.md:251-253) describes only the owner-approved tools that run in a VM. Shared commands (XA-1, XA-13) need no approval and no VM, so once docs/TOOLBOX.md starts with them, that section needs a sentence too. The \"Excellence dashboard\" section (README.md:255-257) says Excellence makes no model calls. That is true of the JetBrains tab only, not of the Excellence agent, so the README must keep the two apart. The README item in this task's definitionOfDone names only the five roles.",
+      "timestamp": "2026-12-23T19:30:40.563Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-23T19:14:09.665Z"
+  "updatedAt": "2026-12-23T19:30:40.563Z"
 }
