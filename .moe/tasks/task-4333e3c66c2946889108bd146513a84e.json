@@ -65,7 +65,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -89,14 +89,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:38.642Z",
-  "updatedAt": "2026-12-23T01:05:54.005Z",
+  "updatedAt": "2026-12-23T01:15:35.120Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:44.477Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 8,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T01:14:55.749Z",
+    "wallClockMs": 12791272
   },
   "contextFetchedBy": [
     "worker-79284a81",
@@ -144,10 +146,11 @@
   "planApprovedAt": "2026-12-22T21:44:56.777Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-79284a81@2026-12-23T00:53:27Z",
-    "at": "2026-12-23T01:05:54.005Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T01:06:05Z",
+    "at": "2026-12-23T01:15:35.120Z"
   },
   "workStartedAt": "2026-12-23T00:23:05.236Z",
   "reviewStartedAt": "2026-12-23T01:05:25.912Z",
@@ -197,7 +200,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T00:53:23.820Z",
+  "reviewCompletedAt": "2026-12-23T01:14:55.749Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Reuse EX-06b trusted installation lookup, private child lifecycle and refusal codes; test uninstalled/project-local host, changed identity, mixed tool/patch payload, malformed and duplicate replies, disconnect and timeout. No retry, fallback or orphan."
@@ -228,5 +231,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T01:14:55.749Z",
+  "reviewSummary": "Reviewed git show / git branch --contains 744f1341 and d6ebb3fa on moe/work-2026-10-24. Retry vs e1b2bf3b +19/-4; task net +348 across the three planned files. Tree ceccb222 matches the candidate. Detached d6ebb3fa clone, Git Bash -c task.verification.command (= checkRefs[0]) verbatim on Node 24.16: exit 0, clean npx tsc -p tt.json and host.test.ts 58/58. Archived npx vitest run src/toolbox/invocation.test.ts src/tools/toolbox.test.ts 61/61; proxy npm test -- src/toolbox.integration.test.ts 3/3. parity-check.sh, npm run lint, node --check tool-host.mjs and git diff --check passed. Confirmed fixed-argv separation, trusted install and identity checks, exact job/reply validation, stale and failed check refusals, disconnect/timeout cleanup and single dispatch/observation per owed check in the simulated VM fixture. No fallback, delivery receipt or QA shortcut. The new paused-peer regression caught the old host (SIGTERM at 10s), now one refusal and clean exit. Compiled executor on Windows and WSL Node 24: concurrent single-file stages produced distinct expected blobs without changing refs, indexes or checkouts. Two paused authenticated checks each refused once; all four PIDs gone before socket teardown on bounded poll. Six IPC probes per OS passed including failed send and 1 MiB flush. No live VM certification claimed; EX-12 independently verifies the recorded evidence.",
+  "requiredCheckAtDone": null
 }
