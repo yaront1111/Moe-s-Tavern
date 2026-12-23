@@ -61,7 +61,7 @@
     }
   ],
   "planRevision": 3,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -85,7 +85,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T05:38:49.827Z",
+  "updatedAt": "2026-12-23T05:50:42.299Z",
   "planningEntry": {
     "from": "REVIEW",
     "at": "2026-12-23T05:28:10.867Z",
@@ -97,7 +97,9 @@
     "plannedDistinctFileCount": 2,
     "executedStepCount": 22,
     "rejectCount": 3,
-    "reopenCount": 3
+    "reopenCount": 3,
+    "doneAt": "2026-12-23T05:50:09.820Z",
+    "wallClockMs": 27836499
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -139,10 +141,11 @@
   "planApprovedAt": "2026-12-23T05:32:09.969Z",
   "approvedPlanRevision": 3,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T05:32:15Z",
-    "at": "2026-12-23T05:38:49.827Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T05:39:07Z",
+    "at": "2026-12-23T05:50:42.299Z"
   },
   "workStartedAt": "2026-12-23T03:40:11.455Z",
   "reviewStartedAt": "2026-12-23T05:38:15.544Z",
@@ -222,7 +225,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T05:28:10.865Z",
+  "reviewCompletedAt": "2026-12-23T05:50:09.820Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Known weak test yields survivor, strong test kills it"
@@ -317,5 +320,8 @@
       ]
     }
   ],
-  "capReplanAt": "2026-12-23T05:28:10.865Z"
+  "capReplanAt": "2026-12-23T05:28:10.865Z",
+  "completedAt": "2026-12-23T05:50:09.820Z",
+  "reviewSummary": "Reviewed 2acb79109950dcd2ccb08d85e197dcde6505179d against cad531f4a41d2ba15c588fd04abdf7cdf49262ce. git show and git branch --contains confirmed the completion on moe/work-2026-10-24; tree 99e348fc matches the reviewed candidate. +8/-8 in two files, 399 net in three across all four completions. No guest, dependency or activation changes.\nPinned clone, Git Bash/Windows Node 24.16.0: reran task.verification.command = executionContract.checkRefs[0] verbatim, exit 0 (134.9s); scoped tsc -p tt.json clean, EX16_REAL=1 four suites 250/250, no skips. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Linux WSL Node 24.16.0: EX16_REAL=1 node node_modules/vitest/vitest.mjs run src/toolbox/mutation.test.ts --testTimeout=120000 passed 85/85. All three blobs matched the commit in both archives.\nRegression reproduced: running the new default suite on cad531f4 failed only invalid native report 33; on 2acb7910 84 passed (real opt-in skipped in each comparison). Independent scratch Vitest replay with StrykerJS 10.2.0/Vitest 5.1.2: fixed-title it.each weak >= survivor warned of equivalence; strong killed all five, with correct source/test locations and distinct verified candidate IDs. Clearing only nonstatic kill coverage reproduced the parent false success; now all 17 invalid/stale variants failed without output. Valid static empty arrays, repeated IDs, mixed skipped statuses and concurrent valid replies preserved. Explicit timeout and unsupported runner, stale candidate rejection, unchanged dirty/staged files, guest cleanup and advisory-only receipt checked. This verifies the optional adapter, not live VM provisioning.",
+  "requiredCheckAtDone": null
 }
