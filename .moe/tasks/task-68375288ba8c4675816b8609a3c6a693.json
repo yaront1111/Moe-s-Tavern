@@ -9,10 +9,41 @@
     "Every changed link and anchor resolves, and npm run lint passes"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3c03da39",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "README.md: the human chose on 2026-12-23 to send users to v0.8.0, the newest release with plugin files. Do not touch the 0.9.0 release or its tag.\n- Replace both `releases/latest` links (Install a release; Use VS Code / Antigravity) with `https://github.com/yaront1111/Moe-s-Tavern/releases/tag/v0.8.0`, name v0.8.0 in the link text and give the real file names, `moe-jetbrains-0.8.0.zip` and `moe-vscode-0.8.0.vsix`.\n- Install a release, CLI list: the v0.8.0 plugins launch only Claude Code, Codex, Gemini CLI and Grok Build. Antigravity (agy) and GitHub Copilot CLI need a source build. Leave the general CLI lists elsewhere alone.\n- Version notes (the \"New on `main`\" line at the top, the note under Install a release, the note under Run Claude agents across several accounts): 0.9.0 is a source-only release with no plugin files. It has Claude account rotation, but not Codex accounts, the Project Toolbox or the Excellence dashboard. None of the new features is in v0.8.0; building from source gives all of them. VM mode code is already in the 0.9.0 tag, so do not write that VM mode came after 0.9.0.\n- \"The ZIP and `.vsix` attached to each GitHub Release\" is false for 0.9.0; reword it.\nKeep the headings, since other pages link to their anchors.\n\ndocs/RELEASING.md: add one line telling the releaser to update the pinned release links, file names and version notes in README.md and docs/index.html once the new release has its files attached. Do not change the field list in section 1, which `scripts/verify-release-version.mjs` mirrors.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "README.md",
+        "docs/RELEASING.md"
+      ],
+      "modifiedFiles": [
+        "README.md",
+        "docs/RELEASING.md"
+      ],
+      "note": "README pinned to v0.8.0 (both links, real file names, v0.8.0 CLI list); version notes reworded for 0.9.0 source-only. gh release view confirms v0.8.0 has both files and 0.9.0 has none. RELEASING.md got the one-line reminder.",
+      "startedAt": "2026-12-23T22:02:15.748Z",
+      "completedAt": "2026-12-23T22:02:52.969Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "docs/index.html:\n- \"Credentials Stay with Claude\": limit \"never reads, copies, or stores\" to ordinary host launches, and say that a Claude seat in VM mode instead receives the account's short-lived access token, or a VM token the user chose to store. Match README.md's \"Credentials stay with Claude\" bullet and the Credentials item in docs/ARCHITECTURE.md.\n- Getting Started, Install a release: the same v0.8.0 link, file names and CLI list as README.md.\n- The two rotation notes (end of the accounts section; Build from source): rotation is not in v0.8.0, and 0.9.0 has it as source only, so build from source.\n\nThen run checkRefs[0] from the repo root in Bash. It tests every local README link and anchor, every in-page anchor of the site, that no `releases/latest` link is left, and, through the GitHub API, that each linked release has both plugin files. It needs network access and takes seconds. It fails on the current text and passed on a scratch copy with the links pinned. Reread the diff once for any sentence that v0.8.0 or 0.9.0 contradicts.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "docs/index.html"
+      ],
+      "modifiedFiles": [
+        "docs/index.html"
+      ],
+      "note": "index.html: credential sentence scoped to host launches plus VM seat clause; v0.8.0 link, file names, CLI list; both rotation notes. checkRefs[0] exit 0, parity-check.sh exit 0. v0.8.0 launcher enum confirms Claude, Codex, Gemini, Grok only. Docs-only diff reread; no logic to stress.",
+      "startedAt": "2026-12-23T22:02:52.993Z",
+      "completedAt": "2026-12-23T22:03:54.590Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -27,16 +58,93 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:27:37.975Z",
-  "updatedAt": "2026-12-23T21:10:29.027Z",
+  "updatedAt": "2026-12-23T22:04:31.695Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:09:56.719Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T21:10:26.134Z"
+    "firstClaimAt": "2026-12-23T21:10:26.134Z",
+    "plannedStepCount": 2,
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
-    "architect-3c03da39"
-  ]
+    "architect-3c03da39",
+    "worker-fd09310e",
+    "governor-29e35503"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "lowEffortEligible": true,
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:01:26.203Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "docs/ARCHITECTURE.md, Credentials: a Claude VM seat gets the account's short-lived access token, or a stored VM token; the refresh token never leaves the host."
+    ],
+    "checkRefs": [
+      "node -e 'const fs=require(\"fs\"),read=f=>fs.readFileSync(f,\"utf8\"),ok=(c,m)=>{if(!c)throw Error(m);console.log(\"OK\",m)};(async()=>{const md=read(\"README.md\"),site=read(\"docs/index.html\"),all=md+site;for(const [,url] of md.matchAll(/\\]\\((?!https?:)([^)]+)\\)/g)){const [p,a]=url.split(\"#\"),f=p||\"README.md\";ok(fs.existsSync(f)&&(!a||Array.from(read(f).matchAll(/^#{1,6} +(.+)$/gm),m=>m[1].trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")).includes(a)),url)}for(const [,a] of site.matchAll(/href=\"#([^\"]+)\"/g))ok(site.includes(`id=\"${a}\"`),\"site #\"+a);ok(!all.includes(\"releases/latest\"),\"pinned\");for(const t of new Set(all.match(/releases\\/tag\\/[\\w.-]+/g))){const r=await fetch(\"https://api.github.com/repos/yaront1111/Moe-s-Tavern/\"+t.replace(\"tag/\",\"tags/\")),n=(await r.json()).assets.map(x=>x.name).join();ok(/jetbrains\\S+zip/.test(n)&&/vsix/.test(n),t+\" \"+n)}})().catch(e=>{console.error(e);process.exit(1)})' && npm run lint"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "1e0b7e7b1b05b55b8a72bfaf21a642d38f89c3fa",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:01:26.243Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-23T22:01:43Z",
+    "at": "2026-12-23T22:04:31.695Z"
+  },
+  "workStartedAt": "2026-12-23T22:02:15.748Z",
+  "reviewStartedAt": "2026-12-23T22:04:07.238Z",
+  "verification": {
+    "command": "node -e 'const fs=require(\"fs\"),read=f=>fs.readFileSync(f,\"utf8\"),ok=(c,m)=>{if(!c)throw Error(m);console.log(\"OK\",m)};(async()=>{const md=read(\"README.md\"),site=read(\"docs/index.html\"),all=md+site;for(const [,url] of md.matchAll(/\\]\\((?!https?:)([^)]+)\\)/g)){const [p,a]=url.split(\"#\"),f=p||\"README.md\";ok(fs.existsSync(f)&&(!a||Array.from(read(f).matchAll(/^#{1,6} +(.+)$/gm),m=>m[1].trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")).includes(a)),url)}for(const [,a] of site.matchAll(/href=\"#([^\"]+)\"/g))ok(site.includes(`id=\"${a}\"`),\"site #\"+a);ok(!all.includes(\"releases/latest\"),\"pinned\");for(const t of new Set(all.match(/releases\\/tag\\/[\\w.-]+/g))){const r=await fetch(\"https://api.github.com/repos/yaront1111/Moe-s-Tavern/\"+t.replace(\"tag/\",\"tags/\")),n=(await r.json()).assets.map(x=>x.name).join();ok(/jetbrains\\S+zip/.test(n)&&/vsix/.test(n),t+\" \"+n)}})().catch(e=>{console.error(e);process.exit(1)})' && npm run lint",
+    "exitCode": 0,
+    "outputTail": "OK site #accounts\nOK site #getting-started\nOK site #getting-started\nOK site #accounts\nOK pinned\nOK releases/tag/v0.8.0 moe-jetbrains-0.8.0.zip,moe-vscode-0.8.0.vsix\n\n> docs:lint\n> bash scripts/lint-role-docs.sh\n\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\nEXIT=0",
+    "reportedAt": "2026-12-23T22:04:07.238Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "README.md",
+    "docs/RELEASING.md",
+    "docs/index.html"
+  ],
+  "completionSummary": "README.md and docs/index.html now link the v0.8.0 release (the human's choice), with file names moe-jetbrains-0.8.0.zip and moe-vscode-0.8.0.vsix; no releases/latest link is left in either. The release CLI list is Claude Code, Codex, Gemini CLI, Grok Build; agy and Copilot need a source build. Version notes now say 0.9.0 is source only (has account rotation; no Codex accounts, Toolbox or Excellence) and that none of the new features is in v0.8.0. index.html's credential claim is limited to ordinary host launches and states what a VM seat receives. docs/RELEASING.md gained one line to update the pins after a release. Checks on the final bytes: checkRefs[0] exit 0 (all local README links and anchors, site anchors, v0.8.0 assets via GitHub API, role-doc lint); parity-check.sh exit 0. The 0.9.0 release and tag were not touched.",
+  "commits": [
+    {
+      "sha": "120a8eccfa4cf2363af26964e82925f71354d71d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T22:01:43Z",
+      "paths": [
+        "README.md",
+        "docs/RELEASING.md",
+        "docs/index.html"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T22:04:31.695Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

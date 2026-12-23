@@ -7,9 +7,31 @@
     "Task completed as described"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `scripts/moe-agent.ps1`, lower-case `$Role` (`ToLowerInvariant()`) for every role, once, directly before the `if ($Role -eq 'excellence')` block near the top. Move that block's comment about ValidateSet there and remove its own `$Role = 'excellence'`. The generated worker ID and every later use then get the spelling that `roleFromWorkerId` matches. Do not change the daemon, an explicit `-WorkerId`, or moe-agent.sh, which already refuses mixed case.\n\nTests in `scripts/tests/excellence-seat.test.mjs`, Windows only, write them first and see them fail: launch `-Role QA` with powershell.exe and `-Role Architect` with pwsh.exe, both without `-WorkerId`. Reuse `launch()` with an optional role. These seats do not turn off claiming and looping by themselves, so the driver passes `-AutoClaim:$false -NoLoop -Interactive:$false` and not `-Loop`. Assert that the workerId of `join_team` matches `/^qa-[a-f0-9]{8}$/` and `/^architect-[a-f0-9]{8}$/`, case-sensitive, and that the CLI ran once. The existing `-Role Excellence` row must stay green.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1`. It exits 0, and the two new rows are not skipped. In WSL they do not exist, so a run there proves nothing for this task.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this task's diff. Look for: a use of `$Role` above the new line, a changed launch for a role that is already lower case, and a new test that would also pass without the fix (a case-insensitive match).",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -18,9 +40,53 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "MEDIUM",
-  "order": 14,
+  "order": 554.7,
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:43:29.542Z",
-  "updatedAt": "2026-12-23T21:43:29.542Z"
+  "updatedAt": "2026-12-23T22:02:51.793Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T22:00:26.167Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T22:00:44.271Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 2
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8"
+  ],
+  "dependsOn": [
+    "task-60cc22a6290f4b11a50c76b668e35802",
+    "task-33065d01227f46e9a22779ed139bbe5a"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6-luna",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:02:23.939Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "1e0b7e7b1b05b55b8a72bfaf21a642d38f89c3fa",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:02:23.985Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-23T22:00:37Z",
+    "at": "2026-12-23T22:02:51.793Z"
+  }
 }

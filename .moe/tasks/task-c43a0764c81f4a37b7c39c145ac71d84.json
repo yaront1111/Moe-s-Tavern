@@ -10,8 +10,8 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-eef8457c",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -19,7 +19,7 @@
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
-  "order": 573.7,
+  "order": 552.7,
   "comments": [
     {
       "id": "comment-e741acf55a174a6284993eba631edbd7",
@@ -30,5 +30,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T21:58:27.085Z"
+  "updatedAt": "2026-12-23T22:01:07.203Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T22:00:17.826Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T22:00:59.796Z"
+  },
+  "contextFetchedBy": [
+    "architect-eef8457c"
+  ]
 }

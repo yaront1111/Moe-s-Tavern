@@ -112,8 +112,8 @@
     }
   ],
   "planRevision": 5,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -159,7 +159,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:00.350Z",
-  "updatedAt": "2026-12-23T21:57:56.739Z",
+  "updatedAt": "2026-12-23T22:04:19.833Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:07.611Z",
@@ -169,7 +169,9 @@
     "firstClaimAt": "2026-12-23T19:05:25.862Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T22:04:19.829Z",
+    "wallClockMs": 10733967
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -247,5 +249,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:04:19.829Z",
+  "reviewCompletedAt": "2026-12-23T22:04:19.829Z",
+  "reviewSummary": "Reviewed 1f317081 (pushed; same tree as the candidate), +393 -89, net 304 lines. All runs used a git archive of it.\n\nVerification run again: `node --test scripts/tests/moe-tool.test.mjs` exit 0. Windows Node 24: 25 pass, 4 platform skips. WSL Node 18, 20, 22, 24: 27 pass, 2 skips each. parity-check and lint pass.\n\nDoD\n1. Landed tests; in my race probe 7 of 8 calls print the saved result.\n2. Landed tests. Random work trees against git write-tree, 4,614 states in WSL and 204 on Windows: never the same source for other content. 17 WSL states gave another source for equal content; the 4 I traced come from a staged deletion with the same file written again. Cost: an extra run.\n3. 8 calls at once, new project and dead run: 200 rounds in WSL, 6 on Windows, 0 bad.\n4. Limit 2 s: exit 75 twice, one job, both systems.\n5. Real job process killed: the next call started the job again after about 55 s, both systems.\n6. See above.\n\nFault injection, 12 changed copies: 9 caught. Not caught: platform left out of the key (one PC cannot show it), result read before liveness (very short race), `detached` removed. The code is right in all three.\n\nAccepted differences: the background process writes to the run's log, not 'ignore'. A result that cannot be saved now ends with 64 and the log path, as the plan says for a job without a result; the XA-13 test of the old behavior was replaced.\n\nFor XA-11 (docs): a job that leaves new or changed files is never reused, and callers waiting for it then run it one after another (4 callers, 4 runs). A job's own exit 75 passes through; its first line starts with `failed (exit 75`.\n\nComplexity pass: lean, net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }

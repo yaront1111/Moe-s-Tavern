@@ -1,0 +1,35 @@
+{
+  "id": "task-2212bc3267d949518d44847fa5ceb889",
+  "epicId": "epic-be924fb8",
+  "title": "bug: Codex seats lose Serena, silently, on a Codex account that does not trust the project folder",
+  "description": "Observed 2026-12-23 by governor-09c5b2d8.\n\nSince the Codex seats moved to account codex.1 at about 17:12Z, none of its 36 sessions made a Serena call. In task-526f7059's session of 21:20Z, a lookup for Serena's memory tools returned an empty list. Serena's own logs (~/.serena/logs/2026-12-23) show no server started by a Codex seat in that time, while on codex.2 one starts with each session.\n\nLikely cause: ~/.moe/codex-accounts/codex.1/config.toml trusts only d:\\projexts\\osios. codex.2 and ~/.codex also trust d:\\projexts\\moes. Codex reads a project's .codex/config.toml only when the project is trusted, and [mcp_servers.serena] is only in that file. The moe server still works because the launcher also passes it with -c (Get-CodexMoeServerOverride in scripts/moe-agent.ps1). This fits all the evidence, but nobody has yet tested it by trusting the folder. Confirm it first.\n\nOther settings in that file are probably lost too (developer_instructions, project_doc_fallback_filenames); check which of them the launcher already passes another way.\n\nThe launcher prints no warning, and the seat's prompt still tells it to use Serena. gpt-6-luna gave the missing Serena tools as a reason to stop in several sessions (see task-9a653546).\n\nOne possible fix is to pass the Serena server with -c as well, like the moe server. That needs no change to the account's trust settings. task-7a0b1881 fixed the same kind of problem for Claude accounts.",
+  "definitionOfDone": [
+    "A Codex seat launched by moe-agent.ps1 or moe-agent.sh on an account whose config.toml has no trust entry for the project has the Serena tools",
+    "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
+    "Launches on an account that trusts the project still start Serena once, with the same arguments as today",
+    "A launcher test covers the untrusted account in both launchers and fails without the fix"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-3d3fe1bb",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 549.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T22:01:14.486Z",
+  "updatedAt": "2026-12-23T22:01:45.292Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T22:01:42.992Z"
+  },
+  "contextFetchedBy": [
+    "architect-3d3fe1bb"
+  ]
+}

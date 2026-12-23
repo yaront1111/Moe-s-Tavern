@@ -14,24 +14,30 @@
     {
       "stepId": "step-1",
       "description": "In scripts/tests/local-runner-guard.test.mjs, change only the HARNESS Python string. (1) Replace the single `r['fds'] = …` listing with a poll that reuses the `deadline` already set above it: `while (fds := sorted(map(int, os.listdir('/proc/%s/fd' % reports()['job'][0])))) != [0, 1, 2] and time.monotonic() < deadline: time.sleep(0.02)`, then `r['fds'] = fds`. Add a short comment with the reason: the job reopens its report file every 20 ms while it polls. (2) In `alive()`, catch `(FileNotFoundError, ProcessLookupError)`; a process that ends between open and read of its stat raises the second. The JS assertions stay as they are.\n\nProve once that the row still catches a leak: in a scratch copy that holds scripts/local-runner and this test file, add `keep = open(report)` after JOB's `print('ran', flush=True)` and run G1 alone in WSL. It must fail after about 20 s with actual [0,1,2,3] on 'the job inherits no life, start or status pipe'. Put that result in the step note.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-guard.test.mjs"
       ],
-      "startedAt": "2026-12-23T21:18:06.607Z"
+      "modifiedFiles": [
+        "scripts/tests/local-runner-guard.test.mjs"
+      ],
+      "note": "HARNESS now polls /proc/<job>/fd until [0,1,2] or the existing `deadline`; alive() also catches ProcessLookupError. RED: unfixed scratch copy under the 12-lane/150 s gate exited 1 (10 'not ok' blocks; both the fd assertion and ProcessLookupError seen). Mutant: scratch copy of the fixed file with `keep = open(report)` after JOB's print, G1 alone in WSL, failed after 21 s (test 20.1 s) with actual [0,1,2,3] vs expected [0,1,2] on 'the job inherits no life, start or status pipe'.",
+      "startedAt": "2026-12-23T22:00:22.091Z",
+      "completedAt": "2026-12-23T22:03:44.312Z"
     },
     {
       "stepId": "step-2",
       "description": "Verify and review. From the worktree root in Git Bash, run this exact command (about 160 s, so give the call a 300 s timeout or run it in the background). It runs the whole test file once, then G1 alone in 12 lanes for 150 s:\n\nwsl.exe -d Ubuntu-24.04 -e bash -lc 'f=scripts/tests/local-runner-guard.test.mjs; t() { local want=$1 o; shift; o=$(node --test --test-reporter=tap \"$@\" $f); grep -qx \"# pass $want\" <<<\"$o\" && grep -qx \"# fail 0\" <<<\"$o\" || { echo \"$o\"; return 1; }; }; lane() { local n=0; while ((SECONDS < 150)); do t 1 --test-name-pattern=\"^G1 \" || return 1; ((++n)); done; echo \"$n G1 runs passed\"; }; t 9 && echo \"whole file: 9 passed\" && { SECONDS=0 r=0 p=; for i in {1..12}; do lane & p=\"$p $!\"; done; for x in $p; do wait $x || r=1; done; exit $r; }'\n\nA pass is exit 0, `whole file: 9 passed` and 12 `G1 runs passed` lines. Use -e, not --: with -- wsl.exe expands the $ variables a second time. Then review this task's diff: it touches this one test file and nothing under scripts/local-runner, and both waits stay bounded by `deadline`.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/local-runner-guard.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T22:03:44.330Z"
     }
   ],
-  "planRevision": 1,
-  "status": "PLANNING",
-  "assignedWorkerId": null,
+  "planRevision": 2,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -43,7 +49,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:18:07.285Z",
-  "updatedAt": "2026-12-23T21:58:55.915Z",
+  "updatedAt": "2026-12-23T22:03:44.330Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:55.915Z",
@@ -52,42 +58,47 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T21:10:25.528Z",
     "plannedStepCount": 2,
-    "plannedDistinctFileCount": 1
+    "plannedDistinctFileCount": 1,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
-    "worker-c83cf41f"
+    "worker-c83cf41f",
+    "architect-eef8457c",
+    "worker-82ddd80a"
   ],
   "tier": "light",
-  "effort": "medium",
+  "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
-  "planSubmittedAt": "2026-12-23T21:15:30.235Z",
+  "planSubmittedAt": "2026-12-23T21:59:47.451Z",
   "planningNotes": {
-    "codebaseInsights": "Checked by the architect on f0177a98 in scratch copies: with both edits the gate command passed (and an earlier 150 s version had 0 failures in about 5,200 G1 runs); the unfixed file made the same command exit 1 within 40 s; the `keep = open(report)` mutant failed G1 as described."
+    "codebaseInsights": "Checked by the architect on f0177a98 in scratch copies (this file and scripts/local-runner are unchanged since): with both edits the gate command passed (and an earlier 150 s version had 0 failures in about 5,200 G1 runs); the unfixed file made the same command exit 1 within 40 s; the `keep = open(report)` mutant failed G1 as described."
   },
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
-    "planRevision": 1
+    "commit": "1e0b7e7b1b05b55b8a72bfaf21a642d38f89c3fa",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-12-23T21:15:30.266Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-23T21:59:47.498Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-c83cf41f@2026-12-23T21:21:32Z",
-    "at": "2026-12-23T21:22:28.354Z"
+    "sessionId": "architect-eef8457c@2026-12-23T21:58:58Z",
+    "at": "2026-12-23T22:00:14.749Z"
   },
   "workStartedAt": "2026-12-23T21:18:06.607Z"
 }

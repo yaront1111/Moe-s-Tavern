@@ -11,7 +11,7 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "In `packages/moe-daemon/src/tools/recordCommit.test.ts`, make the test \"caps the ledger at MAX_COMMITS_PER_TASK\" start from a full ledger instead of filling it through 52 record calls. Pass `seed({ commits })` with MAX_COMMITS_PER_TASK checkpoint entries (typed `TaskCommit[]`, already imported) carrying shas 1..MAX in the test's existing sha format, then call `record` only for shas MAX+1 and MAX+2 (kind 'checkpoint', paths []). Keep the title and all three expects with the same expected values: count is MAX, oldest kept is sha 3, newest is sha MAX+2. Do not add a time limit as well: the same kind of limit in toolbox.test.ts had to go from 15 s to 60 s within a day, so this task removes the disk writes instead.",
+      "description": "Build on checkpoint 329222fe (already on this task's branch) and keep its approach: seed a full ledger, then make two `record` calls. As committed, `packages/moe-daemon/src/tools/recordCommit.test.ts` does not parse, so none of its tests can run: the test \"caps the ledger at MAX_COMMITS_PER_TASK\" declares `const commits` twice (lines 176 and 185). Rename the seeded array to `seeded` and pass `seed({ commits: seeded })`. Its entries also do not match `TaskCommit`: drop `outcome` and `timestamp`, and add `role`, `recordedBy` and `recordedAt`. Keep the title, the two record calls (shas MAX+1 and MAX+2) and the three expects: count is MAX, oldest kept is sha 3, newest is sha MAX+2. Add no time limit: the one in toolbox.test.ts had to go from 15 s to 60 s within a day.",
       "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/recordCommit.test.ts"
@@ -19,25 +19,25 @@
       "modifiedFiles": [
         "packages/moe-daemon/src/tools/recordCommit.test.ts"
       ],
-      "note": "Seed MAX_COMMITS_PER_TASK valid checkpoint entries and append two calls; preserved cap/count/oldest/newest assertions.",
-      "startedAt": "2026-12-23T21:13:59.101Z",
-      "completedAt": "2026-12-23T21:17:49.792Z"
+      "note": "Kept checkpoint 329222fe's seeded-ledger approach; fixed the duplicate binding and populated the required TaskCommit fields. The title, two real handler calls and all three expected values are unchanged. git diff --check passed; scoped suite, type check and probes are in step 2 per the plan.",
+      "startedAt": "2026-12-23T22:01:56.504Z",
+      "completedAt": "2026-12-23T22:02:11.386Z"
     },
     {
       "stepId": "step-2",
-      "description": "Verify in a whole-repo snapshot outside the checkout (mem:gotcha-daemon-linux-snapshot-gate): `cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts` passes. Then, in the snapshot only, run two probes with `-t \"caps the ledger\"` and put both results in the step note. (1) Add a 100 ms `setTimeout` wait at the top of the `record` helper: the old version of the test fails with \"Test timed out in 5000ms\" and the new one passes. (2) Remove the wait and replace `commits = trimCommits(commits)` in recordCommit.ts with a no-op: the new test fails on the count, which shows it still goes past the cap. Restore the snapshot before the final run you cite, and check that the task's diff is this one test file.",
+      "description": "Verify in a whole-repo snapshot outside the checkout (mem:gotcha-daemon-linux-snapshot-gate): `cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts` passes. The daemon tsconfig skips test files, so also type-check this one with the scratch tsconfig that memory describes: no errors. Then, in the snapshot only, run two probes with `-t \"caps the ledger\"` and put both results in the step note. (1) Add a 100 ms `setTimeout` wait at the top of the `record` helper: the old file (`git show 329222fe~1:packages/moe-daemon/src/tools/recordCommit.test.ts`) fails with \"Test timed out in 5000ms\" and the new one passes. (2) Without the wait, remove the line `commits = trimCommits(commits)` from recordCommit.ts: the new test fails on the count, which shows it still goes past the cap. Restore the snapshot before the final run you cite. Self-review: the task's diff against the target is this one test file, and no expected value changed.",
       "status": "IN_PROGRESS",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T21:17:49.811Z"
+      "startedAt": "2026-12-23T22:02:11.409Z"
     }
   ],
-  "planRevision": 1,
+  "planRevision": 2,
   "status": "WORKING",
   "assignedWorkerId": "worker-ef737eee",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": "Owner, 2026-12-23: move the bugs to planning.",
+  "reopenReason": "Approved by the owner. gpt-6-luna quits at effort medium and worker-ef737eee has paused. Submit the plan again with effort high. Step 1 is done and committed as checkpoint 329222fe on moe/task/task-9756b98d161f4f06bf9b263e7677d56e: keep it. Only step 2, the verification, is left.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -45,35 +45,37 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:19:51.325Z",
-  "updatedAt": "2026-12-23T21:24:30.200Z",
+  "updatedAt": "2026-12-23T22:02:11.409Z",
   "planningEntry": {
-    "from": "BACKLOG",
-    "at": "2026-12-23T21:09:57.770Z",
-    "seq": 1
+    "from": "WORKING",
+    "at": "2026-12-23T21:58:57.537Z",
+    "seq": 2
   },
   "metrics": {
     "firstClaimAt": "2026-12-23T21:10:20.665Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
-    "worker-ef737eee"
+    "worker-ef737eee",
+    "architect-3d3fe1bb"
   ],
   "tier": "light",
-  "effort": "medium",
+  "effort": "high",
   "model": "claude-sonnet-5-6",
-  "codexModel": "gpt-6-luna",
+  "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1"
   ],
   "failedDodItems": [],
-  "planSubmittedAt": "2026-12-23T21:11:14.625Z",
+  "planSubmittedAt": "2026-12-23T22:00:25.124Z",
   "executionContract": {
     "sourceAssumptions": [
-      "packages/moe-daemon/src/tools/recordCommit.ts:414 is the only production call of trimCommits; StateManager does not trim or rewrite task.commits on load, so a seeded ledger of MAX entries reaches the handler intact."
+      "packages/moe-daemon/src/tools/recordCommit.ts:414 is the only production call of trimCommits; StateManager does not trim or rewrite task.commits on load, so a seeded ledger of MAX entries reaches the handler intact.",
+      "packages/moe-daemon/src/types/schema.ts TaskCommit requires sha, ref, kind, role, sessionId, paths, recordedBy and recordedAt; it has no outcome or timestamp."
     ],
     "checkRefs": [
       "cd packages/moe-daemon && npx vitest run src/tools/recordCommit.test.ts"
@@ -82,22 +84,22 @@
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "f0177a989414a54ac4efe235d447fc652eeb03a9",
-    "planRevision": 1
+    "commit": "1e0b7e7b1b05b55b8a72bfaf21a642d38f89c3fa",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-12-23T21:11:14.663Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-23T22:00:25.159Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-ef737eee@2026-12-23T21:24:00Z",
-    "at": "2026-12-23T21:24:30.200Z"
+    "sessionId": "architect-3d3fe1bb@2026-12-23T21:58:57Z",
+    "at": "2026-12-23T22:01:03.485Z"
   },
   "workStartedAt": "2026-12-23T21:13:59.101Z",
   "commits": [
