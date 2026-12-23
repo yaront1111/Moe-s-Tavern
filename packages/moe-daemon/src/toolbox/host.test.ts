@@ -9,6 +9,7 @@ import { delimiter, dirname, join, relative } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import { authenticateRunner, ensureRunnerKey } from '../server/runnerChannel.js';
+import { CURRENT_SCHEMA_VERSION } from '../types/schema.js';
 import { MoeErrorCode } from '../util/errors.js';
 import { gitExecutable } from '../util/gitExecutable.js';
 import { createMilestoneExecutor, createPatchExecutor, createToolExecutor } from './host.js';
@@ -23,7 +24,7 @@ vi.mock('node:child_process', async importOriginal => {
 vi.mock('node:url', async importOriginal => ({
   ...await importOriginal<typeof import('node:url')>(), fileURLToPath: () => modulePath,
 }));
-const write = (file: string, data = '') => {
+const write = (file: string, data: string | Buffer = '') => {
   fs.mkdirSync(dirname(file), { recursive: true });
   fs.writeFileSync(file, data);
 };
@@ -104,20 +105,27 @@ beforeAll(() => {
   write(join(repo, 'src/data'), 'moved');
   git('commit', '-qam', 'next');
   write(join(repo, 'src/data'), 'dirty');
-  environment = execFileSync(process.execPath, ['--input-type=module', '-e', `
-    import { checkEnvironment } from './check-evidence.mjs'; import { GUEST_RESOURCES } from './guest-bootstrap.mjs';
-    const h = '1'.repeat(64);
-    console.log(checkEnvironment({ sourceImageSha256:h, providerImageHash:h, supervisorSha256:h, toolchainSha256:h,
-      resources:GUEST_RESOURCES, dependencyDigest:null }));`], { cwd: scripts, encoding: 'utf8' }).trim();
+  environment = vmEnvironment(null);
 }, slow.timeout);
 afterAll(() => fs.rmSync(repo, { recursive: true, force: true, maxRetries: 3 }));
 
-const data = Buffer.from([0, 255, 128]), entry = { path: 'bin/tool', sha256: createHash('sha256').update(data).digest('hex') };
-const [tool] = parseToolboxManifest(JSON.stringify({ protocol: 1, tools: [{
+function vmEnvironment(dependencyDigest: string | null) {
+  return execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { checkEnvironment } from './check-evidence.mjs'; import { GUEST_RESOURCES } from './guest-bootstrap.mjs';
+    const h = '1'.repeat(64);
+    console.log(checkEnvironment({ sourceImageSha256:h, providerImageHash:h, supervisorSha256:h, toolchainSha256:h,
+      resources:GUEST_RESOURCES, dependencyDigest:JSON.parse(process.argv[1]) }));`, JSON.stringify(dependencyDigest)],
+  { cwd: scripts, encoding: 'utf8' }).trim();
+}
+
+const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
+const data = Buffer.from([0, 255, 128]), entry = { path: 'bin/tool', sha256: sha(data) };
+const spec = {
   id: 'lint', version: '1', entry, args: ['a b'], arguments: [{ name: 'text', type: 'string' }],
   scope: { read: ['src'], write: [] }, triggers: ['on-demand'], outcomes: ['summary'], environments: ['linux-x64'],
   limits: { maxOutputBytes: 1024, timeoutMs: 1000, maxCpuSeconds: 1 },
-}] })).tools;
+};
+const [tool] = parseToolboxManifest(JSON.stringify({ protocol: 1, tools: [spec] })).tools;
 const args = { text: '" -- $(touch file) ;' }, owner = { taskId: 'task-a', attemptId: 'attempt-b', generation: 3 };
 function input(): ToolExecution {
   return { projectPath: project, workspace: repo, owner, commit, candidateTree: tree, args, environments: [environment],
@@ -133,6 +141,7 @@ function installRunner() {
   vi.stubEnv('MOE_RUNNER_STATE_DIR', state(''));
   fs.cpSync(scripts, dirname(controller), { recursive: true });
 }
+const dependencyDigest = '2'.repeat(64);
 const simulatedVM = `
     import fs from 'node:fs'; import { join } from 'node:path';
     import { runTool as run } from './real.mjs';
@@ -144,7 +153,7 @@ const simulatedVM = `
       const timer = setTimeout(resolve, 15000);
       signal.addEventListener('abort', () => {clearTimeout(timer); resolve();});
     });
-    const h = '1'.repeat(64);
+    const h = '1'.repeat(64), digest = '${dependencyDigest}';
     export const runTool = input => run(input, {
       async provision({ledger, owner}) {
         const record = await ledger.reserve(owner);
@@ -155,6 +164,7 @@ const simulatedVM = `
           image:{source:{arch:'x64', sha256:h}, provider:{imageHash:h}}};
       },
       toolchain: () => ({sha256:h}), installToolchain() {}, verify: () => 'intact',
+      dependencies: () => ({digest, tree:{digest}}), installDependencies() {},
       materialize({snapshot}) {
         const get = path => Buffer.from(snapshot.base.entries.find(e => e.path === path).data);
         log('files', Object.fromEntries(snapshot.base.entries.filter(e => e.path.startsWith('source/'))
@@ -242,25 +252,90 @@ it('owns a standalone VM as the child, executes only once and cleans the same se
   expect(JSON.parse(read('removed'))).toMatchObject({ ...seat, phase: 'deleted' });
   expect(read('session')).toBe('1');
 });
-it.each([true, false])('no advisory bytes on failed removal (%s) or unapproved VM', slow, async fail => {
+const lost = { outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null };
+it.each([
+  { approved: true, fail: true },
+  { approved: false, fail: true },
+  { approved: false, fail: false },
+])('reports only a clean VM refusal (approved=$approved, removal failed=$fail)', slow, async ({ approved, fail }) => {
   const execute = fixture();
   if (fail) write(state('fail'));
-  const result = await execute({ ...input(), environments: fail ? [environment] : ['other'] });
-  expect(result).toEqual({ outcome: fail ? 'failed' : 'unavailable', source: { commit, tree }, environment: null, exitCode: null, stdout: null });
-  expect(fs.existsSync(state('session'))).toBe(fail);
+  const result = await execute({ ...input(), environments: approved ? [environment] : ['other'] });
+  expect(result).toEqual({ ...lost, outcome: fail ? 'failed' : 'unavailable', source: { commit, tree }, environment: fail ? null : environment });
+  expect(fs.existsSync(state('session'))).toBe(approved);
+});
+
+it('keeps measured source on an unavailable reply without an environment', slow, async () => {
+  const reply = { ...lost, source: { commit, tree } };
+  write(controller, `process.once('message', () => process.send(${JSON.stringify(reply)}))`);
+  expect(await createToolExecutor(project)(input())).toEqual(reply);
+});
+
+async function lockedProject() {
+  // The state graph calls fileURLToPath at load time. Import it only after locate() sets modulePath.
+  const { ToolTestHarness } = await import('../tools/toolTestHarness.js');
+  const { createMcpCaller } = await import('../__acceptance__/mcpCall.js');
+  const h = new ToolTestHarness();
+  h.init();
+  onTestFinished(() => h.cleanup());
+  project = h.testDir;
+  fixture();
+  h.setupMoeFolder({ schemaVersion: CURRENT_SCHEMA_VERSION });
+  const git = gitAt(project), lock = JSON.stringify({ lockfileVersion: 3, packages: { '': {} } });
+  const config = { path: 'src/package-lock.json', sha256: sha(lock) };
+  const manifest = JSON.stringify({ protocol: 1, tools: [{ ...spec, configs: [config] }] });
+  write(join(project, 'src/data'), 'base');
+  write(join(project, 'src/package.json'), '{}');
+  write(join(project, config.path), lock);
+  write(join(project, entry.path), data);
+  write(join(project, 'moe-toolbox.json'), manifest);
+  git('init', '-q'); git('add', 'src'); git('commit', '-qm', 'locked');
+  const [commit, tree] = git('rev-parse', 'HEAD', 'HEAD^{tree}').trim().split(/\s+/);
+  await h.state.load();
+  const { id, settings } = h.state.project!, { identity } = parseToolboxManifest(manifest).tools[0];
+  Object.assign(settings, { toolbox: { approvals: [{ project: id, tool: tool.id, identity }] } });
+  settings.checkEnvironments = [environment];
+  return { ...createMcpCaller(h.state), settings, identity, source: { commit, tree } };
+}
+
+it('moe.toolbox reports the refused dependency environment before a fresh approved run', slow, async () => {
+  const { call, settings, identity, source } = await lockedProject();
+  const expected = vmEnvironment(dependencyDigest);
+  const run = (invocationId: string) => call('moe.toolbox', { action: 'run', scope: 'project', invocationId, tool: tool.id, identity, args });
+  const invoke = async (invocationId: string) => {
+    expect(await run(invocationId)).toEqual({ invocationId });
+    return vi.waitFor(async () => {
+      const result = await call('moe.toolbox', { action: 'result', scope: 'project', invocationId });
+      expect(result).not.toMatchObject({ outcome: 'pending' });
+      return result;
+    }, { timeout: 30_000 });
+  };
+  const denied = 'inv-' + 'a'.repeat(32), fresh = 'inv-' + 'b'.repeat(32);
+  const receipt = { advisory: true, tool: tool.id, identity, environment: expected, report: null,
+    startedAt: expect.any(Number), finishedAt: expect.any(Number) };
+  expect(await invoke(denied)).toEqual({ ...receipt, invocationId: denied, outcome: 'unavailable', exitCode: null, source: null });
+  expect(fs.existsSync(state('session'))).toBe(false);
+  expect(settings.checkEnvironments).toEqual([environment]);
+  settings.checkEnvironments = [environment, expected];
+  await expect(run(denied)).rejects.toMatchObject({ codeName: 'INVOCATION_CONFLICT' });
+  expect(await invoke(fresh)).toEqual({ ...receipt, invocationId: fresh, outcome: 'completed', exitCode: 0, source });
+  expect(read('session')).toBe('1');
 });
 
 it.each(['process.exit(0)', 'process.send({})', 'send({stdout:"x"})', 'send({stdout:Buffer.alloc(1025)})', 'send({exitCode:256})',
   'send({outcome:"failed"})', 'send({source:{commit,tree,path:"private"}})', 'send({outcome:"other"})',
   'send({source:{commit,tree:commit}})', 'send({source:{commit:tree,tree}})', 'send({outputTail:"secret"})',
-  'send({environment:"other"})', 'send(); send()', 'send(); process.exitCode=1'])('fails closed: %s', slow, async body => {
+  'send({environment:"other"})', 'send(); send()', 'send(); process.exitCode=1',
+  'deny({environment:"vm:" + hex})', 'deny({environment:id.slice(0,-1)})', 'deny({environment:prefix + hex.toUpperCase()})',
+  'deny({environment:[id]})', 'deny({environment})', 'deny({outcome:"failed"})', 'deny({stdout:Buffer.alloc(1)})', 'deny({exitCode:0})',
+])('fails closed: %s', slow, async body => {
   write(controller, `process.once('message', ({commit, candidateTree:tree, environments:[environment]}) => {
     const send = extra => process.send({outcome:'completed', source:{commit,tree}, environment, exitCode:0, stdout:Buffer.alloc(1), ...extra});
+    const prefix = 'moe-local-vm-v1:', hex = 'a'.repeat(64), id = prefix + hex;
+    const deny = extra => send({outcome:'unavailable', environment:id, exitCode:null, stdout:null, ...extra});
     ${body};
   })`);
-  expect(await createToolExecutor(project)(input())).toEqual({
-    outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null,
-  });
+  expect(await createToolExecutor(project)(input())).toEqual(lost);
 });
 it('one-hour deadline disconnects during provisioning and allows owned cleanup', slow, async () => {
   project = repo;
@@ -285,7 +360,6 @@ function patchFixture() {
   installRunner();
   const git = gitAt(project), workspace = linked(), { path } = workspace;
   const original = '\ufeffold π\r\n', bytes = Buffer.from('\ufeffnew π\r\n');
-  const sha = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
   const edit = { path: guide, bytes, originalSha256: sha(original), expectedSha256: sha(bytes) };
   write(join(project, guide), original);
   write(join(project, recipe), '{}');
@@ -559,7 +633,6 @@ function digestOf(files: Record<string, string>) {
     console.log(validateImport(entries).digest);`, JSON.stringify(files)], { cwd: scripts, encoding: 'utf8' }).trim();
 }
 
-const lost = { outcome: 'unavailable', source: null, environment: null, exitCode: null, stdout: null };
 async function exchange(operation: string, message: object) {
   const child = fork(controller, operation ? [operation] : [], { execArgv: [], serialization: 'advanced', timeout: 30_000 });
   const replies: unknown[] = [];

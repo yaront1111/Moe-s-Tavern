@@ -3392,7 +3392,11 @@ Every role sees this single dispatcher in `tools/list`. Use `search` to find app
 
 Tool ids are at most 64 characters, versions 32. Identities and fingerprints are `sha256:` plus 64 lowercase hex digits. Each scope list holds up to 32 paths. Limits are 1000–600000 ms, 1024–8388608 output bytes and 1–600 CPU seconds.
 
-Times are Unix milliseconds. Only a finalized receipt has `finishedAt`. Exit code (0–255), approved environment (up to 255 characters) and Git commit/tree (40 or 64 hex digits each) are present and non-null only for `completed`. Execution failure can leave these fields and `report` absent. Non-diagnostic tools have no report. Diagnostics parse at most 256 KiB within the tool's output limit. Coverage counts are nonnegative safe integers; `findingCount` counts all normalized findings, but only the first 64 fingerprint/severity pairs are returned. No guest text, raw arguments or host paths are returned in a receipt.
+Times are Unix milliseconds. Only a finalized receipt has `finishedAt`. Only `completed` has a non-null `exitCode` (0–255) and `source` (Git commit and tree, 40 or 64 hex digits each). Its `environment` is an owner-approved ID (up to 255 characters).
+
+For `unavailable`, a non-null `environment` (`moe-local-vm-v1:` followed by 64 lowercase hex digits) identifies the environment the runner refused before starting the tool. This ID is for owner review, not approval, tool output or check evidence. The initial `run` still requires at least one approved environment. If the owner approves the reported ID by adding it to `settings.checkEnvironments`, retry `run` with a **new** `invocationId`. A null or absent `environment` means there is no ID to review.
+
+Execution failure can leave `exitCode`, `source`, `environment` and `report` absent. Non-diagnostic tools have no report. Diagnostics parse at most 256 KiB within the tool's output limit. Coverage counts are nonnegative safe integers; `findingCount` counts all normalized findings, but only the first 64 fingerprint/severity pairs are returned. No guest text, raw arguments or host paths are returned in a receipt.
 
 **Admission and replay:**
 - `search`, `describe` and `run` require a tool approved at its current identity, enabled and triggered `on-demand`. Patch tools are visible only to worker seats and callers without `workerId`; `run` never executes them. `search` omits tools outside these rules; remembering an id does not bypass them.

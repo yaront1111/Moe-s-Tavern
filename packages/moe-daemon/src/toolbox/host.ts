@@ -66,6 +66,14 @@ function hostEnv(bases: string[], operation?: Operation) {
   return env;
 }
 
+// Only a refusal reports a newly measured ID. Completed runs can still use opaque approved IDs.
+export function refusedEnvironment(value: unknown, approved: readonly string[]) {
+  if (value === null) return null;
+  const id = text('environment', value, /^moe-local-vm-v1:[0-9a-f]{64}$/);
+  if (approved.includes(id)) throw new Error();
+  return id;
+}
+
 function parseReply(value: unknown, input: ToolExecution, expectedTree: string | null): ToolExecutionResult {
   const raw = fields('reply', value, ['outcome', 'source', 'environment', 'stdout', 'exitCode']);
   const outcome = oneOf('outcome', raw.outcome, OUTCOMES);
@@ -78,8 +86,8 @@ function parseReply(value: unknown, input: ToolExecution, expectedTree: string |
     source = { commit: input.commit, tree };
   }
   if (outcome !== 'completed') {
-    if (environment !== null || stdout !== null || exitCode !== null) throw new Error();
-    return { outcome, source, environment, stdout, exitCode };
+    if (stdout !== null || exitCode !== null || (outcome !== 'unavailable' && environment !== null)) throw new Error();
+    return { outcome, source, environment: refusedEnvironment(environment, input.environments), stdout, exitCode };
   }
   if (!source || typeof environment !== 'string' || !input.environments.includes(environment)
     || !Buffer.isBuffer(stdout) || stdout.length > input.pin.tool.limits.maxOutputBytes) throw new Error();

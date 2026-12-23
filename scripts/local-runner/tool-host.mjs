@@ -20,9 +20,10 @@ async function invoke({ projectPath, pin, args, environments, owner }, snapshot)
   const { runTool } = await import('./tool-run.mjs');
   const source = { commit: snapshot.commit, tree: snapshot.tree };
   controller.signal.throwIfAborted();
-  const { outcome, environment, exitCode, stdout } = await runTool({
+  const { outcome, environment, exitCode, stdout, failure } = await runTool({
     projectPath, snapshot, pin, args, environments, owner, signal: controller.signal,
   });
+  if (outcome === 'unavailable' && failure === 'TOOL_ENVIRONMENT_NOT_APPROVED') return { ...unavailable, source, environment };
   if (outcome !== 'completed') return { ...unavailable, outcome, source };
   if (!Buffer.isBuffer(stdout) || stdout.length > pin.tool.limits.maxOutputBytes) return { ...unavailable, outcome: 'failed', source };
   return { outcome, source, environment, exitCode, stdout };

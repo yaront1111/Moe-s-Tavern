@@ -19,7 +19,7 @@ import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { logger } from '../util/logger.js';
 import { validateEntityId } from '../util/sanitize.js';
 import { emptyReport, parseDiagnosticReport, type DiagnosticReport } from './diagnostics.js';
-import { createMilestoneExecutor, OUTCOMES, TREE_ID } from './host.js';
+import { createMilestoneExecutor, OUTCOMES, refusedEnvironment, TREE_ID } from './host.js';
 import { fields, integer, oneOf, parseToolboxManifest, projectPath, text } from './manifest.js';
 import { assertToolTrusted, pinTool, type ToolPin } from './trust.js';
 
@@ -175,9 +175,12 @@ async function perform(key: Key, projectPath: string, pin: ToolPin, args: Args, 
       || (candidateTree !== null && source.tree !== candidateTree) || (measured && source.tree !== measured.tree)
       || !Buffer.isBuffer(stdout) || stdout.length > pin.tool.limits.maxOutputBytes))
       return { outcome: 'failed' as const };
+    if (outcome === 'unavailable' && environment !== null && (stdout !== null || result.exitCode !== null))
+      return { outcome: 'failed' as const };
+    const refused = outcome === 'unavailable' ? refusedEnvironment(environment, key.environments) : null;
     return { outcome, exitCode: finished ? integer('exitCode', result.exitCode, 0, 255) : null,
       source: finished && source ? { commit, tree: text('tree', source.tree, TREE_ID) } : null,
-      environment: finished ? environment : null,
+      environment: finished ? environment : refused,
       report: pin.tool.outcomes.includes('diagnostics') ? diagnostics(pin, finished ? stdout : null, finished, measured?.retain) : null };
   } catch { return { outcome: 'failed' as const }; }
 }
