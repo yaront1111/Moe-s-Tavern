@@ -15,58 +15,86 @@
     {
       "stepId": "step-1",
       "description": "Create `scripts/tests/moe-tool-shell.test.mjs`: the real launchers with a fake CLI, built like the fixtures in agent-git-guard.test.mjs and protected-agent-command.test.mjs. Engines: bash outside Windows; Windows PowerShell 5.1 and PowerShell 7 on Windows.\n\nFixture: a Git repository with a committed moe-toolbox.json whose command runs a script that prints its arguments and cwd and exits 3, plus a second worktree. The fake CLI records its PATH. Then, in the control folder and in the worktree, it runs `moe-tool <id> 'a b' 'foo|bar'` in each shell of that system: sh, or on Windows Git Bash, powershell.exe and pwsh.exe. Find Git Bash from `git --exec-path`, because the first `where git` can be mingw64.\n\nRows per engine:\n- architect, worker, QA and governor: arguments unchanged, exit code 3. The worker row uses FAKE_CLAIM_WORKSPACE, so its CLI starts in a real task worktree.\n- The CLI's PATH is exactly the PATH that the fake proxy saw just before the launch, then one more folder. Proxy calls after the CLI ends see the old PATH.\n- MOE_RUNTIME_PROTECTED=1 with MOE_REPO_SCRATCH=1, which puts the seat's temp inside the project: the command works and the real path of no PATH entry is in the project.\n- After each run, also when the CLI fails, no `moe-tool` folder is left in temp, .scratch or `<home>/.moe`.\n- Windows: one `codex exec` seat, which starts through the CLI exit guard.\nAlso check that both launchers hold the same warning line (step 2).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "note": "Reopened from c6f5b199. Set the PowerShell 5.1 QA fixture’s PSModulePath from a clean pwsh invocation with its own Modules first. Assert no unavailability warning when setup should work. Added a pwsh black-box check that a node-only trusted PATH removes a stale MOE_PROTECTED_GIT before the expected missing-CLI refusal. Existing protected tests unchanged. RED on the unmodified landed wrapper: node --test --test-reporter=tap --test-name-pattern='powershell.exe: qa|missing protected git' scripts/tests/moe-tool-shell.test.mjs failed both rows as expected (Get-Acl failed module load; the git pin still existed).",
+      "startedAt": "2026-12-23T23:04:06.380Z",
+      "completedAt": "2026-12-23T23:07:02.633Z"
     },
     {
       "stepId": "step-2",
       "description": "In `scripts/moe-agent.sh`, add `prepare_moe_tool_shell`, called right after `prepare_agent_git_guard`. It makes a private folder `moe-tool.XXXXXX` with one executable file, `moe-tool`:\n```\n#!/bin/sh\nexec \"$MOE_TOOL_NODE\" \"$MOE_TOOL_SCRIPT\" \"$@\"\n```\n`agent_git_exec` exports PATH with the folder at the end and the two variables: the absolute node, and moe-tool.mjs in $SCRIPT_DIR. Paths stay out of the file, so they need no quoting. The wrapper's own PATH does not change, so a hot reload cannot add the folder twice.\n\nFolder: under $SECURE_TEMP_DIR. In protected mode only if `protected_trusted_dir` accepts that place, else under $HOME/.moe after the same check.\n\nIf no place works or moe-tool.mjs is missing, print `[WARN] MOE_TOOL_SHELL_UNAVAILABLE: <reason>; this CLI starts without the moe-tool command` and launch anyway.\n\nRemove the folder after the guard's own cleanup line that follows the CLI, and in `cleanup_temp`. Set the variable that names it to empty beside `SECURE_TEMP_DIR=\"\"`: an inherited value must never reach `rm -rf`.\n\nLeave the launch lines as they are. Three test files cut `agent_git_exec` and the launch blocks out and run them without your new variables (mem:gotcha-launcher-test-extracts-codex-exec-blocks).",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Rechecked the landed Bash implementation and caller/cleanup sites against the plan. The rejection is PowerShell-only, so no new Bash changes. WSL Node 24: bash -n scripts/moe-agent.sh && node --test scripts/tests/moe-tool-shell.test.mjs passed all 7, including protected fallback and failure cleanup, no skips.",
+      "startedAt": "2026-12-23T23:07:02.656Z",
+      "completedAt": "2026-12-23T23:07:26.217Z"
     },
     {
       "stepId": "step-3",
       "description": "The same in `scripts/moe-agent.ps1`: `Initialize-MoeToolShell` after `Initialize-MoeAgentGitGuard`, and `Invoke-MoeGuardedCommand` sets PATH and the two variables through `Set-MoeGitEnv`, so its `finally` restores them.\n\nTwo files: the same `moe-tool` for Git Bash (LF, no BOM, executable outside Windows) and `moe-tool.ps1`:\n```\n& $env:MOE_TOOL_NODE $env:MOE_TOOL_SCRIPT @args\nexit $LASTEXITCODE\n```\nDo not write a `.cmd`: cmd.exe turns the argument `foo|bar` into a pipe (measured, mem:decision-moe-tool-start-files).\n\nFolder: under the temp folder, with the same protected rule and the same fallback, `.moe` in $moeScratchProfile. For the check, give `Find-MoeProtectedFile` an optional search path that defaults to $env:PATH, and ask it about that one folder; with an empty name it returns the trusted entries.\n\nRemove the folder after both `Remove-MoeAgentGitGuard` calls. A removal that fails must not stop the seat. Same warning line as in Bash.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
       ],
       "newFiles": [
         "scripts/tests/moe-tool-shell.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1"
+      ],
+      "note": "Reused New-MoeCopilotLog’s .NET DirectorySecurity logic in Set-MoePrivateDirectoryAcl, called after successful directory creation for both Copilot and moe-tool. Windows PowerShell 5.1 no longer needs Security module autoload. Find-MoeProtectedFile now returns explicit null on named misses without appending a null to a listing. Both targeted Node regressions from step 1 passed individually (1/1 each). In-memory probes of the actual functions on 5.1 and pwsh 7.7 confirmed only current-user FullControl, child inheritance for the Copilot log and no cleanup claim after a failed allocation. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed.",
+      "startedAt": "2026-12-23T23:07:26.235Z",
+      "completedAt": "2026-12-23T23:09:00.662Z"
     },
     {
       "stepId": "step-4",
       "description": "In ci.yml, add a step `Test moe-tool in the agent shells` with `if: runner.os != 'macOS'` and the one-line command `node --test scripts/tests/moe-tool-shell.test.mjs`. Do not add the file to the Git-guard step: ci-workflows.test.mjs pins that command, and it runs per push on Linux only.\n\nIn `scripts/CLAUDE.md`, under Wrapper behaviour, describe the command: which files, where the folder is, that it is last on the CLI's PATH and never in the project in protected mode, the warning, when it is removed, and that VM seats do not get it.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         ".github/workflows/ci.yml",
         "scripts/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Confirmed the dedicated ci.yml node --test step still runs the expanded test on Linux and Windows, and scripts/CLAUDE.md documents the unchanged CLI contract, fallback, warnings, VM exclusion and cleanup. No doc or CI change needed for these fixes. WSL node --test scripts/tests/ci-workflows.test.mjs passed 10/10.",
+      "startedAt": "2026-12-23T23:09:00.679Z",
+      "completedAt": "2026-12-23T23:09:09.187Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract.checkRefs[0] from the root of the task worktree in WSL. Start WSL from PowerShell, not from Git Bash, whose PATH gives false failures in agent-git-guard.test.mjs. It covers bash on Linux and both PowerShell engines on Windows, and ends with `EXIT=0`. Without the new test it took 716 s on this host. Keep --test-concurrency=2: with all files at once, the protected rows on Windows passed their 20-second cap and failed. In the new test, no bash row may be skipped on Linux and no PowerShell row on Windows.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran executionContract.checkRefs[0] verbatim in WSL from PowerShell, task-worktree root. Exit 0 after 840 s. WSL: 249 passed, 46 skipped; Windows: 343 passed, 64 skipped. Zero failures/cancellations. All 7 Linux and 14 Windows moe-tool-shell rows passed without skips, including 5.1 with pwsh modules first and the pwsh missing-pin regression. Bash syntax, both PowerShell parses, all parity checks and lint passed. No live daemon or provider CLI.",
+      "startedAt": "2026-12-23T23:09:09.204Z",
+      "completedAt": "2026-12-23T23:23:29.950Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this task's diff. Look for: a way that a folder inside the project gets on PATH in protected mode (a link, an 8.3 name, a project that is the home folder), a removal that can delete a folder this launch did not make, and a failure in the new code that stops a seat.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Adversarial review of the diff and launcher call sites: existing final-path/physical ancestor checks cover trusted parents, links and project-as-home. Junction refusal passed; an actual 8.3 alias was unavailable on this volume (reviewed by code). On 5.1 and 7.7, in-memory production-function probes confirmed home=project refusal, injected creation and ACL failures warn without stopping, retry works, repeated cleanup preserves a pre-existing sibling and PATH stays unchanged. Per-launch unique names and post-create ownership are unchanged; trusted parent directories are still assumed stable. git diff --check, BOM check and quality gate passed again; the full gate in step 5 passed 592 tests, 110 skips, 0 failures. Only the PowerShell launcher and shell regression test changed this round.",
+      "startedAt": "2026-12-23T23:23:29.966Z",
+      "completedAt": "2026-12-23T23:24:30.781Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -96,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T23:03:14.331Z",
+  "updatedAt": "2026-12-23T23:25:21.664Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -106,19 +134,27 @@
     "firstClaimAt": "2026-12-23T19:06:14.477Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 6,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
   "contextFetchedBy": [
     "governor-29e35503",
-    "qa-1833b315"
+    "qa-1833b315",
+    "worker-ef737eee"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
   "failedDodItems": [
     {
       "item": "With a fake CLI, in Bash and in PowerShell, a shared command of a fixture project runs with moe-tool from the environment that the CLI gets, for architect, worker, QA and governor seats, in the project folder and in a task worktree.",
@@ -151,29 +187,25 @@
   "planApprovedAt": "2026-12-23T19:43:07.448Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-1833b315@2026-12-23T22:45:04Z",
-    "at": "2026-12-23T23:03:14.331Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-23T23:03:15Z",
+    "at": "2026-12-23T23:25:21.664Z"
   },
   "workStartedAt": "2026-12-23T22:16:24.730Z",
-  "reviewStartedAt": "2026-12-23T22:44:32.720Z",
+  "reviewStartedAt": "2026-12-23T23:25:00.139Z",
   "verification": {
     "command": "timeout 1200 bash -o pipefail -c 'unset ${!MOE_*} ${!CLAUDE*} ${!FAKE_*}; export PATH=$HOME/.nvm/versions/node/v24.21.0/bin:$PATH; w(){ /init \"$(command -v \"$1.exe\")\" \"$@\"; }; cd scripts/tests||exit 1; r=0; n=\"--test --test-concurrency=2 moe-tool-shell.test.mjs agent-git-guard.test.mjs protected-agent-command.test.mjs prompt-cache-launcher.test.mjs usage-launcher.test.mjs\"; (t=$(mktemp -d ${PWD:0:6}/moe-scratch/mtool.XXXXXX) && TEMP=$t TMP=$t WSLENV=TEMP/p:TMP/p w node $n) & b=$!; node $n taskless-handoff.test.mjs ci-workflows.test.mjs || r=1; bash -n ../moe-agent.sh && bash parity-check.sh && npm run lint || r=1; for e in powershell pwsh; do w $e -nop -ep Bypass -c \"\\$x=\\$null;[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path ../moe-agent.ps1),[ref]\\$null,[ref]\\$x);if(\\$x){throw \\$x};./parity-check.ps1\" || r=1; done; wait $b || r=1; echo SECS=$SECONDS EXIT=$r; exit $r'",
     "exitCode": 0,
-    "outputTail": "WSL: 249 passed, 46 skipped, 0 failed. Windows: 342 passed, 64 skipped, 0 failed. Bash parity, PowerShell parity on both engines, and lint passed. Gate exited 0 in 988 seconds.",
-    "reportedAt": "2026-12-23T22:44:32.720Z",
+    "outputTail": "WSL: 295 tests, 249 passed, 46 skipped, 0 failed. Windows: 407 tests, 343 passed, 64 skipped, 0 failed. All moe-tool-shell cases ran. Bash and both Windows PowerShell parser/parity checks and role-doc lint passed. Gate exited 0 after 840 seconds.",
+    "reportedAt": "2026-12-23T23:25:00.139Z",
     "source": "agent-reported"
   },
   "filesModified": [
     "scripts/tests/moe-tool-shell.test.mjs",
-    "scripts/moe-agent.sh",
-    "scripts/moe-agent.ps1",
-    ".github/workflows/ci.yml",
-    "scripts/CLAUDE.md"
+    "scripts/moe-agent.ps1"
   ],
-  "completionSummary": "Both host launchers now expose moe-tool through private per-launch start files, with one PATH append scoped to the CLI and no change to wrapper/proxy PATH. Protected mode refuses project-resolving locations, falls back to a checked profile .moe, and warns without stopping a launch if neither location works. Files are removed after normal or failed CLI exit and on wrapper teardown. VM seats skip setup.\nAdded dedicated Linux/Windows CI coverage for four seat roles, a claimed worker worktree, argv/exit preservation in Bash, Git Bash, PowerShell 5.1 and pwsh 7, Windows Codex exec, protected fallback and junction refusal, PATH restoration and cleanup. Fixture calls use --fresh so the runner cache cannot mask cwd.\nExact checkRefs[0] passed in 988 s: WSL 249 passed / 46 skipped, Windows 342 passed / 64 skipped; no new-test skips or test failures. Configured quality gate, both parity scripts, and git diff --check passed. No live daemon or provider CLI was used.",
+  "completionSummary": "XA-16 reopen: fixed the 5.1 launch failure when a pwsh parent supplies its module path. The PowerShell launcher now applies the existing Copilot .NET ACL logic to both private directories via one helper. Missing named protected lookups return explicit null, clearing MOE_PROTECTED_GIT; directory listings still emit only trusted entries. No Bash, CI or guide changes needed this round.\n\nThe fake 5.1 QA seat now explicitly receives pwsh’s own Modules first. A pwsh test checks that a stale git pin disappears when no trusted Git exists. Both cases failed against c6f5b199 and passed after the fixes. Probes on 5.1 and 7.7 confirmed current-user-only access, inheritance, nonfatal setup failures, and cleanup ownership.\n\nFresh checkRefs[0] from WSL: exit 0 in 840 s. Linux 249 passed / 46 skipped; Windows 343 passed / 64 skipped, no failures. All 7 Linux and 14 Windows shell rows passed. Both parity scripts, syntax checks, lint and git diff --check passed. No 8.3 alias was available on this host. No live provider or daemon used.",
   "commits": [
     {
       "sha": "c6f5b1995dc8e77f89909d3ad27021fd722a9577",
@@ -190,6 +222,21 @@
       ],
       "recordedBy": "worker-c83cf41f",
       "recordedAt": "2026-12-23T22:44:53.635Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "a2f10716686253271017ab843954c5b3e4ce9a4f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-23T23:03:15Z",
+      "paths": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-23T23:25:21.664Z",
       "status": "REVIEW",
       "pushed": true
     }
