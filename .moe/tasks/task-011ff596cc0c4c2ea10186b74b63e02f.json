@@ -139,8 +139,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-1a17a7fd",
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-a19b17a1",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -164,7 +164,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T00:53:14.633Z",
+  "updatedAt": "2026-12-23T00:54:11.067Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -215,11 +215,43 @@
   "planApprovedAt": "2026-12-22T22:25:39.959Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-22T22:17:37Z",
-    "at": "2026-12-22T22:25:57.478Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-1a17a7fd@2026-12-23T00:28:23Z",
+    "at": "2026-12-23T00:54:10.309Z"
   },
-  "workStartedAt": "2026-12-23T00:29:05.971Z"
+  "workStartedAt": "2026-12-23T00:29:05.971Z",
+  "reviewStartedAt": "2026-12-23T00:53:44.038Z",
+  "verification": {
+    "command": "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail && S=$(mktemp -d) && D=packages/moe-daemon && git archive HEAD \"$D\" | tar -x -C \"$S\" && cp --parents examples/native-starters/{native.py,native.test.mjs,moe-toolbox.json} \"$S\" && cd \"$S/$D\" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && node --import tsx --test ../../examples/native-starters/native.test.mjs )",
+    "exitCode": 0,
+    "outputTail": "\nadded 75 packages in 3s\n✔ go-test: pins, clean, finding, corrupt (252.332ms)\n✔ go-vet: pins, clean, finding, corrupt (245.8016ms)\n✔ golangci-lint: pins, clean, finding, corrupt (227.4676ms)\n✔ pytest: pins, clean, finding, corrupt (199.9123ms)\n✔ ruff: pins, clean, finding, corrupt (188.7916ms)\n✔ cargo-check: pins, clean, finding, corrupt (298.6647ms)\n✔ clippy: pins, clean, finding, corrupt (236.2344ms)\n✔ rustfmt: pins, clean, finding, corrupt (196.2639ms)\n✔ absent or wrong version stops at probe; unsafe arguments never launch (207.8516ms)\n✔ timeout, native overflow, report overflow, traversal and malformed positions fail closed (545.9104ms)\n✔ Go requires closed package and test results, not just exit 0 (606.5664ms)\n✔ pytest reconciles its own fresh JUnit file and rejects empty, unsafe and inconsistent runs (705.0145ms)\n✔ Cargo needs a consistent final event and evidence of a checked library (567.4687ms)\nℹ tests 13\nℹ suites 0\nℹ pass 13\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7568.2114\n",
+    "reportedAt": "2026-12-23T00:53:44.038Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "examples/native-starters/native.test.mjs",
+    "examples/native-starters/native.py",
+    "examples/native-starters/moe-toolbox.json"
+  ],
+  "completionSummary": "EX-18: eight opt-in on-demand diagnostic templates in examples/native-starters (Go test/vet/golangci-lint, pytest/Ruff, Cargo check/Clippy/rustfmt). No default registration, dependency, provisioner or core change. The linux-x64 owner supplies direct binaries at approved paths. The script verifies fixed version tuples, runs bounded literal commands, and emits one EX-04 report without raw logs or fixes. Exit 0 clean, 1 findings, 2 unavailable, 3 failed/incomplete. The header covers copying selected entries, scoping, pinning and owner approval. Module-level helpers and exported replay support EX-19a/19.\n\nValidated manifest and report contracts with the actual daemon parsers and reduced captures at the native process boundary. Review fixed a golangci statistics suffix, ignore/config filtering in Ruff and pytest, and multi-primary Rust spans. Private JUnit location and cleanup verified with eight concurrent real WSL pytest runs beside stale XML. Also spot-checked the pinned Go, golangci-lint, Ruff and Rust CLI behavior offline in Windows scratch; 24 extra fixture unavailability cases and real pipe overflow checks passed. Advisory only, not live VM certification.\n\nFinal checkRefs[0] verbatim, Git Bash from the worktree, fresh seat-temp archive (Node 24.16.0, Python 3.14.5): exit 0, 13/13 tests passed, all eight fixture groups, no skips. bash scripts/tests/parity-check.sh && npm run lint passed; diff check clean. Three new files, +400 lines.",
+  "commits": [
+    {
+      "sha": "7b849c89fa5ef88382bbd100f7496e7ee5786050",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-1a17a7fd@2026-12-23T00:28:23Z",
+      "paths": [
+        "examples/native-starters/moe-toolbox.json",
+        "examples/native-starters/native.py",
+        "examples/native-starters/native.test.mjs"
+      ],
+      "recordedBy": "worker-1a17a7fd",
+      "recordedAt": "2026-12-23T00:54:10.309Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
