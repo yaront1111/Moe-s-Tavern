@@ -132,8 +132,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -167,7 +167,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-23T01:39:49.935Z",
+  "updatedAt": "2026-12-23T01:50:24.739Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
@@ -177,7 +177,9 @@
     "firstClaimAt": "2026-12-22T21:27:56.791Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 8
+    "executedStepCount": 8,
+    "doneAt": "2026-12-23T01:49:56.881Z",
+    "wallClockMs": 15720090
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -227,10 +229,11 @@
   "planApprovedAt": "2026-12-22T21:36:55.158Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-1a17a7fd@2026-12-23T01:14:54Z",
-    "at": "2026-12-23T01:37:57.424Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T01:39:45Z",
+    "at": "2026-12-23T01:50:24.739Z"
   },
   "workStartedAt": "2026-12-23T01:16:22.554Z",
   "reviewStartedAt": "2026-12-23T01:37:37.517Z",
@@ -265,5 +268,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T01:49:56.881Z",
+  "reviewCompletedAt": "2026-12-23T01:49:56.881Z",
+  "reviewSummary": "git show/branch --contains 99c8617eaf1ad2317ad8f15d890cc715119f9643 on moe/work-2026-10-24 & moe/control; git diff --numstat/--check 49e4b029583ef464f10a9144d3b87ed23c39d634 99c8617eaf1ad2317ad8f15d890cc715119f9643 clean, 3 scoped files +379/-1 (378 net); candidate parent & tree 8e047344c44b3a50cb96617755bc3a8c0700a89a match. Pinned scratch clone, Git Bash -c Windows Node 24.16, reran checkRefs[0] verbatim: cd \"$(git rev-parse --show-toplevel)\" && ( set -eo pipefail; S=$(mktemp -d); git archive HEAD packages/moe-daemon scripts/local-runner | tar -x -C \"$S\"; P=packages/moe-daemon; cp --parents $P/src/toolbox/approvedPatch{,.test}.ts $P/src/delivery/policy.ts \"$S\"; cd \"$S/$P\"; npm ci --offline --no-audit --no-fund --loglevel=error; printf '%s' '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/approvedPatch*.ts\"],\"exclude\":[]}' > tt.json; npx tsc -p tt.json; NO_COLOR=1 npx vitest run src/toolbox/approvedPatch.test.ts src/context/recipes src/delivery/requiredChecks.strong.test.ts src/tools/recordCandidate.test.ts ) => exit 0, tsc clean, 256/256 in 5 files. bash scripts/tests/parity-check.sh && npm run lint passed. WSL Ubuntu Node 24.21 archive: node node_modules/vitest/vitest.mjs run src/toolbox/approvedPatch.test.ts 34/34. Scratch npx vitest run --reporter=verbose src/toolbox/qa-ex12.test.ts 6/6 with real claim/context/start_step, Git and checkApprovedPatch via runner handlers; simulated VM, no live certification. Verified exact BOM/CRLF/Unicode edit, independent approval, protected pins, one current candidate and authenticated passes for all owed checks. Stale session/approval, extra edits, dirty or moved base, races, untrusted reports & cleanup failure refuse. No checkout/index/ref changes, peer overwrites, step completion, QA or delivery approval. Internal docs-only contract; EX-12d extends, EX-24 integrates.",
+  "requiredCheckAtDone": null
 }
