@@ -82,20 +82,27 @@
     {
       "stepId": "step-5",
       "description": "Verification: run executionContract.checkRefs[0] from the root of the task worktree in WSL. Start WSL from PowerShell, not from Git Bash, whose PATH gives false failures in agent-git-guard.test.mjs. It covers bash on Linux and both PowerShell engines on Windows, and ends with `EXIT=0`. Without the new test it took 716 s on this host. Keep --test-concurrency=2: with all files at once, the protected rows on Windows passed their 20-second cap and failed. In the new test, no bash row may be skipped on Linux and no PowerShell row on Windows.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T22:26:51.009Z"
+      "modifiedFiles": [],
+      "note": "Ran the exact checkRefs[0] from this worktree in WSL, started from PowerShell. Exit 0 in 988 s (under 20 min). WSL: 249 passed, 46 platform skips; Windows: 342 passed, 64 platform skips; zero failures on both. New suite: 7 Linux, 13 Windows, no skips. Bash/PowerShell parsing and parity, plus the configured lint/quality gate passed.",
+      "startedAt": "2026-12-23T22:26:51.009Z",
+      "completedAt": "2026-12-23T22:43:58.648Z"
     },
     {
       "stepId": "step-6",
       "description": "Adversarial self-review of this task's diff. Look for: a way that a folder inside the project gets on PATH in protected mode (a link, an 8.3 name, a project that is the home folder), a removal that can delete a folder this launch did not make, and a failure in the new code that stops a seat.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed both launch and cleanup paths. Protected temp and profile fallback use the existing physical/final-path checks (junction/8.3 aliases, project equal to home); the junction-to-project fixture warns and starts with the old PATH. Start dirs are uniquely created, tracked in initialized launch-local state and cleaned after the CLI or teardown; an inherited Bash cleanup target survived an isolated help-exit probe. Setup/cleanup failures fail open, VM seats skip preparation. Reused the passing exact gate; diff check clean.",
+      "startedAt": "2026-12-23T22:43:58.667Z",
+      "completedAt": "2026-12-23T22:44:16.329Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-c83cf41f",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -124,7 +131,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T22:26:51.009Z",
+  "updatedAt": "2026-12-23T22:44:53.635Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -134,7 +141,7 @@
     "firstClaimAt": "2026-12-23T19:06:14.477Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 6
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -148,7 +155,9 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5",
+    "step-6"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:43:07.414Z",
@@ -176,11 +185,47 @@
   "planApprovedAt": "2026-12-23T19:43:07.448Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T19:06:06Z",
-    "at": "2026-12-23T19:43:35.941Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-c83cf41f@2026-12-23T22:15:43Z",
+    "at": "2026-12-23T22:44:53.635Z"
   },
-  "workStartedAt": "2026-12-23T22:16:24.730Z"
+  "workStartedAt": "2026-12-23T22:16:24.730Z",
+  "reviewStartedAt": "2026-12-23T22:44:32.720Z",
+  "verification": {
+    "command": "timeout 1200 bash -o pipefail -c 'unset ${!MOE_*} ${!CLAUDE*} ${!FAKE_*}; export PATH=$HOME/.nvm/versions/node/v24.21.0/bin:$PATH; w(){ /init \"$(command -v \"$1.exe\")\" \"$@\"; }; cd scripts/tests||exit 1; r=0; n=\"--test --test-concurrency=2 moe-tool-shell.test.mjs agent-git-guard.test.mjs protected-agent-command.test.mjs prompt-cache-launcher.test.mjs usage-launcher.test.mjs\"; (t=$(mktemp -d ${PWD:0:6}/moe-scratch/mtool.XXXXXX) && TEMP=$t TMP=$t WSLENV=TEMP/p:TMP/p w node $n) & b=$!; node $n taskless-handoff.test.mjs ci-workflows.test.mjs || r=1; bash -n ../moe-agent.sh && bash parity-check.sh && npm run lint || r=1; for e in powershell pwsh; do w $e -nop -ep Bypass -c \"\\$x=\\$null;[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path ../moe-agent.ps1),[ref]\\$null,[ref]\\$x);if(\\$x){throw \\$x};./parity-check.ps1\" || r=1; done; wait $b || r=1; echo SECS=$SECONDS EXIT=$r; exit $r'",
+    "exitCode": 0,
+    "outputTail": "WSL: 249 passed, 46 skipped, 0 failed. Windows: 342 passed, 64 skipped, 0 failed. Bash parity, PowerShell parity on both engines, and lint passed. Gate exited 0 in 988 seconds.",
+    "reportedAt": "2026-12-23T22:44:32.720Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/moe-tool-shell.test.mjs",
+    "scripts/moe-agent.sh",
+    "scripts/moe-agent.ps1",
+    ".github/workflows/ci.yml",
+    "scripts/CLAUDE.md"
+  ],
+  "completionSummary": "Both host launchers now expose moe-tool through private per-launch start files, with one PATH append scoped to the CLI and no change to wrapper/proxy PATH. Protected mode refuses project-resolving locations, falls back to a checked profile .moe, and warns without stopping a launch if neither location works. Files are removed after normal or failed CLI exit and on wrapper teardown. VM seats skip setup.\nAdded dedicated Linux/Windows CI coverage for four seat roles, a claimed worker worktree, argv/exit preservation in Bash, Git Bash, PowerShell 5.1 and pwsh 7, Windows Codex exec, protected fallback and junction refusal, PATH restoration and cleanup. Fixture calls use --fresh so the runner cache cannot mask cwd.\nExact checkRefs[0] passed in 988 s: WSL 249 passed / 46 skipped, Windows 342 passed / 64 skipped; no new-test skips or test failures. Configured quality gate, both parity scripts, and git diff --check passed. No live daemon or provider CLI was used.",
+  "commits": [
+    {
+      "sha": "c6f5b1995dc8e77f89909d3ad27021fd722a9577",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-c83cf41f@2026-12-23T22:15:43Z",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "scripts/CLAUDE.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/moe-tool-shell.test.mjs"
+      ],
+      "recordedBy": "worker-c83cf41f",
+      "recordedAt": "2026-12-23T22:44:53.635Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
