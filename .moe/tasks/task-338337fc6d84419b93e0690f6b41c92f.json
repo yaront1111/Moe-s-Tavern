@@ -147,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T12:59:20.350Z",
+  "updatedAt": "2026-12-23T12:59:45.312Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
@@ -196,11 +196,10 @@
   "planApprovedAt": "2026-12-23T10:52:13.055Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T10:41:44Z",
-    "at": "2026-12-23T10:52:44.075Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ec076262@2026-12-23T10:51:56Z",
+    "at": "2026-12-23T12:59:45.312Z"
   },
   "workStartedAt": "2026-12-23T10:53:05.950Z",
   "reviewStartedAt": "2026-12-23T12:59:20.347Z",
@@ -217,5 +216,25 @@
     "docs/TROUBLESHOOTING.md",
     "scripts/CLAUDE.md"
   ],
-  "completionSummary": "A process that codex leaves running outside the exit guard's job no longer holds a Windows codex exec seat open.\n\nCause: codex's Git Bash ran gradlew. Git Bash's runtime starts programs outside its job when that job allows it, so the guard could not end the Gradle daemon. The daemon had inherited codex's stdout, and PowerShell read that pipe to its end.\n\nFix (scripts/moe-agent.ps1): the guard starts codex itself and reads its stdout from its own pipe. After codex exits: 10 s grace, end what is left in the job (MOE_CLI_ORPHANS_ENDED, same text), wait until it is gone (30 s at most) plus 0.5 s, then pass on what the pipe holds, stop reading and print MOE_CLI_PIPE_DETACHED. A process outside the job is never ended.\n\nDoD:\n1. Real breakaway children on PowerShell 5.1 and 7: green. HEAD's launcher fails the same tests (post-flight 31 to 32 s after exit; pwsh's noisy case hit the 90 s test limit).\n2. The same tests check a 160 KB burst, the usage receipt and both file witnesses are complete.\n3. Same tests: the outside process still runs, the one in the job is ended and named.\n4. TROUBLESHOOTING.md covers the case and both warnings.\n\nGate: checkRefs[0] verbatim in Windows PowerShell, exit 0 in 161 s, 237/237. qualityGate exit 0.\n\nFor QA:\n- scripts/CLAUDE.md is outside the plan's file list; I corrected only the sentences describing the old guard.\n- Every codex exec launch on Windows now goes through the guard, npm's .cmd and .ps1 shims included. If it cannot arm, PowerShell launches codex as before, with a warning. Both are tested.\n- 18 of 20 guard mutants are killed on 5.1. \"Fixed 2 s settle\" fails only where an ended node needs more than 2 s to go. \"Exit looked for only when the pipe is empty\" still ended the session inside the test's 20 s limit.\n- Limits: a packaged (MSIX) pwsh with npm's codex.ps1 can only leave leftovers, not end them. A prompt-cache helper that hangs still blocks the wrapper, as before. Not run against a real codex session."
+  "completionSummary": "A process that codex leaves running outside the exit guard's job no longer holds a Windows codex exec seat open.\n\nCause: codex's Git Bash ran gradlew. Git Bash's runtime starts programs outside its job when that job allows it, so the guard could not end the Gradle daemon. The daemon had inherited codex's stdout, and PowerShell read that pipe to its end.\n\nFix (scripts/moe-agent.ps1): the guard starts codex itself and reads its stdout from its own pipe. After codex exits: 10 s grace, end what is left in the job (MOE_CLI_ORPHANS_ENDED, same text), wait until it is gone (30 s at most) plus 0.5 s, then pass on what the pipe holds, stop reading and print MOE_CLI_PIPE_DETACHED. A process outside the job is never ended.\n\nDoD:\n1. Real breakaway children on PowerShell 5.1 and 7: green. HEAD's launcher fails the same tests (post-flight 31 to 32 s after exit; pwsh's noisy case hit the 90 s test limit).\n2. The same tests check a 160 KB burst, the usage receipt and both file witnesses are complete.\n3. Same tests: the outside process still runs, the one in the job is ended and named.\n4. TROUBLESHOOTING.md covers the case and both warnings.\n\nGate: checkRefs[0] verbatim in Windows PowerShell, exit 0 in 161 s, 237/237. qualityGate exit 0.\n\nFor QA:\n- scripts/CLAUDE.md is outside the plan's file list; I corrected only the sentences describing the old guard.\n- Every codex exec launch on Windows now goes through the guard, npm's .cmd and .ps1 shims included. If it cannot arm, PowerShell launches codex as before, with a warning. Both are tested.\n- 18 of 20 guard mutants are killed on 5.1. \"Fixed 2 s settle\" fails only where an ended node needs more than 2 s to go. \"Exit looked for only when the pipe is empty\" still ended the session inside the test's 20 s limit.\n- Limits: a packaged (MSIX) pwsh with npm's codex.ps1 can only leave leftovers, not end them. A prompt-cache helper that hangs still blocks the wrapper, as before. Not run against a real codex session.",
+  "commits": [
+    {
+      "sha": "e714024097adae4c5af151e9a69862e6b52eab82",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ec076262@2026-12-23T10:51:56Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/CLAUDE.md",
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "recordedBy": "worker-ec076262",
+      "recordedAt": "2026-12-23T12:59:45.312Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

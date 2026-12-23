@@ -12,10 +12,11 @@
     {
       "stepId": "step-1",
       "description": "After EX-23b, give only “U3 assesses a separate held-out snapshot…” a 10_000 ms Vitest timeout as the third it argument (two 3 s runs plus 4 s fixture overhead). Review the one-line diff: keep both 3000 ms budgets, fail/1 then pass/0, both value.mjs-only directory checks and the separate POSIX timeout test unchanged. Run checkRefs[0] in native Windows Git Bash from a fresh full-repo archive with the candidate file overlaid; record the named U3 pass and suite totals.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T12:59:28.492Z"
     }
   ],
   "planRevision": 1,
@@ -32,7 +33,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T11:52:39.228Z",
-  "updatedAt": "2026-12-23T12:58:50.338Z",
+  "updatedAt": "2026-12-23T12:59:28.492Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T12:09:22.390Z",
@@ -82,5 +83,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T12:19:13Z",
     "at": "2026-12-23T12:20:46.551Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T12:59:28.492Z"
 }
