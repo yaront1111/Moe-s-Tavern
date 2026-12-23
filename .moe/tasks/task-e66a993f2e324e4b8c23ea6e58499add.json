@@ -47,7 +47,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -63,7 +63,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:57.978Z",
-  "updatedAt": "2026-12-23T15:15:20.997Z",
+  "updatedAt": "2026-12-23T15:19:25.020Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:22.512Z",
@@ -73,11 +73,14 @@
     "firstClaimAt": "2026-12-23T15:05:41.535Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T15:18:50.647Z",
+    "wallClockMs": 789112
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "worker-66e0abfe"
+    "worker-66e0abfe",
+    "qa-a19b17a1"
   ],
   "tier": "standard",
   "effort": "high",
@@ -113,10 +116,11 @@
   "planApprovedAt": "2026-12-23T15:09:10.439Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T15:12:19Z",
-    "at": "2026-12-23T15:15:20.997Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T15:15:25Z",
+    "at": "2026-12-23T15:19:25.020Z"
   },
   "workStartedAt": "2026-12-23T15:12:50.840Z",
   "reviewStartedAt": "2026-12-23T15:14:59.183Z",
@@ -149,5 +153,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T15:18:50.647Z",
+  "reviewCompletedAt": "2026-12-23T15:18:50.647Z",
+  "reviewSummary": "Reviewed df66d991 on moe/work-2026-10-24; tree matches the candidate, +32/-5 across two owned files. Re-ran task.verification.command (checkRefs[0]) verbatim in Git Bash with a fresh seat-temp archive: npx tsc --noEmit and all 197 tests in seven files passed, exit 0. Initial run had two 5 s timeouts in unchanged cases and a subsequent fixture INVALID_STATE; none recurred with unchanged test timeouts. The real failed tasks-write tests verify direct deregistration and reload expiry leave a claimable WORKING row with no fabricated landingRetry; the successor completes and records the landing before QA can claim. Both worktree cases fail at the status assertion with the parent implementation in the snapshot; both shared controls pass. Existing successful complete_task finalizing hold and landing-retry controls pass. bash scripts/tests/parity-check.sh, npm run lint, and git show --check passed.",
+  "requiredCheckAtDone": null
 }

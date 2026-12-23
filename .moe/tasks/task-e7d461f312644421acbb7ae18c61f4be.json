@@ -40,7 +40,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-79284a81",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -63,7 +63,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:32:51.780Z",
-  "updatedAt": "2026-12-23T15:13:09.932Z",
+  "updatedAt": "2026-12-23T15:18:55.623Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:23.487Z",
@@ -75,7 +75,8 @@
     "plannedDistinctFileCount": 2
   },
   "contextFetchedBy": [
-    "architect-5144b70d"
+    "architect-5144b70d",
+    "worker-79284a81"
   ],
   "tier": "heavy",
   "effort": "max",
