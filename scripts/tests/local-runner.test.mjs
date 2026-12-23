@@ -7205,7 +7205,7 @@ test('RX6 runCheckJob pins every provider call to the platform\'s own Multipass 
   }
 });
 
-// CQ-R14c transport keys: PK1-PK5 run the real provisionGuest (over fakeVm) and purgeOwned (over fakeMultipass) with a stub
+// Transport keys: these rows run the real provisionGuest (over fakeVm) and purgeOwned (over fakeMultipass) with a stub
 // client and a temp key dir. provisionGuest writes <keyDir>/<name>.key and <name>.known_hosts with 'wx' once the VM is owned
 // and proven; deleteOwned and cleanupOwned unlink both after the instance is verified absent.
 const pemBody = pem => Buffer.from(pem.split('\n').filter(line => line !== '' && !line.startsWith('-----')).join(''), 'base64');
@@ -7358,6 +7358,66 @@ test('PK5 an unlink failure keeps the record for a retry; a key path that cannot
   await assert.rejects(deleteOwned({ ledger: relative.ledger, name: GUEST, owner, provider: relative.provider }), transportQuiet('relative/guest-ssh', 'LIFECYCLE_INPUT_INVALID'));
   assert.deepEqual(await sweep(relative), { deleted: [], preserved: [], errors: [{ instance: GUEST, code: 'LIFECYCLE_INPUT_INVALID' }], invalid: [] });
   assert.deepEqual([relative.fake.calls.length, relative.fake.present.get(GUEST), (await relative.ledger.read(GUEST)).phase], [0, 'Running', 'owned']);
+});
+
+const WINDOWS_ONLY = process.platform !== 'win32' && 'requires Windows NTFS and in-box OpenSSH';
+const windowsSystemTool = (...parts) => path.join(process.env.SystemRoot, 'System32', ...parts);
+function windowsAccessRules(file) {
+  const kind = statSync(file).isDirectory() ? 'Directory' : 'File';
+  const r = spawnSync(windowsSystemTool('WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='Stop'; " +
+      '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; ' +
+      "$acl=[IO." + kind + "]::GetAccessControl($env:TEST_KEY_ACL_PATH); " +
+      "foreach($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){" +
+      "$rule.IdentityReference.Value + ',' + $rule.IsInherited}"],
+    { env: { ...process.env, TEST_KEY_ACL_PATH: file }, encoding: 'utf8', timeout: 15000, windowsHide: true });
+  assert.equal(r.status, 0, r.stderr || r.error?.message);
+  const [user, ...entries] = r.stdout.trim().split(/\r?\n/);
+  assert.match(user, /^S-\d-(?:\d+-)+\d+$/);
+  const rules = entries.map(entry => entry.split(','));
+  return { user, rules };
+}
+
+for (const junction of [false, true]) {
+  test('PK6 OpenSSH accepts the key under a previously loose ' + (junction ? 'junction target' : 'folder'),
+    { skip: WINDOWS_ONLY }, async t => {
+      const h = provisionHarness(t);
+      const parent = path.dirname(h.keyDir);
+      const publicSids = ['S-1-1-0', 'S-1-5-32-545']; // Everyone and BUILTIN\Users
+      const grant = spawnSync(windowsSystemTool('icacls.exe'),
+        [parent, '/grant', ...publicSids.map(sid => '*' + sid + ':(OI)(CI)R')],
+        { encoding: 'utf8', timeout: 15000, windowsHide: true });
+      assert.equal(grant.status, 0, grant.stderr || grant.error?.message);
+      const target = junction ? path.join(parent, "guest's ssh") : h.keyDir;
+      mkdirSync(target);
+      if (junction) symlinkSync(target, h.keyDir, 'junction');
+      const before = windowsAccessRules(target);
+      for (const sid of publicSids) assert.ok(before.rules.some(([id, inherited]) => id === sid && inherited === 'True'), sid);
+
+      await provisionWith(h);
+      const { identityFile } = transportFiles(GUEST, h.keyDir);
+      const { user, rules } = windowsAccessRules(identityFile);
+      const sids = new Set(rules.map(([id]) => id));
+      assert.ok(sids.has(user), 'current user has key access');
+      assert.deepEqual([...sids].filter(id => ![user, 'S-1-5-18', 'S-1-5-32-544'].includes(id)), [], 'unexpected key access');
+      const keygen = spawnSync(windowsSystemTool('OpenSSH', 'ssh-keygen.exe'), ['-y', '-f', identityFile],
+        { encoding: 'utf8', timeout: 15000, windowsHide: true });
+      assert.equal(keygen.status, 0, keygen.stderr || keygen.error?.message);
+    });
+}
+
+test('PK7 an unavailable Windows ACL setter refuses provisioning before writing transport files', { skip: WINDOWS_ONLY }, async t => {
+  const h = provisionHarness(t);
+  const systemRoot = process.env.SystemRoot;
+  process.env.SystemRoot = scratch(t);
+  try {
+    await assert.rejects(provisionWith(h), transportQuiet(h.keyDir, 'PROVISION_TRANSPORT_FAILED'));
+  } finally {
+    if (systemRoot === undefined) delete process.env.SystemRoot;
+    else process.env.SystemRoot = systemRoot;
+  }
+  assert.deepEqual(readdirSync(h.keyDir), []);
+  assert.equal((await h.ledger.read(GUEST)).phase, 'owned');
 });
 
 // CQ-R14d1 SSH stream route: every transfer opens its stream through openGuestStream, the pinned OpenSSH client with exactly

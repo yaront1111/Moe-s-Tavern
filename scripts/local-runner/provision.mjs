@@ -25,13 +25,15 @@
 // stdin, never on host disk. The client's private key and the pinned known_hosts line go to <keyDir>/<name>.key and
 // <keyDir>/<name>.known_hosts, and lifecycle.mjs purgeOwned removes both with the VM. provider.ssh and provider.keyDir are
 // test injection only: production uses the pinned client (sshExecutable) and <homedir>/.moe/guest-ssh (defaultKeyDir).
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+// Windows resolves any junction before setting the key directory's owner-only ACL and writing transport files.
+import { mkdir, realpath, stat, writeFile } from 'node:fs/promises';
 import { buildUserData, IMAGE_ARCHES, launchResourceArgs } from './guest-bootstrap.mjs';
 import { readGuestInfo, waitForGuestReady } from './guest-readiness.mjs';
 import { createTransportKeys, defaultKeyDir, knownHostsLine, sshExecutable, transportFiles } from './guest-ssh.mjs';
 import { ensurePinnedImage } from './image-cache.mjs';
 import { invoker, isOwnedInstanceName, provisionOwned } from './lifecycle.mjs';
 import { classifyFailure, providerError } from './multipass.mjs';
+import { restrictToOwner } from './owner-only.mjs';
 
 export const LAUNCH_TIMEOUT_SECONDS = 900;
 const CONTROL = /[\x00-\x1f\x7f]/;
@@ -104,10 +106,15 @@ async function requirePinnedClient(provider, platform) {
 async function writeTransportFiles(name, provider, keys) {
   try {
     const keyDir = provider.keyDir ?? defaultKeyDir();
-    const { identityFile, knownHostsFile } = transportFiles(name, keyDir); // validates keyDir before any fs call
+    let files = transportFiles(name, keyDir); // validates keyDir before any fs call
     await mkdir(keyDir, { recursive: true, mode: 0o700 });
-    await writeFile(identityFile, keys.client.privateKey, { flag: 'wx', mode: 0o600 });
-    await writeFile(knownHostsFile, `${knownHostsLine(name, keys.host.publicKey)}\n`, { flag: 'wx', mode: 0o600 });
+    if (process.platform === 'win32') {
+      const target = await realpath(keyDir);
+      files = transportFiles(name, target);
+      if (!restrictToOwner(target)) throw new Error('Key directory ACL protection failed');
+    }
+    await writeFile(files.identityFile, keys.client.privateKey, { flag: 'wx', mode: 0o600 });
+    await writeFile(files.knownHostsFile, `${knownHostsLine(name, keys.host.publicKey)}\n`, { flag: 'wx', mode: 0o600 });
   } catch {
     throw provisionError('PROVISION_TRANSPORT_FAILED');
   }

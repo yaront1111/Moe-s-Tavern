@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { restrictToOwner } from './local-runner/owner-only.mjs';
 
 const win = process.platform === 'win32';
 const env = { ...process.env, LC_ALL: 'C' };
@@ -42,20 +43,7 @@ function protect(dir) {
     if (converted.status !== 0 || !/^[a-z]:\\/i.test(converted.stdout)) refused('permissions');
     dir = converted.stdout.trimEnd();
   }
-  // Only process.env retains Windows' case-insensitive lookup (Git Bash uses SYSTEMROOT).
-  const powershell = win
-    ? path.join(process.env.SystemRoot || '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    : '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
-  if (!path.isAbsolute(powershell)) refused('permissions');
-  // Use .NET directly. A pwsh or WSL parent can shadow 5.1's ACL modules.
-  const psenv = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
-  const acl = "$ErrorActionPreference='Stop'; $p='" + dir.replaceAll("'", "''") + "'; " +
-    "$a=[Security.AccessControl.DirectorySecurity]::new(); $a.SetAccessRuleProtection($true,$false); " +
-    "$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.WindowsIdentity]::GetCurrent().User,'FullControl','ContainerInherit,ObjectInherit','None','Allow')); " +
-    "[IO.Directory]::SetAccessControl($p,$a); if(![IO.Directory]::GetAccessControl($p).AreAccessRulesProtected){exit 1}";
-  const r = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(acl, 'utf16le').toString('base64')],
-    { env: psenv, stdio: 'ignore', timeout: 15000, windowsHide: true });
-  if (r.status !== 0) refused('permissions');
+  if (!restrictToOwner(dir)) refused('permissions');
 }
 
 let dir;
