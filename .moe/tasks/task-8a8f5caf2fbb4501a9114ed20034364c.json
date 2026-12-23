@@ -89,7 +89,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:16:46.483Z",
+  "updatedAt": "2026-12-23T10:18:33.993Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
@@ -144,9 +144,9 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
-    "sessionId": "worker-ec076262@2026-12-23T09:48:30Z",
-    "at": "2026-12-23T10:00:56.998Z"
+    "kind": "completion",
+    "sessionId": "worker-ec076262@2026-12-23T10:00:58Z",
+    "at": "2026-12-23T10:18:33.992Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [
@@ -166,6 +166,27 @@
       "recordedAt": "2026-12-23T10:00:56.998Z",
       "treeId": "dc362db63865e6fc4489c6bc150ef2fef35c92b0",
       "status": "WORKING",
+      "pushed": true
+    },
+    {
+      "sha": "c598dd27b5c70a3c68993f908dfc3fe0a5ae9f53",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ec076262@2026-12-23T10:00:58Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/roles/worker.reference.md",
+        "packages/moe-daemon/src/generated/initFiles.ts",
+        "packages/moe-daemon/src/tools/completeTask.ts",
+        "packages/moe-daemon/src/tools/completionAuthorization.test.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/util/executionAuthorization.ts"
+      ],
+      "recordedBy": "worker-ec076262",
+      "recordedAt": "2026-12-23T10:18:33.992Z",
+      "status": "REVIEW",
       "pushed": true
     }
   ],
