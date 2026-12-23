@@ -39,26 +39,33 @@
     {
       "stepId": "step-3",
       "description": "Adversarial self-review: would an immediate offer, missing wake, or early, missing or wrong-revision SPEED approval fail? Check for leaked timers and unchanged production delays and global timeouts.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/waitForTask.test.ts",
         "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
       ],
-      "startedAt": "2026-12-23T13:16:35.832Z"
+      "modifiedFiles": [],
+      "note": "Reviewed the diff against early offer/refusal, wrong registration ID, missed wake, and early, absent, or wrong-revision approval. Early waiter results lose the registration race; wake requires the exact intended task after the state update. The approval assertions bracket 300 ms and pin the submitted revision after draining real writes. Waiter timers are cleared by existing teardown; B1 clears SPEED handles before restoring timers. Only the two planned test files changed; production and global timeout unchanged.",
+      "startedAt": "2026-12-23T13:16:35.832Z",
+      "completedAt": "2026-12-23T13:17:00.648Z"
     },
     {
       "stepId": "step-4",
       "description": "Run checkRefs[0] verbatim in Git Bash with native Windows Node 24. Record the fresh exit code and results of all four concurrent runs of both test files in the isolated snapshot.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/waitForTask.test.ts",
         "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Git Bash in its isolated archive snapshot, overlaying the two test files; native Node v24.16.0, win32, resolved testTimeout 5000, exit 0. All four concurrent runs: 2/2 files and 27/27 tests each (26.54s, 26.43s, 26.43s, 26.03s). `bash scripts/tests/parity-check.sh && npm run lint` also exited 0.",
+      "startedAt": "2026-12-23T13:17:00.687Z",
+      "completedAt": "2026-12-23T13:18:22.147Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-79284a81",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -70,7 +77,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:42:07.453Z",
-  "updatedAt": "2026-12-23T13:16:35.832Z",
+  "updatedAt": "2026-12-23T13:19:15.262Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T13:10:38.597Z",
@@ -80,7 +87,7 @@
     "firstClaimAt": "2026-12-23T13:10:45.319Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -93,7 +100,9 @@
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T13:14:07.557Z",
@@ -116,11 +125,41 @@
   "planApprovedAt": "2026-12-23T13:14:07.611Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T13:10:40Z",
-    "at": "2026-12-23T13:14:36.687Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-79284a81@2026-12-23T13:14:08Z",
+    "at": "2026-12-23T13:19:15.262Z"
   },
-  "workStartedAt": "2026-12-23T13:14:58.475Z"
+  "workStartedAt": "2026-12-23T13:14:58.475Z",
+  "reviewStartedAt": "2026-12-23T13:18:40.419Z",
+  "verification": {
+    "command": "( set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; unset VITEST_MAX_WORKERS; S=$(mktemp -d \"${TMPDIR:?}/w.XXXXXX\"); D=packages/moe-daemon; F=(src/tools/waitForTask.test.ts src/__e2e__/plannerBoundaries.e2e.test.ts); git archive HEAD \"$D\" | tar -x -C \"$S\"; (cd \"$D\"; cp --parents \"${F[@]}\" \"$S/$D\"); cd \"$S/$D\"; npm ci --no-audit --no-fund --loglevel=error; node --input-type=module -e 'import {resolveConfig} from \"vitest/node\";const {test:t}=await resolveConfig({watch:false});console.log(process.platform,process.version,t.testTimeout);if(process.platform!==\"win32\"||t.testTimeout!==5000)process.exit(1)'; P=(); for i in 1 2 3 4; do NO_COLOR=1 node node_modules/vitest/vitest.mjs run --no-cache --fsModuleCachePath=.cache$i --reporter=default \"${F[@]}\" >run$i.log 2>&1 & P+=($!); done; R=0; for p in \"${P[@]}\"; do wait \"$p\" || R=1; done; tail -n 12 run?.log; exit \"$R\" )",
+    "exitCode": 0,
+    "outputTail": "k leaves the row untouched and reaches a planner 645ms\n     ✓ P2 a recipe-definitions-missing fallback leaves the row untouched and reaches a planner 554ms\n     ✓ B1 CONTROL keeps a recipe plan awaiting a human; SPEED approves it only after the delay 2371ms\n     ✓ B2 the recipe identity and its binding cannot be forged from the wire 467ms\n\n Test Files  2 passed (2)\n      Tests  27 passed (27)\n   Start at  15:17:45\n   Duration  26.43s (tests 95%, transform 4%, import 1%)\n\n\n==> run3.log <==\n     ✓ P2 a docs-replace-path-not-allowed fallback leaves the row untouched and reaches a planner 564ms\n     ✓ P2 a docs-replace-old-text-missing fallback leaves the row untouched and reaches a planner 794ms\n     ✓ P2 a recipe-not-found fallback leaves the row untouched and reaches a planner 584ms\n     ✓ P2 a recipe-definitions-missing fallback leaves the row untouched and reaches a planner 615ms\n     ✓ B1 CONTROL keeps a recipe plan awaiting a human; SPEED approves it only after the delay 2372ms\n     ✓ B2 the recipe identity and its binding cannot be forged from the wire 485ms\n\n Test Files  2 passed (2)\n      Tests  27 passed (27)\n   Start at  15:17:45\n   Duration  26.43s (tests 95%, transform 4%, import 1%)\n\n\n==> run4.log <==\n     ✓ P2 a docs-replace-path-not-allowed fallback leaves the row untouched and reaches a planner 565ms\n     ✓ P2 a docs-replace-old-text-missing fallback leaves the row untouched and reaches a planner 816ms\n     ✓ P2 a recipe-not-found fallback leaves the row untouched and reaches a planner 551ms\n     ✓ P2 a recipe-definitions-missing fallback leaves the row untouched and reaches a planner 593ms\n     ✓ B1 CONTROL keeps a recipe plan awaiting a human; SPEED approves it only after the delay 2027ms\n     ✓ B2 the recipe identity and its binding cannot be forged from the wire 456ms\n\n Test Files  2 passed (2)\n      Tests  27 passed (27)\n   Start at  15:17:45\n   Duration  26.03s (tests 95%, transform 4%, import 1%)",
+    "reportedAt": "2026-12-23T13:18:40.419Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/tools/waitForTask.test.ts",
+    "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts"
+  ],
+  "completionSummary": "Replaced fixed sleeps in both waiter wake tests with a race against explicit registration. B1 now checks CONTROL and the precise SPEED boundary using fake timers and a real-write mutex drain, then asserts the submitted revision was approved. No production delays or global timeouts changed. Ran checkRefs[0] verbatim in Git Bash in its isolated archive snapshot, overlaying the two test files; native Node v24.16.0, win32, resolved testTimeout 5000, exit 0. All four concurrent runs: 2/2 files and 27/27 tests each (26.54s, 26.43s, 26.43s, 26.03s). `bash scripts/tests/parity-check.sh && npm run lint` also exited 0.",
+  "commits": [
+    {
+      "sha": "c430c4ee24eff58c4c4d3ddfc2c84bce0d5bd33f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-79284a81@2026-12-23T13:14:08Z",
+      "paths": [
+        "packages/moe-daemon/src/__e2e__/plannerBoundaries.e2e.test.ts",
+        "packages/moe-daemon/src/tools/waitForTask.test.ts"
+      ],
+      "recordedBy": "worker-79284a81",
+      "recordedAt": "2026-12-23T13:19:15.262Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
