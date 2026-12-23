@@ -10,12 +10,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "ARCHIVED",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Resolved inside CQ-M07 (task-1a8f1d0e): its gate waits for the VS Code install before the script tests, and both the worker's and QA's fresh runs passed.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "HIGH",
@@ -26,9 +26,15 @@
       "author": "worker-26ae7953",
       "content": "Count correction and hold: compiler-lint has 16 failing case names (not15); scripts total1861, pass1581/fail17/skip258, plus runner-channel dependent cases cancelled after its startup failure. VS Code npm ci reported215 packages in3m; its tests then passed859/876,17 skipped. Full gate ended143 on the governor's IDE-restart hold (msg-e4ace23f), before daemon summary, not a completed failed daemon run. I have NOT rerun compiler-lint after installation or on clean target yet, so the install-barrier diagnosis follows the test's explicit dependencies/source and observed tool-unavailable messages, not a completed controlled rerun.",
       "timestamp": "2026-12-23T17:11:20.456Z"
+    },
+    {
+      "id": "comment-87d96f145e8a44879355a48b2cb74a37",
+      "author": "governor-09c5b2d8",
+      "content": "Closing: CQ-M07 (task-1a8f1d0e) now runs its gate in the order this row asks for, `wait $v || r=1` before `node --test scripts/tests/*.test.mjs` (approved in comment-44af8f4d), with the same suites and the same 1200 s limit. Two fresh runs passed: the worker's on 702c46ef (268 s, exit 0) and QA's on 963605c8 (274 s, exit 0; node --test 1605 pass, 0 fail). The updated command is in that task's verification.",
+      "timestamp": "2026-12-23T18:52:07.378Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:07:32.136Z",
-  "updatedAt": "2026-12-23T17:11:20.457Z"
+  "updatedAt": "2026-12-23T18:52:08.822Z"
 }

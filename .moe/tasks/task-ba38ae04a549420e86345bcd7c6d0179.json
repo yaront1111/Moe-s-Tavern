@@ -1,0 +1,27 @@
+{
+  "id": "task-ba38ae04a549420e86345bcd7c6d0179",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: the Managed VMs views in both IDEs always say the strong profile (verified-local) is unavailable and not certified, even in a project that runs it",
+  "description": "Found by QA on CQ-M07 (task-1a8f1d0e) at 963605c8, by reading the code; not seen in a running IDE.\n\nCQ-I03 and CQ-I05 fixed this line before activation existed. It ignores its argument, so a project with executionProfile verified-local and a ready daemon still reads \"Strong profile (verified-local) is unavailable: protected isolation, trusted runner evidence and revision-bound delivery are not certified. Moe keeps the current execution profile.\"\n- JetBrains: ManagedVmPresentation.kt:145 `strongProfile(report)` always returns STRONG_PROFILE_BLOCKED; ManagedVmPanel.kt:67 shows it; the text is MoeBundle.properties:371.\n- VS Code: src/util/ManagedVm.ts:100 `strongProfile`, shown by ManagedVmTreeProvider.ts:36 beside the live `Profile:` value, so the two can contradict each other.\n- Tests that pin the constant: ManagedVmPresentationTest.kt:92, ClientVerdictCorpusTest.kt:137, managed-vm.test.cjs:119, managed-vm-verdicts.test.cjs:27.\n- Docs that describe it: docs/DEVELOPMENT.md:304 and moe-vscode/README.md:20.\n\nSince CQ-M07 the daemon's held readiness (moe.get_execution_readiness, which both IDE launch routes already read) decides this. The simplest fix may be to drop the line or point it at that answer. A VM report must still never grant or claim readiness.",
+  "definitionOfDone": [
+    "In JetBrains and VS Code, the Managed VMs view never says verified-local is unavailable or not certified when the daemon's held readiness is ready; a vm-control report alone still never shows it as available. Tested in both.",
+    "docs/DEVELOPMENT.md and moe-vscode/README.md describe the new behaviour."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 566.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:51:40.363Z",
+  "updatedAt": "2026-12-23T18:51:40.363Z"
+}

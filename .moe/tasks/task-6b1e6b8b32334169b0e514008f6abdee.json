@@ -10,10 +10,23 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3c03da39",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In docs/roles/architect.md, worker.md, qa.md and governor.md, append this sentence to the end of the line that starts with \"- Scratch files\" (the gate pins the words):\n\"Before you run a big job (tests, a build, a benchmark) or write a script for one, search `moe.toolbox` and use a shared command that fits.\"\nIn architect.md only, add after it on the same line: \"Name that command in the plan and in its verification.\"\nAdd no line and change no other text.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts as in mem:convention-role-doc-edits-regenerate-initfiles: run `npm run generate-init-files` in a scratch clone at the base commit with the four edited guides copied in, and bring the result back with Edit. Expect 12 changed lines: for each of the four guides the marker sha, the rule line and one new sha in SHIPPED_ROLE_BODY_SHAS. Do not touch .moe/roles; the daemon updates it.\n\nVerification: run checkRefs[0] from the task worktree in Git Bash (about 20 s). It clones the base commit, regenerates, compares the bytes and runs the five guidance test files. Pass: 5 files green and EXIT=0. Also check that `git diff --numstat <base> -- docs/roles` shows exactly the four guides with 1 line added and 1 removed each; QA checks the same on the landed commit.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/roles/architect.md",
+        "docs/roles/worker.md",
+        "docs/roles/qa.md",
+        "docs/roles/governor.md",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -35,16 +48,43 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:10.123Z",
-  "updatedAt": "2026-12-23T18:48:32.527Z",
+  "updatedAt": "2026-12-23T18:50:59.670Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:11.837Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T18:48:30.427Z"
+    "firstClaimAt": "2026-12-23T18:48:30.427Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 5
   },
   "contextFetchedBy": [
     "architect-3c03da39"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T18:50:59.632Z",
+  "executionContract": {
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d)/r; I=packages/moe-daemon/src/generated/initFiles.ts; B=$(git rev-parse -q --verify MERGE_HEAD || git log -1 --format=%H --invert-grep -E --grep='^(wip|sync)\\(task-' HEAD); T='un a big job (tests, a build, a benchmark) or write a script for one, search .*moe\\.toolbox.* and use a shared command that fits'; for f in architect worker qa governor; do grep -Hc \"$T\" docs/roles/$f.md; done; grep 'Name that command in the plan' docs/roles/architect.md | grep -q \"$T\"; [ \"$(grep -c \"$T\" $I)\" = 4 ]; npm run -s lint; git clone -q --shared --no-checkout . \"$S\"; git -C \"$S\" checkout -q --detach $B; cp docs/roles/*.md \"$S/docs/roles/\"; cp $I \"$S/c.ts\"; cd \"$S/packages/moe-daemon\"; npm ci --no-audit --no-fund --loglevel=error; npm run -s generate-init-files; cmp \"$S/c.ts\" \"$S/$I\"; cd src/util; npx vitest run initFiles leanPlanGuidance targetedContextGuidance qaCommitPolicy daemonGitDocs; echo EXIT=0)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "bec4e35df94a5a7e3c75fc69683732634aebd65a",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T18:50:59.670Z",
+  "approvedPlanRevision": 1
 }

@@ -33,18 +33,25 @@
     {
       "stepId": "step-2",
       "description": "In src/tools/toolbox.ts, serve the commands. Decisions:\n- search: a command matches when each whitespace-separated word of the query occurs in its id or purpose, in any case. The match for VM tools stays as it is (the whole query inside the id), so replies without commands do not change. When the manifest has commands, the reply is { total, tools, commands: [{ id, purpose, run }] }, with `commands` present even when none matches. The limit of 20 is for both lists together: commands first, then tools fill the rest.\n- describe returns { id, purpose, run }. No role, task or approval check applies to a command.\n- run on a command throws NOT_ALLOWED with codeName TOOL_NOT_CALLABLE before pinTool, createToolExecutor and runToolInvocation. The message tells the caller to run the text in its own shell and holds the full run text.\n- An id in settings.toolbox.disabled (readToolboxTrust) is left out of search, and describe and run refuse it with TOOL_DISABLED.\n- The tool description says what a shared command is, that the agent runs it in its own shell, and holds this rule word for word: \"before you run a big job (tests, a build, a benchmark) or write a script for one, search moe.toolbox and use a shared command that fits\" (capital B if it starts a sentence). Update the descriptions of `query` and `tool`, and the file comment.\n\nNew test cases in toolbox.test.ts (existing ones unchanged): words split over id and purpose in mixed case, and one word that does not match; 15 commands plus 15 tools (total 30, 15 commands and 5 tools returned); search and describe for architect-1, worker-1, qa-1, governor-1, excellence-1 and no workerId; run refused with the run text, no receipts folder and host.createToolExecutor not called; a disabled command in search, describe and run; a manifest with only commands. The docs belong to XA-11.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
       ],
-      "startedAt": "2026-12-23T18:49:39.660Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ],
+      "note": "search, describe and run handle shared commands; the tool description holds the search-first rule. 15 new test cases, seen failing first; both files 164 passed, tsc clean in the snapshot.",
+      "startedAt": "2026-12-23T18:49:39.660Z",
+      "completedAt": "2026-12-23T18:50:44.057Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run checkRefs[0] from the task worktree in Git Bash. It copies the four files of this task over a snapshot of HEAD, so it also works before the landing. On 963605c8 without the change it took 28 s with 311 tests passed, so expect more than 311 now and EXIT=0.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T18:50:44.074Z"
     },
     {
       "stepId": "step-4",
@@ -74,7 +81,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:09.261Z",
-  "updatedAt": "2026-12-23T18:49:39.660Z",
+  "updatedAt": "2026-12-23T18:50:44.074Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:44:09.116Z",
@@ -84,7 +91,7 @@
     "firstClaimAt": "2026-12-23T18:41:53.051Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -102,7 +109,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:47:43.362Z",
