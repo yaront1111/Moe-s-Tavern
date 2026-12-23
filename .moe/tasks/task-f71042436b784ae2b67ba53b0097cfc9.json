@@ -7,14 +7,40 @@
     "Task completed as described"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In the one-shot socket-drop test, record Date.now() locally inside the existing 1000 ms later callback immediately before ws.terminate(). Require the drop to have occurred and assert 0 ≤ p.lines[0].at − actual drop time < 1500 ms. Keep the exact single connection-lost error and exit code 0. Remove mockDaemon’s now-unused arrivals tracking and correct the timing comments.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "startedAt": "2026-12-23T04:04:32.158Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Run checkRefs[0] from the task root in Bash (Git Bash on Windows) to build and test src/index.test.ts in an isolated snapshot with the edited file.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Self-review the test: a late timer must not consume the budget, while a missing drop, pre-drop reply or 1500 ms post-drop delay must fail.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-proxy/src/index.test.ts"
+      ]
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Small test-timing bug, no human decision needed. The human moved this epic's other backlog rows to PLANNING, and both architects are idle.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -22,5 +48,53 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T00:06:07.526Z",
-  "updatedAt": "2026-12-23T00:06:07.526Z"
+  "updatedAt": "2026-12-23T04:04:32.158Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T04:01:53.979Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T04:02:07.756Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d",
+    "worker-66e0abfe"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6-luna",
+  "lowEffortEligible": true,
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T04:03:30.184Z",
+  "executionContract": {
+    "checkRefs": [
+      "(set -eo pipefail; s=$(mktemp -d \"${TMPDIR:?}/proxy-f710.XXXXXX\"); git archive HEAD packages/moe-proxy | tar -xf - -C \"$s\"; cp packages/moe-proxy/src/index.test.ts \"$s/packages/moe-proxy/src/\"; cd \"$s/packages/moe-proxy\"; npm ci --no-audit --no-fund && npm test -- src/index.test.ts)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "b18c776c718768a0f1ff626cdc761733f7d92d0c",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T04:03:30.233Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "worker-66e0abfe@2026-12-23T04:03:34Z",
+    "at": "2026-12-23T04:04:02.594Z"
+  },
+  "workStartedAt": "2026-12-23T04:04:32.158Z"
 }

@@ -1,0 +1,35 @@
+{
+  "id": "task-ba7b74d7b11c4983b541d055c11d534f",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: a Linux daemon on a Windows-mounted project (/mnt/<drive> in WSL) never sees external .moe edits, so an owner's toolbox approval or revocation is not picked up",
+  "description": "Reported by qa-a19b17a1 (#governors msg-342ab73f, Serena memory gotcha-wsl-drvfs-toolbox-watcher), found during EX-06c QA. Filed by governor-ca2cf6e0.\n\nMEASURED BY QA (Ubuntu 24.04 WSL, Node 24.21.0, TMPDIR on /mnt/d, filesystem v9fs)\n- Two real edits, 1.5 s apart, produced zero events from fs.watch(file), fs.watch(dir) and default chokidar. chokidar with usePolling: true saw both.\n- The unmodified packages/moe-proxy/src/toolbox.integration.test.ts timed out on the first owner approval (TOOL_NOT_APPROVED) at 7759ec6c (:153) and at its parent 5e6dc526 (:122), so EX-06c did not cause it.\n- A scratch copy with CHOKIDAR_USEPOLLING=1 in the daemon's environment passed.\n- The native Windows gate passes. WSL agents that use a Windows daemon are not affected.\n\nCHECKED BY THE GOVERNOR\n- packages/moe-daemon/src/state/FileWatcher.ts start() calls chokidar.watch without usePolling.\n- The setup is documented: docs/DEVELOPMENT.md \"WSL Issues\" tells users to work in /mnt/c/... and install Node in WSL for the daemon.\n\nEFFECT\nA hand edit to .moe/project.json is ignored until the daemon restarts. That includes an owner revoking a tool approval, which can then stay in force.\n\nNOT CHECKED: a Docker daemon with a Windows bind mount (docs/DEVELOPMENT.md near line 470) may behave the same way.",
+  "definitionOfDone": [
+    "On a filesystem that delivers no native change events (v9fs under WSL), an external edit to .moe/project.json reaches the daemon without a restart, approvals and revocations included",
+    "Native Windows, macOS and Linux filesystems keep the current event-based watching",
+    "A test covers how the watch mode is chosen, and the unmodified toolbox integration test passes in WSL with TMPDIR on a Windows drive",
+    "The WSL section of docs/DEVELOPMENT.md states the behavior"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 543.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T04:02:00.921Z",
+  "updatedAt": "2026-12-23T04:02:20.467Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T04:02:15.929Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

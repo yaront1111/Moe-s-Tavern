@@ -91,7 +91,6 @@
   "dependsOn": [
     "task-5867ee25471f4fe18483fede4ad06bcf",
     "task-09f86b4ca34c4e5b8c084accde247093",
-    "task-8b59846a7c844de1a7644c6ae2bcd661",
     "task-0e7953bdc1674b5aafd77801dfc795ad",
     "task-99903fbe668147a58ce5d165ed42461c",
     "task-c4d8965bef9f47799e4a61c7bf463fc6"
@@ -108,7 +107,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.999Z",
-  "updatedAt": "2026-12-22T21:54:12.520Z",
+  "updatedAt": "2026-12-23T04:01:53.932Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.614Z",
