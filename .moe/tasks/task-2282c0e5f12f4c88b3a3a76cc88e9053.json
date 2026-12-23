@@ -12,47 +12,33 @@
     {
       "stepId": "step-1",
       "description": "In scripts/tests/ci-workflows.test.mjs add row R8: every examples/**/*.test.mjs (recursive readdirSync, backslashes turned to /) must be named by a ci.yml `node --test` step. It has no SKIP list. Like R7, assert the listing holds a known file (examples/native-starters/native.test.mjs), so a wrong directory fails. Move R7's `named` set to module level and share it: it must also accept lines that start with `node --import tsx --test `, and resolve each word against the step's working-directory (have steps() return it, join with path.posix), so a step in the wrong folder does not count. R7 keeps its behavior. Add R8 to the file's header comment. Run it before the ci.yml edit: R8 must fail naming four files, the three starters and examples/toolbox/tools.test.mjs. Note that red run.\n\nThen in .github/workflows/ci.yml, job test-typescript, after 'Upload daemon coverage', add an unguarded step 'Test the example toolbox tools' with working-directory packages/moe-daemon: one single-line `run: node --import tsx --test` naming those four files as ../../examples/... (no glob, R8 matches names). tools.test.mjs already runs inside moe-proxy's integration test; it is named here because the DoD wants every examples file named by a step. Keep it to this Ubuntu job: tsx is installed there, and python3, which the starters spawn, is on the image.\n\nIn CLAUDE.md, extend the sentence 'A new `scripts/tests/*.test.mjs` must be named by ...' with one clause: an `examples/**/*.test.mjs` must be named by such a step too, with no SKIP.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/tests/ci-workflows.test.mjs",
         ".github/workflows/ci.yml",
         "CLAUDE.md"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/ci-workflows.test.mjs"
-      ],
-      "note": "Reopen: ci.yml already runs the four explicit example paths in the Ubuntu PR/push job and CLAUDE.md already records the rule; no duplicate edits. In a pinned scratch archive without the step R8 alone failed, naming all four files. Both QA mutants initially exited 0. Added an R8 regression fixture (RED: exit 1, falsely credited '#', commented.test.mjs and disabled.test.mjs). R7/R8 now take arguments only before comments or shell separators and ignore literal false guards on the step or containing job, retaining OS/nightly guards. node --test scripts/tests/ci-workflows.test.mjs: 9 pass/1 Linux-only skip. Retested both scratch mutants: exit 1 each, R8 alone names native-starters/native.test.mjs for the comment and all four for the false guard. git diff --check clean.",
-      "startedAt": "2026-12-23T16:46:18.659Z",
-      "completedAt": "2026-12-23T16:49:58.380Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Verify once with Git Bash from the worktree root (about 40 s, no install needed): `node --test scripts/tests/ci-workflows.test.mjs && L=$(grep -o 'node --import tsx --test .*' .github/workflows/ci.yml) && (cd packages/moe-daemon && ${L/ tsx / file:///D:/projexts/moes/packages/moe-daemon/node_modules/tsx/dist/loader.mjs })`. The second half runs the new ci.yml line itself from its own folder; only tsx is loaded, read-only, from the control checkout, because a worktree has no node_modules. Pass: exit 0, first run 9 passed and 1 skipped (the Linux-only Gradle row, on Windows), second run 48 passed and 0 skipped.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Ran checkRefs[0] verbatim once in Windows Git Bash at the worktree root. Exit 0: CI workflow tests 9 passed, 1 skipped (Linux Gradle retry), 0 failures; extracted CI command from packages/moe-daemon with read-only tsx loader 48 passed, 0 skipped, 0 failures. Worktree quality gate 'bash scripts/tests/parity-check.sh && npm run lint' also exited 0: parity PASS and all three role docs within their caps.",
-      "startedAt": "2026-12-23T16:49:58.483Z",
-      "completedAt": "2026-12-23T16:51:14.147Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this diff. In a scratch copy, check that R8 fails for a new examples/zz/new.test.mjs and for the new step with another working-directory, and that R7 still fails for an unnamed scripts/tests/*.test.mjs.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed git diff: no new IO, mutable shared state or expression evaluation. Scope stays the existing direct command / literal false convention, not an arbitrary shell or Actions parser. In the pinned scratch tree with the revised test, node --test scripts/tests/ci-workflows.test.mjs exited 1 for each requested mutant: R8 named zz/new.test.mjs; R8 named all four files with working-directory packages; R7 alone named zz-unwired.test.mjs. R8 also rejected a false job, false step with if first, quoted false with a comment and a filename only after && echo. A real command with trailing comment and the restored baseline each exited 0 (9 pass, 1 Linux-only skip). Fresh worktree checkRefs[0] 9/1 skip + 48/0 skipped, quality gate and diff check passed.",
-      "startedAt": "2026-12-23T16:51:14.198Z",
-      "completedAt": "2026-12-23T16:52:35.583Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "PLANNING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
-  "reopenCount": 1,
-  "reopenReason": "DoD 1 passes on landed 56c7ea45 (Ubuntu CI step with all three starters on main PR/push); DoD 2 fails because R8 accepts comment-only and disabled owners. Re-ran the recorded checkRefs[0] verbatim on an archive of the landed commit in Windows Git Bash: exit 0 in 44s (workflow checks 9 passed, 1 Linux-only Gradle skip; 48 example tests passed, no skips). git diff --check passed. Independent scratch runs of `node --test scripts/tests/ci-workflows.test.mjs` correctly exited 1 for an unwired nested example, but both false-owner variants below incorrectly exited 0 with R8 green.",
+  "reopenCount": 2,
+  "reopenReason": "DoD 1 passes: 56c7ea45 + c8a1111b (+51/-5 from 2457897e, candidate tree 71da5b63) run all three native starters and toolbox/tools.test.mjs in the Ubuntu PR/push job. DoD 2 still has a false green when the only step names an OS that the job never runs on. I ran checkRefs[0] verbatim on a c8a1111b archive in Windows Git Bash: exit 0, workflow 9 passed / 1 Linux-only skip, examples 48 passed / 0 skipped. WSL Node 24 workflow suite 10/10; actionlint, parity + root lint and git diff --check passed. Both previously reported comment and false-step mutants now fail correctly, as do a missing step, wrong directory and unwired nested file. The OS mismatch below still passes on both platforms.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -60,34 +46,34 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:29:56.518Z",
-  "updatedAt": "2026-12-23T16:54:09.335Z",
+  "updatedAt": "2026-12-23T17:01:11.857Z",
   "planningEntry": {
-    "from": "BACKLOG",
-    "at": "2026-12-23T16:31:47.274Z",
-    "seq": 2
+    "from": "REVIEW",
+    "at": "2026-12-23T17:01:02.475Z",
+    "seq": 3
   },
   "metrics": {
     "firstClaimAt": "2026-12-23T16:31:56.064Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 6,
-    "rejectCount": 1,
-    "reopenCount": 1
+    "rejectCount": 2,
+    "reopenCount": 2
   },
   "contextFetchedBy": [
-    "worker-69e55210",
     "qa-a19b17a1"
   ],
   "tier": "heavy",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3"
-  ],
+  "stepsCompleted": [],
   "failedDodItems": [
     {
       "item": "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step",
       "rejectedAt": "2026-12-23T16:45:23.783Z",
+      "rejectedBy": "qa-a19b17a1"
+    },
+    {
+      "item": "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step",
+      "rejectedAt": "2026-12-23T17:01:02.435Z",
       "rejectedBy": "qa-a19b17a1"
     }
   ],
@@ -114,10 +100,11 @@
   "planApprovedAt": "2026-12-23T16:36:55.548Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-69e55210@2026-12-23T16:45:25Z",
-    "at": "2026-12-23T16:53:39.106Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T16:54:03Z",
+    "at": "2026-12-23T17:01:11.857Z"
   },
   "workStartedAt": "2026-12-23T16:37:42.620Z",
   "reviewStartedAt": "2026-12-23T16:52:56.525Z",
@@ -165,7 +152,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T16:45:23.783Z",
+  "reviewCompletedAt": "2026-12-23T17:01:02.435Z",
   "rejectionDetails": {
     "failedDodItems": [
       "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step"
@@ -174,18 +161,28 @@
       {
         "type": "test_failure",
         "file": "scripts/tests/ci-workflows.test.mjs",
-        "line": 191,
-        "description": "R8 credits non-argument text: in the sole example CI run line, move `../../examples/native-starters/native.test.mjs` to the end after ` # `, leaving the other three arguments intact. That file no longer runs, but the raw whitespace split still credits it. Count only the actual arguments for the supported direct command format; this mutant should make R8 name `native-starters/native.test.mjs` and exit 1."
-      },
-      {
-        "type": "test_failure",
-        "file": "scripts/tests/ci-workflows.test.mjs",
-        "line": 189,
-        "description": "R8 credits a step that cannot run: add `if: ${{ false }}` to the example test step, leaving its command intact. None of the native starters runs, yet R8 exits 0 because the parsed guard is ignored by `named`. Exclude explicitly disabled owners and verify this mutant fails R8 without changing R7's valid OS/nightly owners; no general Actions expression evaluator is needed."
+        "line": 195,
+        "description": "Add `if: runner.os == 'Windows'` under ci.yml:157, as at :347. The only starter step can never run on its ubuntu-latest job (:116), but actionlint and `node --test scripts/tests/ci-workflows.test.mjs` exit 0 with R8 green on Windows and Linux. namedTests filters only literal false. Use the existing runsOn check (:68) for incompatible fixed runners. R8 should name all four missing files; a matching Linux guard and viable matrix/nightly owners should pass."
       }
     ]
   },
   "rejectionHistory": [
+    {
+      "reason": "DoD 1 passes: 56c7ea45 + c8a1111b (+51/-5 from 2457897e, candidate tree 71da5b63) run all three native starters and toolbox/tools.test.mjs in the Ubuntu PR/push job. DoD 2 still has a false green when the only step names an OS that the job never runs on. I ran checkRefs[0] verbatim on a c8a1111b archive in Windows Git Bash: exit 0, workflow 9 passed / 1 Linux-only skip, examples 48 passed / 0 skipped. WSL Node 24 workflow suite 10/10; actionlint, parity + root lint and git diff --check passed. Both previously reported comment and false-step mutants now fail correctly, as do a missing step, wrong directory and unwired nested file. The OS mismatch below still passes on both platforms.",
+      "rejectedAt": "2026-12-23T17:01:02.435Z",
+      "reopenCount": 2,
+      "failedDodItems": [
+        "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step"
+      ],
+      "issues": [
+        {
+          "type": "test_failure",
+          "file": "scripts/tests/ci-workflows.test.mjs",
+          "line": 195,
+          "description": "Add `if: runner.os == 'Windows'` under ci.yml:157, as at :347. The only starter step can never run on its ubuntu-latest job (:116), but actionlint and `node --test scripts/tests/ci-workflows.test.mjs` exit 0 with R8 green on Windows and Linux. namedTests filters only literal false. Use the existing runsOn check (:68) for incompatible fixed runners. R8 should name all four missing files; a matching Linux guard and viable matrix/nightly owners should pass."
+        }
+      ]
+    },
     {
       "reason": "DoD 1 passes on landed 56c7ea45 (Ubuntu CI step with all three starters on main PR/push); DoD 2 fails because R8 accepts comment-only and disabled owners. Re-ran the recorded checkRefs[0] verbatim on an archive of the landed commit in Windows Git Bash: exit 0 in 44s (workflow checks 9 passed, 1 Linux-only Gradle skip; 48 example tests passed, no skips). git diff --check passed. Independent scratch runs of `node --test scripts/tests/ci-workflows.test.mjs` correctly exited 1 for an unwired nested example, but both false-owner variants below incorrectly exited 0 with R8 green.",
       "rejectedAt": "2026-12-23T16:45:23.783Z",

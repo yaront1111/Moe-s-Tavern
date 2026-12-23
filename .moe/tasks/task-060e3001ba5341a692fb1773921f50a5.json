@@ -12,10 +12,11 @@
     {
       "stepId": "step-1",
       "description": "Add a focused -SguOnly test run through Invoke-SgSections and Invoke-SguRows, with normal setup, cleanup and exit codes. Print 'PASS SGU U1-U9' only on success. Preserve default and -ReadinessOnly coverage; reject combined selectors. In the generated $sguStub delay hang/hang-hard by 1500 ms before loading SGU_FAKE; route U9 through that same stub and assert its entry. Show the injected delay for U5/U8/U9. Before fixing the race, capture U5 failing with the delay (stopAtStart=true or killed before logging).",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/postflight-vm-route.ps1"
-      ]
+      ],
+      "startedAt": "2026-12-23T16:59:00.895Z"
     },
     {
       "stepId": "step-2",
@@ -67,7 +68,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T16:07:34.589Z",
-  "updatedAt": "2026-12-23T16:58:37.624Z",
+  "updatedAt": "2026-12-23T16:59:00.895Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T16:31:26.330Z",
@@ -114,5 +115,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T16:31:19Z",
     "at": "2026-12-23T16:36:32.181Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T16:59:00.895Z"
 }

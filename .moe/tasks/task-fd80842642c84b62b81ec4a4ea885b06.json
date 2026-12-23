@@ -1,0 +1,41 @@
+{
+  "id": "task-fd80842642c84b62b81ec4a4ea885b06",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "docs: present the Project Toolbox, the Excellence dashboard and VM mode in README.md",
+  "description": "Requested by the human on 2026-12-23: \"this is amazing features we need to add to readme\".\n\nREADME.md at c8a1111b has no mention of the toolbox, Excellence or verified-local. A reader should see what each one does for them, how to turn it on and where to read more. Follow the README's own pattern: a row in \"What you get\", a short section, links into docs/, and the \"New on `main`\" note near the top. The Claude account rotation text is the model for length and tone. Decide in the plan whether that note covers the new features and rotation together.\n\nSOURCES: docs/TOOLBOX.md (rewritten by EX-24, task-496a811f), docs/matched-workload-corpus.md, docs/CERTIFICATION.md, the executionProfile row of docs/CONFIGURATION.md, and the Decision in docs/baselines/cq-m06/README.md as CQ-M07 (task-1a8f1d0e) lands it. This row waits for both tasks, so that it describes what really landed. It can be planned now. Check every statement below again at the landed commit.\n\nLIMITS THE README MUST NOT HIDE\n- Toolbox: off until the project owner approves a tool. Runs need the installed toolbox host and an owner-approved VM environment. Results are advisory and never count as a required check. No Moe command runs a patch recipe yet, so do not promise automatic fixes.\n- Excellence: JetBrains only, off until started, calls no model, changes nothing on the board. A draft tool grants nothing by itself.\n- Savings: unknown, because no paid comparison has been run. Make no token, cost or speed claim.\n- VM mode: the human chose opt-in (comment-84f0c810 on task-1a8f1d0e). The ordinary mode stays the default. Recorded support is Windows x64 end to end, and Linux x64 certified under WSL2 only, with no seat run. macOS is unsupported.\n- All of this is newer than release v0.8.0, so a reader has to build from source, as the README already says for account rotation.\n\nNo screenshot exists yet. Do not add a placeholder image; the human may supply one later.",
+  "definitionOfDone": [
+    "README.md presents the Project Toolbox, the Excellence dashboard and VM mode: what each does for the user, how to turn it on, and a link to its guide in docs/",
+    "Every statement matches the landed code and docs, including the defaults (all three off), the supported platforms and the JetBrains-only limit of Excellence, and the README makes no savings, cost or speed claim for them",
+    "Every link and anchor added or changed in README.md resolves, and npm run lint passes"
+  ],
+  "taskRails": [
+    "Docs only: change README.md, and another docs file only where a link needs a missing anchor.",
+    "Keep the new text short. Link to the guides instead of repeating them."
+  ],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-5144b70d",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-496a811f8ea54790bddfaa408c138dcb",
+    "task-1a8f1d0e199046a289e94a5453d758b8"
+  ],
+  "priority": "HIGH",
+  "order": 548.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T17:00:21.984Z",
+  "updatedAt": "2026-12-23T17:00:36.740Z",
+  "metrics": {
+    "firstClaimAt": "2026-12-23T17:00:34.486Z"
+  },
+  "contextFetchedBy": [
+    "architect-5144b70d"
+  ]
+}

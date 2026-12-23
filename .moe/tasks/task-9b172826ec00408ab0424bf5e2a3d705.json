@@ -14,10 +14,11 @@
     {
       "stepId": "step-1",
       "description": "Add a failing fsmonitor regression to the real launcher fixture (test-driven-development). Give Bash, Windows PowerShell 5.1 and pwsh a private GIT_CONFIG_GLOBAL with core.fsmonitor=true and no inherited count. Use a WORKING FAKE_CLAIM_WORKSPACE (moe/control, target moe/guard) so the fake CLI runs in the actual task worktree. Run git status there and in a new scratch repo using the seat environment; require success and effective core.fsmonitor=false in each. Independently pin the wrapper's own worktree Git before launch: match a real -C worktree status or read-tree to its final false config by Trace2 sid (GIT_TRACE2_EVENT + GIT_TRACE2_CONFIG_PARAMS=core.fsmonitor).",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/agent-git-guard.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T16:59:18.731Z"
     },
     {
       "stepId": "step-2",
@@ -71,7 +72,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T15:59:30.078Z",
-  "updatedAt": "2026-12-23T16:58:29.733Z",
+  "updatedAt": "2026-12-23T16:59:18.731Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T15:59:48.596Z",
     "plannedStepCount": 6,
@@ -115,5 +116,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T15:59:47Z",
     "at": "2026-12-23T16:06:28.800Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T16:59:18.731Z"
 }
