@@ -1,7 +1,8 @@
 // A re-plan that omits `effort` keeps the task's stored effort, but never below
 // the tier minimum (light/standard high, heavy xhigh): the same floor an
 // explicit effort gets. resolveLaunch applies the floor to a stored effort too,
-// so no row launches below its tier's minimum. A docs/tests-only row has none.
+// so no row launches below its tier's minimum. A docs/tests-only row has none
+// for Claude; its Codex launch keeps the floor.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
@@ -114,7 +115,7 @@ describe('submit_plan and resolveLaunch keep a stored effort at or above the tie
     expect(resolveLaunch(row('heavy', 'max'))?.effort).toBe('max');
     expect(resolveLaunch(row('standard', 'high'))?.effort).toBe('high');
     expect(resolveLaunch(row('light', 'high'))?.effort).toBe('high');
-    // A docs/tests-only row has no tier minimum: its low effort is kept.
+    // A docs/tests-only row has no tier minimum for Claude: its low effort is kept.
     expect(resolveLaunch(row('heavy', 'low', true))?.effort).toBe('low');
   });
 });

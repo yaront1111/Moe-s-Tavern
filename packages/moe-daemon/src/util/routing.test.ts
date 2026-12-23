@@ -3,6 +3,7 @@ import {
   allowedEfforts, bumpEffort, bumpTier, clampEffort, defaultModel, isLowEffortPlan, maxTier, modelCatalog, modelsForTier,
   planSizeFloor, resolveLaunch, routingInfo,
 } from './routing.js';
+import type { Effort, TaskTier } from '../types/schema.js';
 
 const steps = (n: number, filesEach: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -172,5 +173,18 @@ describe('routing tiers', () => {
     expect(resolveLaunch({ tier: 'standard', status: 'WORKING', lowEffortEligible: true })?.effort).toBe('xhigh');
     expect(resolveLaunch({ tier: 'heavy', status: 'WORKING', lowEffortEligible: true })?.effort).toBe('max');
     expect(resolveLaunch({ tier: 'light', status: 'WORKING', effort: 'low', lowEffortEligible: true })?.effort).toBe('low');
+  });
+
+  it('lowers only the claude launch of a docs/tests-only row; codex keeps the tier minimum', () => {
+    const efforts = (tier: TaskTier, effort: Effort, role?: 'qa') => {
+      const launch = resolveLaunch({ tier, effort, status: 'WORKING', lowEffortEligible: true }, undefined, role);
+      return [launch?.effort, launch?.codex.effort];
+    };
+    for (const [tier, minimum] of [['light', 'high'], ['standard', 'high'], ['heavy', 'xhigh']] as const) {
+      expect(efforts(tier, 'low')).toEqual(['low', minimum]);
+      expect(efforts(tier, 'medium')).toEqual(['medium', minimum]);
+      expect(efforts(tier, 'max')).toEqual(['max', 'max']);
+    }
+    expect(efforts('light', 'low', 'qa')).toEqual(['xhigh', 'xhigh']);
   });
 });

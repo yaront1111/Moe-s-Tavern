@@ -82,7 +82,7 @@ export function bumpEffort(effort: Effort, settings?: Pick<ProjectSettings, 'rou
   return clampEffort(next, settings, lowEffortEligible);
 }
 
-/** Tier minimum; a docs/tests-only plan has none. */
+/** Tier minimum; none for a docs/tests-only plan's stored and Claude effort (resolveLaunch keeps it for Codex). */
 export function effortFloor(
   tier: TaskTier,
   settings?: Pick<ProjectSettings, 'routing'>,
@@ -173,7 +173,7 @@ export function routingInfo(
     lowEffort: {
       files: lowEffortFiles(settings),
       efforts: allowedEfforts(settings, true),
-      note: 'A plan whose every file matches these globs (docs/tests-only) may also run at these lower efforts when you pick one explicitly; omitted, it gets the tier default like any plan. The daemon decides eligibility from the plan.',
+      note: 'A plan whose every file matches these globs (docs/tests-only) may also run at these lower efforts when you pick one explicitly, on the Claude launch only: a Codex launch of the same task still gets the tier minimum or more. Omitted, it gets the tier default like any plan. The daemon decides eligibility from the plan.',
     },
     tierDefaults: Object.fromEntries(TIERS.map((tier) => [tier, {
       model: launchModel('claude', tier, settings),
@@ -190,7 +190,7 @@ export interface ResolvedLaunch {
   effort: Effort;
   /** Claude model for claude seats. */
   model: string;
-  /** Model and effort for codex seats (same effort as the claude side). */
+  /** Model and effort for codex seats: never the lower docs/tests-only efforts. */
   codex: { model: string; effort: Effort };
 }
 
@@ -207,18 +207,24 @@ export function resolveLaunch(
 ): ResolvedLaunch | undefined {
   // The tier sizes the worker/QA sessions; planning keeps the role default.
   if (!isTier(task.tier) || settings?.routing?.enabled === false || task.status === 'PLANNING') return undefined;
-  const low = task.lowEffortEligible === true;
-  // A stored effort never launches below its tier's minimum (an older row, or one
-  // written outside submit_plan); a docs/tests-only row has no minimum.
-  let effort = isEffort(task.effort)
-    ? maxEffort(clampEffort(task.effort, settings, low), effortFloor(task.tier, settings, low))
-    : tierEffort(task.tier, settings);
+  const tier = task.tier;
   const reviewing = role === 'qa' || (role == null && task.status === 'REVIEW');
-  if (reviewing) {
-    const qaEffort = settings?.routing?.qa?.effort;
-    effort = maxEffort(effort, clampEffort(isEffort(qaEffort) ? qaEffort : DEFAULT_QA_EFFORT_FLOOR, settings));
-  }
-  const model = launchModel('claude', task.tier, settings, task.model, reviewing);
-  const codexModel = launchModel('codex', task.tier, settings, task.codexModel, reviewing);
-  return { tier: task.tier, effort, model, codex: { model: codexModel, effort } };
+  const qaEffort = settings?.routing?.qa?.effort;
+  const qaFloor = reviewing
+    ? clampEffort(isEffort(qaEffort) ? qaEffort : DEFAULT_QA_EFFORT_FLOOR, settings)
+    : undefined;
+  // A stored effort never launches below its tier's minimum (an older row, or one
+  // written outside submit_plan); only the claude side of a docs/tests-only row has none.
+  const launchEffort = (low: boolean): Effort => maxEffort(
+    isEffort(task.effort)
+      ? maxEffort(clampEffort(task.effort, settings, low), effortFloor(tier, settings, low))
+      : tierEffort(tier, settings),
+    qaFloor,
+  );
+  const model = launchModel('claude', tier, settings, task.model, reviewing);
+  const codexModel = launchModel('codex', tier, settings, task.codexModel, reviewing);
+  return {
+    tier, model, effort: launchEffort(task.lowEffortEligible === true),
+    codex: { model: codexModel, effort: launchEffort(false) },
+  };
 }
