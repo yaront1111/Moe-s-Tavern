@@ -9894,6 +9894,22 @@ account_wait_recheck() {
     return 1
 }
 
+# Unlike the CLI-only hooks, this applies to the wrapper and all its children.
+disable_seat_fsmonitor() {
+    local count=${GIT_CONFIG_COUNT:-0} key value
+    # Bound the decimal before arithmetic and leave room for both Git entries.
+    [[ $count =~ ^0*([0-9]{1,10})$ ]] || return 1
+    count=$((10#${BASH_REMATCH[1]}))
+    [ "$count" -le 2147483645 ] || return 1
+    if [ "$count" -gt 0 ]; then
+        # An exec reload inherits the previous pass's export.
+        key=GIT_CONFIG_KEY_$((count - 1))
+        value=GIT_CONFIG_VALUE_$((count - 1))
+        if [ "${!key}" = core.fsmonitor ] && [ "${!value}" = false ]; then return 0; fi
+    fi
+    export "GIT_CONFIG_KEY_$count=core.fsmonitor" "GIT_CONFIG_VALUE_$count=false" GIT_CONFIG_COUNT=$((count + 1))
+}
+
 # The guard program runs from a function, not inside $( ): macOS /bin/bash 3.2 cannot parse a quoted heredoc inside $( ).
 agent_git_guard_node() { # $1 = the git the program runs
     "$NODE_CMD" - "$PROJECT" "$SECURE_TEMP_DIR" "$1" <<'MOE_GIT_GUARD_JS'
@@ -10608,6 +10624,8 @@ if [ "$CLI_TYPE" = claude ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUN
 elif [ "$CLI_TYPE" = codex ] && [ -n "$PYTHON_CMD" ] && [ "$("$NODE_CMD" "$ACCOUNT_HELPER" gate codex 2>/dev/null)" = go ]; then
     CLAIM_RPC_JSON=$($PYTHON_CMD -c 'import json,sys; claim=json.load(sys.stdin); claim["requiresCodexAccount"]=True; print(json.dumps(claim))' <<< "$CLAIM_RPC_JSON") || exit 1
 fi
+
+disable_seat_fsmonitor || { echo 'MOE_AGENT_GIT_GUARD_FAILED: invalid GIT_CONFIG_COUNT' >&2; exit 1; }
 
 # Bash reads scripts incrementally from a saved file offset. An in-place save
 # (same inode: editor/apply_patch) could end the loop on NEW bytes at the OLD

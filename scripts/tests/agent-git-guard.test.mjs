@@ -26,9 +26,19 @@ function snapshot(f, env) {
   return [git(f.repo, ['rev-parse', 'HEAD'], env), git(f.repo, ['diff', '--cached'], env),
     git(f.repo, ['diff'], env), git(f.repo, ['ls-files', '--stage'], env), git(f.repo, ['ls-remote', 'origin'], env)];
 }
+function probeFsmonitor(f) {
+  const cwd = process.cwd(), scratch = path.join(f.home, 'new');
+  git(f.home, ['init', '-q', scratch], process.env);
+  const cli = [cwd, scratch].map(dir => {
+    git(dir, ['status', '--porcelain'], process.env);
+    return git(dir, ['config', '--get', 'core.fsmonitor'], process.env);
+  });
+  write(f.result, JSON.stringify({ cwd, cli }));
+}
 function agent() {
   const f = JSON.parse(process.env.GUARD_FIXTURE), env = process.env;
   if (process.argv.includes('--help') || process.argv.includes('--version')) return;
+  if (f.mode === 'fsmonitor') return probeFsmonitor(f);
   if (f.mode === 'repo-temp') {
     const hooks = git(f.repo, ['config', '--get', 'core.hooksPath'], env);
     const tree = path.join(os.tmpdir(), 'export');
@@ -44,11 +54,12 @@ function agent() {
     write(path.join(os.tmpdir(), 'candidate.tar'), 'retain on exit');
     return;
   }
-  if (f.mode === 'non-git') { write(f.result, JSON.stringify({ count: env.GIT_CONFIG_COUNT, stdin: fs.readFileSync(0, 'utf8') })); return; }
-  if (f.mode === 'lowercase-count') { write(f.result, JSON.stringify({ count: env.GIT_CONFIG_COUNT, caller: run('git', ['-C', f.repo, 'config', '--get', 'guard.caller'], f.repo, env).stdout.trim() })); return; }
+  const config = { count: env.GIT_CONFIG_COUNT, pairs: [0, 1, 2].map(i => [env[`GIT_CONFIG_KEY_${i}`], env[`GIT_CONFIG_VALUE_${i}`]]) };
+  if (f.mode === 'non-git') { write(f.result, JSON.stringify({ config, stdin: fs.readFileSync(0, 'utf8') })); return; }
+  if (f.mode === 'lowercase-count') { write(f.result, JSON.stringify({ config, caller: git(f.repo, ['config', '--get', 'guard.caller'], env) })); return; }
   if (f.mode === 'hold') {
     const hooks = git(f.repo, ['config', '--get', 'core.hooksPath'], env);
-    write(f.result, JSON.stringify({ hooks }));
+    write(f.result, JSON.stringify({ hooks, config }));
     for (let end = Date.now() + 60000; !fs.existsSync(f.result + '.release') && Date.now() < end;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     return;
   }
@@ -66,7 +77,7 @@ function agent() {
   const forwarded = run('git', ['-C', f.repo, 'hook', 'run', '--to-stdin=' + f.result + '.stdin', 'post-checkout', '--', 'a', 'b', '1'], f.repo, env);
   const bypassWrite = f.mode === 'bypass' ? run('git', ['-C', f.repo, 'commit', '--only', '--allow-empty', '-m', 'human-bypass'], f.repo, { ...env, MOE_ALLOW_AGENT_GIT_WRITES: '1' }).status : null;
   const stillGuarded = run('git', ['-C', f.repo, 'hook', 'run', 'pre-commit'], f.repo, env).status;
-  write(f.result, JSON.stringify({ secure, bypassWrite, stillGuarded, caller: git(f.repo, ['config', '--get', 'guard.caller'], env), before, after, results, hooks, scratch, bypass: bypass.status, forwarded: forwarded.status, argv: process.argv.slice(3), count: env.GIT_CONFIG_COUNT }));
+  write(f.result, JSON.stringify({ secure, bypassWrite, stillGuarded, caller: git(f.repo, ['config', '--get', 'guard.caller'], env), before, after, results, hooks, scratch, bypass: bypass.status, forwarded: forwarded.status, argv: process.argv.slice(3), config }));
   write(path.join(f.repo, 'owned.txt'), 'task edit\n');
   if (f.mode === 'launch-failure') process.exitCode = 23;
 }
@@ -115,18 +126,27 @@ function launch(f, cli, interactive, concurrent = false) {
     : [path.join(scripts, 'moe-agent.sh'), '--project', f.repo, '--worker-id', f.worker || 'worker-guard', '--role', 'worker', '--team', 'Guard', '--no-start-daemon', '--no-loop', '--command', f.cli];
   if (interactive) args.push(win ? '-Interactive' : '--interactive');
   else if (['codex', 'gemini', 'grok'].includes(cli)) args.push(win ? `-${cli[0].toUpperCase() + cli.slice(1)}Exec` : `--${cli}-exec`);
+  const slots = f.mode === 'fsmonitor' ? [0, 1] : [2, 3];
+  const keys = ['GIT_CONFIG_COUNT', ...slots.flatMap(i => [`GIT_CONFIG_KEY_${i}`, `GIT_CONFIG_VALUE_${i}`])];
   if (win) {
-    const driver = f.cli + '.driver.ps1', keys = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_2', 'GIT_CONFIG_VALUE_2'];
+    const driver = f.cli + '.driver.ps1';
     const pin = f.mode === 'non-ascii-temp';
     write(driver, '\ufeff' + (pin ? '$guardEncoding=[Console]::OutputEncoding; [Console]::OutputEncoding=[Text.Encoding]::GetEncoding(850); ' : '') +
       '$global:MoeWrapperSupervised=$true; try { & ' + args.slice(4).map(a => a.startsWith('-') ? a : psquote(a)).join(' ') +
       ' } finally { ' + (pin ? 'try { [Console]::OutputEncoding.CodePage | Set-Content -LiteralPath ' + psquote(f.result + '.exit-codepage') + ' -Encoding ASCII; ' : '') +
-      '@(' + keys.map(k => '$env:' + k).join(',') + ') | ConvertTo-Json | Set-Content -LiteralPath ' + psquote(f.result + '.restored') + ' -Encoding UTF8' +
+      'ConvertTo-Json -InputObject @(' + keys.map(k => '$env:' + k).join(',') + ') | Set-Content -LiteralPath ' + psquote(f.result + '.restored') + ' -Encoding UTF8' +
       (pin ? ' } finally { [Console]::OutputEncoding=$guardEncoding }' : '') + ' }');
     args.splice(4, args.length, driver);
   }
   if (concurrent) return new Promise(resolve => execFile(shell, args, { cwd: f.repo, env: f.env, timeout: 90000, maxBuffer: 1048576 }, e => resolve(e?.code || 0)));
-  return run(shell, args, f.repo, f.env, f.mode === 'non-git' ? 'cli stdin\n' : undefined);
+  const r = run(shell, args, f.repo, f.env, f.mode === 'non-git' ? 'cli stdin\n' : undefined);
+  if (win) assert.deepEqual(JSON.parse(fs.readFileSync(f.result + '.restored', 'utf8').replace(/^\ufeff/, '')),
+    keys.map(k => f.env[k] ?? f.env[k.toLowerCase()] ?? null), 'PowerShell must restore the caller even on refusal');
+  return r;
+}
+function assertCliConfig(f, observed) {
+  assert.deepEqual(observed.config, { count: f.mode === 'non-git' ? '3' : '4',
+    pairs: [['core.hooksPath', f.original], ['guard.caller', 'preserved'], ['core.fsmonitor', 'false']] });
 }
 if (process.argv[2] === 'cli') agent();
 else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'claude', 'codex', 'gemini', 'grok'].flatMap(cli => [[cli, true, false, 'WORKING'], [cli, false, true, 'REVIEW']]).concat([['custom', false, false, 'REVIEW']], win ? [['custom', false, false, 'REVIEW', { engine: 'pwsh.exe' }]] : [], ['gemini', 'grok'].map(cli => [cli, false, false, 'REVIEW', { mode: 'non-ascii-temp' }]), [['custom', false, false, 'REVIEW', { mode: 'spaced-temp' }]])) {
@@ -148,8 +168,8 @@ else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'clau
     assert.deepEqual(observed.results, Array(4).fill({ status: 1, refused: true, wrapper: true }));
     assert.deepEqual(observed.before, before); assert.deepEqual(observed.after, before);
     assert.equal(observed.argv.includes(cli === 'codex' ? '--json' : cli === 'grok' ? '--yolo' : '--print'), !interactive);
-    assert.equal(observed.secure, true); assert.equal(observed.count, '3'); assert.equal(observed.caller, 'preserved'); assert.equal(observed.stillGuarded, 1);
-    if (win) assert.deepEqual(JSON.parse(fs.readFileSync(f.result + '.restored', 'utf8').replace(/^\ufeff/, '')), ['2', 'unused.key', 'unused']);
+    assertCliConfig(f, observed);
+    assert.equal(observed.secure, true); assert.equal(observed.caller, 'preserved'); assert.equal(observed.stillGuarded, 1);
     assert.equal(r.status, 0); assert.deepEqual(observed.scratch, [0, 0]); assert.equal(observed.bypass, 23);
     assert.equal(observed.forwarded, 0); assert.equal(fs.readFileSync(f.hooklog, 'utf8'), 'resource\na\nb\n1\npayload\n');
     assert.equal(fs.existsSync(observed.hooks), false, 'only the seat temp is cleaned');
@@ -169,8 +189,59 @@ else for (const [cli, interactive, hooks, status, opts = {}] of ['custom', 'clau
   });
 }
 
+function wrapperFsmonitor(trace, worktree) {
+  const events = fs.readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  // Only provisioning does this read-tree, before the CLI (and its hook overlay) exists.
+  const start = events.find(({ event, argv }) => event === 'start' && argv[1] === '-C' &&
+    argv[3] === 'read-tree' && path.resolve(argv[2]) === worktree);
+  assert.ok(start, 'missing wrapper worktree read-tree');
+  const params = events.filter(e => e.sid === start.sid && e.event === 'def_param' && e.param === 'core.fsmonitor');
+  assert.equal(params.find(e => e.scope === 'global')?.value, 'true');
+  return params.at(-1)?.value;
+}
+function watching(dir) {
+  const r = run('git', ['fsmonitor--daemon', 'status'], dir, { ...clean, LC_ALL: 'C' });
+  if (!win && r.status === 128 && r.stderr.trim() === 'fatal: fsmonitor--daemon not supported on this platform') return null;
+  if (r.status === 1) {
+    assert.match(r.stdout, /^fsmonitor-daemon is not watching '/);
+    return false;
+  }
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^fsmonitor-daemon is watching '/);
+  return true;
+}
 if (process.argv[2] !== 'cli') {
   for (const engine of win ? ['powershell.exe', 'pwsh.exe'] : ['bash']) {
+    test(engine + ' disables fsmonitor for wrapper, task worktree and fresh scratch repo', { skip: engine === 'pwsh.exe' && !pwsh }, t => {
+      const f = fixture(t, 'custom', false, 'WORKING', 'fsmonitor');
+      f.engine = engine;
+      git(f.repo, ['switch', '-qc', 'moe/control'], f.env);
+      const worktree = path.join(fs.realpathSync.native(f.repo), '.worktrees', 'task-postflight');
+      for (const key of Object.keys(f.env)) if (/^GIT_CONFIG_(COUNT|KEY_|VALUE_)/.test(key)) delete f.env[key];
+      Object.assign(f.env, {
+        FAKE_CLAIM_WORKSPACE: JSON.stringify({ mode: 'worktree', path: worktree, branch: 'moe/task/task-postflight', target: 'moe/guard' }),
+        GIT_CONFIG_GLOBAL: path.join(f.home, 'global'), GIT_TRACE2_EVENT: f.result + '.trace', GIT_TRACE2_CONFIG_PARAMS: 'core.fsmonitor',
+      });
+      write(f.env.GIT_CONFIG_GLOBAL, '[core]\n  fsmonitor = true\n');
+      const dirs = [worktree, path.join(f.home, 'new')], supported = watching(f.scratch) !== null;
+      try {
+        if (supported) {
+          git(f.scratch, ['status', '--porcelain'], { ...clean, GIT_CONFIG_GLOBAL: f.env.GIT_CONFIG_GLOBAL });
+          assert.equal(watching(f.scratch), true, 'unwrapped status must start a watcher');
+        }
+        const r = launch(f, 'custom', false);
+        assert.equal(r.status, 0, r.stderr);
+        assert.ok(fs.existsSync(f.result), r.stdout + r.stderr);
+        const { cwd, cli } = JSON.parse(fs.readFileSync(f.result, 'utf8'));
+        assert.equal(fs.realpathSync.native(cwd), worktree);
+        assert.deepEqual({ wrapper: wrapperFsmonitor(f.env.GIT_TRACE2_EVENT, worktree), cli, watchers: supported && dirs.map(watching) },
+          { wrapper: 'false', cli: ['false', 'false'], watchers: supported && [false, false] });
+      } finally {
+        if (supported) for (const dir of [f.scratch, f.repo, ...dirs]) {
+          if (fs.existsSync(path.join(dir, '.git')) && watching(dir)) git(dir, ['fsmonitor--daemon', 'stop']);
+        }
+      }
+    });
     test(engine + ' routes agent temp and protected hooks into the project scratch directory', { skip: engine === 'pwsh.exe' && !pwsh }, t => {
       const f = fixture(t, 'codex', false, 'WORKING', 'repo-temp');
       f.engine = engine;
@@ -236,10 +307,10 @@ if (process.argv[2] !== 'cli') {
       assert.equal(fs.existsSync(f.result), false); assert.equal(/MOE_AGENT_GIT_GUARD_FAILED/.test(r.stdout + r.stderr), true, 'setup refusal missing'); return;
     }
     if (mode !== 'launch-failure') assert.equal(r.status, 0);
-    if (win) assert.deepEqual(JSON.parse(fs.readFileSync(f.result + '.restored', 'utf8').replace(/^\ufeff/, '')), ['2', 'unused.key', 'unused']);
     const o = JSON.parse(fs.readFileSync(f.result, 'utf8'));
-    if (mode === 'lowercase-count') assert.deepEqual(o, { count: '3', caller: 'preserved' });
-    else if (mode === 'non-git') assert.deepEqual(o, { count: '2', stdin: 'cli stdin\n' });
+    assertCliConfig(f, o);
+    if (mode === 'lowercase-count') assert.equal(o.caller, 'preserved');
+    else if (mode === 'non-git') assert.equal(o.stdin, 'cli stdin\n');
     else { assert.equal(o.stillGuarded, 1); assert.deepEqual(o.before, o.after); assert.equal(o.bypass, 23); assert.equal(o.forwarded, 0); }
     if (mode === 'bypass') { assert.equal(o.bypassWrite, 0); assert.equal(git(f.repo, ['log', '-2', '--format=%s']).split('\n')[1], 'human-bypass'); }
     if (mode === 'launch-failure') {
@@ -257,6 +328,7 @@ if (process.argv[2] !== 'cli') {
     try {
       for (let end = Date.now() + 30000; (!fs.existsSync(f.result) || !fs.existsSync(other.result)) && Date.now() < end;) await new Promise(r => setTimeout(r, 50));
       const a = JSON.parse(fs.readFileSync(f.result)), b = JSON.parse(fs.readFileSync(other.result));
+      assertCliConfig(f, a); assertCliConfig(other, b);
       assert.notEqual(a.hooks, b.hooks); assert.ok(fs.existsSync(a.hooks) && fs.existsSync(b.hooks));
       write(f.result + '.release', ''); assert.equal(await first, 0);
       assert.equal(fs.existsSync(a.hooks), false); assert.equal(fs.existsSync(b.hooks), true);
