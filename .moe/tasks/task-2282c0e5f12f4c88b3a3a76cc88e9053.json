@@ -1,0 +1,38 @@
+{
+  "id": "task-2282c0e5f12f4c88b3a3a76cc88e9053",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: no CI job runs the examples/native-starters tests",
+  "description": "`grep -rn native-starters .github/workflows` finds nothing, and rule R7 of scripts/tests/ci-workflows.test.mjs covers only scripts/tests/*.test.mjs. The three files examples/native-starters/{build-checks,contracts,native}.test.mjs (30 tests) import the daemon's toolbox/diagnostics.ts and toolbox/manifest.ts, so a parser change can break the published starters while CI stays green.\nOnly EX-24's scripts/tests/toolbox-final-gate.sh runs them today. Command, from packages/moe-daemon after an install: `node --import tsx --test ../../examples/native-starters/*.test.mjs`.",
+  "definitionOfDone": [
+    "A ci.yml job on pull requests and pushes runs the three examples/native-starters test files",
+    "ci-workflows.test.mjs fails when an examples/**/*.test.mjs file is run by no ci.yml step"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-81b5b197",
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": "Correcting my own move at 16:31:34Z: this row was moved to PLANNING on the board at 16:31:21Z with no agent named, most likely by the human, and I put it back in BACKLOG by mistake. It stays in PLANNING as they set it.",
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 1,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T16:29:56.518Z",
+  "updatedAt": "2026-12-23T16:31:59.490Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T16:31:47.274Z",
+    "seq": 2
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-23T16:31:56.064Z"
+  },
+  "contextFetchedBy": [
+    "architect-81b5b197"
+  ]
+}

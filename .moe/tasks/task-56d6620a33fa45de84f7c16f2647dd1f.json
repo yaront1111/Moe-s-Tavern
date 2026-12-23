@@ -13,7 +13,7 @@
     {
       "stepId": "step-1",
       "description": "Carry over the finished fix. The task branch tip, checkpoint 8e09504392d2836e641a3f90b3e80135b0418d47, already holds all of it, tests included. Change no file in this step.\n\nWhat it does (mem:decision-readiness-unavailable-fail-closed): when a worker or QA wrapper gets no usable readiness answer, it reads settings.executionProfile from .moe/project.json. Absent, `legacy` or `observe` launches as today. `verified-local`, any other value, or an unreadable file refuses with MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE before any claim or host CLI. Rows U1-U11 test the refusals and UL and UO the legacy controls, in both vm-route harnesses. The results of U1 and U2 on the unchanged wrappers are in comment-3b65d521 on task-1a8f1d0e.\n\nConfirm that the worktree is clean and that `git diff --stat 86cd0d5e 8e095043` lists exactly the seven files of this step, then complete the step with those seven as modifiedFiles.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/moe-agent.ps1",
@@ -22,13 +22,29 @@
         "scripts/tests/postflight.ps1",
         "scripts/tests/postflight-worktree.cjs",
         "docs/TROUBLESHOOTING.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/moe-agent.ps1",
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight-vm-route.ps1",
+        "scripts/tests/postflight.ps1",
+        "scripts/tests/postflight-worktree.cjs",
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Carried over 8e09504392d2836e641a3f90b3e80135b0418d47 unchanged. git status --short --branch clean; git diff --stat 86cd0d5e 8e095043 shows exactly the seven planned files (+203/-37); diff --check clean. Prior U1/U2 red/green evidence on CQ-M07 comment-3b65d521. Fresh verification in step 2.",
+      "startedAt": "2026-12-23T16:08:49.217Z",
+      "completedAt": "2026-12-23T16:09:00.016Z"
     },
     {
       "stepId": "step-2",
       "description": "Verify with `timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness`, from WSL on a Windows drive. task-b86c2209 adds that mode. The gate in this worktree is the old one: it ignores the flag and starts the full run, so run the command in a scratch copy, not here.\n\nBuild the copy in Git Bash from the worktree root, in a fresh folder $SNAP under the inherited TEMP. Get the completion SHAs of task-b86c2209 from its `task.commits`, oldest first (a QA retry adds one):\n\nT=$(git rev-parse HEAD)\nfor g in <SHAs>; do T=$(git merge-tree --write-tree --merge-base=\"$g^\" \"$T\" \"$g\") || exit 1; done\ngit archive \"$T\" scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts | tar -x -C \"$SNAP\"\n\nThis adds only that row's changes to this row's bytes and moves no ref. Do not copy whole harness files over. If it conflicts, keep both sides in $SNAP and name the hunk in the completion summary, because the landing will conflict there too.\n\nFor the Windows TEMP the legs need, see mem:gotcha-vm-route-fixture-temp-inside-control-git. A pass is exit 0 plus `[vm route] ok unusable readiness (U1-U11, UL, UO)` on Bash, Windows PowerShell 5.1 and pwsh 7. The gate deletes its logs on success, so if its output does not show that line for an engine, run that engine's harness alone in its readiness mode and quote it. If a row fails, fix it in the worktree and rebuild the copy with the fix in it.\n\nDo not run the full postflight; the nightly covers the postflight.ps1 and postflight-worktree.cjs fixture edits.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Git Bash merge-tree (no conflicts) 8e095043 + task-b86c2209's only completion a5d7b023 → tree a52b0d74c04fcaa193410fad52ca7b3e52ccda5a. WSL on Windows-drive archive under inherited TEMP, fake providers and CLIs: timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness exited 0 in 599s (9m59s). Windows powershell = 5.1, pwsh = 7.\nREADINESS bash: T=11, refusals=11, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS powershell: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS pwsh: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=599s\nPASS vm-route-readiness-gate\nSeparate worktree qualityGate bash scripts/tests/parity-check.sh && npm run lint exited 0 (role docs 40/35/39). No full postflight.",
+      "startedAt": "2026-12-23T16:09:00.116Z",
+      "completedAt": "2026-12-23T16:19:27.560Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -43,13 +59,20 @@
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of the whole diff 86cd0d5e..HEAD; this never ran. Look for: any path out of the gate, in either wrapper, that still reaches a host CLI with verified-local declared (`--no-auto-claim`, a readiness failure on a later loop iteration while the seat holds a VM, `exit` swallowed by a PowerShell catch); a fixture elsewhere in scripts/tests that starts a worker or QA wrapper with no readable project.json and would now be refused; and a message that differs between the wrappers.\n\nThen add one comment on task-1a8f1d0e199046a289e94a5453d758b8 (CQ-M07) that completes comment-3b65d521: the readiness result per engine, the gate's COUNTS line and its wall time. Do not repeat the row list.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/postflight-vm-route.ps1"
+      ],
+      "note": "Reviewed 86cd0d5e..HEAD plus the final changes. Both gates run each iteration before the auto-claim branch; stop is outside the parse catch, PS rethrows and finally stops the seat, Bash uses its EXIT trap. Sliced gate probes on all three engines: disabled auto-claim + simulated held VM on a later failed read (6/6) exited 1 with identical text and cleanup, no host call. Reviewed fixture project.json writers and invocation sites, including BOM and wt-settings deletion. No extra shared writes or cached decisions. As designed, a valid legacy/observe reply is authoritative; settings are read once on unusable answers.\nTwo self-review fixes inside the same planned files: (1) agent-git-guard.test.mjs requires one $program here-string. Renamed the new local to $readProfile; node --test --test-name-pattern=\"both wrappers embed one guard program\" scripts/tests/agent-git-guard.test.mjs failed before, passed 1/1 after. (2) -ceq accepts malformed profiles with NUL as legacy or observe. Both PS engines failed probes. Changed both profile sources to ordinal .Equals and added Assert-VmrExactProfile; both cases green on 5.1/7.\nRebuilt the merge-tree archive plus just the two worktree diffs (patch --fuzz=0). Final timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness exit 0:\nREADINESS bash: T=11, refusals=11, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS powershell: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS pwsh: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=598s\nPASS vm-route-readiness-gate\nWorktree parity + lint exit 0; diff --check clean. CQ-M07 comment-534726d7. Full postflight deferred to nightly.",
+      "startedAt": "2026-12-23T16:19:27.577Z",
+      "completedAt": "2026-12-23T16:32:46.347Z"
     }
   ],
   "planRevision": 3,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-26ae7953",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -92,7 +115,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:12:13.668Z",
-  "updatedAt": "2026-12-23T16:08:03.781Z",
+  "updatedAt": "2026-12-23T16:33:47.398Z",
   "planningEntry": {
     "from": "BLOCKED",
     "at": "2026-12-23T15:01:23.382Z",
@@ -102,7 +125,7 @@
     "firstClaimAt": "2026-12-23T14:12:55.112Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 2
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -112,7 +135,11 @@
   "tier": "heavy",
   "effort": "xhigh",
   "model": "claude-opus-5-6",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:04:18.362Z",
   "executionContract": {
@@ -137,11 +164,10 @@
   "planApprovedAt": "2026-12-23T15:04:18.465Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-23T15:01:27Z",
-    "at": "2026-12-23T15:05:06.219Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-23T16:07:53Z",
+    "at": "2026-12-23T16:33:47.397Z"
   },
   "workStartedAt": "2026-12-23T14:18:40.612Z",
   "blockedReason": null,
@@ -170,16 +196,36 @@
       "treeId": "6dbf6a899a685471ea4b9d81ae9c01c190484827",
       "status": "BLOCKED",
       "pushed": true
+    },
+    {
+      "sha": "2457897e391e221d6a78900a9d98d6dda2aa7986",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-23T16:07:53Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/postflight-vm-route.ps1",
+        "scripts/tests/postflight-vm-route.sh",
+        "scripts/tests/postflight-worktree.cjs",
+        "scripts/tests/postflight.ps1"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T16:33:47.397Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "docs/TROUBLESHOOTING.md",
-    "scripts/moe-agent.ps1",
     "scripts/moe-agent.sh",
-    "scripts/tests/postflight.ps1",
-    "scripts/tests/postflight-vm-route.ps1",
+    "scripts/moe-agent.ps1",
     "scripts/tests/postflight-vm-route.sh",
-    "scripts/tests/postflight-worktree.cjs"
+    "scripts/tests/postflight-vm-route.ps1",
+    "scripts/tests/postflight.ps1",
+    "scripts/tests/postflight-worktree.cjs",
+    "docs/TROUBLESHOOTING.md"
   ],
   "unattributedPaths": [],
   "dependsOn": [
@@ -188,5 +234,14 @@
   "priorBlockedReason": "The required `timeout 1200s bash scripts/tests/copilot-guards-gate.sh` exited 1. Both Windows VM-route legs hit the 1100 s cap in pre-existing vm-candidate rows, before U1–U11; Bash and all 16 mutant checks passed. COUNTS: vm-route PASS=1 (need 3), parity PASS=1 (need 3), ParseFile OK=0 (need 2), legs OK=2 (need 4), mutant checks=16 (need 16), vm-route [copilot] rows=3, wall=1100s. Logs: /mnt/d/moe-scratch/copilot-guards-gate.ULEThU/. Focused U1–U11, UL and UO, Windows ParseFile/parity, and root parity/lint passed; these do not replace checkRefs[0]. In step 3, scripts/tests/postflight-vm-route.sh also got a fixture-only correction to run scratch Git config outside the Windows worktree gitfile. CQ-M07 evidence in comment-3b65d521.",
   "planSizeWarnings": [
     "Plan touches 7 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
-  ]
+  ],
+  "reviewStartedAt": "2026-12-23T16:33:07.301Z",
+  "verification": {
+    "command": "timeout 1200s bash scripts/tests/copilot-guards-gate.sh --readiness",
+    "exitCode": 0,
+    "outputTail": "=== bash: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.0lbGpg/bash.log)\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)\nLEG_OK bash\n=== powershell: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.0lbGpg/powershell.log)\nPASS vm-route readiness\nPARSE_OK\nPASS parity-check.ps1\nLEG_OK powershell\n=== pwsh: exit 0 (last lines of /mnt/d/moe-scratch/copilot-guards-gate.0lbGpg/pwsh.log)\nPASS vm-route readiness\nPARSE_OK\nPASS parity-check.ps1\nLEG_OK pwsh\nREADINESS bash: T=11, refusals=11, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS powershell: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nREADINESS pwsh: T=16, refusals=14, U=13 (U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 UL UO), A1 G1\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=598s\nPASS vm-route-readiness-gate\n",
+    "reportedAt": "2026-12-23T16:33:07.301Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "Worker/QA now refuse before claim or host CLI on unusable readiness when verified-local is declared or cannot be ruled out. Absent profile in readable project JSON, legacy and observe retain the host route. Kept the seven files of 8e095043. Self-review caught and fixed two issues: PowerShell now uses ordinal profile equality (both 5.1 and 7 accepted NUL near-matches); the new here-string no longer collides with the guard test’s unique marker.\nFinal checkRefs[0] passed in 598s (9m58s). Bash 37/37, Windows PowerShell 5.1 45/45 and pwsh 7 45/45, including U1–U11, UL and UO once per engine. Parity 3/3, ParseFile 2/2, lint and separate worktree qualityGate passed. Exact-profile probes on both Windows engines and the targeted agent-git-guard.test.mjs embed test went red → green. Sliced gates also refused disabled auto-claim and a later read failure with a simulated held VM (6/6, identical exit 1 messages). Fake providers/CLIs only; no Multipass. CQ-M07 evidence: comment-534726d7.\nQA: run the checkRef from WSL on a Windows-drive archive of the merged landing, not this older task branch. Worker combined 8e095043 with only task-b86c2209 completion a5d7b023 via git merge-tree (clean), archived scripts docs/roles package.json packages/moe-daemon/src/state/validators.ts, then applied the final two PowerShell diffs to scratch with zero fuzz. Nightly covers full postflight including fixture-only compatibility edits."
 }

@@ -344,11 +344,17 @@
       "author": "worker-1a17a7fd",
       "content": "Fail-closed evidence for task-56d6620a (fake proxy/CLIs only; no VM or Multipass): Bash, Windows PowerShell 5.1 and pwsh 7 all completed the focused rows. On each unchanged wrapper U1 (routed mention) and U2 (held WORKING task) both exited 0 and recorded a fake host CLI. After the fix, both exit 1 with MOE_VERIFIED_LOCAL_READINESS_UNAVAILABLE, no pre-flight claim and no host CLI. U3 unknown method + held QA, U4 malformed ready + QA mention, U5 missing fields, U6 invalid case, U7 non-JSON NaN, and U8 unreadable reply also refuse; U9–U11 cover explicit null, BOM and missing project file. UL/UO still launch the same normalized legacy CLI. Scope additions preserve full postflight fixture compatibility.\n\nThe required gate is not green: `COUNTS: vm-route PASS=1 (need 3), parity PASS=1 (need 3), ParseFile OK=0 (need 2), legs OK=2 (need 4), mutant checks=16 (need 16), vm-route [copilot] rows=3, wall=1100s`. Both Windows full harnesses reached their 1100 s cap during earlier vm-candidate rows; Bash full leg and all 16 mutants passed. Standalone parity and ParseFile passed on 5.1/7 and root parity/lint passed. Budget follow-up task-b86c220971194e6695d60db11e5ac45a; do not treat this as rollout approval.",
       "timestamp": "2026-12-23T14:56:39.822Z"
+    },
+    {
+      "id": "comment-534726d716f24d63a82d26383c24a06c",
+      "author": "worker-26ae7953",
+      "content": "Follow-up to comment-3b65d521 (task-56d6620a): the bounded readiness gate passed on the final worker snapshot with the landed gate change a5d7b023. Bash: 37/37; Windows PowerShell 5.1: 45/45; pwsh 7: 45/45. Each engine ran all 13 unusable-readiness and compatibility cases once. Both PowerShell engines also passed exact profile comparisons. Fake providers and CLIs only; no VM, Multipass or activation. Exit 0 in 9m58s.\nCOUNTS: vm-route PASS=3 (need 3), parity PASS=3 (need 3), ParseFile OK=2 (need 2), legs OK=3 (need 3), wall=598s\nPASS vm-route-readiness-gate",
+      "timestamp": "2026-12-23T16:32:35.965Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-10-31T21:17:20.276Z",
-  "updatedAt": "2026-12-23T14:56:39.823Z",
+  "updatedAt": "2026-12-23T16:32:35.965Z",
   "metrics": {
     "firstClaimAt": "2026-10-31T21:17:38.753Z",
     "plannedStepCount": 5,

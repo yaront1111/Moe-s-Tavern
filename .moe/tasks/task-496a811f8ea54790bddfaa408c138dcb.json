@@ -101,24 +101,35 @@
     {
       "stepId": "step-6",
       "description": "Add scripts/tests/toolbox-final-gate.sh following copilot-final-gate.sh’s WSL interop. Under supplied seat TEMP (wslpath, fresh subfolder, Git ceiling), archive pinned HEAD with Windows Git for worktree pointers and overlay just this plan’s paths. Use Linux Node 24, no seat/provider variables. Install locked deps in snapshot only; build daemon and proxy before either full Vitest suite. Include scripts/tests/{local-runner*,compiler-lint,usage-report}.test.mjs, native-starters via node --import tsx --test from daemon, VS Code settings tests with its deps, both parity-check scripts and lint. Run EX-22’s JetBrains tests under the lease in the worktree. Parallelize independent legs, wait for all, propagate failures and require non-skipped EX-24 rows. Full wrapper postflights stay nightly.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/tests/toolbox-final-gate.sh"
       ],
-      "startedAt": "2026-12-23T15:21:29.138Z"
+      "modifiedFiles": [
+        "scripts/tests/toolbox-final-gate.sh",
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts"
+      ],
+      "note": "Added scripts/tests/toolbox-final-gate.sh (83 lines, shellcheck clean). It archives HEAD with Windows Git, overlays the plan's ten paths in a fresh folder under the given temp, installs and builds there, then runs eight legs in parallel: baselineRun.test.ts, the rest of the daemon suite, the proxy suite, the scripts/tests node suites, native-starters, the VS Code settings tests, both parity checks with lint, and EX-22's two JetBrains classes in the checkout. It needs all four EX-24 rows marked passed and the matched-pair line.\nChecked: a run without Gradle passed in 641 s (daemon 44 + 9109 passed, proxy 375, scripts 878, starters 30, VS Code 31); the JetBrains leg alone passed in 114 s (9 + 42 tests). With stub npm/npx/node, 14 faults (failed install, build, each leg, a skipped or missing row, no pair line) each gave a nonzero exit and no PASS line, and the control passed.\nFound and fixed on the way: a missing Windows program or script exited 0 through PowerShell, and a timeout left the snapshot behind.\nVitest runs with 8 workers and a 60 s default limit: on the Windows drive the default 31 workers fail healthy tests on Vitest's 5 s limit. No assertion or explicit limit changes.\nbaselineRun.test.ts: one spacing slip of mine from step 3 restored.",
+      "startedAt": "2026-12-23T15:21:29.138Z",
+      "completedAt": "2026-12-23T16:12:12.556Z"
     },
     {
       "stepId": "step-7",
       "description": "Verify once from the worktree root in PowerShell 7 with the jetbrains-gradle lease: run checkRefs[0] verbatim, release in finally. Record fresh output, elapsed time, paired outcomes and any unknowns.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run verbatim once, PowerShell 7, worktree root, jetbrains-gradle held for the run and released after it. EXIT 0 after 676 s in total (628 s by the script's own clock, before it deletes its snapshot). Last line: PASS toolbox-final-gate at 86cd0d5e9a5a1d56a7c339132fb7664be7965c34 (that HEAD plus this task's ten files).\n\nLegs, all exit 0: baseline 44 passed (562 s); daemon 328 files, 9109 passed, 20 skipped (262 s); proxy 375 passed (91 s); scripts 878 passed, 14 skipped (180 s); starters 30; VS Code settings 31; launchers PASS parity-check.sh, lint and parity-check.ps1; JetBrains ExcellencePanelTest 9 and MoeProjectConnectionTest 42, none skipped. All four EX-24 rows show a tick. None of the skipped tests is one of them: they are older tests that need another host (Windows, root, macOS, a pinned tool).\n\nPaired outcome (one fresh before/after pair, scripted fake CLI, held-out check): both arms accepted 1, rejected 0, launches 1/1/1, QA rejections 0, reopens 0, usage complete; advisory tool runs 0 before and 1 after (180 ms); the comparison gave no reason against the pair.\n\nUNKNOWN, not zero: token savings (the fake CLI invents its counters and no paid run is authorized), reasoningTokens in both arms, repairAttempts (no record reports it). NOT RUN: a paid batch, a real tool VM (the runs use a stand-in, so isolation is not tested here), the full wrapper postflights (nightly only, by the gate budget rail).",
+      "startedAt": "2026-12-23T16:12:12.591Z",
+      "completedAt": "2026-12-23T16:24:00.101Z"
     },
     {
       "stepId": "step-8",
       "description": "Whole-epic adversarial self-review: trace concurrent reload, cancellation, stale and hostile reports, late dashboard replies, unrelated proposal input and missing checker vs code failure. Confirm advisory output never repairs, qualifies, delivers or bypasses readiness.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T16:24:00.145Z"
     }
   ],
   "planRevision": 1,
@@ -236,7 +247,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T15:21:29.138Z",
+  "updatedAt": "2026-12-23T16:24:00.145Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -246,7 +257,7 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 5
+    "executedStepCount": 7
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -265,7 +276,9 @@
     "step-2",
     "step-3",
     "step-4",
-    "step-5"
+    "step-5",
+    "step-6",
+    "step-7"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",
