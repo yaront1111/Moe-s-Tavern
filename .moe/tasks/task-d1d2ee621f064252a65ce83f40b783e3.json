@@ -74,17 +74,23 @@
     {
       "stepId": "step-5",
       "description": "Keep the retry at ≤0 net lines: 46d6cad1 and e19343f4 already total +515/−115. To offset additions, share the duplicate retirement path in openClient’s onClose/onError, preserving stale-client rejection, GOING_AWAY, error-only close, lock boundaries and callback order. Keep all assertions; don’t compress unrelated code.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
       ],
-      "startedAt": "2026-12-23T12:58:44.311Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
+      ],
+      "note": "Merged onClose/onError retirement, keeping the stale check, GOING_AWAY flag and timer teardown under wsLock. Pending callbacks then error-only close, lazy status message, reconnect outside the lock. Reused the lock-held detach for synchronous connect failure and disconnect. Retry diff +90/-90; +400 net overall. Regression cd moe-jetbrains && ./gradlew test --rerun, Git Bash JDK 21 under jetbrains-gradle, exit 0 in 64 s: 784 total, 778 passed, 6 skipped, no failures/errors (40/40 connection). Released lease. git diff --check clean.",
+      "startedAt": "2026-12-23T12:58:44.311Z",
+      "completedAt": "2026-12-23T13:00:53.181Z"
     },
     {
       "stepId": "step-6",
       "description": "Verify from task root under jetbrains-gradle in Bash (Git Bash on Windows, JDK 21): `cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest`. Record fresh results for complete_task; release the lease.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T13:00:53.202Z"
     },
     {
       "stepId": "step-7",
@@ -130,12 +136,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T12:58:44.311Z",
+  "updatedAt": "2026-12-23T13:00:53.202Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 20,
+    "executedStepCount": 21,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -152,7 +158,8 @@
     "step-1",
     "step-2",
     "step-3",
-    "step-4"
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:49:22.332Z",
