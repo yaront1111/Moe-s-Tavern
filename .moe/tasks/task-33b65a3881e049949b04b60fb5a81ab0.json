@@ -55,8 +55,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -72,7 +72,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:18.451Z",
-  "updatedAt": "2026-12-23T22:20:26.396Z",
+  "updatedAt": "2026-12-23T22:24:51.393Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T19:06:27.346Z",
@@ -82,7 +82,9 @@
     "firstClaimAt": "2026-12-23T19:11:34.267Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T22:24:26.239Z",
+    "wallClockMs": 11571972
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -120,10 +122,11 @@
   "planApprovedAt": "2026-12-23T19:13:48.503Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-23T22:15:31Z",
-    "at": "2026-12-23T22:19:50.567Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T22:20:05Z",
+    "at": "2026-12-23T22:24:51.393Z"
   },
   "workStartedAt": "2026-12-23T22:15:49.554Z",
   "reviewStartedAt": "2026-12-23T22:19:18.890Z",
@@ -162,5 +165,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T22:24:26.239Z",
+  "reviewCompletedAt": "2026-12-23T22:24:26.239Z",
+  "reviewSummary": "Approved. Reviewed landed completion 9560661c (on moe/work-2026-10-24; tree 7f8a5041 = candidate treeSha): 5 files, +33/-6.\nRe-run on a git-archive snapshot, JDK 21, under jetbrains-gradle (released): the verification command exit 0 (MoeProjectInitializerTest 22, TerminalAgentLauncherTest 70 with 1 skipped, 0 failures); full JetBrains suite 790 tests, 6 skipped, 0 failures. Mutant (excellence not interactive + added to ALL_AGENTS_ROLES): both new tests fail (lines 463, 470).\nDoD1 by reading: Excellence entry after Governor via buildProviderMenu (same providers) -> startAgent(project, \"excellence\"). DoD2: new test covers PowerShell, Bash and both WSL routes, Claude interactive unless exec. DoD3: list pinned to the four roles and used by startAgents. DoD4: exit 0.\nmoe-agent.ps1/.sh accept the role; older roles' commands unchanged.\nNot verified: popup not clicked in a running IDE; ROLE_NAMES fallback has no unit test (per plan). PLUGIN_SPEC.md:32 / UI_SPEC.md:17 still list four roles; already handed to XA-11.",
+  "requiredCheckAtDone": null
 }

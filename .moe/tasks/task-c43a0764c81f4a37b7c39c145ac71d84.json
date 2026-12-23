@@ -65,7 +65,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:45:59.958Z",
-  "updatedAt": "2026-12-23T22:22:40.220Z",
+  "updatedAt": "2026-12-23T22:22:45.762Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:17.826Z",
@@ -79,7 +79,8 @@
   },
   "contextFetchedBy": [
     "architect-eef8457c",
-    "worker-0208be19"
+    "worker-0208be19",
+    "qa-ea1df29e"
   ],
   "tier": "light",
   "effort": "high",

@@ -11,10 +11,56 @@
     "The final note lists the steps to install the build and to start the first run."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3c03da39",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Create `scripts/tests/excellence-e2e.test.mjs`: the real launcher, and the real daemon and proxy from the `dist` folders of the same checkout, with a fake `claude`. Engine: bash on Linux, Windows PowerShell 5.1 on Windows (the plugin's route). A missing `dist` fails the test; it does not skip. Follow the launch fixture of excellence-seat.test.mjs and `startDaemon` of copilot-smoke.mjs. The traps are in planningNotes.risks.\n\nThe fake CLI takes the moe server from the config that the launcher gives it (`--mcp-config`, else `<project>/.mcp.json`) and starts one proxy process per call, without `initialize`.\n\n- Excellence seat: the first prompt names its worker id and the 7 days; its worker record is in the team Excellence; search returns the shared command; create_task sent with status WORKING and createdBy HUMAN gives BACKLOG and EXCELLENCE; claim_next_task is NOT_ALLOWED and a waiting PLANNING task stays unassigned.\n- An architect seat that holds this PLANNING task runs `moe-tool <id> 'a b'`, by name, in a shell of its system.\n- Then a governor seat finds the result as `last` in search (passed, the architect's id), and the same moe-tool line prints the saved result. The job ran exactly once.\n\nName the file in a step of its own in ci.yml, in build-all-platforms after the daemon and proxy builds, with `if: runner.os != 'macOS'`.",
+      "status": "PENDING",
+      "affectedFiles": [
+        ".github/workflows/ci.yml"
+      ],
+      "newFiles": [
+        "scripts/tests/excellence-e2e.test.mjs"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Replace `scripts/tests/toolbox-final-gate.sh` by `scripts/tests/excellence-final-gate.sh`: same frame, new legs, old file deleted. Do not copy the frame. EX-24 is done, nothing calls the old script, and the legs you drop (native starters, VS Code settings, compiler-lint, most local-runner files) run in ci.yml on every push.\n\nLegs, in parallel after the builds:\n- the daemon suite (baselineRun apart, as today) and the proxy suite;\n- Linux `node --test`: excellence-e2e, excellence-seat, moe-tool, moe-tool-shell, agent-git-guard, protected-agent-command, seat-registration, taskless-handoff, prompt-cache-launcher, usage-report, usage-receipt, local-runner-bundle, ci-workflows;\n- Windows `node --test --test-concurrency=2`: excellence-e2e, excellence-seat, moe-tool, moe-tool-shell. Windows cannot see the memory snapshot. Give them a second snapshot of the same files beside `logs`, with its own npm ci and builds, and a TEMP inside that gate folder;\n- both parity checks and lint;\n- JetBrains, in the checkout: TerminalAgentLauncherTest and MoeProjectInitializerTest (XA-9), ExcellencePanelTest and MoeProjectConnectionTest (the unchanged Excellence tab).\n\nEach leg prints its test counts and seconds. The end-to-end rows must show as passed in both logs, as `ROWS` does today. `OWN` names this task's files. Say in the header that the Windows rows of agent-git-guard and protected-agent-command stay nightly.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/tests/toolbox-final-gate.sh"
+      ],
+      "newFiles": [
+        "scripts/tests/excellence-final-gate.sh"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Correct the texts that the landed code made wrong.\n- `docs/roles/excellence.md`: step 3 says that `moe.toolbox` result shows who ran each shared command and how often. It returns only the last five runs. Say so, and say how to count: one `logs/moe-tools/<id>.*.json` per run in the project root, kept for 30 days. A call that got a saved result leaves no file, so count `moe-tool <id>` in the transcripts too. Add the optional `lines` to the form of an entry. Check the other sentences on shared commands against XA-15 and XA-16 as landed.\n- Regenerate `initFiles.ts` and write it back as mem:convention-role-doc-edits-regenerate-initfiles says; it must equal the generator's output byte for byte.\n- `docs/PLUGIN_SPEC.md:32` and `docs/UI_SPEC.md:17`: the Agents menu also launches Excellence.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "docs/roles/excellence.md",
+        "packages/moe-daemon/src/generated/initFiles.ts",
+        "docs/PLUGIN_SPEC.md",
+        "docs/UI_SPEC.md"
+      ]
+    },
+    {
+      "stepId": "step-4",
+      "description": "Verification: from the root of the task worktree in PowerShell 7, hold the `jetbrains-gradle` lease, run executionContract.checkRefs[0], and release the lease. Do not start it from Git Bash, which rewrites /mnt paths. Pass: exit 0 and the last line `PASS excellence-final-gate at <sha>`. Put the wall time and the counts of each leg in the step note. If it needs more than 20 minutes, cut or split legs; do not raise the limit.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-5",
+      "description": "Adversarial self-review of the whole epic diff. Read the completion commits of all rows of the epic (some rows have several), not a range: other epics landed in between.\nLook for:\n- a change for architect, worker, QA or governor outside the four exceptions of epic rail 1. task-67c26d78 lower-cases the role name for every role in moe-agent.ps1. Report it as a bug fix that changes only a mixed-case launch;\n- any change to ExcellencePanel.kt or server/excellence.ts;\n- a way for the daemon to run a shared command, or for an Excellence seat to move its own task out of BACKLOG.\nIf a defect needs code outside this plan's files, file it with moe.create_task and name it in the final note. After any edit here, run the gate again.\n\nThe final note (completionSummary) gives the gate numbers, the result of this review, and the steps for the owner: build the plugin, install it in the IDE, restart, then Agents > Excellence. Check each step against docs/DEVELOPMENT.md and scripts/install-all.ps1. Say that the trial on OSIOS was not run.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -51,16 +97,64 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-23T22:22:41.196Z",
+  "updatedAt": "2026-12-23T22:24:10.574Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T22:02:51.863Z"
+    "firstClaimAt": "2026-12-23T22:02:51.863Z",
+    "plannedStepCount": 5,
+    "plannedDistinctFileCount": 8
   },
   "contextFetchedBy": [
     "architect-3c03da39"
-  ]
+  ],
+  "tier": "heavy",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.3-astra",
+  "planSizeWarnings": [
+    "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T22:23:32.610Z",
+  "executionContract": {
+    "reuse": [
+      "scripts/tests/toolbox-final-gate.sh: memory snapshot, clean environment, start/collect/windows helpers. It becomes the new gate.",
+      "scripts/tests/excellence-seat.test.mjs launch() and scripts/tests/copilot-smoke.mjs startDaemon(): patterns for the end-to-end fixture."
+    ],
+    "sourceAssumptions": [
+      "scripts/moe-agent.sh writes <project>/.mcp.json; scripts/moe-agent.ps1 passes --mcp-config with a temp file. Both name the moe proxy command, its arguments and its environment.",
+      "packages/moe-proxy/src/index.ts: a session without `initialize` waits for the reply of a request after stdin ends, so one process per call works.",
+      "docs/roles/excellence.md step 3 holds the sentence on `moe.toolbox` result that XA-15 does not fulfil: it returns at most five runs."
+    ],
+    "checkRefs": [
+      "wsl.exe -d Ubuntu-24.04 -e timeout 1200s bash scripts/tests/excellence-final-gate.sh \"$env:TEMP\""
+    ]
+  },
+  "planningNotes": {
+    "risks": "Traps from a trial run of the step 1 flow at 120a8ecc, with `node scripts/moe-tool.mjs` because XA-15 and XA-16 had not landed. It passed on Linux (11 s) and on Windows PowerShell 5.1 (about 2 min, seats one after another).\n- Set MOE_DISABLE_HEARTBEAT=1. Otherwise the `sleep` of the heartbeat sidecar keeps the Bash launcher's output pipe open and each seat seems to take 60 s longer.\n- Create the PLANNING task, without a workerId, before the architect seat starts. An architect without a task starts no CLI.\n- The project needs its own Git repository with one commit, and `.moe/` and `.mcp.json` in .gitignore (mem:gotcha-launcher-test-project-needs-own-git). Keep the run counter and the call log outside the project: a new file in it changes the source, and then no saved result is used.\n- Do not set MOE_PROXY_PATH. The launcher then finds the proxy of its own checkout.\n- Start the daemon with HOME and USERPROFILE inside the fixture, and stop it with its own `stop` command, also when the test fails.\n\nGate timing measured on this host: all listed Linux launcher files except excellence-e2e, moe-tool-shell, ci-workflows and local-runner-bundle passed in the memory namespace, 90 s in parallel. ci-workflows needs `examples/` and local-runner-bundle needs `moe-vscode/` in the snapshot, so archive the whole tree. On Windows under load excellence-seat took 105 s, and moe-tool was not finished after 280 s, with every finished test green."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "bfb7fc1f7f90a8ef2c177a2db8fde97c1ad625ba",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T22:23:32.648Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-3c03da39@2026-12-23T22:02:38Z",
+    "at": "2026-12-23T22:24:10.574Z"
+  }
 }
