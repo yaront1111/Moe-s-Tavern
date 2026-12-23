@@ -102,7 +102,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:11.802Z",
-  "updatedAt": "2026-12-23T19:07:22.534Z",
+  "updatedAt": "2026-12-23T19:08:10.358Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.271Z",
@@ -156,11 +156,10 @@
   "planApprovedAt": "2026-12-23T18:55:14.767Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T18:48:31Z",
-    "at": "2026-12-23T18:55:43.459Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-23T19:01:32Z",
+    "at": "2026-12-23T19:08:10.358Z"
   },
   "workStartedAt": "2026-12-23T19:02:38.624Z",
   "reviewStartedAt": "2026-12-23T19:07:22.532Z",
@@ -178,5 +177,26 @@
     "packages/moe-daemon/src/server/McpAdapter.test.ts",
     "packages/moe-daemon/CLAUDE.md"
   ],
-  "completionSummary": "Excellence lists exactly its 14 agent tools. MCP dispatch rejects disallowed calls before resolving task IDs or invoking the handler, including inside batches; wrapper calls and launcher/target-ID exceptions still dispatch. Other roles, role-less callers, and team-role precedence are unchanged. The daemon guide documents the workflow guard and the separate XA-5 create_task cap. Verified: 65 tests across 3 files, TypeScript, parity and role-doc lint all passed."
+  "completionSummary": "Excellence lists exactly its 14 agent tools. MCP dispatch rejects disallowed calls before resolving task IDs or invoking the handler, including inside batches; wrapper calls and launcher/target-ID exceptions still dispatch. Other roles, role-less callers, and team-role precedence are unchanged. The daemon guide documents the workflow guard and the separate XA-5 create_task cap. Verified: 65 tests across 3 files, TypeScript, parity and role-doc lint all passed.",
+  "commits": [
+    {
+      "sha": "b8dae838ec04cfddcffba145631750ab78193ec2",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-23T19:01:32Z",
+      "paths": [
+        "packages/moe-daemon/CLAUDE.md",
+        "packages/moe-daemon/src/server/McpAdapter.test.ts",
+        "packages/moe-daemon/src/server/McpAdapter.ts",
+        "packages/moe-daemon/src/tools/index.ts",
+        "packages/moe-daemon/src/tools/toolAudience.test.ts"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-23T19:08:10.358Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
