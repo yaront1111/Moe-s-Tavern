@@ -83,8 +83,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -96,12 +96,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:09:51.351Z",
-  "updatedAt": "2026-12-23T19:21:28.195Z",
+  "updatedAt": "2026-12-23T19:27:17.947Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:10:42.016Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 7,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-23T19:26:56.602Z",
+    "wallClockMs": 8174586
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -157,10 +159,11 @@
   "planApprovedAt": "2026-12-23T17:15:34.802Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-23T19:00:07Z",
-    "at": "2026-12-23T19:18:46.222Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-23T19:21:22Z",
+    "at": "2026-12-23T19:27:17.947Z"
   },
   "workStartedAt": "2026-12-23T19:00:50.364Z",
   "reviewStartedAt": "2026-12-23T19:17:57.924Z",
@@ -203,5 +206,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:26:56.602Z",
+  "reviewCompletedAt": "2026-12-23T19:26:56.602Z",
+  "reviewSummary": "Reviewed completion 3b326828 (on moe/work-2026-10-24, pushed; 7 files, +413/-22, net 391).\n\nRe-run by QA:\n- checkRefs[0] verbatim: exit 0; docs test 6/6, tsc clean, vitest 146 passed, 8 skipped.\n- Both changed test files on Linux (WSL, node 24.21.0): 53 passed, 2 Windows-only skips.\n- parity-check.sh and npm run lint: exit 0.\n- Old cli.ts: 10 tests fail. Mutants (no empty-window guard, watch never measures, no attempt bound) are each caught.\n- Built dist, real startAccountWatch and its own process launch, fake codex app server: parked lease freed in 2.2 s (100% to 3%); the signed-out account's file unchanged, reason logged; the account email never appeared in the output.\n\nDoD:\n1. Met. refreshCodex uses the existing codex-sample helper and replaceSample. AccountsPanel.kt runs `refresh` with no id, so no Kotlin change is needed.\n2. Met. A spent pool is re-measured per account every 10 minutes, failures included.\n3. Met. Signed-out, API key, empty, expired and no-answer cases keep the file byte-identical and name the reason.\n4. Met. Both docs updated; the old message is gone.\n\nBoth plan deviations (interval per account; Windows tree kill after 45 s by own PID) are justified and tested.\n\nNot verified: macOS, a real signed-in Codex account, the button in a running IDE.\n\nNotes, not blocking:\n- A refusal stored below the switch point is cleared by a measurement, so if the provider still refuses, a seat may relaunch about every 10 minutes. The plan accepts this.\n- `refresh` without an id stops at a missing claude before it reaches Codex (existing Claude behaviour); the daemon's per-id run is unaffected.\n- A manual refresh with a hung codex.cmd leaves that process: task-0bd17837.\n\nComplexity pass: lean already, net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
