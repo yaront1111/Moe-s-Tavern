@@ -11,12 +11,13 @@
     {
       "stepId": "step-1",
       "description": "Test first. In src/state/attemptHandback.test.ts add 'unblock_worker' to the describe.each loss list of \"worker lost after the last step, before complete_task\", with its own branch in loseSeat() that walks the real path: another task holds a resource, report_blocked with that resourceId parks task-W (granted false), set_task_status returns it to WORKING, then unblock_worker without retryTask. Before the unblock, assert that the row is WORKING and still assigned and that the worker is still BLOCKED. Seed the holder task in REVIEW: the worktree row's next claim is by WORKING status only and must not be able to take the holder. Also let the \"attempt has no workspace mode\" row run for this loss, without adding it to `cleanups` (those expect the worker record to be gone). Only the new worktree row fails before the fix; the shared and absent-mode rows already pass. BLOCKED staying BLOCKED is already covered in unblockWorker.test.ts.\n\nFix: in src/tools/unblockWorker.ts pass 'requeue' and assignedWorkspaceMode(state, owned) to nextStatusForRelease, as releaseTask.ts does for an assigned row. The resolveBlocks arm does not change.\n\nDoc: in packages/moe-daemon/CLAUDE.md, Release routing, add `unblock_worker` to the callers for which `assignedWorkspaceMode` reads the newest attempt (\"for deregistration, an assigned `release_task`, ...\"). docs/MCP_SERVER.md stays as it is: its unblock_worker notes remain true.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/unblockWorker.ts",
         "packages/moe-daemon/src/state/attemptHandback.test.ts",
         "packages/moe-daemon/CLAUDE.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T21:29:06.229Z"
     },
     {
       "stepId": "step-2",
@@ -48,7 +49,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:56:35.155Z",
-  "updatedAt": "2026-12-23T21:28:48.741Z",
+  "updatedAt": "2026-12-23T21:29:06.229Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:04.137Z",
@@ -98,5 +99,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-eef8457c@2026-12-23T21:24:49Z",
     "at": "2026-12-23T21:28:38.445Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T21:29:06.229Z"
 }
