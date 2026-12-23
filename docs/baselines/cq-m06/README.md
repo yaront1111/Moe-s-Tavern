@@ -121,11 +121,13 @@ The expected environment refusal (E4) was observed on an earlier scratch task be
 - The passing plan protected only the existing `test/add.test.js`. The earlier sub task (`task-8281e8c8`)
   landed but QA refused `protected-check-changed:test/sub.test.js` with `assertionRoots: ["test"]`
   (task-d4671b00). The earlier mul task (`task-1e7f2e0d`) failed landing retry with
-  `EXECUTION_EVIDENCE_INELIGIBLE` (task-8a8f5caf). CQ-M07 waits for both fixes, but this real-VM run
+  `EXECUTION_EVIDENCE_INELIGIBLE` (task-8a8f5caf). Both fixes subsequently landed, but this real-VM run
   exercised neither fix. A passing task does not erase those failures.
 - Subsequent refusal-path review at `fa8b2c1d` reproduced a host-CLI fallback when the readiness RPC fails
   and a routed mention permits a taskless launch (task-56d6620a). This used a fake CLI, not a VM run;
-  the passing real-VM task did not exercise that failure path. Final activation acceptance requires its fix.
+  the passing real-VM task did not exercise that failure path. Its fail-closed fix landed as `2457897e`;
+  the bounded readiness gate passed on Bash, Windows PowerShell 5.1 and pwsh 7 (`comment-534726d7`).
+  Those fake-provider checks are not real-VM coverage of the fix.
 - Windows certify required host workarounds: an IPv4 hosts-file pin for `cloud-images.ubuntu.com` after
   IPv6 connection failures, and resetting the `.moe` ACL to the account, SYSTEM and Administrators after
   OpenSSH refused a key readable by Everyone/Users. `comment-749ceb14` records both; the ACL product fix
