@@ -57,4 +57,5 @@ Set these under GitHub → Settings → Secrets and variables → Actions.
 ## After the run
 
 - Check the GitHub Release page, `npm view moe-daemon version`, `npm view moe-proxy version`, both VS Code listings, and the JetBrains Marketplace (first version: wait for moderation).
+- Once the Release has its ZIP and `.vsix` attached, update the pinned release links, file names and version notes in `README.md` and `docs/index.html`.
 - To retry a failed run, fix the cause, delete the tag and the draft/failed Release, and push the tag again. npm refuses to re-publish an existing version, so a run that already published to npm needs a new patch version.

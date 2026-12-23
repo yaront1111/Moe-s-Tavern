@@ -76,7 +76,7 @@
                 </div>
                 <div class="feature">
                     <h3>Credentials Stay with Claude</h3>
-                    <p>Each account is its own Claude config folder, signed in through Claude's own login. Moe never reads, copies, or stores a credential.</p>
+                    <p>Each account is its own Claude config folder, signed in through Claude's own login. For ordinary host launches, Moe never reads, copies, or stores a credential. A Claude seat in VM mode instead receives the account's short-lived access token, or a VM token you chose to store.</p>
                 </div>
             </div>
 
@@ -86,7 +86,7 @@
 moe-daemon accounts login acct-1             # Claude's own sign-in for that account
 moe-daemon accounts check                    # exits 0 when every account is on a subscription
 moe-daemon accounts refresh                  # re-measure usage, e.g. after you reset an account's limit</code></pre>
-            <p>New on the <code>main</code> branch: <a href="#getting-started">build from source</a> to use it before the next release. <a href="https://github.com/yaront1111/Moe-s-Tavern#run-claude-agents-across-several-accounts">Read the full guide</a>.</p>
+            <p>Not in v0.8.0. The 0.9.0 release has it as source only, with no plugin files, so <a href="#getting-started">build from source</a> to use it. <a href="https://github.com/yaront1111/Moe-s-Tavern#run-claude-agents-across-several-accounts">Read the full guide</a>.</p>
 
             <p class="terms-note"><strong>Use your own accounts, within Anthropic's terms.</strong> Rotation only chooses which of your accounts a new session starts on; it never raises a limit. Pro and Max limits <a href="https://code.claude.com/docs/en/legal-and-compliance">assume ordinary, individual use</a>, and logins <a href="https://www.anthropic.com/legal/consumer-terms">may not be shared</a>, so check that your setup fits before relying on it. If you run a large, always-on fleet, API keys or a Team or Enterprise plan are the better fit.</p>
         </div>
@@ -127,8 +127,8 @@ moe-daemon accounts refresh                  # re-measure usage, e.g. after you 
     <section class="getting-started" id="getting-started">
         <div class="container">
             <h2>Getting Started</h2>
-            <p><strong>Install a release:</strong> download the plugin from the <a href="https://github.com/yaront1111/Moe-s-Tavern/releases/latest">latest GitHub Release</a>: <code>moe-jetbrains-&lt;version&gt;.zip</code> for JetBrains IDEs, or <code>moe-vscode-&lt;version&gt;.vsix</code> for VS Code and Antigravity. The IDE plugins bundle the daemon and proxy; you still need Node.js and a coding CLI (Claude Code, Codex, Antigravity, Grok Build, or GitHub Copilot CLI). JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet.</p>
-            <p><strong>Build from source:</strong> <a href="https://github.com/yaront1111/Moe-s-Tavern/archive/refs/heads/main.zip">download the source ZIP</a>, extract it, and open a terminal in the extracted Moe folder. The installer handles missing dependencies, installs your coding CLI, and builds Moe and the board plugin. Build from source to use <a href="#accounts">Claude account rotation</a> before the next release.</p>
+            <p><strong>Install a release:</strong> download the plugin from the <a href="https://github.com/yaront1111/Moe-s-Tavern/releases/tag/v0.8.0">v0.8.0 GitHub Release</a>: <code>moe-jetbrains-0.8.0.zip</code> for JetBrains IDEs, or <code>moe-vscode-0.8.0.vsix</code> for VS Code and Antigravity. The IDE plugins bundle the daemon and proxy; you still need Node.js and a coding CLI (Claude Code, Codex, Gemini CLI, or Grok Build). The Antigravity CLI and GitHub Copilot CLI need a source build. JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet.</p>
+            <p><strong>Build from source:</strong> <a href="https://github.com/yaront1111/Moe-s-Tavern/archive/refs/heads/main.zip">download the source ZIP</a>, extract it, and open a terminal in the extracted Moe folder. The installer handles missing dependencies, installs your coding CLI, and builds Moe and the board plugin. <a href="#accounts">Claude account rotation</a> is not in v0.8.0, and 0.9.0 has it as source only, so build from source to use it.</p>
             <p>Use a JetBrains IDE for the board. Automatic dependency installation supports Windows with WinGet, macOS with Homebrew and Command Line Tools, and Linux with apt-get or dnf. It may request operating system permission to install system packages.</p>
 
             <div class="platform-tabs">

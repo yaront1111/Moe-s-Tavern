@@ -11,7 +11,7 @@ Run Claude Code, Codex, Antigravity (agy), Grok Build, and GitHub Copilot CLI th
 
 **[Get started](#get-started) · [See the workflow](#how-it-works) · [Features](#what-you-get) · [Claude accounts](#run-claude-agents-across-several-accounts) · [Documentation](#documentation)**
 
-> **New on `main`:** [Claude account rotation](#run-claude-agents-across-several-accounts), the [Project Toolbox](#project-toolbox), the [Excellence dashboard](#excellence-dashboard), and [VM mode](#vm-mode). These opt-in features are off until configured or started. [Build from source](#1-build-from-source) to use them before the next release.
+> **New since v0.8.0:** [Claude account rotation](#run-claude-agents-across-several-accounts), the [Project Toolbox](#project-toolbox), the [Excellence dashboard](#excellence-dashboard), and [VM mode](#vm-mode). These opt-in features are off until configured or started. No release with plugin files has them yet; [build from source](#1-build-from-source) to use them.
 
 ![Moe's JetBrains board showing tasks grouped by epic across Backlog, Planning, Working, Review, and Done.](https://github.com/user-attachments/assets/cc68f17b-137f-42f3-b90c-eba0b68ba032)
 
@@ -71,14 +71,14 @@ The first-run path below uses **JetBrains and one small task**. The [full walkth
 
 ### Install a release
 
-Download the plugin from the [latest GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases/latest):
+Download the plugin from the [v0.8.0 GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases/tag/v0.8.0):
 
-- **JetBrains** — `moe-jetbrains-<version>.zip`. Open **Settings / Preferences → Plugins → gear icon → Install Plugin from Disk**, select the ZIP, and restart the IDE.
-- **VS Code / Antigravity** — `moe-vscode-<version>.vsix`. Install it with **Extensions: Install from VSIX**, open your target project, then run **Moe: Connect to Daemon**.
+- **JetBrains** — `moe-jetbrains-0.8.0.zip`. Open **Settings / Preferences → Plugins → gear icon → Install Plugin from Disk**, select the ZIP, and restart the IDE.
+- **VS Code / Antigravity** — `moe-vscode-0.8.0.vsix`. Install it with **Extensions: Install from VSIX**, open your target project, then run **Moe: Connect to Daemon**.
 
-The plugins bundle their own daemon and proxy. You still need Node.js on PATH and one coding CLI (Claude Code, Codex, Antigravity (agy), Grok Build, or GitHub Copilot CLI) installed and signed in. After installing, continue at [step 2](#2-open-the-board).
+The plugins bundle their own daemon and proxy. You still need Node.js on PATH and one coding CLI (Claude Code, Codex, Gemini CLI, or Grok Build) installed and signed in. Antigravity (agy) and GitHub Copilot CLI need a [source build](#1-build-from-source). After installing, continue at [step 2](#2-open-the-board).
 
-> JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet. The new features described below arrived after v0.8.0; [build from source](#1-build-from-source) to use them before the next release.
+> JetBrains Marketplace, VS Code Marketplace, Open VSX, and npm listings are not published yet. The 0.9.0 release is source only, with no plugin files: it has Claude account rotation, but not Codex accounts, the Project Toolbox, or the Excellence dashboard. None of the new features described below is in v0.8.0; [build from source](#1-build-from-source) to get all of them.
 
 ### 1. Build from source
 
@@ -122,7 +122,7 @@ Keep the Moe folder after installation. Open a **new terminal**, go to your targ
 2. Select the ZIP in `moe-jetbrains/build/distributions/` and restart the IDE. (If you installed a release ZIP, skip 1–2.)
 3. Open **your target Git project**, then open the **Moe** tool window. The plugin initializes `.moe/` and starts the daemon. Wait for **Connected**.
 
-The ZIP and `.vsix` attached to each [GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases) are built from that release's tag. If you built from source, install the plugin you built so it matches your checkout.
+The ZIP and `.vsix` attached to a [GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases) are built from that release's tag; 0.9.0 has none. If you built from source, install the plugin you built so it matches your checkout.
 
 ### 3. Run your first task
 
@@ -164,7 +164,7 @@ The architect, worker and QA each run `codex exec` once per task. After the arch
 <details>
 <summary>Use VS Code / Antigravity</summary>
 
-Install the `.vsix` from the [latest GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases/latest), or build the [VS Code / Antigravity extension](moe-vscode/README.md) from source: run the installer above, then open a new terminal in the Moe folder:
+Install `moe-vscode-0.8.0.vsix` from the [v0.8.0 GitHub Release](https://github.com/yaront1111/Moe-s-Tavern/releases/tag/v0.8.0), or build the [VS Code / Antigravity extension](moe-vscode/README.md) from source: run the installer above, then open a new terminal in the Moe folder:
 
 **Windows:**
 
@@ -221,7 +221,7 @@ Moe checks the Codex usage windows after each run. It skips an account that reac
 
 ## Run Claude agents across several accounts
 
-> **New on `main`**, not in v0.8.0. [Build from source](#1-build-from-source) to use it before the next release.
+> **Not in v0.8.0.** The 0.9.0 release has it as source only, with no plugin files, so [build from source](#1-build-from-source) to use it.
 
 Have more than one Claude subscription account? Sign each one in once, and Moe picks the account each Claude Code session starts on. It fills the accounts in your order and moves to the next one once any usage window of the active account (5-hour or weekly) reaches the switch point, 90% by default.
 
