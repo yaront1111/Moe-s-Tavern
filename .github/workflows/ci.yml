@@ -154,6 +154,10 @@ jobs:
           name: daemon-coverage${{ inputs.artifact-suffix }}
           path: packages/moe-daemon/coverage/
 
+      - name: Test the example toolbox tools
+        run: node --import tsx --test ../../examples/native-starters/build-checks.test.mjs ../../examples/native-starters/contracts.test.mjs ../../examples/native-starters/native.test.mjs ../../examples/toolbox/tools.test.mjs
+        working-directory: packages/moe-daemon
+
       - name: Install and build proxy
         run: |
           npm install --no-audit --no-fund

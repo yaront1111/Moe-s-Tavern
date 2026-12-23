@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix, relative } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 // Pull requests run ci.yml's fast set; nightly.yml calls ci.yml with full: true, which adds the long suites.
 // These rows pin that split, so a long suite cannot drift back into PR CI, or out of the nightly, unnoticed.
 // R7 keeps every scripts/tests/*.test.mjs in one of the two, or in SKIP with the reason it runs nowhere.
+// R8 keeps every examples/**/*.test.mjs in CI without exceptions.
 const read = (file) => readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const ci = read('ci.yml');
 const nightly = read('nightly.yml');
@@ -43,13 +45,18 @@ function blocks(source, indent) {
 }
 const jobs = blocks(blocks(ci, 0).jobs, 2);
 
-// Each `- ` step of a job: its name, its if: guard and its run commands, one per line.
+// Each `- ` step of a job: its name, if: guard, working directory and run commands, one per line.
 function steps(job) {
   return job.split(/\n {6}- /).slice(1).map((text) => {
     const single = /^ {8}run: (?!\|)(.+)$/m.exec(text);
     const block = /^ {8}run: \|\n((?: {10}.*\n?)*)/m.exec(text);
     const commands = single ? [single[1]] : (block?.[1] ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-    return { name: /^name: (.+)$/m.exec(text)?.[1] ?? text.split('\n')[0], guard: /^ {8}if: (.+)$/m.exec(text)?.[1] ?? '', commands };
+    return {
+      name: /^name: (.+)$/m.exec(text)?.[1] ?? text.split('\n')[0],
+      guard: /^ {8}if: (.+)$/m.exec(text)?.[1] ?? '',
+      workingDirectory: /^ {8}working-directory: (.+)$/m.exec(text)?.[1] ?? '',
+      commands,
+    };
   });
 }
 const all = Object.entries(jobs).flatMap(([id, text]) => steps(text).map((step) => ({ ...step, job: id })));
@@ -179,9 +186,12 @@ esac
 
 // A file SKIP names runs in no workflow: file name -> why, plus its fix row (task-...) when the suite is broken.
 const SKIP = {};
+const named = new Set(all.flatMap(({ commands, workingDirectory }) => commands.flatMap((line) => {
+  const match = /^node (?:--import tsx )?--test (.+)$/.exec(line);
+  return match ? match[1].split(/\s+/).map((word) => posix.join(workingDirectory, word)) : [];
+})));
 
 test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says why not', () => {
-  const named = new Set(all.flatMap((step) => step.commands).filter((line) => line.startsWith('node --test ')).flatMap((line) => line.split(/\s+/)));
   const files = readdirSync(new URL('.', import.meta.url)).filter((name) => name.endsWith('.test.mjs'));
   assert.ok(files.includes('ci-workflows.test.mjs'), `listed the wrong directory: ${files.length} files`);
   assert.deepEqual(files.filter((name) => !named.has(`scripts/tests/${name}`) && !Object.hasOwn(SKIP, name)), [],
@@ -191,4 +201,15 @@ test('R7: every scripts/tests/*.test.mjs is run by a ci.yml step, or SKIP says w
     assert.ok(!named.has(`scripts/tests/${name}`), `SKIP names ${name}, which a ci.yml step runs`);
     assert.ok(typeof reason === 'string' && reason.trim() !== '', `SKIP gives ${name} no reason`);
   }
+});
+
+test('R8: every examples/**/*.test.mjs is run by a ci.yml step', () => {
+  const examples = fileURLToPath(new URL('../../examples/', import.meta.url));
+  const files = readdirSync(examples, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith('.test.mjs'))
+    .map((file) => relative(examples, join(file.parentPath, file.name)).replaceAll('\\', '/'))
+    .sort();
+  assert.ok(files.includes('native-starters/native.test.mjs'), `listed the wrong directory: ${files.length} files`);
+  assert.deepEqual(files.filter((name) => !named.has(`examples/${name}`)), [],
+    'name each example test file in a ci.yml `node --test` or `node --import tsx --test` step');
 });
