@@ -1,8 +1,10 @@
 # CQ-M07n1: twin of postflight-vm-route.sh, without the sh-only WSL rows.
 # Run alone with powershell.exe or pwsh.exe -NoProfile -File this-file.ps1.
 # Exit 0 = all rows passed, 1 = assertion failed, 2 = harness fault; never SKIP.
+# -SguOnly runs only [strong gate]'s in-process SGU rows, then prints 'PASS SGU U1-U9'.
 [CmdletBinding()]
-param([switch]$ReadinessOnly)
+param([switch]$ReadinessOnly, [switch]$SguOnly)
+if ($ReadinessOnly -and $SguOnly) { [Console]::Error.WriteLine('harness: -ReadinessOnly and -SguOnly cannot be combined'); exit 2 }
 $ErrorActionPreference = 'Stop'
 $savedEnv = @{}
 Get-ChildItem Env: | ForEach-Object { $savedEnv[$_.Name] = $_.Value }
@@ -1552,6 +1554,7 @@ function Invoke-SgvRows {
 # twin in process; the last output line must be EXPECTED, and the credentials restored.
 function Invoke-SguRow([string]$Row, [string]$Want, [hashtable]$Set = @{}, [string]$Rel = '', [bool]$Protected = $false, [int]$Grace = 120) {
     Remove-Item -LiteralPath $sguEv -ErrorAction SilentlyContinue
+    if ("$($Set.FAKE_CHECK_DISPATCH)" -like 'hang*') { function Start-Process { Start-SguDispatch @args } }   # U5 and U8, in this scope only
     $err = New-Object IO.StringWriter; $prevErr = [Console]::Error; $text = @()
     foreach ($k in $Set.Keys) { Set-Item -LiteralPath "Env:\$k" -Value $Set[$k] }
     try {
@@ -1584,6 +1587,21 @@ function Wait-SguDispatch([string]$Row) {
     for ($i = 0; $i -lt 300 -and -not @(Read-VmeJsonl $sguEv | Where-Object { $_.tool -ceq 'check-dispatch' }).Count; $i++) { Start-Sleep -Milliseconds 100 }
     if (-not @(Read-VmeJsonl $sguEv | Where-Object { $_.tool -ceq 'check-dispatch' }).Count) { throw "VM ROUTE FAILED ([strong gate] $Row): the dispatch never started" }
 }
+# Start-SguDispatch -- Start-Process for U5, U8 and U9 (task-060e3001). The wrapper starts its 1 s bound when Start-Process returns,
+# so this hands it the real process only once the fake's row exists: a slow start cannot use up the bound. A fake that never starts,
+# or that starts early because the stub lost its delay, is ended through the held process, and the wrapper's NO_REPORT fails the row.
+function Start-SguDispatch {
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $ready = $false
+    $p = Microsoft.PowerShell.Management\Start-Process @args; $null = $p.Handle
+    try {
+        Wait-SguDispatch $Row; $ms = $clock.ElapsedMilliseconds
+        if ($ms -le 1000) { throw "VM ROUTE FAILED ([strong gate] $Row): the fake dispatcher started after $ms ms, not past the 1 s bound" }
+        $ready = $true
+    } catch { [Console]::Error.WriteLine($_.Exception.Message); throw }
+    finally { if (-not $ready) { try { $p.Kill(); $null = $p.WaitForExit(5000) } catch {} } }
+    [Console]::WriteLine("[strong gate] ${Row}: the fake dispatcher started $ms ms after its launch; the 1 s bound starts now")
+    $script:SguClock = [Diagnostics.Stopwatch]::StartNew(); return $p   # U5 and U8 are timed from here, not from the launch
+}
 function Invoke-SguRows {
     Write-Host '[strong gate] SGU: Invoke-MoeCheckDispatch in process: the bundled CLI, the override, the bound, the stop, the project top'
     Invoke-SguRow U1 'rc=1 code=RUNNER_SEAM_UNAVAILABLE' @{ FAKE_CHECK_DISPATCH = 'code'; FAKE_CHECK_DISPATCH_CODE = 'RUNNER_SEAM_UNAVAILABLE' }
@@ -1597,15 +1615,13 @@ function Invoke-SguRows {
         Invoke-SguRow "U4 $bound" 'rc=1 code=MOE_CHECK_DISPATCH_TIMEOUT_INVALID' @{ MOE_CHECK_DISPATCH_TIMEOUT_SEC = $bound; FAKE_CHECK_DISPATCH = 'pass' }
         if (Test-Path -LiteralPath $sguEv) { throw "VM ROUTE FAILED ([strong gate] U4 $bound): the dispatch ran" }
     }
-    $clock = [Diagnostics.Stopwatch]::StartNew()
     Invoke-SguRow U5 'rc=1 code=MOE_CHECK_DISPATCH_TIMEOUT' @{ MOE_CHECK_DISPATCH_TIMEOUT_SEC = '1'; FAKE_CHECK_DISPATCH = 'hang-hard' } '' $false 1
     Assert-SgDead U5 (Assert-SguDispatch U5 $sguStub $true)
-    if ($clock.Elapsed.TotalSeconds -gt 15 -or (Get-SguTerms) -ne 0) { throw "VM ROUTE FAILED ([strong gate] U5): $([int]$clock.Elapsed.TotalSeconds)s and $(Get-SguTerms) TERMs, expected at most 15 s and none" }
+    if ($script:SguClock.Elapsed.TotalSeconds -gt 15 -or (Get-SguTerms) -ne 0) { throw "VM ROUTE FAILED ([strong gate] U5): $([int]$script:SguClock.Elapsed.TotalSeconds)s and $(Get-SguTerms) TERMs, expected at most 15 s and none" }
     # U8: a dispatch that honours the stop exits by itself: its stop row comes 1 s after it saw the file, so no kill came first, and well inside the 30 s grace.
-    $clock = [Diagnostics.Stopwatch]::StartNew()
     Invoke-SguRow U8 'rc=1 code=MOE_CHECK_DISPATCH_TIMEOUT' @{ MOE_CHECK_DISPATCH_TIMEOUT_SEC = '1'; FAKE_CHECK_DISPATCH = 'hang' } '' $false 30
     Assert-SgDead U8 (Assert-SguDispatch U8 $sguStub $true)
-    if ($clock.Elapsed.TotalSeconds -ge 15) { throw "VM ROUTE FAILED ([strong gate] U8): $([int]$clock.Elapsed.TotalSeconds)s, expected under 15 s (the wrapper waited out the grace)" }
+    if ($script:SguClock.Elapsed.TotalSeconds -ge 15) { throw "VM ROUTE FAILED ([strong gate] U8): $([int]$script:SguClock.Elapsed.TotalSeconds)s, expected under 15 s (the wrapper waited out the grace)" }
     Invoke-SguRow U6 'rc=1 code=MOE_WORKTREE_PROJECT_NOT_TOP' @{ FAKE_CHECK_DISPATCH = 'pass' } 'sub'
     if ((Test-Path -LiteralPath $sguEv) -or (Get-SguCount '[WARN] MOE_WORKTREE_PROJECT_NOT_TOP: a worktree-mode qualityGate needs the project at the repository top; refusing branch commit.') -ne 1) { throw 'VM ROUTE FAILED ([strong gate] U6): the dispatch ran, or not one NOT_TOP line' }
     Invoke-SguStopRows
@@ -1613,12 +1629,15 @@ function Invoke-SguRows {
 # U7: a runspace Stop() mid-dispatch, the PipelineStoppedException a Ctrl+C raises: the
 # invoker's finally creates the stop file, waits the grace, ends the fake and clears the record.
 # U9: a Stop() inside the timeout's grace interrupts that stop before it clears the record,
-# so the invoker's finally stops the fake again. SG-interrupt: the outer
+# so the invoker's finally stops the fake again. Only U9 gets Start-SguDispatch: U7's Stop() comes
+# with the fake's row and must find the process already in the wrapper's hands. SG-interrupt: the outer
 # finally line (the twin of sh's EXIT-trap stop) sits right after Stop-MoeGateChild and
 # stops a still-recorded dispatch by itself.
 function Invoke-SguStopRows {
     Remove-Item -LiteralPath $sguEv -ErrorAction SilentlyContinue; $done = "$sgu\u7.done"; $env:FAKE_CHECK_DISPATCH = 'hang-hard'; $env:MOE_CHECK_DISPATCH_TIMEOUT_SEC = '60'
-    $body = "param(`$P, `$F, `$Fz, `$Done, `$Grace)`n$sgDefs`n" + @'
+    $defs = (@('Read-VmeJsonl', 'Wait-SguDispatch', 'Start-SguDispatch') | ForEach-Object { "function $_ { $((Get-Command $_).Definition) }" }) -join "`n"
+    $body = "param(`$P, `$F, `$Fz, `$Done, `$Grace, `$Defs)`n$sgDefs`n" + @'
+if ($Defs) { . ([scriptblock]::Create($Defs)); $Row = 'U9'; $sguEv = "$P\.moe\evidence-rpcs.jsonl"; function Start-Process { Start-SguDispatch @args } }
 $projectPath = $P; $preflightTaskId = 'task-sgu'; $script:MoeNode = $null; $script:CheckDispatchCli = $F; $script:CheckDispatchGraceSec = $Grace; $script:CheckDispatchProcess = $null
 try { Invoke-MoeCheckDispatch @{ Rel = '' } $Fz } finally { [IO.File]::WriteAllText($Done, "record=$([bool]$script:CheckDispatchProcess)") }
 '@
@@ -1634,11 +1653,13 @@ try { Invoke-MoeCheckDispatch @{ Rel = '' } $Fz } finally { [IO.File]::WriteAllT
     Remove-Item -LiteralPath $sguEv, $done -ErrorAction SilentlyContinue; $env:MOE_CHECK_DISPATCH_TIMEOUT_SEC = '1'
     $ps = [powershell]::Create()
     try {
-        $null = $ps.AddScript($body).AddArgument($sguProject).AddArgument($sgFake).AddArgument($sguFrozen).AddArgument($done).AddArgument(5)
-        $h = $ps.BeginInvoke()
-        for ($i = 0; $i -lt 300 -and -not @(Read-VmeJsonl $sguEv | Where-Object { $_.tool -ceq 'check-dispatch-stop' }).Count; $i++) { Start-Sleep -Milliseconds 100 }
+        $null = $ps.AddScript($body).AddArgument($sguProject).AddArgument($sguStub).AddArgument($sguFrozen).AddArgument($done).AddArgument(5).AddArgument($defs)
+        $h = $ps.BeginInvoke(); Wait-SguDispatch U9
+        for ($i = 0; $i -lt 300 -and -not ($stops = @(Read-VmeJsonl $sguEv | Where-Object { $_.tool -ceq 'check-dispatch-stop' }).Count); $i++) { Start-Sleep -Milliseconds 100 }
+        # Without both, the Stop() is not inside the timeout's grace, and the invoker's finally alone could write the one stop row.
+        if (-not $stops -or $ps.InvocationStateInfo.State -ne 'Running') { throw "VM ROUTE FAILED ([strong gate] U9): $stops stop rows and a $($ps.InvocationStateInfo.State) runspace before the Stop(), expected 1 and Running" }
         $ps.Stop()
-        Assert-SgDead U9 (Assert-SguDispatch U9 $sgFake $true)
+        Assert-SgDead U9 (Assert-SguDispatch U9 $sguStub $true)
         $rec = if (Test-Path -LiteralPath $done) { [IO.File]::ReadAllText($done) } else { 'no finally' }
         if ($rec -cne 'record=False') { throw "VM ROUTE FAILED ([strong gate] U9): a Stop() in the timeout's grace left $rec, expected record=False" }
     } finally { $ps.Dispose() }
@@ -1687,8 +1708,10 @@ function Invoke-SgSections {
         [IO.File]::WriteAllText("$sguProject\a.txt", "sgu`n"); foreach ($g in @(@('init', '-q'), @('add', 'a.txt'), @('commit', '-qm', 'sgu'))) { Invoke-VmcGit $sguProject $g | Out-Null }
         $sguC = Invoke-VmcGit $sguProject @('rev-parse', 'HEAD'); $sguFrozen = @{ CandidateId = 'cand-sgu'; Commit = $sguC }
         [IO.File]::WriteAllText("$sguProject\.moe\candidates\cand-sgu.json", ('{"id":"cand-sgu","taskId":"task-sgu","treeSha":"' + (Invoke-VmcGit $sguProject @('rev-parse', 'HEAD^{tree}')) + '","createdAt":"2026-11-04T00:00:00.000Z"}'))
-        [IO.File]::WriteAllText($sguStub, "import { createRequire } from 'node:module';`ncreateRequire(import.meta.url)(process.env.SGU_FAKE);`n")
+        # The hang modes (U5, U8, U9) start the fake 1.5 s late, past those rows' 1 s bound (task-060e3001).
+        [IO.File]::WriteAllText($sguStub, "import { createRequire } from 'node:module';`nif (/^hang/.test(process.env.FAKE_CHECK_DISPATCH)) await new Promise(r => setTimeout(r, 1500));`ncreateRequire(import.meta.url)(process.env.SGU_FAKE);`n")
         $script:MoeScriptRoot = "$sgu\scripts"; $script:MoeNode = $null; $script:CheckDispatchProcess = $null; $projectPath = $sguProject; $preflightTaskId = 'task-sgu'
+        if ($SguOnly) { Invoke-SguRows; return }
         Invoke-SgvRows; Invoke-SguRows; Test-Sg8
         Write-Host '[strong gate] ok SGV, SGU U1-U9, SG8 and SG-interrupt'
         $script:VmrSetup = { Initialize-SgFixture }; $script:VmjWorkspace = 'worktree'
@@ -1767,6 +1790,7 @@ if (cli === 'claude' && e.FAKE_RENEW_FILE && argv.includes('-p') && argv.include
     }
     $bytes = [IO.File]::ReadAllBytes($wrapper)
     if ($bytes[0] -ne 239 -or $bytes[1] -ne 187 -or $bytes[2] -ne 191) { throw 'wrapper lost its UTF-8 BOM' }
+    if ($SguOnly) { Invoke-SgSections; Write-Host 'PASS SGU U1-U9'; exit 0 }   # the finally below still cleans up
     if (-not $ReadinessOnly) {
         Invoke-CopilotRows
         Invoke-VmcSections
