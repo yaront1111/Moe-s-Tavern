@@ -14,11 +14,12 @@
     {
       "stepId": "step-1",
       "description": "Use test-driven-development. Read the landed EX-22c retry first and reuse its modal fixture where possible. In ModalDialogDispatchTest run MoeProjectService(project) with its own messageDispatcher, never invokeLaterForTests. Use real headless dialogs on the EDT as LaterInvocator.enterModal entities; the headless peer alone creates no modality. Prove a nonModal sentinel waits until leaveModal while an any sentinel runs. See the handoff for the isolated SDK setup. Bound waits, propagate failures, and restore the application, leave modality, drain and dispose even on failure.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/toolwindow/ModalDialogDispatchTest.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T13:21:58.643Z"
     },
     {
       "stepId": "step-2",
@@ -90,7 +91,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:05:52.259Z",
-  "updatedAt": "2026-12-23T13:20:51.343Z",
+  "updatedAt": "2026-12-23T13:21:58.643Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T12:06:11.935Z",
     "plannedStepCount": 7,
@@ -135,5 +136,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-5144b70d@2026-12-23T12:06:08Z",
     "at": "2026-12-23T12:18:38.904Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T13:21:58.643Z"
 }
