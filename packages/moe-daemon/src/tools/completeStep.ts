@@ -8,6 +8,7 @@ import { recommendSkillFor } from '../util/recommendSkill.js';
 import { activeAmendment, effectiveStepDescription } from '../util/planAmendments.js';
 import { accountSwitchFor, accountSwitchReply } from '../state/accountStore.js';
 import { recordStepCompletion } from '../state/attemptStore.js';
+import { requestMilestones } from '../toolbox/milestones.js';
 import { assertExecutionAuthorized } from '../util/executionAuthorization.js';
 import { startStepTool } from './startStep.js';
 
@@ -272,6 +273,7 @@ export function completeStepTool(_state: StateManager): ToolDefinition {
         }
       }
 
+      requestMilestones(state, { taskId: task.id, workerId: params.workerId, attemptId, generation, sessionId }, !nextStep);
       return {
         success: true,
         taskId: task.id,
