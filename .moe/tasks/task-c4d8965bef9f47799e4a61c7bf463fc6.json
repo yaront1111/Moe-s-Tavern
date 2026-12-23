@@ -66,7 +66,7 @@
     }
   ],
   "planRevision": 3,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -109,14 +109,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T06:06:29.240Z",
+  "updatedAt": "2026-12-23T06:18:35.431Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
     "executedStepCount": 24,
     "rejectCount": 3,
-    "reopenCount": 3
+    "reopenCount": 3,
+    "doneAt": "2026-12-23T06:17:50.142Z",
+    "wallClockMs": 30179133
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -165,10 +167,11 @@
   "planApprovedAt": "2026-12-23T04:29:27.092Z",
   "approvedPlanRevision": 3,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T05:07:39Z",
-    "at": "2026-12-23T06:06:29.240Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T06:06:45Z",
+    "at": "2026-12-23T06:18:35.431Z"
   },
   "workStartedAt": "2026-12-23T01:59:05.517Z",
   "reviewStartedAt": "2026-12-23T06:05:35.778Z",
@@ -265,7 +268,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T04:18:40.961Z",
+  "reviewCompletedAt": "2026-12-23T06:17:50.142Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Await actual terminal persistence and host cleanup without polling or holding the state lock. Revalidate source, authorization and tool currency around awaits. Stale, cancelled and failed writes never return current findings or success; no receipt is rebound. Leave public run asynchronous, result owner-readable and all gate stores unchanged."
@@ -346,5 +349,8 @@
     "at": "2026-12-23T04:18:40.963Z",
     "seq": 2
   },
-  "capReplanAt": "2026-12-23T04:18:40.961Z"
+  "capReplanAt": "2026-12-23T04:18:40.961Z",
+  "completedAt": "2026-12-23T06:17:50.142Z",
+  "reviewSummary": "Approved EX-13b, plan revision 3. git show and git branch --contains confirmed all four completions on moe/work-2026-10-24. Latest 2acb79109950dcd2ccb08d85e197dcde6505179d → ed2be0cdb5e88087d0facd68c8bf67b2ec741be1, tree c7228132 matches cand-0c012cf4. Cumulative git diff --numstat 537997c9 ed2be0cd on three declared paths: +455/-55, net 400. Diff check passed.\n\nWindows Git Bash, Node 24.16: ran task.verification = checkRefs[0] verbatim from a pinned scratch clone. Clean git archive, all overlays byte-identical, offline npm ci, scoped tsc and npx vitest run src/toolbox/invocation.test.ts src/toolbox/comparison.test.ts src/tools/toolbox.test.ts: 124/124, exit 0. bash scripts/tests/parity-check.sh, npm run lint, scoped JS/declaration emit passed. WSL Node 24.21 invocation 56/56. Of the 21 drift rows, 3 fail on b18c776c, 10 with just the fs import adapted for the frozen clock; all 21 pass here.\n\nVerified legacy identity and readiness fences, approved triggers, literal args, candidate/isolated preview key, receipt privacy, numeric hints, public on-demand behavior, no gate credit. Compiled daemon, linked Git worktree, actual tool-host forks, simulated VM (not live): preview and candidate controls, owner readback and restart replay passed. Junctions, directory recase, same-stat manifest/entry/config edits, approval loss and preview drift during pin/measure disclosed nothing. Concurrent calls: one run, two replays; public ID conflict; cancellation waited through cleanup and child exit.\n\nDoD 3 fixed: after save two matching measurements, synchronous path/stats/bytes/identity validation then live authority, abort and original receipt checks, no further queued wait. Not an atomic snapshot; EX-13 must recheck before notifying. Synchronous cost documented (~110 ms per pass at cap, twice).",
+  "requiredCheckAtDone": null
 }
