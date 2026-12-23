@@ -25,24 +25,31 @@
     {
       "stepId": "step-2",
       "description": "Run checkRefs[0] from the task root in Bash (Git Bash on Windows) to build and test src/index.test.ts in an isolated snapshot with the edited file.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/index.test.ts"
       ],
-      "startedAt": "2026-12-23T04:04:49.930Z"
+      "modifiedFiles": [],
+      "note": "checkRefs[0] run twice, no edit between. Run 1 RED: 38 passed, 1 failed, 3 skipped; untouched test 'exits immediately when no pending requests' took 603 ms vs <500. Run 2 green: 39 passed, 3 skipped, exit 0. The socket-drop test passed in both.",
+      "startedAt": "2026-12-23T04:04:49.930Z",
+      "completedAt": "2026-12-23T04:08:50.191Z"
     },
     {
       "stepId": "step-3",
       "description": "Self-review the test: a late timer must not consume the budget, while a missing drop, pre-drop reply or 1500 ms post-drop delay must fail.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-proxy/src/index.test.ts"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Mutants run in the snapshot: timer 2 s late passes; unrecorded drop fails (0 > 0); drop stamped after the reply fails (-4954 >= 0); 1500 ms extra delay after the drop fails (1550 < 1500). Filed task-df60d18c96d9410c8232435660cc979c for the unrelated 500 ms flake.",
+      "startedAt": "2026-12-23T04:08:50.204Z",
+      "completedAt": "2026-12-23T04:09:22.217Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-66e0abfe",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -54,7 +61,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T00:06:07.526Z",
-  "updatedAt": "2026-12-23T04:04:49.930Z",
+  "updatedAt": "2026-12-23T04:10:23.397Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T04:01:53.979Z",
@@ -64,7 +71,7 @@
     "firstClaimAt": "2026-12-23T04:02:07.756Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -76,7 +83,9 @@
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:03:30.184Z",
@@ -99,11 +108,39 @@
   "planApprovedAt": "2026-12-23T04:03:30.233Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "worker-66e0abfe@2026-12-23T04:03:34Z",
-    "at": "2026-12-23T04:04:02.594Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-66e0abfe@2026-12-23T04:04:05Z",
+    "at": "2026-12-23T04:10:23.397Z"
   },
-  "workStartedAt": "2026-12-23T04:04:32.158Z"
+  "workStartedAt": "2026-12-23T04:04:32.158Z",
+  "reviewStartedAt": "2026-12-23T04:09:28.517Z",
+  "verification": {
+    "command": "(set -eo pipefail; s=$(mktemp -d \"${TMPDIR:?}/proxy-f710.XXXXXX\"); git archive HEAD packages/moe-proxy | tar -xf - -C \"$s\"; cp packages/moe-proxy/src/index.test.ts \"$s/packages/moe-proxy/src/\"; cd \"$s/packages/moe-proxy\"; npm ci --no-audit --no-fund && npm test -- src/index.test.ts)",
+    "exitCode": 0,
+    "outputTail": "> moe-proxy@0.8.0 test\n> vitest run src/index.test.ts\n\n Test Files  1 passed (1)\n      Tests  39 passed | 3 skipped (42)\n   Start at  06:07:29\n   Duration  74.35s (tests 100%)",
+    "reportedAt": "2026-12-23T04:09:28.517Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-proxy/src/index.test.ts"
+  ],
+  "completionSummary": "Test-only change in packages/moe-proxy/src/index.test.ts. The one-shot socket-drop test now takes Date.now() right before ws.terminate(), so a late mock timer no longer counts against the budget. It asserts the drop happened and 0 <= reply - drop < 1500 ms (budget unchanged); the exact error reply and exit code 0 checks stay. The unused arrivals tracking in mockDaemon is gone.\n\nRuns of checkRefs[0], with no edit between them: run 1 was RED (38 passed, 1 failed, 3 skipped). The failure was 'exits immediately when no pending requests', 603 ms vs its <500 limit, a test this diff does not touch. Run 2 was green (39 passed, 3 skipped, exit 0). The socket-drop test passed in both. I did not run a baseline without the change. The flake is filed as task-df60d18c96d9410c8232435660cc979c, so QA may hit it too.\n\nMutants of the socket-drop test: timer 2 s late passes; missing drop, reply before the drop, and 1500 ms extra post-drop delay (measured 1550) each fail. Quality gate (parity-check.sh and npm run lint) passes.",
+  "commits": [
+    {
+      "sha": "a3b9f0763757dab013314a5397e1926bf8d289c1",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-66e0abfe@2026-12-23T04:04:05Z",
+      "paths": [
+        "packages/moe-proxy/src/index.test.ts"
+      ],
+      "recordedBy": "worker-66e0abfe",
+      "recordedAt": "2026-12-23T04:10:23.397Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -1,0 +1,27 @@
+{
+  "id": "task-df60d18c96d9410c8232435660cc979c",
+  "epicId": "epic-121a307f9bb943f0896e0b7887cc04f4",
+  "title": "bug: proxy 'exits immediately when no pending requests' test flakes on its 500 ms wall-clock limit",
+  "description": "packages/moe-proxy/src/index.test.ts:589 asserts stdin-EOF-to-process-exit < 500 ms. On this Windows host a snapshot run of `npm test -- src/index.test.ts` at b18c776c (plus the task-f7104243 edit, which does not touch this test) measured 603 ms and failed; an unchanged rerun passed 39/39. The interval includes OS process teardown on a busy host. The limit must still stay clearly below the 2 s EOF grace it guards against.",
+  "definitionOfDone": [
+    "The test still fails if an idle proxy waits out the 2 s EOF grace before exiting",
+    "The test no longer fails when process teardown on a loaded host takes about 600 ms"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 544.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T04:08:55.680Z",
+  "updatedAt": "2026-12-23T04:08:55.680Z"
+}
