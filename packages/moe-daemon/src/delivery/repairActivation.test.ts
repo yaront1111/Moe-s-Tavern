@@ -155,6 +155,26 @@ describe('reported failures (EX-14)', () => {
       expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
     }
   });
+
+  it.each([
+    ['an unavailable checker', unavailable.json, 'code-failure', 2],
+    ['a malformed report', '{"moeReport":1,', 'code-failure', 2],
+    ['a partial timeout', '{"moeReport":1,', 'timeout', 124],
+    ['a clean pass', report({ findings: [] }), 'passed', 0],
+  ] as const)('escalates lost reports after %s without spending the first repair', async (_label, json, outcome, exitCode) => {
+    await seed({}, { repairPolicy: { maxCodeRepairs: 1 } });
+    const id = await candidate(SHA.t1);
+    const before = rowOf();
+    await observe({ ...await reported(id, json), outcome, exitCode });
+    const lost = () => run(id, 'code-failure', 2, `hostile-banner\n${unavailable.json}`);
+    for (const { repair } of [await lost(), await lost()]) {
+      expect(repair).toMatchObject({ action: 'escalate', reason: 'non-repairable-outcome',
+        diagnostics: { excerpt: expect.stringContaining('Missing report') } });
+      expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+    }
+    expect(rowOf()).toStrictEqual(before);
+    expect((await observe(await reported(id))).repair).toMatchObject({ action: 'repair', attempt: 1, remaining: 0 });
+  });
 });
 
 describe('report routing fences (EX-14)', () => {
@@ -248,6 +268,19 @@ describe('report routing fences (EX-14)', () => {
     const { repair } = await observe(await reported(id, 'partial', 'hostile-tail', 'timeout'));
     expect(repair).toMatchObject({ action: 'escalate', reason: 'infra-retry-budget-exhausted' });
     expect(JSON.stringify([repair, task(), posts.mock.calls])).not.toContain('hostile');
+  });
+
+  it('redacts retries and exhaustion when timeouts stop reporting', async () => {
+    await seed();
+    const id = await candidate(SHA.t1);
+    const before = task();
+    await observe(await reported(id, '{"moeReport":1,', 'hostile-tail', 'timeout'));
+    const { repair: retry } = await run(id, 'timeout', 124, 'hostile-retry');
+    expect(retry).toMatchObject({ action: 'retry-infra', attempt: 2, remaining: 0 });
+    expect(task()).toStrictEqual(before);
+    const { repair } = await run(id, 'timeout', 124, 'hostile-exhausted');
+    expect(repair).toMatchObject({ action: 'escalate', reason: 'infra-retry-budget-exhausted' });
+    expect(JSON.stringify([retry, repair, task(), posts.mock.calls])).not.toContain('hostile');
   });
 
   it.each([true, false])('stores but never acts on stale reports (superseded: %s)', async superseded => {

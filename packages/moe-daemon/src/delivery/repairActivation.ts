@@ -98,11 +98,11 @@ export function decideCheckRepair(state: StateManager, run: CheckRun): { task: T
   const history = repairHistory({ ...input, runs });
   if (!history.last) return null;
   // Authenticate original runs, never the policy copies with marker status attached.
-  const current = history.last.id === run.id ? checkRunSide(state, run) : null;
-  const prior = history.prevRun && getCheckRun(state, history.prevRun.id);
+  const current = history.reported && history.last.id === run.id ? checkRunSide(state, run) : null;
+  const prior = current && history.prevRun && getCheckRun(state, history.prevRun.id);
   const decision = decideRepair({
     ...input, runs, unmetPrerequisite: unmetDependsOn(state, task).length > 0 || unmetBlockedOnTaskIds(state, task).length > 0,
-    reports: current && (current.report || history.reported) ? {
+    reports: current ? {
       current, previous: prior ? checkRunSide(state, prior) : undefined, positions: repairPositions(task),
     } : undefined,
   }, history);

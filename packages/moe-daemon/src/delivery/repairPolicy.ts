@@ -138,12 +138,13 @@ export function repairHistory(input: RepairInput) {
   const kept = keptRuns(input);
   const current = input.candidates.at(-1);
   const last = kept.filter(r => r.candidateId === current?.id).at(-1);
-  // Unreported checks use only the latest run per candidate. Once a code
-  // failure has a report, interruption or loss of reporting cannot refund it.
-  const reported = kept.some(r => r.reportStatus === 'complete' && classify(r) === 'code-failure');
+  // Keep failures charged before the first report. From that marker on,
+  // a missing or partial report can neither spend nor refund a repair.
+  const firstReport = kept.findIndex(r => r.reportStatus !== undefined);
+  const reported = firstReport !== -1;
   const failures = new Map<string, RepairRun>();
-  for (const r of kept) {
-    if (r === last || (r.reportStatus !== undefined && r.reportStatus !== 'complete')) continue;
+  for (const [i, r] of kept.entries()) {
+    if (r === last || (reported && i >= firstReport && r.reportStatus !== 'complete')) continue;
     if (classify(r) === 'code-failure') failures.set(r.candidateId, r);
     else if (!reported) failures.delete(r.candidateId);
   }
@@ -215,7 +216,7 @@ function diagnose(run: RepairRun, kept: readonly RepairRun[], excerpt = excerptO
 export function decideRepair(input: RepairInput, history?: ReturnType<typeof repairHistory>): RepairDecision {
   const { policy, reports } = input;
   if (input.approvedPlanRevision !== input.planRevision) return { action: 'replan', reason: 'plan-revision-unapproved' };
-  const { kept, current, last, prev, prevRun, used } = history ?? repairHistory(input);
+  const { kept, current, last, prev, prevRun, used, reported } = history ?? repairHistory(input);
   if (!current || !last) return { action: 'none', reason: 'awaiting-evidence' };
 
   const kind = classify(last);
@@ -223,7 +224,7 @@ export function decideRepair(input: RepairInput, history?: ReturnType<typeof rep
   const delta = reports && errorDelta(reports);
   const diagnostics = (why: string) => {
     if (delta) return diagnose(last, kept, `${why}\n${delta.text}`.slice(0, EXCERPT_CHARS));
-    return diagnose(last, kept, input.unmetPrerequisite || last.reportStatus ? why : undefined);
+    return diagnose(last, kept, input.unmetPrerequisite || reported ? why : undefined);
   };
   const escalate = (reason: EscalationReason, why: string = reason): RepairDecision =>
     ({ action: 'escalate', reason, diagnostics: diagnostics(why) });
@@ -239,11 +240,12 @@ export function decideRepair(input: RepairInput, history?: ReturnType<typeof rep
     const infraRuns = kept.filter(r => r.candidateId === current.id && classify(r) === 'infra').length;
     return spend('retry-infra', infraRuns - 1, policy.maxInfraRetries, 'infra-retry-budget-exhausted');
   }
-  const problem = reports?.current.report ? reportProblem(reports) : last.reportStatus && 'Missing report.';
+  const problem = reports?.current.report && reportProblem(reports);
   if (problem) return escalate('non-repairable-outcome', problem);
   if (prev && prev.treeSha === current.treeSha) return escalate('unchanged-candidate');
+  if (prevRun && delta?.gaps) return escalate('non-repairable-outcome', 'Incomparable reports.');
+  if (reported && !reports?.current.report) return escalate('non-repairable-outcome', 'Missing report.');
   if (prevRun) {
-    if (delta?.gaps) return escalate('non-repairable-outcome', 'Incomparable reports.');
     const repeated = delta ? !delta.changed : prevRun.exitCode === last.exitCode && prevRun.outputTail === last.outputTail;
     if (repeated) return escalate('unchanged-failure');
   }
