@@ -77,8 +77,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -90,12 +90,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T08:48:18.789Z",
-  "updatedAt": "2026-12-23T09:07:03.882Z",
+  "updatedAt": "2026-12-23T09:13:15.617Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T08:49:09.991Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-23T09:12:47.695Z",
+    "wallClockMs": 1417704
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -144,10 +146,11 @@
   "planApprovedAt": "2026-12-23T08:56:11.115Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-26ae7953@2026-12-23T08:56:13Z",
-    "at": "2026-12-23T09:06:16.252Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T09:06:51Z",
+    "at": "2026-12-23T09:13:15.617Z"
   },
   "workStartedAt": "2026-12-23T08:57:03.656Z",
   "reviewStartedAt": "2026-12-23T09:05:12.346Z",
@@ -186,5 +189,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T09:12:47.695Z",
+  "reviewCompletedAt": "2026-12-23T09:12:47.695Z",
+  "reviewSummary": "Reviewed completion 99ac5199 (5 files, +109/-20), on moe/work-2026-10-24 and its origin ref.\n\nGate: checkRefs[0] re-run verbatim on Windows Git Bash: exit 0, 2m04s. Windows 335 pass/64 skip/0 fail, both PK6 rows and PK7 executed; WSL 6 PK + 4 scratch pass. parity-check.sh and npm run lint exit 0.\n\nDoD:\n1. PK6 (existing folder and junction) passes. With the parent's provision.mjs in a scratch export, both PK6 rows fail on S-1-1-0/S-1-5-32-545 and PK7 fails (missing rejection).\n2. In-box ssh-keygen -y exits 0, no VM; also in my probe with space, umlaut and CJK folder names.\n3. The ACL is set and read back before either write; failure gives the fixed cause-free PROVISION_TRANSPORT_FAILED. PK7 checks the empty folder and owned record.\n4. PK1-PK5 pass on WSL Linux. macOS not run (same non-win32 path).\n5. Both TROUBLESHOOTING rows present; the documented icacls workaround on a throwaway folder turned a refused key (255) into exit 0.\n6. guest-supervisor.py and the certification pins are not in the diff.\n\nRegression: bundle, pinned-client, bridge, seat, dispatch, snapshot, check, agents and vm-control suites on Windows: 0 fail. The scratch helper's WSL /mnt/d branch, run once on a throwaway project with a test-only /init shim (no WSLInterop here), left an owner-only ACL. Reload harnesses that copy only scripts/*.mjs override USERPROFILE, so by reading they never reach the new local-runner import; those long suites were not run.\n\nNon-blocking: a path with a typographic quote (U+2019) makes restrictToOwner return false: only the ASCII quote is doubled, and PowerShell also ends strings on typographic ones. It fails closed. The quoting moved unchanged from the scratch helper, but VM provisioning now depends on it. Passing the path in an env var would remove it.",
+  "requiredCheckAtDone": null
 }
