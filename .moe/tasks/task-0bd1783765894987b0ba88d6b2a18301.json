@@ -79,7 +79,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:12:59.646Z",
-  "updatedAt": "2026-12-23T21:46:15.903Z",
+  "updatedAt": "2026-12-23T21:47:32.572Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T21:10:05.094Z",
@@ -124,11 +124,10 @@
   "planApprovedAt": "2026-12-23T21:35:51.201Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T21:27:53Z",
-    "at": "2026-12-23T21:36:17.226Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-23T21:36:19Z",
+    "at": "2026-12-23T21:47:32.572Z"
   },
   "workStartedAt": "2026-12-23T21:37:00.423Z",
   "reviewStartedAt": "2026-12-23T21:46:15.901Z",
@@ -145,5 +144,25 @@
     "packages/moe-daemon/src/state/accountStore.ts",
     "packages/moe-daemon/src/state/accountStore.test.ts"
   ],
-  "completionSummary": "On Windows a hung codex.cmd no longer keeps codex-sample running. When the helper is done (answer, error or its 8 s limit) and codex is still up, it ends codex with everything below it (taskkill /T /F). Other platforms still use child.kill().\n\nDoD:\n1. New Windows test with a codex.cmd that hangs: the helper returns `unknown`, exit 0, and the fake process is gone. On the old code the helper was still running at the test's 30 s limit. The test takes 12 to 14 s, including process start and end.\n2. The daemon's own tree kill in accountStore.ts is removed as redundant, with its constant, `script` parameter, export and test. The 90 s limit on its CLI child stays.\n\nChecks: plan command exit 0 (node 8/8, new test run and not skipped; tsc clean; vitest 54/54). Rest of moe-account-lease.test.mjs: 71 passed, 2 skipped. parity-check.sh and npm run lint: exit 0. By hand: a codex.cmd that answers but never exits still stores its sample; a missing codex gives `unknown`.\n\nRed, not from this change: usage-launcher.test.mjs (Codex rows, outside the plan's gate) had 21 passed and 2 pwsh rows stopped at the test's own 20 s limit. Rerun beside the unchanged HEAD, one passed on both sides and \"real Codex launch records each completed turn\" failed on both. Filed as task-c43a0764.\n\nNot covered: macOS, a real signed-in Codex, a full launcher run against a hung codex.cmd."
+  "completionSummary": "On Windows a hung codex.cmd no longer keeps codex-sample running. When the helper is done (answer, error or its 8 s limit) and codex is still up, it ends codex with everything below it (taskkill /T /F). Other platforms still use child.kill().\n\nDoD:\n1. New Windows test with a codex.cmd that hangs: the helper returns `unknown`, exit 0, and the fake process is gone. On the old code the helper was still running at the test's 30 s limit. The test takes 12 to 14 s, including process start and end.\n2. The daemon's own tree kill in accountStore.ts is removed as redundant, with its constant, `script` parameter, export and test. The 90 s limit on its CLI child stays.\n\nChecks: plan command exit 0 (node 8/8, new test run and not skipped; tsc clean; vitest 54/54). Rest of moe-account-lease.test.mjs: 71 passed, 2 skipped. parity-check.sh and npm run lint: exit 0. By hand: a codex.cmd that answers but never exits still stores its sample; a missing codex gives `unknown`.\n\nRed, not from this change: usage-launcher.test.mjs (Codex rows, outside the plan's gate) had 21 passed and 2 pwsh rows stopped at the test's own 20 s limit. Rerun beside the unchanged HEAD, one passed on both sides and \"real Codex launch records each completed turn\" failed on both. Filed as task-c43a0764.\n\nNot covered: macOS, a real signed-in Codex, a full launcher run against a hung codex.cmd.",
+  "commits": [
+    {
+      "sha": "0138f60046e6e482cbe2702661ab0ad90b934b3f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-23T21:36:19Z",
+      "paths": [
+        "packages/moe-daemon/src/state/accountStore.test.ts",
+        "packages/moe-daemon/src/state/accountStore.ts",
+        "scripts/codex-account.mjs",
+        "scripts/tests/moe-account-lease.test.mjs"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-23T21:47:30.700Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
