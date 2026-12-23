@@ -67,10 +67,15 @@ export class FileWatcher {
     if (this.watcher) return;
 
     const root = this.watchRoot();
+    // WSL's v9fs mounts don't deliver native change events. Poll only project.json:
+    // scanning the whole store is expensive, and the default 100 ms poll interval
+    // keeps self-write events within the 500 ms suppression window.
+    const pollProject = process.platform === 'linux' && fs.statfsSync(root).type === 0x01021997;
     const directories = new Set(['epics', 'tasks', 'workers', 'proposals', 'channels', 'pins', 'decisions']);
     // Chokidar 6 paths are literal, not globs. Watch the stable root so
-    // entity directories created later are covered, without widening scope.
-    this.watcher = chokidar.watch(root, {
+    // entity directories created later are covered when using native events.
+    this.watcher = chokidar.watch(pollProject ? path.join(root, 'project.json') : root, {
+      ...(pollProject ? { usePolling: true } : {}),
       ignoreInitial: true,
       depth: 1,
       ignored: (filePath, stats) => {

@@ -28,6 +28,7 @@ describe('FileWatcher', () => {
     if (watcher) {
       await watcher.stop();
     }
+    vi.restoreAllMocks();
     fs.rmSync(testDir, { recursive: true, force: true });
   });
 
@@ -63,11 +64,6 @@ describe('FileWatcher', () => {
       nativeWatcher.off('raw', onRaw);
     }
   }
-
-  it('starts without error', () => {
-    watcher = new FileWatcher(moePath, () => {});
-    expect(() => watcher.start()).not.toThrow();
-  });
 
   it('does not start twice', () => {
     watcher = new FileWatcher(moePath, () => {});
@@ -129,7 +125,9 @@ describe('FileWatcher', () => {
     expect(receivedEvents.length).toBeLessThanOrEqual(2);
   });
 
-  it.each(['project.json', path.join('tasks', 'lifecycle.json')])('delivers JSON add, change and unlink for %s', async (relative) => {
+  it.each([
+    'project.json', path.join('tasks', 'lifecycle.json'), path.join('epics', 'lifecycle.json'),
+  ])('delivers JSON add, change and unlink for %s', async (relative) => {
     watcher = new FileWatcher(moePath, event => { receivedEvents.push(event); });
     await startReady();
     const file = path.join(moePath, relative);
@@ -225,52 +223,6 @@ describe('FileWatcher', () => {
     expect(processed).toBe(true);
   });
 
-  it('detects file deletions', async () => {
-    // Create file first
-    const taskFile = path.join(moePath, 'tasks', 'task-delete.json');
-    fs.writeFileSync(taskFile, JSON.stringify({ id: 'test' }));
-
-    watcher = new FileWatcher(moePath, (event) => {
-      receivedEvents.push(event);
-    });
-    watcher.start();
-
-    await new Promise((r) => setTimeout(r, 200));
-
-    // Delete the file
-    fs.unlinkSync(taskFile);
-
-    await new Promise((r) => setTimeout(r, 400));
-
-    const unlinkEvents = receivedEvents.filter((e) => e.type === 'unlink');
-    expect(unlinkEvents.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('watches correct file patterns', async () => {
-    watcher = new FileWatcher(moePath, (event) => {
-      receivedEvents.push(event);
-    });
-    watcher.start();
-
-    await new Promise((r) => setTimeout(r, 200));
-
-    // This should NOT trigger (not in watched pattern)
-    const otherFile = path.join(moePath, 'other.txt');
-    fs.writeFileSync(otherFile, 'test');
-
-    // This SHOULD trigger
-    const epicFile = path.join(moePath, 'epics', 'epic-test.json');
-    fs.writeFileSync(epicFile, JSON.stringify({ id: 'epic-test' }));
-
-    await new Promise((r) => setTimeout(r, 400));
-
-    const epicEvents = receivedEvents.filter((e) => e.path.includes('epic-test.json'));
-    expect(epicEvents.length).toBeGreaterThanOrEqual(1);
-
-    const otherEvents = receivedEvents.filter((e) => e.path.includes('other.txt'));
-    expect(otherEvents.length).toBe(0);
-  });
-
   it('ignores file changes after stop (B32)', async () => {
     watcher = new FileWatcher(moePath, (event) => {
       receivedEvents.push(event);
@@ -291,5 +243,58 @@ describe('FileWatcher', () => {
 
     const postStopEvents = receivedEvents.filter((e) => e.path.includes('task-after-stop'));
     expect(postStopEvents.length).toBe(0);
+  });
+
+  describe('polling project.json', () => {
+    let file: string;
+    let pollingWatcher: FSWatcher;
+    const expectEvents = (...types: FileChangeEvent['type'][]) =>
+      vi.waitFor(() => expect(receivedEvents).toEqual(types.map(type => ({ type, path: file }))), { timeout: 3000 });
+    const replace = () => {
+      const temporary = `${file}.tmp`;
+      fs.writeFileSync(temporary, '{"changed":true}');
+      fs.renameSync(temporary, file);
+    };
+
+    beforeEach(async () => {
+      file = path.join(moePath, 'project.json');
+      fs.writeFileSync(file, '{}');
+      vi.spyOn(fs, 'statfsSync').mockReturnValue({
+        type: 0x01021997, bsize: 0, blocks: 0, bfree: 0, bavail: 0, files: 0, ffree: 0,
+      });
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+      watcher = new FileWatcher(moePath, event => { receivedEvents.push(event); });
+      pollingWatcher = await startReady();
+      expect(pollingWatcher.options.usePolling).toBe(true);
+    });
+
+    it.each(['in-place write', 'rename'] as const)('reports a project edit made by %s', async (method) => {
+      if (method === 'rename') replace();
+      else fs.writeFileSync(file, '{"changed":true}');
+      await expectEvents('change');
+    });
+
+    it('continues polling after deletion and recreation', async () => {
+      fs.unlinkSync(file);
+      await expectEvents('unlink');
+      fs.writeFileSync(file, '{"restored":true}');
+      await expectEvents('unlink', 'add');
+      fs.writeFileSync(file, '{"editedAfterRestore":true}');
+      await expectEvents('unlink', 'add', 'change');
+    });
+
+    it('suppresses a polled self-write of project.json', async () => {
+      const observed = once(pollingWatcher, 'change');
+      watcher.ignorePath(file);
+      replace();
+      await expect(observed).resolves.toEqual([file, expect.anything()]);
+      await new Promise(resolve => setTimeout(resolve, 200)); // Allow the 150 ms callback debounce.
+      expect(receivedEvents).toEqual([]);
+    });
+
+    it('closes the polling watcher on stop', async () => {
+      await watcher.stop();
+      expect(pollingWatcher.closed).toBe(true);
+    });
   });
 });

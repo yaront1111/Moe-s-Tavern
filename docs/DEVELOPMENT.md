@@ -363,6 +363,16 @@ wslpath -u "C:\Users\yourname\projects\myproject"
 - **python3 not found**: `sudo apt-get install python3`
 - **Daemon can't write files**: Check Windows file has write access from WSL
 
+**External edits on Windows drives**
+
+When the daemon runs inside WSL and the project is on a Windows drive mounted
+under `/mnt/<drive>` (v9fs), the mount does not deliver native change events.
+The daemon polls only `.moe/project.json`, so manual edits there, including
+toolbox approvals and revocations, take effect without a restart. External
+edits to other `.moe/` files are read at the next state reload or restart.
+Native filesystems and a Windows daemon serving WSL agents still use
+event-based watching.
+
 **Networking**
 - WSL2 uses a different IP than Windows host
 - The daemon binds `127.0.0.1` by default, and WSL in NAT mode cannot reach the Windows loopback. For WSL agents against a Windows daemon, start the daemon with `--host wsl` (or `MOE_BIND_HOST=wsl`): it then also listens on the WSL adapter, and agents reach it through the WSL gateway. In JetBrains on Windows, the **Start Agents** menu toggle **Run Agents in WSL (Linux)** restarts the daemon that way. Mirrored networking uses loopback. See [WSL agents cannot reach the Windows daemon](./TROUBLESHOOTING.md#wsl-agents-cannot-reach-the-windows-daemon).

@@ -40,13 +40,27 @@ describe('FileWatcher canonical paths', () => {
     fs.rmSync(scratch, { recursive: true, force: true });
   });
 
-  it('passes the native canonical root to chokidar instead of an alias', () => {
+  it.each([
+    ['linux', 0x01021997, true],
+    ['linux', 0xef53, false],
+    ['win32', 0x01021997, false],
+    ['darwin', 0x01021997, false],
+  ] as const)('selects the watcher for %s on filesystem %i', (platform, type, polling) => {
     const nativePath = vi.spyOn(fs.realpathSync, 'native');
+    const statfs = vi.spyOn(fs, 'statfsSync').mockReturnValue({
+      type, bsize: 0, blocks: 0, bfree: 0, bavail: 0, files: 0, ffree: 0,
+    });
+    vi.spyOn(process, 'platform', 'get').mockReturnValue(platform);
     watcher.start();
 
     expect(nativePath).toHaveBeenCalledWith(path.resolve(aliasRoot));
-    expect(vi.mocked(chokidar.watch).mock.lastCall![0]).toBe(canonicalRoot);
-    expect(vi.mocked(chokidar.watch).mock.lastCall![1]).toEqual(expect.objectContaining({ depth: 1, ignoreInitial: true }));
+    if (platform === 'linux') expect(statfs).toHaveBeenCalledWith(canonicalRoot);
+    else expect(statfs).not.toHaveBeenCalled();
+    const [target, options] = vi.mocked(chokidar.watch).mock.lastCall!;
+    expect(target).toBe(polling ? path.join(canonicalRoot, 'project.json') : canonicalRoot);
+    expect(options).toMatchObject({ depth: 1, ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 100 } });
+    if (polling) expect(options).toHaveProperty('usePolling', true);
+    else expect(options).not.toHaveProperty('usePolling');
   });
 
   for (const type of ['add', 'change', 'unlink'] as const) {
