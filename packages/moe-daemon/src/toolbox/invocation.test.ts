@@ -24,12 +24,14 @@ const args = { name: 'SECRET', count: 2 };
 const owner = { taskId: 'task-1', attemptId: 'attempt-1', generation: 1 };
 const caller = { ...owner, workerId: 'worker-1', sessionId: 'seat' }, seat = { scope: 'task', ...caller };
 const revision = { planRevision: 1, approvedPlanRevision: 1 };
-const tree = 'c'.repeat(40), commit = 'b'.repeat(40);
+const tree = 'c'.repeat(40), commit = 'b'.repeat(40), sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const timeout: ToolExecutionResult = { outcome: 'timeout', environment: 'vm', source: { commit, tree }, exitCode: null, stdout: null };
+const at = (name: string) => path.join(h.testDir, name), toolbox = 'moe-toolbox.json';
 const file = (id = invocationId) => path.join(h.moePath, 'receipts/toolbox', id + '.json');
 const candidate = (id: string) => recordCandidate(h.state, { ...owner, id, treeSha: tree, baseRevision: commit, deliveryTarget: 'main', protectedEntries: [] });
 const serve = (sessionId = seat.sessionId, planRevision = 1) => recordContextReceipt(h.state,
   { ...seat, planRevision, approvedPlanRevision: planRevision, sessionId, packetId: 'sha256:' + '1'.repeat(64), view: 'default' });
+const withdraw = () => Object.assign(h.state.project!.settings, { toolbox: {} }); // No tool is approved any more.
 let pin: trust.ToolPin, finish: (result: ToolExecutionResult) => void;
 const execute = vi.fn<ToolExecutor>(() => new Promise(resolve => { finish = resolve; }));
 const run = (over = {}) => runToolInvocation(h.state, { ...project, tool, identity: pin.tool.identity, args, ...over }, pin, execute);
@@ -38,12 +40,12 @@ const refused = (over = {}, codeName = 'INVALID_INPUT') => expect(run(over)).rej
 
 async function approve(over = {}, kept: readonly object[] = []) {
   const json = JSON.stringify({ protocol: 1, tools: [{
-    id: tool, version: '1', entry: { path: 'file.ts', sha256: createHash('sha256').digest('hex') },
+    id: tool, version: '1', entry: { path: 'file.ts', sha256: sha256('') },
     environments: ['linux-x64'], outcomes: ['diagnostics'], triggers: ['on-demand'], scope: { read: ['src'], write: [] },
     arguments: [{ name: 'name', type: 'string' }, { name: 'count', type: 'integer' }],
     limits: { timeoutMs: 1000, maxOutputBytes: 262144, maxCpuSeconds: 1 }, ...over,
   }] });
-  fs.writeFileSync(path.join(h.testDir, 'moe-toolbox.json'), json);
+  fs.writeFileSync(at(toolbox), json);
   const manifest = parseToolboxManifest(json);
   const project = h.state.project!, approvals = [...kept, { project: project.id, tool, identity: manifest.tools[0].identity }];
   Object.assign(project.settings, { checkEnvironments: ['vm'], toolbox: { approvals } });
@@ -215,12 +217,13 @@ it.each([
   expect(JSON.stringify(result) + fs.readFileSync(file(), 'utf8')).not.toContain('SECRET');
 });
 
-const auto = { triggers: ['after-step', 'before-review'], args: ['--literal', '$name'],
-  configs: [{ path: 'lint.json', sha256: createHash('sha256').digest('hex') }] };
-const measurement = { commit, tree, digest: 'd'.repeat(64) };
+const auto = { triggers: ['after-step', 'before-review'], args: ['--literal', '$name', '\uFFFD'],
+  entry: { path: 'bin/tool', sha256: sha256('clean') }, configs: [{ path: 'etc/lint.json', sha256: sha256('clean') }] };
+const measurement = { commit, tree, digest: 'd'.repeat(64) }, drifted = { ...measurement, digest: '1'.repeat(64) };
 const bound = { candidate: { id: 'cand-1', tree } };
 async function automatic(over = {}) {
-  fs.writeFileSync(path.join(h.testDir, 'lint.json'), '');
+  for (const name of ['bin/tool', 'etc/lint.json']) { fs.mkdirSync(path.dirname(at(name))); fs.writeFileSync(at(name), 'clean'); }
+  fs.symlinkSync(h.testDir, at('root'), 'junction'); Object.assign(h.state, { projectPath: at('root') }); // The project root may be a link.
   await approve({ ...auto, ...over });
   const controller = new AbortController(), write = vi.spyOn(h.state, 'writeEntity');
   const measure = vi.fn<ReturnType<typeof host.createMilestoneExecutor>['measure']>(async () => h.state.mutex.isHeld() ? null! : measurement);
@@ -247,9 +250,9 @@ it('requires a free board lock, a signal, the held working task, current served 
     h.state.attempts.set(attempt.id, Object.assign({ ...attempt }, change)); await denied();
   }
   h.state.attempts.set(attempt.id, attempt);
-  for (const values of [{ planRevision: 1, approvedPlanRevision: 2 }, { planRevision: 0, approvedPlanRevision: 0 }]) {
-    Object.assign(task, values); Object.assign(attempt.contextReceipt!, values);
-    await denied(values);
+  for (const [planRevision, approvedPlanRevision] of [[1, 2], [2, 1], [0, 0]]) {
+    for (const holder of [task, attempt.contextReceipt!]) Object.assign(holder, { planRevision, approvedPlanRevision });
+    await denied({ planRevision: Math.min(planRevision, approvedPlanRevision) }); // One comparison is left to refuse each pair.
   }
   for (const spy of [trust.pinTool, basis.capturePlanSourceBasis, measure, write]) expect(spy).not.toHaveBeenCalled();
 });
@@ -268,7 +271,7 @@ it('only measures trusted diagnostic triggers with no patch or mandatory input a
     Object.assign(settings, { executionProfile: 'legacy' }, change); await denied();
   }
   await approve(auto);
-  fs.writeFileSync(path.join(h.testDir, 'file.ts'), 'drift'); await denied();
+  fs.writeFileSync(at('bin/tool'), 'drift'); await denied();
   for (const spy of [measure, execute, write]) expect(spy).not.toHaveBeenCalled();
 });
 
@@ -295,18 +298,19 @@ it('never previews shared edits or substitutes another tree for a committed cand
   expect(execute).toHaveBeenCalledWith(expect.objectContaining({ candidateTree: tree }), measurement, controller.signal);
 });
 
-it('does not reserve on measurement failure or a superseding candidate during measurement', async () => {
-  const { denied, measure, write } = await automatic();
-  measure.mockRejectedValueOnce(Error('SECRET')).mockImplementationOnce(async () => {
-    await h.state.runExclusive(() => candidate('cand-2'));
+it('does not reserve on a change while waiting for the board, measurement failure, or a newer version or candidate during measurement', async () => {
+  const { denied, measure, write } = await automatic(), { mutex } = h.state, acquire = mutex.acquire.bind(mutex);
+  const { approvals } = readToolboxTrust(h.state.project!.settings);
+  measure.mockImplementationOnce(async () => { await approve({ ...auto, version: '2' }, approvals); return measurement; }).mockImplementationOnce(async () => {
+    vi.spyOn(mutex, 'acquire').mockImplementationOnce(() => { h.state.project!.settings.checkEnvironments = ['alt']; return acquire(); });
     return measurement;
-  });
-  await denied(); await denied();
+  }).mockRejectedValueOnce(Error('SECRET')).mockImplementationOnce(async () => { await h.state.runExclusive(() => candidate('cand-2')); return measurement; });
+  await denied(); await denied(); await denied(); await denied();
   expect(write.mock.calls.map(([kind]) => kind)).toEqual(['candidates']);
   const { candidate: newer } = await candidate('cand-3');
   h.state.candidates.set(newer.id, { ...newer, attemptId: 'other' });
   await denied({ candidate: { id: newer.id, tree } });
-  expect(measure).toHaveBeenCalledTimes(2);
+  expect(measure).toHaveBeenCalledTimes(4);
   expect(execute).not.toHaveBeenCalled();
 });
 
@@ -336,8 +340,7 @@ it('separates preview bytes, approved identity, environment set, revision and ca
     if (value.state !== 'fresh') throw Error(value.state);
     ids.add(value.receipt.key.invocationId);
   };
-  await fresh();
-  measure.mockResolvedValue({ ...measurement, digest: 'f'.repeat(64) }); await fresh();
+  await fresh(); measure.mockResolvedValue(drifted); await fresh();
   await approve({ ...auto, version: '2' }); await fresh();
   h.state.project!.settings.checkEnvironments = ['vm', 'alt']; await fresh();
   await candidate('cand-1'); await fresh(bound);
@@ -349,73 +352,70 @@ it('separates preview bytes, approved identity, environment set, revision and ca
 
 it('leaves a failed terminal write interrupted and never retries the orphan on restart', async () => {
   const { invoke, write } = await automatic(), pending = invoke();
-  await launched();
-  write.mockRejectedValueOnce(Error('SECRET')); finish(completed);
+  await launched(); write.mockRejectedValueOnce(Error('SECRET')); finish(completed);
   expect(await pending).toEqual({ state: 'failed' });
-  await restart();
-  const replay = await invoke();
+  await restart(); const replay = await invoke();
   if (replay.state !== 'replay') throw Error(replay.state);
   expect(await read({ ...seat, invocationId: replay.invocationId })).toMatchObject({ outcome: 'interrupted' });
   expect(execute).toHaveBeenCalledTimes(1);
 });
 
-it.each(['abort', 'session', 'candidate', 'preview', 'disabled', 'version', 'environment'])(
+it.each(['abort', 'session', 'candidate', 'preview', 'disabled', 'version', 'environment', 'last-moment approval'] as const)(
   'holds through cleanup but discards late success on %s change', async change => {
     const { invoke, measure, controller, write } = await automatic(), settings = h.state.project!.settings;
-    let done = false;
-    const pending = invoke().finally(() => { done = true; }); await launched();
-    if (change === 'abort') controller.abort();
-    if (change === 'session') await serve('next');
-    if (change === 'candidate') await candidate('cand-2');
-    if (change === 'preview') measure.mockResolvedValue({ ...measurement, digest: '0'.repeat(64) });
-    if (change === 'disabled') Object.assign(settings, { toolbox: {} });
-    if (change === 'version') await approve({ ...auto, version: '2' }, readToolboxTrust(settings).approvals);
-    if (change === 'environment') settings.checkEnvironments = ['vm', 'extra'];
-    await h.state.runExclusive(async () => expect(done).toBe(false));
-    finish({ ...completed, stdout: stdout(1) });
+    let done = false; const pending = invoke().finally(() => { done = true; }); await launched();
+    await { abort: () => controller.abort(), session: () => serve('next'), candidate: () => candidate('cand-2'), disabled: withdraw,
+      preview: () => measure.mockResolvedValue(drifted), environment: () => Object.assign(settings, { checkEnvironments: ['vm', 'extra'] }),
+      version: () => approve({ ...auto, version: '2' }, readToolboxTrust(settings).approvals),
+      // During the last measurement before the save: only the check beside that write is left to see it.
+      'last-moment approval': () => measure.mockResolvedValueOnce(measurement).mockImplementationOnce(async () => { withdraw(); return measurement; }) }[change]();
+    await h.state.runExclusive(async () => expect(done).toBe(false)); finish({ ...completed, stdout: stdout(1) });
     expect(await pending).toEqual({ state: 'cancelled' });
     expect(write.mock.calls.at(-1)?.[2]).toMatchObject({ receipt: { result: { outcome: 'cancelled' } } });
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-it.each(['reservation', 'terminal write', 'final board read', 'preview in pin', 'split pin', 'tool after pin', 'second measurement',
-  'file.ts', 'lint.json', 'moe-toolbox.json', 'approval', 'receipt', 'abort'])('discards drift while waiting: %s', async phase => {
-  const save = h.state.writeEntity.bind(h.state), { invoke, measure, controller, write } = await automatic();
-  let release: (() => void) | undefined, done = false;
+it.each(['reservation', 'launch', 'terminal write', 'final board read', 'preview in pin', 'split pin', 'tool after pin', 'version in pin',
+  'second measurement', 'undone', 'bin/tool', 'etc/lint.json', toolbox, 'UTF-8', 'bin', 'etc', 'root', 'Bin',
+  'approval', 'receipt', 'abort'])('discards drift while waiting: %s', async phase => {
+  const save = h.state.writeEntity.bind(h.state), { invoke, measure, controller, write } = await automatic(), held = /^(reservation|launch)$/.test(phase) ? 1 : 2;
+  let release: (() => void) | undefined, done = false, preview = measurement;
   write.mockImplementation(async (...args) => {
-    if (write.mock.calls.length === (phase === 'reservation' ? 1 : 2))
-      await new Promise<void>(resolve => { release = resolve; });
+    if (write.mock.calls.length === held) await new Promise<void>(resolve => { release = resolve; });
     await save(...args);
   });
   execute.mockResolvedValueOnce({ ...completed, stdout: stdout(1) });
   const pending = invoke().finally(() => { done = true; });
-  await vi.waitFor(() => expect(release).toBeDefined());
-  expect(done).toBe(false);
-  const drifted = { ...measurement, digest: '1'.repeat(64) }, editPreview = () => measure.mockResolvedValue(drifted);
-  const editTool = (text = 'drift', name = 'file.ts') => fs.writeFileSync(path.join(h.testDir, name), text);
-  const inPin = (before: () => void, after = () => {}) => vi.spyOn(trust, 'pinTool')
-    .mockImplementationOnce(input => { before(); return trust.pinTool(input).finally(after); });
-  const inLastMeasurement = (edit: () => unknown) => measure.mockResolvedValueOnce(measurement)
-    .mockImplementationOnce(async () => { await edit(); return measurement; });
+  await vi.waitFor(() => expect(release).toBeDefined()); expect(done).toBe(false);
+  // One clock tick: whatever is written now, the stats stay as first seen. Only 'undone' needs them to move.
+  const seen: Record<string, never> = {}, { lstatSync } = fs;
+  if (phase !== 'undone') vi.spyOn(fs, 'lstatSync').mockImplementation((...args) => seen[String(args[0])] ??= lstatSync(...args) as never);
+  const editPreview = () => { preview = drifted; }, editTool = (text = 'drift', name = 'bin/tool') => fs.writeFileSync(at(name), text);
+  const editVersion = () => editTool(fs.readFileSync(at(toolbox), 'utf8').replace('"version":"1"', '"version":"2"'), toolbox);
+  const link = (to = 'moved') => { fs.renameSync(at(phase), at('moved')); fs.symlinkSync(at(to), at(phase), 'junction'); };
   if (phase === 'reservation' || phase === 'split pin') editTool();
-  if (phase === 'terminal write') measure.mockResolvedValueOnce(drifted);
-  if (phase === 'preview in pin') inPin(editPreview);
-  // The tool is wrong until the preview has changed, so the two are never both current.
-  if (phase === 'split pin') inPin(() => { editPreview(); editTool(''); });
-  if (phase === 'tool after pin') inPin(() => {}, editTool);
-  if (phase === 'second measurement') measure.mockResolvedValueOnce(measurement).mockResolvedValueOnce(drifted);
-  if (phase.includes('.')) inLastMeasurement(() => editTool('drift', phase));
-  if (phase === 'approval') inLastMeasurement(() => Object.assign(h.state.project!.settings, { toolbox: {} }));
-  if (phase === 'receipt') inLastMeasurement(() => save(...write.mock.calls[0]));
-  if (phase === 'abort') inLastMeasurement(() => controller.abort());
+  // Edits around the first pin and during the first and the last measurement, all after the held write.
+  const { before, after, first, last }: Partial<Record<'before' | 'after' | 'first' | 'last', () => unknown>> = {
+    'preview in pin': { before: editPreview }, 'version in pin': { before: editVersion }, 'tool after pin': { after: editTool },
+    // The tool is wrong until the preview has changed, so the two are never both current.
+    'split pin': { before: () => { editPreview(); editTool('clean'); } }, 'terminal write': { first: editPreview },
+    'second measurement': { last: editPreview }, undone: { first: editTool, last: () => editTool('clean') }, 'bin/tool': { last: editTool },
+    'etc/lint.json': { last: () => editTool('drift', phase) }, [toolbox]: { last: editVersion }, abort: { last: () => controller.abort() },
+    'UTF-8': { last: () => fs.writeFileSync(at(toolbox), fs.readFileSync(at(toolbox), 'utf8'), 'latin1') }, // U+FFFD becomes a bad byte that decodes to it.
+    bin: { last: link }, etc: { last: link }, root: { last: () => link('etc') },
+    Bin: { last: () => fs.renameSync(at('bin'), at(process.platform === 'win32' ? 'Bin' : 'moved')) }, // Elsewhere realpath may miss a new letter case.
+    launch: { after: withdraw }, approval: { last: withdraw }, receipt: { last: () => save(...write.mock.calls[0]) },
+  }[phase] ?? {};
+  vi.spyOn(trust, 'pinTool').mockImplementationOnce(input => { before?.(); return trust.pinTool(input).finally(after); });
+  for (const edit of [first, last]) measure.mockImplementationOnce(async () => { await edit?.(); return preview; });
   const holder = phase === 'final board read' && h.state.runExclusive(async () => {
     const queued = vi.spyOn(h.state.mutex, 'acquire');
     await vi.waitFor(() => expect(queued).toHaveBeenCalled());
     editTool();
   });
   release!(); await holder;
-  expect(await pending).toEqual({ state: { reservation: 'cancelled', abort: 'cancelled', receipt: 'failed' }[phase] ?? 'refused' });
-  expect(execute).toHaveBeenCalledTimes(phase === 'reservation' ? 0 : 1);
+  expect(await pending).toEqual({ state: { reservation: 'cancelled', launch: 'cancelled', abort: 'cancelled', receipt: 'failed' }[phase] ?? 'refused' });
+  expect(execute).toHaveBeenCalledTimes(held === 1 ? 0 : 1);
 });
 
 it.each([tool, 'other'])('projects only exact transient positions from authorized %s findings', async reported => {

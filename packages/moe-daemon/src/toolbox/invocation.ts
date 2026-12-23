@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import { capturePlanSourceBasis } from '../context/planReuseState.js';
 import { assertExecutionProfileReady, readExecutionPolicySnapshot } from '../delivery/executionProfile.js';
@@ -20,7 +20,7 @@ import { logger } from '../util/logger.js';
 import { validateEntityId } from '../util/sanitize.js';
 import { emptyReport, parseDiagnosticReport, type DiagnosticReport } from './diagnostics.js';
 import { createMilestoneExecutor, OUTCOMES, TREE_ID } from './host.js';
-import { fields, integer, oneOf, projectPath, text } from './manifest.js';
+import { fields, integer, oneOf, parseToolboxManifest, projectPath, text } from './manifest.js';
 import { assertToolTrusted, pinTool, type ToolPin } from './trust.js';
 
 export interface ToolExecutionResult {
@@ -57,15 +57,12 @@ function taskBinding(state: StateManager, raw: Record<string, unknown>) {
     || receipt.planRevision !== policy.planRevision || receipt.approvedPlanRevision !== task.approvedPlanRevision
     || SEAT.some(key => raw[key] !== receipt[key]))
     throw notAllowed(TOOL, 'requires the running attempt and current served session');
-  const binding = { owner: { taskId, attemptId: attempt.id, generation: attempt.generation }, workerId, sessionId: receipt.sessionId,
+  return { task, attempt, binding: { owner: { taskId, attemptId: attempt.id, generation: attempt.generation }, workerId, sessionId: receipt.sessionId,
     workspace: attempt.workspace, policy, approvedPlanRevision: receipt.approvedPlanRevision,
-    taskPolicy: readExecutionPolicySnapshot(task.executionPolicySnapshot), attemptPolicy: readExecutionPolicySnapshot(attempt.executionPolicySnapshot) };
-  return { task, attempt, binding };
+    taskPolicy: readExecutionPolicySnapshot(task.executionPolicySnapshot), attemptPolicy: readExecutionPolicySnapshot(attempt.executionPolicySnapshot) } };
 }
 
-function candidateBinding({ id, treeSha }: Candidate) {
-  return { id, tree: text('candidate.treeSha', treeSha, REVISION_RE) };
-}
+const candidateBinding = ({ id, treeSha }: Candidate) => ({ id, tree: text('candidate.treeSha', treeSha, REVISION_RE) });
 
 function candidateFor(state: StateManager, owner: ToolExecution['owner'], id: unknown) {
   if (id === undefined) return null;
@@ -187,6 +184,7 @@ async function perform(key: Key, projectPath: string, pin: ToolPin, args: Args, 
 
 // Call under the board lock; only the winner gets a launch, to be run after release.
 async function reserve(state: StateManager, key: Key, work: () => ReturnType<typeof perform>, check?: () => void) {
+  check?.();
   const { invocationId } = key, previous = load(state, invocationId);
   const running = active.get(state) ?? new Set<string>();
   if (previous || running.has(invocationId)) {
@@ -220,9 +218,8 @@ export async function runToolInvocation(state: StateManager, request: unknown, p
   return { invocationId };
 }
 
-export type MilestoneBinding = Pick<ServedContextReceipt, typeof SEAT[number] | 'planRevision'> & {
-  candidate: ReturnType<typeof candidateBinding> | null;
-};
+export type MilestoneBinding = Pick<ServedContextReceipt, typeof SEAT[number] | 'planRevision'>
+  & { candidate: ReturnType<typeof candidateBinding> | null };
 const MILESTONES = ['after-step', 'before-review'] as const;
 type Trigger = typeof MILESTONES[number];
 
@@ -255,9 +252,8 @@ async function milestonePin(state: StateManager, trigger: Trigger, toolId: strin
 
 function milestoneKey({ binding, candidate, environments }: ReturnType<typeof milestoneContext>, pin: ToolPin,
   source: { commit: string; digest: string }): Key {
-  const { projectId, owner, approvedPlanRevision } = binding, { id: tool, identity } = pin.tool;
+  const { projectId, owner, approvedPlanRevision } = binding, { id: tool, identity } = pin.tool, argsDigest = digest({});
   const milestone: Key['milestone'] = candidate ? ['candidate', candidate.id, candidate.tree] : ['preview', source.commit, source.digest];
-  const argsDigest = digest({});
   const id = digest(['moe:milestone:v1', projectId, owner.taskId, owner.attemptId, owner.generation, approvedPlanRevision,
     milestone, tool, identity, argsDigest, environments]);
   return { invocationId: 'inv-' + id.slice(0, 32), binding: privateBinding(binding), candidate, tool, identity, argsDigest, environments, milestone };
@@ -273,17 +269,24 @@ async function admitMilestone(state: StateManager, captured: MilestoneBinding, t
   };
   const refresh = async () => {
     check();
-    if ((await milestonePin(state, trigger, toolId)).tool.identity !== pin.tool.identity)
-      throw notAllowed(TOOL, 'tool changed');
+    if ((await milestonePin(state, trigger, toolId)).tool.identity !== pin.tool.identity) throw notAllowed(TOOL, 'tool changed');
     check();
   };
-  // Unchanged means no file of the tool was written in between. It says nothing about content: only the pin does.
-  const stamp = () => [{ path: MANIFEST_FILE }, pin.entry, ...pin.configs].map(file => {
-    const { ino, size, mtimeNs, ctimeNs } = lstatSync(path.join(state.projectPath, file.path), { bigint: true });
+  const files = [{ path: MANIFEST_FILE, data: null }, pin.entry, ...pin.configs];
+  // pinTool's path rule, then the stats: they show a change that was undone, but not a moved folder or a second write in one clock tick.
+  const stamp = () => files.map(({ path: name, data }) => {
+    const file = path.join(fs.realpathSync.native(state.projectPath), name); // On every call, like pinTool: the root may be a link.
+    if (data && fs.realpathSync.native(file) !== file) throw notAllowed(TOOL, 'tool moved');
+    const { ino, size, mtimeNs, ctimeNs } = fs.lstatSync(file, { bigint: true });
     return [ino, size, mtimeNs, ctimeNs];
   }).join();
+  // Blocks the event loop on purpose, twice per invocation: about 110 ms each time at the 256 MiB a tool may pin.
+  const pinned = () => files.every(({ path: name, data }) => {
+    const bytes = fs.readFileSync(path.join(state.projectPath, name));
+    return data ? bytes.equals(data) : isUtf8(bytes) && parseToolboxManifest(bytes.toString()).tools.some(t => t.identity === pin.tool.identity);
+  });
   check();
-  return { context, pin, check, refresh, stamp };
+  return { context, pin, check, refresh, stamp, pinned };
 }
 
 function locationHints(plan: ImplementationStep[], findings: Findings) {
@@ -303,7 +306,7 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
   // Awaiting a detached finalizer while still holding its lock would deadlock.
   if (state.mutex.isHeld() || !(signal instanceof AbortSignal)) return { state: 'refused' } as const;
   try {
-    const { context, pin, check, refresh, stamp } = await admitMilestone(state, structuredClone(captured), trigger, toolId, signal);
+    const { context, pin, check, refresh, stamp, pinned } = await admitMilestone(state, structuredClone(captured), trigger, toolId, signal);
     const { workspace, binding: { owner }, candidate } = context;
     const basis = await capturePlanSourceBasis(workspace.path);
     check();
@@ -319,10 +322,11 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
       await state.runExclusive(async () => check());
       const before = stamp();
       await refresh();
-      // One measurement reads file after file, so it takes two equal ones to hold the preview still between them.
+      // One measurement reads file after file. Two that match are evidence that the preview held still, not proof of an atomic snapshot.
       for (let pass = 0; pass < 2; pass++)
         if (digest(await host.measure(job, signal)) !== digest(measurement)) throw notAllowed(TOOL, 'source changed');
-      if (stamp() !== before) throw notAllowed(TOOL, 'tool changed');
+      // Only this promise's hand-over lies between here and the return. The first stamp bounds what is read.
+      if (stamp() !== before || !pinned() || stamp() !== before) throw notAllowed(TOOL, 'tool changed');
     };
     const work = async () => {
       try {
@@ -333,10 +337,7 @@ export async function runMilestoneInvocation(state: StateManager, captured: Mile
         return result;
       } catch { return cancelled; }
     };
-    const { launch, invocationId } = await state.runExclusive(async () => {
-      check();
-      return reserve(state, key, work, check);
-    });
+    const { launch, invocationId } = await state.runExclusive(() => reserve(state, key, work, check));
     if (!launch) return { state: 'replay', invocationId } as const;
     const receipt = await state.detachFromMutexContext(launch);
     if (signal.aborted || receipt?.result.outcome === 'cancelled') return { state: 'cancelled' } as const;
