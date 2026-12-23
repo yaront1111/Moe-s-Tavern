@@ -77,7 +77,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T12:42:07.453Z",
-  "updatedAt": "2026-12-23T13:19:15.262Z",
+  "updatedAt": "2026-12-23T13:19:20.877Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T13:10:38.597Z",
@@ -128,7 +128,7 @@
     "outcome": "committed",
     "kind": "completion",
     "sessionId": "worker-79284a81@2026-12-23T13:14:08Z",
-    "at": "2026-12-23T13:19:15.262Z"
+    "at": "2026-12-23T13:19:20.877Z"
   },
   "workStartedAt": "2026-12-23T13:14:58.475Z",
   "reviewStartedAt": "2026-12-23T13:18:40.419Z",

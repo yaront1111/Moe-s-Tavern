@@ -107,8 +107,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -143,14 +143,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T13:08:59.653Z",
+  "updatedAt": "2026-12-23T13:21:21.220Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 23,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T13:20:37.378Z",
+    "wallClockMs": 51166079
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -200,10 +202,11 @@
   "planApprovedAt": "2026-12-23T12:49:22.417Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T12:49:16Z",
-    "at": "2026-12-23T13:08:02.117Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T13:08:53Z",
+    "at": "2026-12-23T13:21:21.220Z"
   },
   "workStartedAt": "2026-12-23T11:28:55.502Z",
   "reviewStartedAt": "2026-12-23T13:07:16.008Z",
@@ -272,7 +275,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T12:44:09.354Z",
+  "reviewCompletedAt": "2026-12-23T13:20:37.378Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Test asynchronous EDT updates, offline/old daemon and pending disconnect, stale completions and disposal. Clear stale authority and detach listeners. Keep a standalone Swing panel usable with the real MoeProjectService in headless tests. Stay within 400 net lines."
@@ -345,5 +348,8 @@
   },
   "planningNotes": {
     "codebaseInsights": "Export GRADLE_OPTS='-Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process' first to keep the pinned gate verbatim and avoid leftover daemons. See mem:convention-jetbrains-gradle-lease and mem:gotcha-jetbrains-websocket-request-source."
-  }
+  },
+  "completedAt": "2026-12-23T13:20:37.378Z",
+  "reviewSummary": "Verified all six DoD items on 57f76cd5 (tree 1d94ad46 matches candidate). git show + git branch --contains for 46d6cad1, e19343f4 and 57f76cd5 on moe/work-2026-10-24; retry +90/-90, total +605/-205 = 400 net across six Kotlin files. Settings default, Save/Cancel, policy, explicit tab/Refresh only, budget/ID validation, revisioned controls, bounded plain text live vs historical and review-only/unknown states match the wire. Malformed core disables changes; bad inventory/report preserves Stop. Status-only modal delivery, source check under wsLock, pending cleanup and listener disposal verified. Pinned archive, Git Bash/JDK 21 under jetbrains-gradle: cd moe-jetbrains && ./gradlew test --rerun --tests com.moe.toolwindow.ExcellencePanelTest --tests com.moe.toolwindow.MoeSettingsDialogTest --tests com.moe.toolwindow.SettingsPolicyCorpusTest --tests com.moe.services.MoeProjectConnectionTest exited 0 in 1m50, 62/62. Additional ./gradlew test --rerun for MoeMessageDispatcher*Test, MoeProjectServiceTest and PlanApprovalContractTest passed 46/46. Lease released; git diff --check, bash scripts/tests/parity-check.sh && npm run lint clean. Reproduced retired 5/16 on e19343f4. Independent headless MoeSettingsDialog + production service loopback with SDK LaterInvocator and held nonModal sentinel reproduced stale Stop and unsolicited inventory read there. On 57f76cd5 six turnover cases passed: queued status+click, queued change, stale click, mid-send, pending and idle. No stale frame on B; same-revision explicit Refresh restored actions. Checked Stop/Start/renewal, one inventory read per change, legacy timeout and close without Stop. Not a live IDE or Node integration run.",
+  "requiredCheckAtDone": null
 }
