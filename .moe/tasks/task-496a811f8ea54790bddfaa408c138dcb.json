@@ -188,11 +188,17 @@
       "author": "qa-d3526356",
       "content": "From EX-23 QA (task-0deaf180, landed ad249792), for the regression gate and docs:\n1. Some guards in scripts/baseline-comparison.mjs work (I checked each one directly), but no test fails if they are removed. Three small cases in scripts/tests/usage-report.test.mjs would pin the important ones, using its comparisonFixture:\n   - one matched pair beside one unmatched pair: reasons are ['unmatched-workloads'] and conclusive is false;\n   - a matched pair whose after log also holds a usage row with no taskId: reasons are ['after-incomplete-usage'] and the token deltas are null;\n   - in the existing matched case, metrics.after.usage.totalTokens is 1200, so tool time cannot leak into the arm total.\n2. If a held-out assessment times out or cannot start, the report is inconclusive (before-not-assessed / after-not-assessed) and both accepted-change deltas are unknown. In a pilot, that workload needs a new verdict before any saving is quoted.\n3. Not verified: a real before/after pair. Only fixtures, and the cq-m04 archive compared with itself, went through the report.",
       "timestamp": "2026-12-23T11:16:10.037Z"
+    },
+    {
+      "id": "comment-8c95dca7f3bb415eb303a32b4bd2e5b8",
+      "author": "qa-d3526356",
+      "content": "From QA of EX-23b (task-e261168b, landed 083bdf65), for your steps 3 and 4 and any paid pilot:\n1. Keep each run's `records` together with its `usage`. If a receipt was never created, was deleted by a seat, or the seat log was cut at 10 MiB, only the record's `notes` say so. The usage files alone look complete, and the report would then claim a saving that did not happen.\n2. Use `claude` as the CLI. The driver also accepts `codex`, but usage-report.mjs never calls a Codex run's coverage complete, so a Codex comparison can only be inconclusive. I checked this by re-labelling a clean, conclusive pair as Codex.\n3. baselineRun.test.ts runs serially and took 365 s here on a busy host. Each extra arm adds roughly 25 to 35 s to your gate.\n4. Optional, since you edit the same file: no test covers the comparison-only guard on the new loss note in observe(). I compared runs without the flags against the pre-task driver by hand, and they match.\n5. Not verified: a paid run, and a real tool run in a VM under the driver.",
+      "timestamp": "2026-12-23T12:58:35.551Z"
     }
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T11:16:10.037Z",
+  "updatedAt": "2026-12-23T12:58:35.551Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",

@@ -53,8 +53,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -83,14 +83,16 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:02:56.942Z",
-  "updatedAt": "2026-12-23T12:41:10.336Z",
+  "updatedAt": "2026-12-23T12:59:26.087Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:12:19.391Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
     "executedStepCount": 17,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-23T12:58:41.876Z",
+    "wallClockMs": 49582485
   },
   "contextFetchedBy": [
     "qa-a19b17a1",
@@ -134,10 +136,11 @@
   "planApprovedAt": "2026-12-23T12:11:25.458Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-66e0abfe@2026-12-23T12:11:33Z",
-    "at": "2026-12-23T12:36:21.914Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T12:40:48Z",
+    "at": "2026-12-23T12:59:26.087Z"
   },
   "workStartedAt": "2026-12-23T11:16:40.325Z",
   "reviewStartedAt": "2026-12-23T12:34:32.188Z",
@@ -205,7 +208,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T12:09:24.090Z",
+  "reviewCompletedAt": "2026-12-23T12:58:41.876Z",
   "rejectionDetails": {
     "failedDodItems": [
       "After DONE the driver waits a bounded time, outside the measured wall clock, for each launch's final usage receipt; one that never arrives stays unknown"
@@ -275,5 +278,8 @@
     "from": "REVIEW",
     "at": "2026-12-23T12:09:24.092Z",
     "seq": 1
-  }
+  },
+  "completedAt": "2026-12-23T12:58:41.876Z",
+  "reviewSummary": "Reviewed 083bdf65, on top of d5a8d0f7 and 659835d8. It is the tip of moe/work-2026-10-24 after a fresh fetch, and its tree da4b9ae4 matches the candidate. Size: +35 net lines this round, 389 for the task.\n\nGate: checkRefs[0] verbatim in a fresh WSL archive of the commit, Node 24.21.0, MOE_* unset: exit 0, 43 passed, 0 skipped, 381 s on a busy host. parity-check.sh, npm run lint, strict tsc of the test file and git diff --check pass.\n\nDoD 4 (rejected twice): I ran the shipped driver and analyze-baseline CLIs on a real corpus workload with my own fake CLI.\n- On the rejected 659835d8, all four losses I tried there gave conclusive:true and a false saving of 10 or 20 tokens.\n- On 083bdf65 every loss is inconclusive with unknown savings: receipt never created (both places the wrapper reports it), one of two worker launches lost, receipts deleted (rm -rf, git clean, git stash, a single file), seat log cut at 10 MiB, reporting off, and a loss on the before arm.\n- A clean pair stays conclusive with 0 saved, so there is no false alarm.\n- Removing either fix makes its own E8 case fail; two receiptLost mutants fail U8.\n\nDoD 1: bad flags or config are refused with an empty PATH (E10). Runs without the flags match the pre-task driver in notes, archive and rows, even with a receipt lost.\nDoD 2: every launch in my arms used the config's model and effort; E9 fails a wrong request by name.\nDoD 3: no approval before, exactly the config's identities after; another identity is refused (U7).\nDoD 5: empty toolbox directory when no tool ran; receipts kept byte for byte (E7).\nDoD 6: both arms use a fake CLI; no paid model ran.\n\nKnown limits, not blocking: an empty receipt file that a seat then deletes leaves no trace (two separate faults). No test covers the comparison-only guard on the new note; I checked it by hand. Not verified: a paid run, or a real tool run in a VM under the driver. A Codex comparison can only be inconclusive (EX-23 rule); I noted this on EX-24.",
+  "requiredCheckAtDone": null
 }

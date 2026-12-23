@@ -16,43 +16,69 @@
     {
       "stepId": "step-1",
       "description": "Address QA #2 (DoD 6) with test-driven-development. In MoeProjectConnectionTest’s `queued reply loses authority even before disconnect notification`, keep notifications suppressed. Add fixture.connect(41055) immediately after disconnect in the same invokeAndWait. Prove the existing assertion fails on e19343f4 (retired 5/16) before changing production. Retain disconnect-only and idle-modal coverage. Hold jetbrains-gradle for every Gradle run and release even on failure.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "RED before production changes: cd moe-jetbrains && ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.queued reply*' on the worktree’s e19343f4-identical moe-jetbrains tree bbc89347 (Git Bash/JDK 21, jetbrains-gradle acquired/released), exit 1 in 53s. Disconnect-only passed; disconnect + fixture.connect(41055) in the same EDT turn with onStatus suppressed failed the next Refresh/Stop assertion. JUnit XML: \"Project Excellence: running    Batches: 5/16\". Existing idle-modal test untouched. This verifies QA’s Boolean-vs-source race.",
+      "startedAt": "2026-12-23T12:50:41.544Z",
+      "completedAt": "2026-12-23T12:52:39.449Z"
     },
     {
       "stepId": "step-2",
       "description": "Extend the same fixture to record actions for three races: queued status, queued change reply, and Stop clicked after A’s status was displayed but B is connected. Before any onStatus delivery, assert no stale text or enabled changes, no stale Stop or automatic status, and Refresh usable. Explicit Refresh on B restores controls even with the same revision. Reuse runningExcellence and pollUntil for repeated bounded fixture waits.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
+      ],
+      "note": "Extended the suppressed-notification fixture: record the injected request actions on the EDT and require no retired text or controls, usable Refresh, then recovery on an explicit B read with the same revision. Kept disconnect-only and idle-modal. Reused pollUntil for 5s waits. RED on unchanged production: cd moe-jetbrains && ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.queued reply*' --tests 'com.moe.services.MoeProjectConnectionTest.stale Stop*' (lease released), 4 run / 3 expected failures. Prior status showed 5/16, queued Stop reply attempted [status, stop, status], and stale click also attempted [status, stop, status] instead of [status]. Service-wire assertions follow separately.",
+      "startedAt": "2026-12-23T12:52:39.497Z",
+      "completedAt": "2026-12-23T12:55:19.697Z"
     },
     {
       "stepId": "step-3",
       "description": "In the retiring-socket test, try Stop with A’s identity after B opens. Require immediate null, no pending entry, and B’s first EXCELLENCE frame is the fresh status request, which succeeds. In MoeProjectService use the live wsClient reference as an internal opaque identity. Give requestExcellence an expected source defaulting to the current snapshot for direct callers. Under wsLock reject identity mismatches before pending registration and send; null is never a wildcard. Keep the token off the wire and preserve requestId, ifRevision and timeout cleanup.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
+      ],
+      "note": "Guarded requestExcellence against stale or null expectedSource inside wsLock before pending registration + send. Direct callers snapshot the volatile client. No serialization or timeout/cleanup change. cd moe-jetbrains && ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.retiring a socket*' with just the new signature and no guard: RED, \"Must refuse immediately expected null, but was:<{}>\" (pending). With guard: cd moe-jetbrains && ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.retiring a socket*' --tests 'com.moe.services.MoeProjectConnectionTest.*Excellence*' --tests 'com.moe.services.MoeProjectConnectionTest.a late response*', exit 0, 15/15 passed including B refusing oldClient and null, empty pending, first EXCELLENCE status and successful response. Gradle leases released.",
+      "startedAt": "2026-12-23T12:55:19.738Z",
+      "completedAt": "2026-12-23T12:57:18.649Z"
     },
     {
       "stepId": "step-4",
       "description": "In ExcellencePanel replace the isConnected Boolean comparison with that identity. Capture it on explicit Refresh (also tab entry), bind it to the request and displayed revision, and reuse it for each change and its one inventory read. Recheck on click and before rendering a queued reply on the EDT; pass the same expected source through the real send, never recapture for follow-ups. On mismatch clear stale authority and pending UI without replay; only a fresh status restores changes. Preserve the four-argument test injection, panel generation, onStatus clearing and disposal guards.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
-      ]
+      ],
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/toolwindow/ExcellencePanel.kt"
+      ],
+      "note": "Dashboard now stores the initiating socket identity beside its revision. Only explicit status (tab entry/Refresh) chooses a source; changes and the one inventory read reuse it, check the current source before dispatch, and pass expectedSource to the real service. A queued reply is checked on the EDT before display. Mismatch clears pending/authority, no replay. Kept generation, disposal/onStatus and four-argument test injection. GREEN cd moe-jetbrains && ./gradlew test --rerun --tests 'com.moe.services.MoeProjectConnectionTest.queued reply*' --tests 'com.moe.services.MoeProjectConnectionTest.stale Stop*' --tests 'com.moe.services.MoeProjectConnectionTest.idle Excellence*' --tests com.moe.toolwindow.ExcellencePanelTest: 14/14, 25 s, lease released.",
+      "startedAt": "2026-12-23T12:57:18.673Z",
+      "completedAt": "2026-12-23T12:58:44.294Z"
     },
     {
       "stepId": "step-5",
       "description": "Keep the retry at ≤0 net lines: 46d6cad1 and e19343f4 already total +515/−115. To offset additions, share the duplicate retirement path in openClient’s onClose/onError, preserving stale-client rejection, GOING_AWAY, error-only close, lock boundaries and callback order. Keep all assertions; don’t compress unrelated code.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt"
-      ]
+      ],
+      "startedAt": "2026-12-23T12:58:44.311Z"
     },
     {
       "stepId": "step-6",
@@ -104,12 +130,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:46.369Z",
-  "updatedAt": "2026-12-23T12:49:36.072Z",
+  "updatedAt": "2026-12-23T12:58:44.311Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:07:51.299Z",
     "plannedStepCount": 7,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 16,
+    "executedStepCount": 20,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -122,7 +148,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T12:49:22.332Z",
   "executionContract": {
@@ -156,8 +187,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-a19b17a1@2026-12-23T12:29:27Z",
-    "at": "2026-12-23T12:44:20.631Z"
+    "sessionId": "architect-5144b70d@2026-12-23T12:44:05Z",
+    "at": "2026-12-23T12:49:54.740Z"
   },
   "workStartedAt": "2026-12-23T11:28:55.502Z",
   "reviewStartedAt": "2026-12-23T12:28:01.748Z",

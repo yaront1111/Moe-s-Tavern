@@ -99,25 +99,36 @@
     {
       "stepId": "step-7",
       "description": "Adversarial self-review: challenge a quiet live CLI, fast exit, split UTF-8, continuous post-exit writes, failed guard setup and two concurrent seats. Check no lost tail, double launch, leaked handles or cross-seat termination.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/tests/prompt-cache-launcher.test.mjs"
       ],
-      "startedAt": "2026-12-23T12:10:28.070Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs",
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Self-review found one real defect in my guard, fixed here. After ending the job's leftovers it waited a fixed 2 s and then printed MOE_CLI_PIPE_DETACHED. An ended node leaves the job at once but can hold the pipe 2 to 8 s on a busy host, so the seat blamed a process outside the job that did not exist. The guard now opens the job's members before ending them, waits until they are gone (30 s at most) and allows 0.5 s more for the pipe to end. That is the plan's \"short bounded settle\", counted from when they are gone. The in-job test now asserts no PIPE_DETACHED: red on both engines before the fix, green after. The warning says \"Left it alone\", and TROUBLESHOOTING.md matches.\n\nProbes, 5.1 and 7: a quiet live CLI is not ended; stdout closed 3 s before exit is still waited for; 25 instant exits lose nothing and handle counts stay flat; a launch that cannot start gives one exception, starts nothing and releases the helper; with two seats at once, ending seat A's leftover leaves seat B's CLI and child untouched. A guard that cannot arm launches codex once through PowerShell (tested).\n\nHEAD's launcher against the final test file: red in all 6 cases (2 holds and the stopped launch, per engine). New launcher: 12/12 guard tests green at about 96% CPU load.\n\n20 mutants of the guard on 5.1: 18 killed. This closed 3 test gaps (Node cannot close its stdout on Windows, so that fake is now Python; leftovers now inherit every handle; the stopped fake outlives the test limit). Two survive:\n- \"fixed 2 s settle\" fails only where an ended node needs more than 2 s; it was red earlier today.\n- \"exit looked for only when the pipe is empty\" also passes: all writers share one pipe handle, so gaps occur and that session still ended inside the test's 20 s limit.\n\nTheoretical or accepted, no code added: a leftover with one giant pending write lengthens a pass; over 256 job members are ended unnamed; an ISE host would be the wrong host for a .ps1 shim; with a packaged (MSIX) pwsh plus npm's codex.ps1, leftovers are left, never ended; a Gradle daemon still inside the job is ended after the grace as before (DoD 3); a hung prompt-cache helper still blocks the wrapper, as before.",
+      "startedAt": "2026-12-23T12:10:28.070Z",
+      "completedAt": "2026-12-23T12:55:36.261Z"
     },
     {
       "stepId": "step-8",
       "description": "From the worktree root in Windows PowerShell run executionContract.checkRefs[0] verbatim. Attach fresh exit and test totals including both engines’ breakaway cases to complete_task.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim in Windows PowerShell 5.1 from the worktree root after the last edit: exit 0 in 161 s. ParseFile clean and PASS parity-check.ps1 on powershell.exe and pwsh.exe; launcher tests 237 pass, 0 fail, 0 skipped. Breakaway cases, all green: powershell.exe outside 6.4 s and inside noisy 7.1 s; pwsh.exe outside 5.1 s and inside noisy 4.7 s. In-job case (MOE_CLI_ORPHANS_ENDED) green on both. The project qualityGate (bash scripts/tests/parity-check.sh && npm run lint) also exits 0. The launcher keeps its UTF-8 BOM and has no CR bytes, the three launch lines codexDescriptor.ts pins are unchanged, and no fixture process is left running. The landing target has moved on to 2ae76020 without touching any of my four files.",
+      "startedAt": "2026-12-23T12:55:36.287Z",
+      "completedAt": "2026-12-23T12:59:06.273Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ec076262",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -136,12 +147,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T12:10:28.070Z",
+  "updatedAt": "2026-12-23T12:59:20.350Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 6
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -157,7 +168,9 @@
     "step-3",
     "step-4",
     "step-5",
-    "step-6"
+    "step-6",
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",
@@ -189,5 +202,20 @@
     "sessionId": "architect-5144b70d@2026-12-23T10:41:44Z",
     "at": "2026-12-23T10:52:44.075Z"
   },
-  "workStartedAt": "2026-12-23T10:53:05.950Z"
+  "workStartedAt": "2026-12-23T10:53:05.950Z",
+  "reviewStartedAt": "2026-12-23T12:59:20.347Z",
+  "verification": {
+    "command": "& { $ErrorActionPreference='Stop'; if ($env:OS -ne 'Windows_NT') { throw 'Windows required' }; foreach ($ps in 'powershell.exe','pwsh.exe') { & $ps -NoProfile -ExecutionPolicy Bypass -Command '$e=$null; $null=[Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/moe-agent.ps1).Path,[ref]$null,[ref]$e); if($e){throw $e}; & ./scripts/tests/parity-check.ps1'; if ($LASTEXITCODE) { throw $ps } }; node -e \"for(const k of Object.keys(process.env))if(/^(MOE_|FAKE_|CLAUDE)/i.test(k))delete process.env[k];require('node:child_process').execFileSync(process.execPath,['--test','scripts/tests/prompt-cache-launcher.test.mjs','scripts/tests/usage-launcher.test.mjs','scripts/tests/prompt-cache-witness.test.mjs'],{stdio:'inherit'})\"; if ($LASTEXITCODE) { throw 'launcher tests failed' } }",
+    "exitCode": 0,
+    "outputTail": "PASS parity-check.ps1\nPASS parity-check.ps1\n[...]\n✔ powershell.exe: a process codex leaves running cannot hold the session open (15254.9435ms)\n✔ pwsh.exe: a process codex leaves running cannot hold the session open (14710.9384ms)\n✔ powershell.exe: a process that left the guard's job cannot hold the session open (outside) (6434.0675ms)\n✔ powershell.exe: a process that left the guard's job cannot hold the session open (inside noisy) (7079.8256ms)\n✔ pwsh.exe: a process that left the guard's job cannot hold the session open (outside) (5058.742ms)\n✔ pwsh.exe: a process that left the guard's job cannot hold the session open (inside noisy) (4744.3021ms)\n✔ powershell.exe: every kind of codex command gets its argv, folder and Git guard, and gives back its output and exit code (3038.2132ms)\n✔ pwsh.exe: every kind of codex command gets its argv, folder and Git guard, and gives back its output and exit code (3492.8263ms)\n✔ powershell.exe: a stopped launch leaves neither codex nor its helper running (1130.287ms)\n✔ pwsh.exe: a stopped launch leaves neither codex nor its helper running (1521.2649ms)\n[...]\nℹ tests 237\nℹ pass 237\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 156738.2038",
+    "reportedAt": "2026-12-23T12:59:20.347Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/prompt-cache-launcher.test.mjs",
+    "scripts/moe-agent.ps1",
+    "docs/TROUBLESHOOTING.md",
+    "scripts/CLAUDE.md"
+  ],
+  "completionSummary": "A process that codex leaves running outside the exit guard's job no longer holds a Windows codex exec seat open.\n\nCause: codex's Git Bash ran gradlew. Git Bash's runtime starts programs outside its job when that job allows it, so the guard could not end the Gradle daemon. The daemon had inherited codex's stdout, and PowerShell read that pipe to its end.\n\nFix (scripts/moe-agent.ps1): the guard starts codex itself and reads its stdout from its own pipe. After codex exits: 10 s grace, end what is left in the job (MOE_CLI_ORPHANS_ENDED, same text), wait until it is gone (30 s at most) plus 0.5 s, then pass on what the pipe holds, stop reading and print MOE_CLI_PIPE_DETACHED. A process outside the job is never ended.\n\nDoD:\n1. Real breakaway children on PowerShell 5.1 and 7: green. HEAD's launcher fails the same tests (post-flight 31 to 32 s after exit; pwsh's noisy case hit the 90 s test limit).\n2. The same tests check a 160 KB burst, the usage receipt and both file witnesses are complete.\n3. Same tests: the outside process still runs, the one in the job is ended and named.\n4. TROUBLESHOOTING.md covers the case and both warnings.\n\nGate: checkRefs[0] verbatim in Windows PowerShell, exit 0 in 161 s, 237/237. qualityGate exit 0.\n\nFor QA:\n- scripts/CLAUDE.md is outside the plan's file list; I corrected only the sentences describing the old guard.\n- Every codex exec launch on Windows now goes through the guard, npm's .cmd and .ps1 shims included. If it cannot arm, PowerShell launches codex as before, with a warning. Both are tested.\n- 18 of 20 guard mutants are killed on 5.1. \"Fixed 2 s settle\" fails only where an ended node needs more than 2 s to go. \"Exit looked for only when the pipe is empty\" still ended the session inside the test's 20 s limit.\n- Limits: a packaged (MSIX) pwsh with npm's codex.ps1 can only leave leftovers, not end them. A prompt-cache helper that hangs still blocks the wrapper, as before. Not run against a real codex session."
 }
