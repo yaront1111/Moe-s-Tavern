@@ -48,7 +48,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-dda2780b",
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -60,7 +60,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T09:28:34.621Z",
-  "updatedAt": "2026-12-23T10:26:08.873Z",
+  "updatedAt": "2026-12-23T10:26:36.570Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T09:28:39.560Z",
     "plannedStepCount": 4,
@@ -69,7 +69,10 @@
     "rejectCount": 1,
     "reopenCount": 1
   },
-  "contextFetchedBy": [],
+  "contextFetchedBy": [
+    "worker-dda2780b",
+    "qa-a19b17a1"
+  ],
   "dependsOn": [
     "task-7d154d34faf2414490a72af1379d0472"
   ],
@@ -114,10 +117,11 @@
   "planApprovedAt": "2026-12-23T09:38:43.435Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ec076262@2026-12-23T10:00:58Z",
-    "at": "2026-12-23T10:18:37.922Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T10:19:11Z",
+    "at": "2026-12-23T10:26:36.570Z"
   },
   "workStartedAt": "2026-12-23T09:49:34.134Z",
   "commits": [

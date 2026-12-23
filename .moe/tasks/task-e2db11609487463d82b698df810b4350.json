@@ -56,19 +56,27 @@
     {
       "stepId": "step-3",
       "description": "In MoeMessageDispatcher add a defaulted callback `onExcellence: (requestId: String, payload: JsonObject?) -> Unit` (five test classes construct the dispatcher). EXCELLENCE_STATUS takes the id from its object payload and passes that payload on unparsed; EX-22c owns field checks. ERROR with operation EXCELLENCE takes the top-level id and passes null. Test for it before isReadinessError, whose message match could otherwise claim it. Also consume an ERROR with no operation whose message is exactly `Unknown message type: EXCELLENCE`. Read ids with stringOrNull. Never log or publish the error text.\nDecision: a frame with no usable id, the legacy error included, completes nothing. Its call ends as unavailable at its timeout.\nTests: two concurrent calls answered in reverse order each get their own payload; a call times out, then its late reply leaves the retry pending; untagged, wrong-id, numeric-id and array-payload frames followed by the right reply on the same socket (frame order avoids a sleep); a tagged error gives null at once; the legacy error gives null after a short timeout. In the error cases onError and onDaemonError stay silent, a later STATE_SNAPSHOT still applies, a GET_STATE error still reaches listeners, and a pending readiness call is unaffected. With two fixtures, one service's reply never completes the other's call.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt",
         "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
         "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt"
       ],
-      "startedAt": "2026-12-23T10:25:01.805Z"
+      "modifiedFiles": [
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt",
+        "moe-jetbrains/src/test/kotlin/com/moe/services/MoeProjectConnectionTest.kt",
+        "moe-jetbrains/src/main/kotlin/com/moe/services/MoeMessageDispatcher.kt"
+      ],
+      "note": "Added a defaulted per-frame dispatcher callback so the real frame source is preserved through parsing; queued/standalone dispatcher calls get no completion callback. Exclusively correlated same-socket replies; tagged and legacy Excellence errors remain private. Loopback covers reverse order, timeout/retry, malformed and untagged replies, legacy/tagged errors, readiness, snapshots, project isolation and reentrant consumers. Test execution is step 4.",
+      "startedAt": "2026-12-23T10:25:01.805Z",
+      "completedAt": "2026-12-23T10:26:10.639Z"
     },
     {
       "stepId": "step-4",
       "description": "Verify once from the task worktree root in Bash (Git Bash on Windows, JDK 21), holding the jetbrains-gradle lease (mem:convention-jetbrains-gradle-lease): `cd moe-jetbrains && ./gradlew test --rerun`. Require exit 0 with the new MoeProjectConnectionTest cases in build/test-results. Release the lease even on failure.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T10:26:10.654Z"
     },
     {
       "stepId": "step-5",
@@ -99,12 +107,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T23:01:27.132Z",
-  "updatedAt": "2026-12-23T10:25:01.805Z",
+  "updatedAt": "2026-12-23T10:26:10.654Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T23:05:06.391Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -116,7 +124,8 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:07:56.869Z",
