@@ -130,6 +130,22 @@ Plugin → Server commands:
 - `APPROVE_TASK` / `REJECT_TASK` / `REOPEN_TASK`
 - `APPROVE_PROPOSAL` / `REJECT_PROPOSAL`, `APPROVE_DECISION` / `REJECT_DECISION`
 - `UPDATE_SETTINGS`
+- `EXCELLENCE` (`status` / `start` / `stop` / `restart`), answered to the requester alone as `EXCELLENCE_STATUS`
+
+The Excellence observer (`server/excellence.ts`) is one in-memory lease per project server,
+off until a client starts it. `start`, `stop` and `restart` send back the `revision` of the last
+status as `ifRevision`; a stale one changes nothing and returns the current status. A lease
+spends 1 to 32 batches (16 by default) and no model call, and writes no board row, approval or
+file. Its report sums up board metrics and the complete project-scope toolbox receipts among at
+most 8 `invocationIds`. `proposals` drafts a tool for up to 8 findings seen in two or more of
+them (`proposalsTruncated` marks more), and `hotSpots` ranks up to five tasks each by repeated
+searches, rejections, reopens and operator-reported `usage`; a task absent there may be missing
+data, not zero. `start` and `restart` take that optional `usage` as `{ project, coverageComplete,
+rows: [{ taskId, observedTokens, unknownRecords }] }`: this project's absolute path, then the
+`summary` flag and up to 32 `wholeTasks[].usage.totalTokens` of `scripts/analyze-usage.mjs --json`.
+A stop, a restart or a change of project aborts a read in flight and drops its late result, and a
+daemon restart leaves the observer off. A `status` with a `requestId` also returns `inventory`,
+today's grant for each declared tool; the report keeps the identity that each receipt ran under.
 
 Rail proposals transition only from `PENDING`. Repeating the same approval or rejection
 returns the unchanged `PROPOSAL_UPDATED` acknowledgment without new persistence,
@@ -418,9 +434,18 @@ reaches DONE only on evidence its writer cannot mint.
   duplicate, through existing transitions only. A code failure returns an
   unparked REVIEW task to WORKING under the same approved revision. An
   infrastructure failure or timeout goes back to the runner to re-dispatch. An
-  exhausted budget or an unchanged failure escalates (a task comment and a
-  `#governors` alert), and an unapproved plan revision routes the task to
-  PLANNING.
+  exhausted budget, an unchanged failure, or a report that shows no code error
+  in the plan's own files escalates (a task comment and a `#governors` alert),
+  and an unapproved plan revision routes the task to PLANNING.
+- **Advisory checks** (`toolbox/milestones.ts`), legacy tasks included. After a
+  worker's `complete_step` the daemon runs the owner-approved diagnostics with
+  the `after-step` trigger, and after the last step those with `before-review`.
+  They read the attempt's current candidate or, before it has one, a measured
+  preview of its isolated task worktree, never a shared checkout. A new plan
+  revision, seat, attempt or candidate cancels the run, and so does
+  `complete_task`. The seat is told only of new, resolved or unclear findings,
+  so silence is not a pass. No result reaches `decideRepair`, a required check
+  or `qa_approve`.
 - **Revision- and candidate-bound QA** (`delivery/reviewBinding.ts`). Under
   verified-local, `qa_approve` and `qa_reject` need the reviewer's own running
   attempt, generation and served-context session (the fence `complete_task`

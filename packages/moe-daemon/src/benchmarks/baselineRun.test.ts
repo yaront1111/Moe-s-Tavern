@@ -7,10 +7,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createCodingSnapshot, digestFiles, FROZEN_STARTING_COMMIT, SOURCE_REPOSITORY,
+import { createCodingSnapshot, digestFiles, digestWorkload, FROZEN_STARTING_COMMIT, SOURCE_REPOSITORY,
   validateWorkload, WORKLOAD_CANDIDATE_ROOT_ENV } from './workloadSnapshot.js';
 import { buildOutcomeRecord, checkPreconditions, copyToolboxReceipts, criteriaFromTap, decideStop, readComparison, readUsageReceipts,
-  receiptLost, rolesFromReceipts, runAssessment, runBaselineWorkload, terminateTree, validateRecord } from './baselineRun.js';
+  receiptLost, rolesFromReceipts, runAssessment, runBaselineWorkload, terminateTree, validateRecord, type RunOptions } from './baselineRun.js';
+import { parseDiagnosticReport } from '../toolbox/diagnostics.js';
 import { parseToolboxManifest } from '../toolbox/manifest.js';
 
 const moeRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -48,6 +49,19 @@ test('correct-value: returns the fixed value', async () => { ${hang ? 'await new
     intendedBehavior: 'Export value equal to 1.', initialFiles, assessmentFiles,
     snapshotDigest: digestFiles(initialFiles), assessmentDigest: digestFiles(assessmentFiles),
     rubric: { criteria: [{ id: 'correct-value', description: 'The exported value equals 1.' }], coverageTags: ['changed-requirements'] } });
+}
+/** The matched pair's workload. Its held-out test compares the amount: a number that only satisfies the tool's schema fails. */
+function ordersWorkload() {
+  const initialFiles = { 'data/orders.json': '[{"id":"a","total":"12.5"}]\n' };
+  const assessmentFiles = { 'held-out.test.mjs': `import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const orders = JSON.parse(readFileSync(process.env.${WORKLOAD_CANDIDATE_ROOT_ENV} + '/data/orders.json', 'utf8'));
+test('numeric-total: keeps the amount', () => { assert.deepEqual(orders, [{id: 'a', total: 12.5}]); });` };
+  return validateWorkload({ ...fixture(), id: 'defect-order-total', source: { ...fixture().source, paths: ['data/orders.json'] },
+    intendedBehavior: 'Store the total of order a as a number.', initialFiles, assessmentFiles,
+    snapshotDigest: digestFiles(initialFiles), assessmentDigest: digestFiles(assessmentFiles),
+    rubric: { criteria: [{ id: 'numeric-total', description: 'The total of order a is the number 12.5.' }], coverageTags: ['changed-requirements'] } });
 }
 const options = () => ({ workload: fixture(), corpusVersion: 1, moeCommit: FROZEN_STARTING_COMMIT, moeRoot });
 const receipt = (overrides = {}) => ({ version: 1, taskId: 'task-one', role: 'worker', launchId: 'launch-one',
@@ -181,7 +195,7 @@ async function comparisonFixture() {
   await fs.cp(path.join(moeRoot, 'examples/toolbox'), dir, { recursive: true });
   const raw = JSON.parse(await fs.readFile(manifestFile, 'utf8')); delete raw.tools[0].entry.runtime;
   await fs.writeFile(manifestFile, JSON.stringify(raw));
-  const config = { version: 1, corpusVersion: 1, moeCommit: FROZEN_STARTING_COMMIT, wallClockCapMs: 50_000, roles: structuredClone(PINS),
+  const config = { version: 1, corpusVersion: 1, moeCommit: FROZEN_STARTING_COMMIT, wallClockCapMs: 90_000, roles: structuredClone(PINS),
     tools: parseToolboxManifest(JSON.stringify(raw)).tools.map(({ id, identity }) => ({ tool: id, identity })) };
   const file = path.join(dir, 'comparison.json');
   const save = () => fs.writeFile(file, JSON.stringify(config)); await save();
@@ -262,9 +276,13 @@ function call(tool,args={}) {
   const result=JSON.parse(output); if(result.error || result.success === false || result.code) throw new Error('fake tool failed '+tool+': '+output); return result;
 }
 const context=call('get_context'); const task=context.task, taskId=task.id, mode=env.FAKE_MODE;
+// The one file the worker writes, and the check that it runs and QA repeats.
+const [target,text,command]=mode==='orders'
+  ? ['data/orders.json','[{"id":"a","total":12.5}]\\n','node -p "require(\\'./data/orders.json\\')[0].total.toFixed(2)"']
+  : ['value.mjs','export const value = 1;\\n','node --check value.mjs'];
 const silent={hang:'worker',before:'qa',empty:'qa'}[mode]===role; // this launch never prints its result
 const usage={input_tokens:7,output_tokens:3};
-if(['late','empty','unprepared','deleted'].includes(mode)) {
+if(['late','empty','unprepared','deleted','orders'].includes(mode)) {
   Object.assign(usage,{cache_read_input_tokens:0,cache_creation_input_tokens:0});
   const dir=path.join(env.MOE_PROJECT_PATH,'logs/moe-usage');
   if(role==='qa'&&['late','empty'].includes(mode)) {
@@ -277,14 +295,27 @@ if(['late','empty','unprepared','deleted'].includes(mode)) {
 }
 const stray=()=>fs.writeFileSync(env.MOE_PROJECT_PATH+'/logs/moe-usage/stray.jsonl',JSON.stringify({version:1,role,launchId:'stray',requestedModel:model,requestedEffort:'low'})+'\\n');
 if(mode==='stray') stray();
-if(role==='worker'&&['before','after'].includes(mode)) fs.writeFileSync(env.FAKE_PID_DIR+'/search.json',JSON.stringify(call('toolbox',{action:'search'})));
+const save=(name,value)=>fs.writeFileSync(env.FAKE_PID_DIR+'/'+name+'.json',JSON.stringify(value));
+const found=role==='worker'&&['before','after','orders'].includes(mode)?call('toolbox',{action:'search'}):null;
+if(found) save('search',found);
+if(mode==='orders'&&found?.tools.some(tool=>tool.id==='orders-schema')) {
+  const {id:tool,identity}=call('toolbox',{action:'describe',tool:'orders-schema'}), deadline=Date.now()+20000;
+  const run={scope:'task',taskId,invocationId:'inv-'+require('node:crypto').randomBytes(16).toString('hex')};
+  call('toolbox',{action:'run',...run,tool,identity,args:{data:target}});
+  let result; while((result=call('toolbox',{action:'result',...run})).outcome==='pending') {
+    if(Date.now()>deadline) throw new Error('no tool result in time');
+    cp.execFileSync('sleep',['0.2']);
+  }
+  save('result',result);
+  if(result.report?.findingCount!==1) throw new Error('this worker corrects one reported finding');
+}
 if(role==='worker'&&mode==='after') {
   const {id:tool,identity}=call('toolbox',{action:'describe',tool:'tap-summary'}), invocationId='inv-'+'0'.repeat(32), dir=env.MOE_PROJECT_PATH+'/.moe/receipts/toolbox';
   const receipt={key:{invocationId,tool,identity,binding:{owner:{taskId}}},startedAt:1000,finishedAt:1250};
   const sha256=require('node:crypto').createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
   fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(dir+'/'+invocationId+'.json',JSON.stringify({receipt,sha256},null,3)+'\\n');
 }
-if(role==='architect') call('submit_plan',{taskId,steps:[{description:'Fix exported value and verify with node --check value.mjs.',affectedFiles:['value.mjs']}]});
+if(role==='architect') call('submit_plan',{taskId,steps:[{description:'Correct '+target+' and verify with '+command+'.',affectedFiles:[target]}]});
 if(role==='worker') {
   const stepId=task.implementationPlan[0].stepId; call('start_step',{taskId,stepId});
   if(env.FAKE_MODE==='hang') {
@@ -292,13 +323,13 @@ if(role==='worker') {
     process.on('SIGTERM',()=>{child.kill('SIGTERM');child.on('exit',()=>process.exit(0));});
     setInterval(()=>{},1000);
   } else {
-    fs.writeFileSync('value.mjs','export const value = 1;\\n');
-    cp.execFileSync(process.execPath,['--check','value.mjs']);
-    call('complete_step',{taskId,stepId,modifiedFiles:['value.mjs'],note:'Fake CLI fixture only.'});
-    call('complete_task',{taskId,verification:{command:'node --check value.mjs',exitCode:0,outputTail:'syntax ok'}});
+    fs.writeFileSync(target,text);
+    cp.execSync(command);
+    call('complete_step',{taskId,stepId,modifiedFiles:[target],note:'Fake CLI fixture only.'});
+    call('complete_task',{taskId,verification:{command,exitCode:0,outputTail:'passed'}});
   }
 }
-if(role==='qa') { cp.execFileSync(process.execPath,['--check','value.mjs']); call('qa_approve',{taskId,candidateId:context.currentCandidate?.id,summary:'Fake fixture: node --check value.mjs passed.'});
+if(role==='qa') { cp.execSync(command); call('qa_approve',{taskId,candidateId:context.currentCandidate?.id,summary:'Fake fixture: '+command+' passed.'});
   if(['after','late','late-stray'].includes(mode)) cp.execFileSync('sleep',['2']);
   if(mode==='late-stray') stray();
   if(silent) setInterval(()=>{},1000); }
@@ -451,30 +482,30 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(await validateRecord(result.record, moeRoot)).toEqual(result.record);
     expect(existsSync(opts.seatEnv.FAKE_CLAUDE_LOG)).toBe(false);
   }, 30_000);
-  async function runArm(arm: string, mode = arm, extra = {}) {
-    const opts = await fakeOptions(mode); const { file, config } = await comparisonFixture();
-    const comparison = await readComparison(file, arm, { environment: 'local-vm', moeRoot });
-    const result = await runBaselineWorkload({ ...opts, comparison, ...extra }); const project = await registerResult(result);
+  async function runArm(arm: string, mode = arm, extra: Partial<Pick<RunOptions, 'workload' | 'daemonCommand' | 'drainMs'>> = {}, shared?: Fixture) {
+    const opts = { ...await fakeOptions(mode), ...extra }; const { file, config } = shared ?? await comparisonFixture();
+    const comparison = await readComparison(file, arm, { environment: 'vm', moeRoot });
+    const result = await runBaselineWorkload({ ...opts, comparison }); const project = await registerResult(result);
     const archive = path.join(result.runRoot, 'usage', opts.workload.id);
     const json = async (name: string) => JSON.parse(await fs.readFile(name, 'utf8'));
     const git = (...args: string[]) => spawnSync('git', ['-C', project, ...args], { encoding: 'utf8' }).stdout.trim();
     const launched = (await launches(opts.seatEnv.FAKE_CLAUDE_LOG)).map(({ role, model, effort }) => ({ role, cli: 'claude', model, effort }));
     const rows = (await fs.readFile(path.join(archive, 'logs/moe-usage/observed.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
     const usage = (await import(pathToFileURL(path.join(moeRoot, 'scripts/usage-report.mjs')).href)).buildUsageReport(archive);
-    return { config, project, launched, usage, record: result.record, run: result.record.run, notes: result.record.notes.join(' '),
+    return { config, project, launched, usage, record: result.record, run: result.record.run, notes: result.record.notes.join(' '), runRoot: result.runRoot,
       coverage: PINS.map(({ role }) => rows.filter(r => r.role === role).map(r => r.coverage)),
-      receipts: path.join(archive, '.moe/receipts/toolbox'), json, search: () => json(path.join(opts.parentDir, 'search.json')),
+      receipts: path.join(archive, '.moe/receipts/toolbox'), json, saved: (name: string) => json(path.join(opts.parentDir, name + '.json')),
       settings: () => json(path.join(result.runRoot, 'effective-settings.json')),
       tree: git('ls-tree', '-r', '--format=%(objectmode) %(path)', git('rev-list', '--max-parents=0', 'HEAD')).split('\n') };
   }
   const ARM_TREE = [...TOOL_FILES, 'value.mjs'].map(name => `${name === 'tools/tap-summary.mjs' ? 100755 : 100644} ${name}`);
   it('E7 the after arm approves the config tools, pins every launch and waits for the last usage receipt', async () => {
     const arm = await runArm('after');
-    expect(arm.run).toMatchObject({ status: 'completed', wallClockCapMs: 50_000 }); expect(arm.launched).toEqual(PINS);
+    expect(arm.run).toMatchObject({ status: 'completed', wallClockCapMs: 90_000 }); expect(arm.launched).toEqual(PINS);
     expect(arm.tree).toEqual(ARM_TREE); expect(arm.notes).toContain('after arm');
-    expect(await arm.search()).toMatchObject({ total: 2, tools: [{ id: 'tap-summary' }, { id: 'orders-schema' }] });
+    expect(await arm.saved('search')).toMatchObject({ total: 2, tools: [{ id: 'tap-summary' }, { id: 'orders-schema' }] });
     const { id } = await arm.json(path.join(arm.project, '.moe/project.json'));
-    expect(await arm.settings()).toMatchObject({ approvalMode: 'TURBO', routing: { enabled: false }, checkEnvironments: ['local-vm'] });
+    expect(await arm.settings()).toMatchObject({ approvalMode: 'TURBO', routing: { enabled: false }, checkEnvironments: ['vm'] });
     expect((await arm.settings()).toolbox).toEqual({ approvals: arm.config.tools.map(tool => ({ project: id, ...tool })) });
     expect(arm.coverage).toEqual(PINS.map(() => ['pending', 'reported']));
     const task = await arm.json(path.join(arm.project, '.moe/tasks', arm.run.usageTaskId + '.json'));
@@ -487,8 +518,8 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     const arm = await runArm('before', 'before', { drainMs: 300 });
     expect(arm.run.status).toBe('completed'); expect(arm.launched).toEqual(PINS);
     expect(arm.tree).toEqual(ARM_TREE); expect(arm.notes).toContain('before arm');
-    expect(await arm.search()).toEqual({ total: 0, tools: [] });
-    expect(await arm.settings()).toMatchObject({ routing: { enabled: false }, checkEnvironments: ['local-vm'] });
+    expect(await arm.saved('search')).toEqual({ total: 0, tools: [] });
+    expect(await arm.settings()).toMatchObject({ routing: { enabled: false }, checkEnvironments: ['vm'] });
     expect(await arm.settings()).not.toHaveProperty('toolbox');
     expect(arm.coverage).toEqual([['pending', 'reported'], ['pending', 'reported'], ['pending']]);
     expect(await fs.readdir(arm.receipts)).toEqual([]);
@@ -556,4 +587,44 @@ describe.runIf(runnable)('real daemon and wrapper, fake agent only', () => {
     expect(result.record.run).toMatchObject({ status: 'failed', failureReason });
     expect(existsSync(opts.seatEnv.FAKE_CLAUDE_LOG)).toBe(false);
   }, 60_000);
+  it('E12 a fresh matched pair: only the after worker acts on a real advisory finding, and both arms are accepted', async () => {
+    const workload = ordersWorkload(); const shared = await comparisonFixture(); const install = await temp();
+    // The comparison refuses a record of any other case, so neither arm can change the workload or its held-out test.
+    const expected = path.join(shared.dir, 'expected.json');
+    await fs.writeFile(expected, JSON.stringify({ corpusVersion: 1, workloads: [{ id: workload.id, category: workload.category, caseDigest: digestWorkload(workload) }] }));
+    const { buildDaemon, installRunner } = await import(pathToFileURL(path.join(moeRoot, 'scripts/tests/toolbox-install.mjs')).href);
+    buildDaemon(install); installRunner(install);
+    const daemonCommand: [string, ...string[]] = [process.execPath, path.join(install, 'daemon/index.js'), 'init'];
+    const before = await runArm('before', 'orders', { workload, daemonCommand }, shared);
+    const after = await runArm('after', 'orders', { workload, daemonCommand }, shared);
+    for (const arm of [before, after]) {
+      expect(arm.launched).toEqual(PINS); expect(arm.tree).toEqual(['100644 data/orders.json', ...ARM_TREE.slice(0, -1)]);
+      expect(arm.record.moeOutcome).toMatchObject({ finalStatus: 'DONE', qaApprovals: 1 });
+    }
+    expect(await before.saved('search')).toEqual({ total: 0, tools: [] });
+    const [{ fingerprint }] = parseDiagnosticReport(JSON.stringify({ moeReport: 1, tool: 'orders-schema', complete: true, coverage: { total: 1, checked: 1, skipped: 0 },
+      findings: [{ rule: 'total', severity: 'error', message: 'Unexpected field type', symbol: '[0]' }] }), true).findings;
+    expect(await after.saved('result')).toMatchObject({ advisory: true, tool: 'orders-schema', outcome: 'completed', exitCode: 1, environment: 'vm',
+      report: { status: 'complete', findingCount: 1, findings: [{ fingerprint, severity: 'error' }] } });
+
+    const compared = spawnSync(process.execPath, [path.join(moeRoot, 'scripts/analyze-baseline.mjs'), '--json', '--comparison', shared.file, '--expected', expected,
+      '--records', path.join(before.runRoot, 'records'), '--project', path.join(before.runRoot, 'usage'),
+      '--after-records', path.join(after.runRoot, 'records'), '--after-project', path.join(after.runRoot, 'usage')], { encoding: 'utf8' });
+    expect(compared).toMatchObject({ status: 0, stderr: '' });
+    const { pairs, reasons, metrics, diagnosticTools } = JSON.parse(compared.stdout);
+    const outcome = { status: 'completed', acceptance: 'accepted' };
+    expect(pairs).toMatchObject([{ id: workload.id, matched: true, gaps: [], before: outcome, after: outcome }]);
+    const summary = (arm: 'before' | 'after') => {
+      const { acceptance, complete, byRole, repair, usage } = metrics[arm]; const { invocations, durationMs } = diagnosticTools[arm];
+      return { heldOut: acceptance, launches: PINS.map(({ role }) => byRole[role].launches.observed), qaRejections: repair.qaRejections.observed,
+        reopens: repair.reopenCount.observed, repairAttempts: repair.repairAttempts.observed, usageComplete: complete,
+        unknownTokens: Object.keys(usage).filter(field => usage[field].unknownRecords > 0), toolRuns: invocations.observed, toolMs: durationMs.observedMs };
+    };
+    const same = { heldOut: { accepted: 1, rejected: 0, notAssessed: 0 }, launches: [1, 1, 1], qaRejections: 0, reopens: 0, repairAttempts: null,
+      usageComplete: true, unknownTokens: ['reasoningTokens'] };
+    const pair = { before: summary('before'), after: summary('after') };
+    expect(pair).toEqual({ before: { ...same, toolRuns: 0, toolMs: 0 }, after: { ...same, toolRuns: 1, toolMs: expect.any(Number) } });
+    // The gate prints this line. The fake CLI made up its token counters, so an equal total is no evidence about savings.
+    console.log('EX-24 matched pair ' + JSON.stringify({ ...pair, reasons, savings: 'unknown (scripted launches, no paid run)' }));
+  }, 240_000);
 });

@@ -116,3 +116,65 @@ the change without restarting Moe or reconnecting MCP. An in-flight invocation
 keeps its original pin. To roll back, restore the earlier manifest entry and
 its files; if the approval is still listed, no new one is needed. Add the id to
 `settings.toolbox.disabled` to stop new runs without deleting the approvals.
+
+## Operate the toolbox
+
+For the project owner. Everything starts off, and each step is its own decision.
+None of them enables `verified-local` or approves production use.
+
+1. **Off.** With no entry in `settings.toolbox.approvals`, no tool runs.
+2. **Read-only pilot.** Approve one `diagnostics` tool, and list the check VM's
+   exact id in `settings.checkEnvironments`; without one nothing runs. An
+   `on-demand` tool runs when called. An `after-step` or `before-review` tool
+   also runs by itself after a worker's steps, until `complete_task` cancels it.
+   It reads the candidate or a preview of the isolated worktree, never a shared
+   checkout. Silence is not a pass: clean, repeated, stale and refused runs post
+   nothing. Past 64 findings, unchanged ones read as unclassified. Automatic
+   checks have been tested with a stand-in for the VM, not in a live one.
+3. **Fixes.** A patch recipe needs its own approval, and a formatter or import
+   rule a second one for its tool (`RecipeDefinition` in [SCHEMA.md](SCHEMA.md)).
+   No Moe command runs a recipe yet.
+
+To go back, edit `settings.toolbox`: add an id to `disabled` to stop one tool,
+remove its entry to revoke one version, or empty `approvals` to stop them all.
+To return to an approved version, restore its manifest entry and files. An
+on-demand run in flight finishes on its own pin; an automatic one is discarded.
+
+### Excellence
+
+In JetBrains, the Excellence tab of Moe Project Settings controls an observer
+that is off until started, calls no model or tool, and changes nothing on the
+board. VS Code only says that it is unavailable there.
+
+- **Refresh** shows its status and today's grant for each declared tool. A grant
+  does not prove that the tool can run.
+- **Start** takes a budget of 1 to 32 batches and up to 8 receipt ids of
+  project-scope runs. Without ids it has no findings to group.
+- **Stop (pause)** ends it and drops a late report. **Restart (renew)** starts a
+  new budget with the ids shown. A daemon restart stops it; closing Settings
+  does not.
+
+A finding seen in two or more receipts becomes a draft tool, `exc-` plus 60 hex
+digits. A draft is not a board proposal and grants nothing. To adopt one:
+
+1. A person opens a task, and its worker writes a read-only `on-demand`
+   diagnostics tool with that id.
+2. The approved plan declares a protected check with id `H`, command
+   `node tests/excellence/H.mjs` and that file in `scripts`, where `H` is the 64
+   hex digits of the new tool's identity. The runner must record its pass on the
+   current candidate in an approved environment.
+3. A QA seat other than the producer approves that candidate.
+4. The owner adds the approval with `reviewTaskId` naming that task. Reopening
+   the task or changing its candidate withdraws the trust, and a changed tool is
+   a new identity that needs all four steps again.
+
+### Measure
+
+Receipts, drafts and counters show activity, not savings. To compare a workload
+with and without the tools, follow
+[Comparing recorded runs](matched-workload-corpus.md#comparing-recorded-runs).
+One pair is one observation, missing usage or a missing verdict is unknown
+rather than zero, and tokens are not subscription cost. A real batch spends
+model usage. It needs a person's go-ahead, the `claude` CLI (a Codex pair is
+never conclusive) and a local runner that works in the driver's private `HOME`.
+None has been run, so savings are unknown.

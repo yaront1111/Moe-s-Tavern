@@ -201,8 +201,11 @@ interface ProjectSettings {
 
   // Owner-edited in .moe/project.json only; read live by readToolboxTrust.
   // Absent or null approves nothing. Invalid shapes are refused.
+  // tool is a manifest tool or a patch recipe's kind (see RecipeDefinition).
+  // reviewTaskId belongs only to an Excellence proposal (exc- plus 60 hex) and
+  // names the DONE task that qualified this identity. Without it, no trust.
   toolbox?: {
-    approvals?: Array<{ project: string; tool: string; identity: string }>;
+    approvals?: Array<{ project: string; tool: string; identity: string; reviewTaskId?: string }>;
     disabled?: string[];
   } | null;
 
@@ -957,7 +960,17 @@ interface RecipeDefinition {
 }
 ```
 
-Definitions live in the committed file `.moe/recipes.json`: `{ "version": 1, "recipes": [RecipeDefinition, ...] }` with 1 to 50 unique-id entries and no other keys. They are read only from committed bytes at the commit `submit_plan` pins (an uncommitted edit does not count), and decoded strictly. The file is appended to every instantiated check's `configs`, so the measured snapshot pins its blob and a changed file is refused `protected-check-changed` until a new approval. A recipe `kind` must be registered in `recipeKinds`; `docs-literal-replace` (`context/recipes/docsLiteralReplace.ts`) is the one kind that exists, with `params: { allowedPaths }` (1 to 16 canonical prefixes, none under `.moe`). Nothing activates a recipe on its own.
+Definitions live in the committed file `.moe/recipes.json`: `{ "version": 1, "recipes": [RecipeDefinition, ...] }` with 1 to 50 unique-id entries and no other keys. They are read only from committed bytes at the commit `submit_plan` pins (an uncommitted edit does not count), and decoded strictly. The file is appended to every instantiated check's `configs`, so the measured snapshot pins its blob and a changed file is refused `protected-check-changed` until a new approval. A recipe `kind` must be registered in `recipeKinds`. Three exist (`context/recipes/docsLiteralReplace.ts`, `toolbox/formatImportPatch.ts`), and each edits one committed file:
+
+| `kind` | `params`, exactly these keys | Inputs, exactly these keys |
+|---|---|---|
+| `docs-literal-replace` | `allowedPaths`: 1 to 16 canonical prefixes, none under `.moe` | `path` (a `.md` file under one of them), `originalSha256`, `oldText` (once in the file), `newText` |
+| `format-file` | `path`, `originalSha256`, `expectedSha256`, `tool`, `identity` | none (`{}`) |
+| `import-replace` | the same five, plus `before` and `after`, one import or export statement each | none (`{}`) |
+
+`tool` and `identity` name a tool in the committed `moe-toolbox.json` that needs no argument. A formatter declares the outcome `patch`, writes exactly `path`, and prints the whole formatted file to stdout. An import rule is a read-only ast-grep diagnostic on a `.ts` or `.py` file, whose pinned config has `before` as its pattern and `after` as its fix, with one match. Output that does not hash to `expectedSha256` is refused.
+
+Nothing activates a recipe on its own. The one consumer, `applyApprovedPatch` (`toolbox/approvedPatch.ts`), returns a checked candidate and never lands or approves it. No MCP tool, `/ws` message or wrapper calls it yet. The owner must list the recipe in `settings.toolbox.approvals` as `{ project, tool: "<kind>", identity: "sha256:<definitionDigest>" }`, and for the last two kinds the external tool's own identity in a second entry. An id in `disabled` overrides either.
 
 ### `ContextDelta` and `PacketManifest` (CQ-C06a, CQ-C01)
 
