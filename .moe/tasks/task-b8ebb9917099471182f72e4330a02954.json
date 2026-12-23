@@ -14,22 +14,30 @@
     {
       "stepId": "step-1",
       "description": "Child half. EX-06b, EX-12b and EX-12c create these files; extend them, and their landed names win. Read mem:decision-toolbox-milestones and mem:decision-toolbox-patch-executor.\n- tool-host.mjs: two more constant fork arguments, 'measure' and 'milestone', with exact keys each. measure takes { owner, workspace, commit, tree? } (tree = the candidate's); milestone takes { input: EX-06's execute input, measurement: { commit, tree, digest } }.\n- One function builds the source for both: exportGit, exportSourceSnapshot at commit, workspaceEntries(snapshot).digest. With a candidate tree, snapshot.tree must equal it and the overlay becomes validateImport([]), even in a dirty checkout. Without one it is a preview, and only for a worktree workspace.\n- Preview and worktree candidate: check the workspace with EX-12b's guard in approved-patch.mjs. Export its identity part (registered .worktrees/<taskId>, same repository, branch moe/task/<taskId>, HEAD at commit) apart from its clean-checkout part; EX-12b's callers keep both. A shared candidate needs the project root with HEAD at commit. Check before and after the export.\n- milestone rebuilds, compares commit, tree and digest with the measurement, then hands that same snapshot to runTool once. measure never loads runTool.\n- For a preview, tree is the commit's own tree, so say in a comment that only digest names the previewed bytes.\n- Refuse a null owner.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "scripts/local-runner/tool-host.mjs",
         "scripts/local-runner/approved-patch.mjs"
       ],
-      "startedAt": "2026-12-23T01:16:19.020Z"
+      "modifiedFiles": [
+        "scripts/local-runner/tool-host.mjs",
+        "scripts/local-runner/approved-patch.mjs",
+        "packages/moe-daemon/src/toolbox/host.test.ts"
+      ],
+      "note": "Added separate measure/milestone handlers, exact job keys, before/after workspace & HEAD checks and merged digest binding on the single snapshot handed to runTool. Measurement never imports the tool adapter. Extracted workspaceAtCommit while preserving patch-only clean, base tree, merge and index flag checks. EX-06 carries a path string; rederive the branch from owner there and check the full stored descriptor on measure. Tests pulled forward from step 3 per plan. Windows Node 24.16 scratch archive: the 5 new fork tests failed on old child exit 1; npx vitest run src/toolbox/host.test.ts -t 'measures the full|five one-shot|refuses invalid workspaces|stages only|checks the recorded' now 7/7 passed. Both changed mjs files node --check and git diff --check clean.",
+      "startedAt": "2026-12-23T01:16:19.020Z",
+      "completedAt": "2026-12-23T01:22:40.210Z"
     },
     {
       "stepId": "step-2",
       "description": "Host half: createMilestoneExecutor(projectPath) in host.ts returns a frozen { measure(job, signal), run(input, measurement, signal) } on the private lookup and one-child exchange, which gains an optional signal.\n- measure resolves exactly { commit, tree, digest } and rejects like EX-12c's stage: INVALID_STATE with a fixed code.\n- run settles as EX-06b's execute does (same result type, same mapping of refusals and loss), so EX-13b can pass it to EX-06's finalization.\n- An abort before launch forks nothing. A later abort disconnects the child, and the promise settles only once the child has exited, because EX-13 holds its slot on it. Never kill the child: that would strand its VM.\n- After an abort any reply is ignored, even one already received. measure rejects with CHECK_ABORTED; run resolves outcome 'cancelled', failure 'CHECK_ABORTED', stdout null, as runTool does.\n- Keep EX-06b's one-hour watchdog. Remove the abort listener on every end.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/host.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:22:40.226Z"
     },
     {
       "stepId": "step-3",
@@ -71,11 +79,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:51:43.295Z",
-  "updatedAt": "2026-12-23T01:16:19.020Z",
+  "updatedAt": "2026-12-23T01:22:40.226Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:18.697Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 4
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-81b5b197",
@@ -85,7 +94,9 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:59:32.258Z",
   "executionContract": {

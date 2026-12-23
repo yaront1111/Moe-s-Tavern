@@ -15,13 +15,14 @@
     {
       "stepId": "step-1",
       "description": "Add build_checks.py beside native.py, with manifest entries `shellcheck` (0.9.0) and `actionlint` (1.7.12) in moe-toolbox.json. Commands, exit codes and captures are in mem:decision-toolbox-check-packs; use them as they are.\nShared rules for all four tools:\n- Import native.py's version probe, bounded run and report functions, and pin native.py as a config. If one lacks something needed here, extend it there and refresh its sha256 pins. Exit codes and incomplete reports follow native.py.\n- Walk the working directory for the tool's files (`*.sh`; `.github/workflows/*.yml` and `*.yaml`) and pass each as `./path`, so a name starting with `-` is not an option. Coverage counts files. No file found is incomplete.\n- Trust the exit code before the JSON, and refuse a pair that disagrees.\n- ShellCheck: code 1071 makes that file skipped, with a warning finding. Style maps to info.\n- actionlint: every finding is an error; leave out a column of 0; accept a leading `v` in the version.\nTests in a new build-checks.test.mjs reuse native.test.mjs's stub of the native process and read reports with parseDiagnosticReport and isCleanReport. Per tool: clean, finding and corrupted output, missing binary, other version, exact argv (`--norc`, `-config-file`). Also a zsh script next to a good one, ShellCheck's exit 2 with `{\"comments\":[]}`, and no matching file.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [],
       "newFiles": [
         "examples/native-starters/build_checks.py",
         "examples/native-starters/build-checks.test.mjs",
         "examples/native-starters/moe-toolbox.json"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:27:04.647Z"
     },
     {
       "stepId": "step-2",
@@ -49,7 +50,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-a1cc53b6",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -64,14 +65,15 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T22:40:34.687Z",
-  "updatedAt": "2026-12-22T22:55:02.131Z",
+  "updatedAt": "2026-12-23T01:27:04.647Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T22:42:02.781Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-a1cc53b6"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -116,5 +118,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T22:42:00Z",
     "at": "2026-12-22T22:55:02.131Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T01:27:04.647Z"
 }

@@ -124,8 +124,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-a19b17a1",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -149,7 +149,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:43.589Z",
-  "updatedAt": "2026-12-23T01:18:21.928Z",
+  "updatedAt": "2026-12-23T01:27:04.726Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.782Z",
@@ -161,7 +161,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 16,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T01:26:26.898Z",
+    "wallClockMs": 11326562
   },
   "contextFetchedBy": [
     "worker-a1cc53b6",
@@ -208,10 +210,11 @@
   "planApprovedAt": "2026-12-22T22:25:39.959Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-a1cc53b6@2026-12-23T01:02:53Z",
-    "at": "2026-12-23T01:18:21.928Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-a19b17a1@2026-12-23T01:18:12Z",
+    "at": "2026-12-23T01:27:04.726Z"
   },
   "workStartedAt": "2026-12-23T00:29:05.971Z",
   "reviewStartedAt": "2026-12-23T01:17:44.208Z",
@@ -263,7 +266,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T01:02:51.597Z",
+  "reviewCompletedAt": "2026-12-23T01:26:26.898Z",
   "rejectionDetails": {
     "failedDodItems": [
       "language tool result normalized without model."
@@ -306,5 +309,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T01:26:26.898Z",
+  "reviewSummary": "EX-18 QA round 2: git show + git branch --contains confirmed 7b849c89 and b3f0cb76 on moe/work-2026-10-24. Rework parent d6ebb3fa and tree 7de2f0fc match candidate. +60/-60 this round, 400 net cumulative (210 Python, 172 tests, 18 manifest); only the three declared example files. Ran task.verification = checkRefs[0] verbatim in Git Bash at b3f0cb76 (fresh daemon archive, npm ci --ignore-scripts, node --import tsx --test ../../examples/native-starters/native.test.mjs): exit 0, 14/14, zero skips. All eight clean/finding/corrupt groups exercise real manifest and report parsers. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Verified all eight LF SHA pins, otherwise identical manifest settings, opt-in read-only scope, direct offline argv, no model or installer. Confirmed both prior Rust fixes: invalid or foreign library targets fail incomplete; genuine code:null at src/lib.rs:1:35 produces rustc-uncoded/exit 1. Four scratch mutations (kind, path, null, note) each failed both Rust regressions; unmodified 2/2 passed. Additional checks: 24/24 missing, denied or drifted probes returned 2/incomplete before execution, 5 real pipe limits and EX-19-style sibling import passed. WSL pytest 7.4.4 pass/failure/skip/error/empty, concurrent runs and absent native tools passed. Offline Windows 9 Rust and 6 Go cases normalized with Linux path/banner translation (extended Go capture timeout, not a Linux timing check). Ruff tested by fixtures; no live VM certification.",
+  "requiredCheckAtDone": null
 }

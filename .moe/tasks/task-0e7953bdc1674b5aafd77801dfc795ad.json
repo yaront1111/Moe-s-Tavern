@@ -14,60 +14,94 @@
     {
       "stepId": "step-1",
       "description": "Test first with ToolTestHarness, instantiateRecipe and a temporary linked worktree on moe/task/<id>. Exercise EX-12a’s docs replacement and EX-12b’s real stage through the EX-12c executor seam. Simulate the VM, not the candidate or check stores. Prove one exact BOM/CRLF + Unicode edit, protected entries and two authenticated check passes. Compare refs, index, worktree bytes and worktree list before/after success and refusal.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
       ],
-      "startedAt": "2026-12-23T01:16:22.554Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "Added the parameterized ToolTestHarness recipe fixture, real linked Git workspace and EX-12b stage via EX-12c's executor seam. The only simulated runner work is dispatch/observation through the real stores. RED: archived Vitest approvedPatch.test.ts against a scratch-only empty apply export (no implementation yet): 2 expected assertion failures, no executor call and dirty checkout did not refuse. Includes BOM/Unicode/CRLF, protected entry, authenticated run and no-publication assertions for the final green run.",
+      "startedAt": "2026-12-23T01:16:22.554Z",
+      "completedAt": "2026-12-23T01:19:48.799Z"
     },
     {
       "stepId": "step-2",
       "description": "Add internal applyApprovedPatch(state, request), accepting only taskId, workerId, attemptId, generation, sessionId and planRevision. Under state.runExclusive require a held WORKING task, running worker attempt, resolveAttemptWorkspace in worktree mode and one in-progress recipe step. Reuse EX-06’s identity/readiness checks. Even on legacy require a matching served receipt, positive current approved revision and the attempt policy floor. Test missing, stale, shared, unready and wrong-owner requests never reach the host.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "Added the six-field internal entry and locked authorization: worker role and ownership, running attempt, plan/approval and served session, readiness with attempt floor, worktree and active step. EX-06's taskBinding is private and allows advisory reads; reused its underlying guards, not a new public endpoint. A caller already holding the lock refuses to avoid deadlocking the runner. Scratch archive Vitest -t 'current worker': RED, then 1 passed (2 end-to-end cases pending later steps).",
+      "startedAt": "2026-12-23T01:19:48.824Z",
+      "completedAt": "2026-12-23T01:21:25.267Z"
     },
     {
       "stepId": "step-3",
       "description": "Separately require readToolboxTrust approval for this project, tool docs-literal-replace, identity sha256:<recipeInstance.definitionDigest>, not disabled. Use readRecipeInstance and EX-12a prepareDocsPatch. Require its path alone in the step and approvedScope; reject protectedPaths, tests and instruction/rail files. Match readRequiredCheckSnapshot to a fresh measurement at the bound commit. Require nonempty approved environments and owed checks. Test disabled/foreign trust, altered bindings, hash, scope or checks and an advisory preview supplied as input: zero staging.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "Admission now requires matching project/kind/digest approval with disabled taking precedence, a portable non-reserved target outside protected paths, approved environments and owed checks. EX-12a prepareDocsPatch already regenerates and compares the one-file step, exact contract and fresh commit-bound snapshot; used it on a detached task rather than remeasure twice. Archived Vitest: 8 RED admission cases, then all 9 guard cases passed, no staging. Interim scoped tsc reports only the two expected return fields (candidateId/tree) not implemented yet.",
+      "startedAt": "2026-12-23T01:21:25.283Z",
+      "completedAt": "2026-12-23T01:23:25.518Z"
     },
     {
       "stepId": "step-4",
       "description": "Call EX-12c createPatchExecutor(projectPath).stage with the stored workspace, owner, revision, base and one prepared edit. Run EX-12a’s strict postcheck on the returned postCommit; measureRequiredCheckSnapshot there supplies the actual tree and protected entries, which must match the stage tree and approved pins respectively. No Git or VM work under the mutex. Test wrong tree, extra file (including own board JSON), same-file extra byte, dirty/moved base and host failure: no candidate or dispatch.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "EX-12c stage now receives just the stored basis and prepared edit outside the lock, after revalidation. The strict verifier consumes postCommit and a fresh measurement must match both the host tree and approved snapshot. Archived Vitest -t 'workspace alone|independently rejects|host failure': RED 7, then 7 passed (real dirty/moved worktrees; swapped tree/byte/extra file/own board and host failure). The success case now reaches real staging and is still RED on the pending landing tuple.",
+      "startedAt": "2026-12-23T01:23:25.559Z",
+      "completedAt": "2026-12-23T01:24:38.043Z"
     },
     {
       "stepId": "step-5",
       "description": "Revalidate the captured authority and unchanged current candidate under the mutex before recordCandidate. Bind the measured tree, entries, attempt, recipe base and refs/heads/<workspace target>. Refuse a second candidate from this attempt. Call the executor’s check outside the lock for this candidate only. Test concurrent calls, replan during stage, failed persistence, cancelled dispatch and failed cleanup. No retries or deletion of recorded evidence on refusal.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/approvedPatch.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "Snapshot the previous current candidate with the authorization. Refuse any existing candidate from this attempt. Revalidate before staging and on both sides of the candidate store write, including currency after persistence; check only this candidate outside the lock. No cleanup of evidence on error. Archived Vitest: all six race/failure tests RED before implementation, then those six and the success case passed, including two concurrent real Git stages and cleanup failure after observation. Scoped tsc passed.",
+      "startedAt": "2026-12-23T01:24:38.066Z",
+      "completedAt": "2026-12-23T01:26:18.090Z"
     },
     {
       "stepId": "step-6",
       "description": "Export policy.ts’s existing trustedPassedOn unchanged. After clean dispatch, recheck the binding and latest candidate under lock and require that predicate for every owed check in a still-approved environment. Test missing, reported-only, failed, wrong-revision, revoked and superseded evidence. Only success returns candidateId plus {commit: base commit, baseTree, tree} for existing wrapper landing. Assert no step/task completion, QA verdict, delivery receipt or publication, even on success.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/delivery/policy.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.ts",
         "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-23T01:26:18.110Z"
     },
     {
       "stepId": "step-7",
@@ -118,7 +152,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:41.729Z",
-  "updatedAt": "2026-12-23T01:16:22.554Z",
+  "updatedAt": "2026-12-23T01:26:18.110Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.568Z",
@@ -127,7 +161,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-22T21:27:56.791Z",
     "plannedStepCount": 8,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -137,7 +172,13 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T21:36:55.126Z",
   "executionContract": {
