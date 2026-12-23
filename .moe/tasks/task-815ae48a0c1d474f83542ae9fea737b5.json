@@ -11,10 +11,35 @@
     "The verification command exits 0."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-3c03da39",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Write docs/roles/excellence.md (title `# Excellence`, at most 80 lines) from contract 3 of the epic notes: the nine steps in order and every limit. It is the only system prompt of this seat, so also say what the role is, that it never claims, plans, approves or changes a status, and which 14 calls of contract 2 it can use, each written as `moe.<name>`.\n\nDecisions:\n- Running a shared command: \"run the `run` text that `moe.toolbox` search returns\". This stays true when XA-13 and XA-15 change that text to `moe-tool <id>`.\n- Say what a good command is (contract 1): one call does the whole job and prints a short result.\n- `moe.create_task` always gives BACKLOG and is refused at three open tasks of this role. Then report the proposal to the owner instead.\n- Add to step 3 of the procedure what I saw in real transcripts: a Claude transcript can hold the same call twice (lines of type `api-request-blob` repeat it), so count `tool_use` in `assistant` lines, once per id. A task worktree has its own transcript folder, which starts with the project's folder name; another project can share that start, so check `cwd`. Codex keeps all projects in one folder; `cwd` is in `session_meta`.\n- `.scratch/` needs a `.gitignore` that holds `*`.\n- No name, path or figure from the epic notes that belongs to one project (OSIOS, 215,000). The limits (7 days, three) stay.\n- getContext.test.ts and daemonGitDocs.test.ts scan this file: do not write \"full context\" or \"never runs git\".",
+      "status": "PENDING",
+      "affectedFiles": [],
+      "newFiles": [
+        "docs/roles/excellence.md"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "In packages/moe-daemon/src/util/initFiles.test.ts, next to 'creates every bundled role doc', add one test for `excellence.md` by name: writeInitFiles on an empty folder creates it; after only that file is removed (an older project), a second call writes it again, equal to ROLE_DOCS['excellence.md']. See it fail before the next part.\n\nThen regenerate packages/moe-daemon/src/generated/initFiles.ts as in mem:convention-role-doc-edits-regenerate-initfiles, in a clone at the base commit, and bring the result back with Edit. The diff only adds lines: the guide in ROLE_DOCS and one entry in SHIPPED_ROLE_BODY_SHAS. A changed line for another guide means a wrong base.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "packages/moe-daemon/src/util/initFiles.test.ts",
+        "packages/moe-daemon/src/generated/initFiles.ts"
+      ]
+    },
+    {
+      "stepId": "step-3",
+      "description": "Verification: run checkRefs[0] from the task worktree in Git Bash (about 40 s; its three parts run at the same time). Pass: 4 test files green and EXIT=0.\n\nSelf-review: read the guide against contract 3 line by line, because the command checks only the length, the call names and the bytes. Look for a missing limit, a step that needs a call outside the 14, and text that fits only one project. README.md and the other documents belong to XA-11.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -29,16 +54,47 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:14.334Z",
-  "updatedAt": "2026-12-23T18:54:05.955Z",
+  "updatedAt": "2026-12-23T19:00:39.080Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:48:12.958Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-23T18:54:03.494Z"
+    "firstClaimAt": "2026-12-23T18:54:03.494Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
     "architect-3c03da39"
-  ]
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-opus-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T19:00:39.044Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "packages/moe-daemon/scripts/generate-init-files.ts: takes every .md file in docs/roles, so the new guide needs no change in the generator; it uses only Node built-ins, so plain node runs it without npm ci.",
+      "scripts/bundle-manifest.json: copies the whole docs/roles folder, so both IDE plugins ship the guide without a change."
+    ],
+    "checkRefs": [
+      "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); G=docs/roles/excellence.md; P=packages/moe-daemon; I=$P/src/generated/initFiles.ts; U=$P/src/util/initFiles.test.ts; B=$(git rev-parse -q --verify MERGE_HEAD || git log -1 --format=%H --invert-grep -E --grep='^(wip|sync)\\(task-' HEAD); [ $(wc -l <$G) -le 80 ]; for t in get_context list_{tasks,metrics} search_tasks get_{activity_log,handoff_history} chat_{channels,read,search,send} toolbox create_{epic,task} propose_rail; do grep -q \"moe\\.$t\\b\" $G; done; for c in g v; do git clone -qsn . $S/$c; git -C $S/$c checkout -q $B; cp docs/roles/*.md $S/$c/docs/roles; cp $I $S/$c/$I; cp $U $S/$c/$U; done; npm run -s lint& a=$!; (node $S/g/$P/scripts/generate-init-files.ts; cmp $I $S/g/$I)& b=$!; (cd $S/v/$P; npm ci --no-audit --loglevel=error; npx vitest run src/util/{initFiles,targetedContextGuidance,daemonGitDocs}.test.ts getContext.test)& c=$!; R=0; for p in $a $b $c; do wait $p||R=1; done; echo EXIT=$R; exit $R)"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "edcaca4e7601a7251d28bdb7d9e064527badecba",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-23T19:00:39.079Z",
+  "approvedPlanRevision": 1
 }

@@ -37,7 +37,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -55,7 +55,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:58:07.882Z",
-  "updatedAt": "2026-12-23T18:57:47.356Z",
+  "updatedAt": "2026-12-23T19:00:41.948Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:21.868Z",
@@ -65,11 +65,14 @@
     "firstClaimAt": "2026-12-23T15:05:32.364Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 2
+    "executedStepCount": 2,
+    "doneAt": "2026-12-23T19:00:24.604Z",
+    "wallClockMs": 14092240
   },
   "contextFetchedBy": [
     "architect-5144b70d",
-    "worker-9ed3085a"
+    "worker-9ed3085a",
+    "qa-ea1df29e"
   ],
   "tier": "light",
   "effort": "high",
@@ -101,10 +104,11 @@
   "planApprovedAt": "2026-12-23T15:07:56.423Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-23T18:54:14Z",
-    "at": "2026-12-23T18:57:47.356Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T18:58:00Z",
+    "at": "2026-12-23T19:00:41.947Z"
   },
   "workStartedAt": "2026-12-23T18:54:40.808Z",
   "reviewStartedAt": "2026-12-23T18:56:54.010Z",
@@ -137,5 +141,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T19:00:24.604Z",
+  "reviewCompletedAt": "2026-12-23T19:00:24.604Z",
+  "reviewSummary": "Reviewed completion edcaca4e (on moe/work-2026-10-24, tree 075af06a = the current candidate's tree). Docs only, +10/-4: docs/MCP_SERVER.md and packages/moe-daemon/CLAUDE.md, the two planned files.\n\nDoD met. I compared each passage with the code at that commit:\n- Rule order in \"Routing a WORKING row\" (landingRetry, then worktree, then a finished shared/absent-mode plan to REVIEW, else WORKING) matches nextStatusForRelease in workerLifecycle.ts.\n- The pinned mode counts only when the newest attempt's worker is the assignee: matches assignedWorkspaceMode and the stale-worktree-attempt test.\n- Unassigned release_task repair has no mode: matches releaseTask.ts (nextStatusForRelease(task)).\n- Reconcile expiry uses the expiring attempt's own mode after the ownership check: matches sweeps.ts. Worker deletion and restart purge match workerStore.ts.\n- Park has exactly two callers, the blocked-timeout sweep and the refusal cascade; deregistration only requeues. The BLOCKED exceptions are unchanged.\n- The worktree, shared, absent-mode and landingRetry cases agree with the loss tests in attemptHandback.test.ts and releaseTask.test.ts (read, not run: no code changed).\n\nRuns, in a git archive snapshot of edcaca4e on Windows:\n- checkRefs[0] verbatim: exit 0, three OK lines.\n- parity-check.sh and npm run lint: exit 0.\n- account-trust-docs.test.mjs: exit 0.\n- The 7 daemon test files that mention these docs: 171/171 (113 + 58).\nNot run: the full daemon suite.\n\nNon-blocking:\n- unblock_worker routes a release without the workspace mode (unblockWorker.ts:108), so there the code does not yet follow the documented worktree rule. This is an existing code gap, already filed as task-97370d1d17574477883a988395c99423.\n- The guide's list of callers that read the mode leaves out enter_governance, which also reads it through releaseWorkerTasks.",
+  "requiredCheckAtDone": null
 }

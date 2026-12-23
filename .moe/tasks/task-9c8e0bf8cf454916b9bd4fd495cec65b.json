@@ -49,15 +49,21 @@
     {
       "stepId": "step-3",
       "description": "Verification: run checkRefs[0] from the task worktree in Git Bash. It copies the four files of this task over a snapshot of HEAD, so it also works before the landing. On 963605c8 without the change it took 28 s with 311 tests passed, so expect more than 311 now and EXIT=0.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T18:50:44.074Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.test.ts"
+      ],
+      "note": "checkRefs[0] run verbatim after the last edit: 3 files, 338 passed, tsc clean, SECS=34 EXIT=0 (311 before the change). Extra checks: src/toolbox and two more daemon test files 781 passed, 1 skipped; parity-check.sh and npm run lint exit 0. packages/moe-proxy toolbox.integration.test.ts: the 3 session tests pass; \"passes the example project's local author tests\" times out at its 30 s spawn limit, and does the same at HEAD without this change.",
+      "startedAt": "2026-12-23T18:50:44.074Z",
+      "completedAt": "2026-12-23T19:00:25.779Z"
     },
     {
       "stepId": "step-4",
       "description": "Self-review of this task's diff. Check that no existing test case was edited, that a manifest without commands gives the same parse result, identities and search reply as before, and that no path from a command id reaches pinTool, a receipt or a process.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T19:00:25.808Z"
     }
   ],
   "planRevision": 1,
@@ -81,7 +87,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:09.261Z",
-  "updatedAt": "2026-12-23T18:50:44.074Z",
+  "updatedAt": "2026-12-23T19:00:25.808Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:44:09.116Z",
@@ -91,7 +97,7 @@
     "firstClaimAt": "2026-12-23T18:41:53.051Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -110,7 +116,8 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T18:47:43.362Z",
