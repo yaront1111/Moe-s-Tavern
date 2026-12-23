@@ -12,7 +12,7 @@ import java.util.UUID
 
 object MoeProjectInitializer {
     // Fallback when the bundled docs/roles directory cannot be enumerated.
-    private val ROLE_NAMES = listOf("architect", "governor", "qa", "worker")
+    private val ROLE_NAMES = listOf("architect", "excellence", "governor", "qa", "worker")
 
     private val GENERATED_MARKER = Regex("^<!--\\s*moe-generated:\\s*sha=([a-f0-9]{6,64})\\s*-->")
 

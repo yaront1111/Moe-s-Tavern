@@ -248,6 +248,7 @@ class MoeToolWindowPanel(private val project: Project) : JBPanel<MoeToolWindowPa
                     popup.add(buildProviderMenu(MoeBundle.message("moe.panel.agentsMenu.worker"), "worker"))
                     popup.add(buildProviderMenu(MoeBundle.message("moe.panel.agentsMenu.qa"), "qa"))
                     popup.add(buildProviderMenu(MoeBundle.message("moe.panel.agentsMenu.governor"), "governor"))
+                    popup.add(buildProviderMenu(MoeBundle.message("moe.panel.agentsMenu.excellence"), "excellence"))
                     popup.show(e.component, e.x, e.y)
                 }
             })

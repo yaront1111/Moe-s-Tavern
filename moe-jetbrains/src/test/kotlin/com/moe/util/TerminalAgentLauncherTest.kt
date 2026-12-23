@@ -453,6 +453,27 @@ class TerminalAgentLauncherTest {
     }
 
     @Test
+    fun `an excellence seat is an interactive Claude on every route and headless with the exec toggle`() {
+        for ((kind, wsl) in AGENT_ROUTES) {
+            val interactive = if (kind == POWERSHELL) "-Interactive" else "--interactive"
+            for (codexExec in listOf(false, true)) {
+                val words = copilotWords("excellence", kind, wsl, codexExec, agentCommand = "claude")
+                val label = "$kind wsl=$wsl exec=$codexExec: $words"
+                assertTrue(label, words.windowed(2).contains(listOf(if (kind == POWERSHELL) "-Role" else "--role", "excellence")))
+                assertEquals(label, !codexExec, words.contains(interactive))
+            }
+        }
+    }
+
+    @Test
+    fun `All Agents starts the four task roles and the Excellence menu entry has a bundle label`() {
+        assertEquals(listOf("architect", "worker", "qa", "governor"), TerminalAgentLauncher.ALL_AGENTS_ROLES)
+        val bundle = java.util.Properties()
+        javaClass.getResourceAsStream("/messages/MoeBundle.properties")!!.use { bundle.load(it) }
+        assertEquals("Excellence", bundle.getProperty("moe.panel.agentsMenu.excellence"))
+    }
+
+    @Test
     fun `copilot launch lines keep the quoting of spaces and apostrophes in every path on every route`() {
         val project = "D:/it's here/app"
         for ((kind, wsl) in AGENT_ROUTES) {

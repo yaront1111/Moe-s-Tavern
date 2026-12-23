@@ -193,8 +193,12 @@ object TerminalAgentLauncher {
         "architect" to "Moe Planner",
         "worker" to "Moe Coder",
         "qa" to "Moe QA",
-        "governor" to "Moe Governor"
+        "governor" to "Moe Governor",
+        "excellence" to "Moe Excellence"
     )
+
+    // The seats All Agents starts, in launch order. Excellence is started on its own.
+    internal val ALL_AGENTS_ROLES = listOf("architect", "worker", "qa", "governor")
 
     /**
      * Enum order is menu order (the Agents popup iterates `entries`); CUSTOM
@@ -466,9 +470,8 @@ object TerminalAgentLauncher {
         } else {
             null
         }
-        val roles = listOf("architect", "worker", "qa", "governor")
         ApplicationManager.getApplication().executeOnPooledThread {
-            for ((index, role) in roles.withIndex()) {
+            for ((index, role) in ALL_AGENTS_ROLES.withIndex()) {
                 val seats = vm?.takeIf { VerifiedLocalLaunch.isVmSeat(role, declared) }
                 // A refusal showed its one dialog at the first VM seat; the other opens nothing.
                 if (seats?.decision is VerifiedLocalLaunch.Decision.Refused) continue
@@ -491,7 +494,7 @@ object TerminalAgentLauncher {
                     return@executeOnPooledThread
                 }
 
-                if (index < roles.size - 1) {
+                if (index < ALL_AGENTS_ROLES.size - 1) {
                     try {
                         Thread.sleep(1500)
                     } catch (ex: InterruptedException) {
@@ -808,6 +811,7 @@ object TerminalAgentLauncher {
      *
      * - Architect: always (planning benefits from clarifying questions in the REPL).
      * - Governor: always — oversight is interactive; the operator steers escalations.
+     * - Excellence: always — the owner asks questions after the report.
      * - QA: never — verification is mechanical, --print stream-json is preferable.
      * - Worker: never — the TUI does not exit when the agent finishes a task, and
      *   the wrapper blocks inside that call for the TUI's whole lifetime. Its
@@ -833,7 +837,7 @@ object TerminalAgentLauncher {
         agentCommand: String,
         codexExec: Boolean
     ): Boolean =
-        (role == "architect" || role == "governor") &&
+        (role == "architect" || role == "governor" || role == "excellence") &&
             !codexExec &&
             AgentProvider.fromCommand(agentCommand) == AgentProvider.CLAUDE
 
