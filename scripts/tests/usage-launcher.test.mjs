@@ -38,13 +38,14 @@ function run(t, ext, engine, body, options = {}) {
   const fake = path.join(dir, 'fake-provider.mjs');
   if (options.fakeSource) writeFileSync(fake, options.fakeSource);
   if (options.blockLogs) writeFileSync(path.join(dir, 'logs'), 'occupied');
+  // Each row starts about five node processes serially; Windows power-notification handling makes node instances on the host wait for one another.
   const result = spawnSync(engine, ext === 'ps1' ? ['-NoProfile', '-File', script] : [script.replaceAll('\\', '/')], {
-    encoding: 'utf8', timeout: 20000, env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_SCRIPTS: scripts,
+    encoding: 'utf8', timeout: 120000, env: { ...process.env, MOE_TEST_DIR: dir, MOE_TEST_SCRIPTS: scripts,
       MOE_TEST_FAKE: fake, MOE_TEST_NODE: process.execPath,
       MOE_USAGE_REPORTING: 'on', MOE_CODEX_REASONING_EFFORT: '',
       MOE_USAGE_RECEIPT_FILE: path.join(dir, 'STALE_RECEIPT'), MOE_USAGE_CONTEXT_JSON: '{"taskId":"STALE_TASK"}', ...options.env },
   });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.status, 0, `${result.error ?? ''}${result.stdout}${result.stderr}`);
   const logs = path.join(dir, 'logs/moe-usage');
   let receipts = [];
   try { receipts = readdirSync(logs).flatMap(file => readFileSync(path.join(logs, file), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse)); }
