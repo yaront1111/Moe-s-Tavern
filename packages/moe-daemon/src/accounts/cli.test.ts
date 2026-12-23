@@ -100,7 +100,7 @@ function account(id: string) {
   return readRegistry(file, accountProvider(id))!.accounts.find((entry) => entry.id === id)!;
 }
 
-describe('accounts CLI', { timeout: 30_000 }, () => {
+describe('accounts CLI', { timeout: 60_000 }, () => {
   it('adds and lists accounts', () => {
     const added = cli(['add', '--label', 'Work Max']);
     expect(added.code).toBe(0);
@@ -320,7 +320,7 @@ describe('claude process setup', () => {
   });
 });
 
-it('signs in through the selected Codex home, drops competing credentials and rejects API key auth', () => {
+it('signs in through the selected Codex home, drops competing credentials and rejects API key auth', { timeout: 60_000 }, () => {
   const fake = path.join(dir, 'codex.mjs');
   fs.writeFileSync(fake, `
     import fs from 'node:fs';

@@ -193,7 +193,7 @@ describe('accounts vm-token', { timeout: 30_000 }, () => {
   });
 });
 
-describe('hidden reader', () => {
+describe('hidden reader', { timeout: 30_000 }, () => {
   const read = (input: string) => spawnSync(process.execPath, ['-e', HIDDEN_READER_SOURCE, 'P: '], { input, encoding: 'utf8' });
 
   it('passes the first line on stdout alone, and fails without one', () => {

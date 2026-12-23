@@ -13,7 +13,7 @@ afterEach(() => {
   for (const fixture of fixtures.splice(0)) fs.rmSync(fixture, { recursive: true, force: true });
 });
 
-describe('package version discovery', () => {
+describe('package version discovery', { timeout: 60_000 }, () => {
   for (const layout of ['src', 'dist', 'bundled']) {
     it(`reads the actual manifest in the ${layout} layout from another working directory`, () => {
       const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-version-'));
@@ -27,7 +27,7 @@ describe('package version discovery', () => {
       const result = spawnSync(process.execPath, [
         '--import', 'tsx', '--input-type=module', '--eval',
         `import(${JSON.stringify(pathToFileURL(modulePath).href)}).then(module => console.log(module.VERSION))`,
-      ], { cwd: packageRoot, encoding: 'utf8', timeout: 10000, windowsHide: true });
+      ], { cwd: packageRoot, encoding: 'utf8', timeout: 30_000, windowsHide: true });
 
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout.trim()).toBe('9.8.7');

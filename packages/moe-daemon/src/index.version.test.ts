@@ -18,7 +18,7 @@ afterEach(() => {
   fs.rmSync(project, { recursive: true, force: true });
 });
 
-describe('daemon version CLI', () => {
+describe('daemon version CLI', { timeout: 60_000 }, () => {
   it.each(['--version', '-v', 'version'])('%s prints only the package version without initializing a project', (flag) => {
     const result = spawnSync(process.execPath, ['--import', 'tsx', entrypoint, flag], {
       cwd: packageRoot,

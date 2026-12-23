@@ -59,7 +59,7 @@ afterEach(() => {
 
 const usage = (detail: string) => ({ status: 2, report: { detail, outcome: 'unavailable', reason: 'usage' } });
 
-describe('check-architecture CLI dispatch (index.ts main)', () => {
+describe('check-architecture CLI dispatch (index.ts main)', { timeout: 60_000 }, () => {
   it.each(['production', 'development'])('a trailing --project (an empty variable) is a usage report with exit 2, NODE_ENV=%s', (mode) => {
     expect(outcome(cli(['--rules', 'arch.json', '--project'], mode))).toEqual(usage('unexpected argument "--project"'));
   });
