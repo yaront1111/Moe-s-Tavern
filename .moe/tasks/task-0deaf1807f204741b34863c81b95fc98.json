@@ -147,7 +147,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.347Z",
-  "updatedAt": "2026-12-23T10:43:36.610Z",
+  "updatedAt": "2026-12-23T10:44:54.300Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.945Z",
@@ -221,11 +221,10 @@
   "planApprovedAt": "2026-12-22T23:03:52.522Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T10:31:01Z",
-    "at": "2026-12-23T10:34:27.415Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-69e55210@2026-12-23T10:34:03Z",
+    "at": "2026-12-23T10:44:54.299Z"
   },
   "workStartedAt": "2026-12-23T10:22:52.245Z",
   "reviewStartedAt": "2026-12-23T10:43:36.601Z",
@@ -258,6 +257,22 @@
       ],
       "recordedBy": "worker-26ae7953",
       "recordedAt": "2026-12-23T10:30:56.373Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "ad249792c512ff7c8f3135f23c0a96f14696997d",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-69e55210@2026-12-23T10:34:03Z",
+      "paths": [
+        "docs/matched-workload-corpus.md",
+        "scripts/baseline-comparison.mjs",
+        "scripts/tests/usage-report.test.mjs"
+      ],
+      "recordedBy": "worker-69e55210",
+      "recordedAt": "2026-12-23T10:44:54.299Z",
       "status": "REVIEW",
       "pushed": true
     }
