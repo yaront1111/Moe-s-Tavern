@@ -57,8 +57,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -74,7 +74,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T17:00:21.984Z",
-  "updatedAt": "2026-12-23T19:22:43.382Z",
+  "updatedAt": "2026-12-23T19:23:34.400Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T17:00:34.486Z",
     "plannedStepCount": 3,
@@ -116,11 +116,39 @@
   "planApprovedAt": "2026-12-23T17:03:15.085Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T17:00:33Z",
-    "at": "2026-12-23T17:03:59.078Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-23T19:20:11Z",
+    "at": "2026-12-23T19:23:34.400Z"
   },
-  "workStartedAt": "2026-12-23T19:21:16.549Z"
+  "workStartedAt": "2026-12-23T19:21:16.549Z",
+  "reviewStartedAt": "2026-12-23T19:22:54.893Z",
+  "verification": {
+    "command": "bash scripts/tests/parity-check.sh && npm run lint",
+    "exitCode": 0,
+    "outputTail": "PASS parity-check.sh\n> lint\n> npm run docs:lint\nOK: docs/roles/architect.md has 40 lines (max 40)\nOK: docs/roles/worker.md has 35 lines (max 40)\nOK: docs/roles/qa.md has 39 lines (max 40)",
+    "reportedAt": "2026-12-23T19:22:54.893Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "README.md"
+  ],
+  "completionSummary": "README now introduces Toolbox, Excellence and VM mode, with opt-in behavior, platform constraints and guide links; retained existing rotation walkthrough and image. Local-link check plus npm lint passed, as did quality gate.",
+  "commits": [
+    {
+      "sha": "9fdb272949b9a32eac746fa097f4d6e35ad8fc51",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-23T19:20:11Z",
+      "paths": [
+        "README.md"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-23T19:23:30.123Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
