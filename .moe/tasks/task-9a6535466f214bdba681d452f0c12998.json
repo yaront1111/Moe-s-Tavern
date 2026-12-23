@@ -60,8 +60,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -73,12 +73,14 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:30:36.170Z",
-  "updatedAt": "2026-12-23T21:48:13.187Z",
+  "updatedAt": "2026-12-23T21:52:13.125Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T21:33:14.762Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T21:51:53.195Z",
+    "wallClockMs": 1118433
   },
   "contextFetchedBy": [
     "architect-eef8457c",
@@ -119,10 +121,11 @@
   "planApprovedAt": "2026-12-23T21:35:58.088Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-23T21:39:48Z",
-    "at": "2026-12-23T21:45:51.861Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-23T21:48:05Z",
+    "at": "2026-12-23T21:52:13.125Z"
   },
   "workStartedAt": "2026-12-23T21:41:14.071Z",
   "reviewStartedAt": "2026-12-23T21:44:54.030Z",
@@ -163,5 +166,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-23T21:51:53.195Z",
+  "reviewCompletedAt": "2026-12-23T21:51:53.195Z",
+  "reviewSummary": "Reviewed completion c01ee8c8 (tree bb93f849 = candidate; on moe/work-2026-10-24 and origin). 6 files, +47/-24.\nSnapshot of that commit: plan gate (npm ci, tsc --noEmit, 9 files) 283/283; 15 further launch/tool-schema files 360 passed, 19 skipped; parity-check.sh and npm run lint exit 0.\nThe new test fails on the parent routing.ts (codex 'low', wants 'high').\nDoD 1: codex.effort equals an ordinary plan's across tiers, stored efforts, WORKING/REVIEW and 5 settings variants (temporary probe). Decided at launch, so stored low/medium rows are covered; both launchers read launch.codex.effort and never fall back to Claude's.\nDoD 2: Claude keeps low/medium on worker launches; the QA floor is unchanged.\nDoD 3: routing.test.ts asserts both CLIs at low and medium on all tiers.\nDoD 4: lowEffort note, submit_plan effort text and docs/MCP_SERVER.md say Claude only.\nNo duplication or dead code found. Not reproduced: gpt-6-luna stopping at medium.\nNOT LIVE YET: the running daemon's dist/util/routing.js predates this fix, so keep avoiding low/medium until it is rebuilt and the daemon restarted.",
+  "requiredCheckAtDone": "bash scripts/tests/parity-check.sh && npm run lint"
 }
