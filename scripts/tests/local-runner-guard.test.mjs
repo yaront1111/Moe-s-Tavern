@@ -81,7 +81,7 @@ def reports():
 def alive(pid, start):  # a zombie still counts: init reaps the whole namespace before GUARD can reap init
     try:
         return open('/proc/%s/stat' % pid).read().rsplit(')', 1)[1].split()[19] == start
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):  # the second: it ended between open and read
         return False
 def ready(fd, secs=20):
     with selectors.DefaultSelector() as selector:
@@ -103,7 +103,10 @@ if c['via'] == 'guard':
             time.sleep(0.02)
         r['orphan_reaped'] = not alive(*reports()['reaped'])  # as pid 1, init reaps an orphan while the job runs
         init = int(open('/proc/%d/task/%d/children' % (guard.pid, guard.pid)).read().split()[0])
-        r['fds'] = sorted(map(int, os.listdir('/proc/%s/fd' % reports()['job'][0])))
+        # the job reopens its report file every 20 ms while it polls, so wait for that handle to close
+        while (fds := sorted(map(int, os.listdir('/proc/%s/fd' % reports()['job'][0])))) != [0, 1, 2] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        r['fds'] = fds
         r['nulls'] = [os.readlink('/proc/%d/fd/%d' % (pid, fd)) for pid in (guard.pid, init) for fd in (1, 2)]
         if c['act'] == 'standdown-life':
             os.write(life_end, b'0')
