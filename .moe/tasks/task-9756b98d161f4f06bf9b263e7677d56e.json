@@ -35,8 +35,8 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -48,7 +48,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T19:19:51.325Z",
-  "updatedAt": "2026-12-23T22:06:33.092Z",
+  "updatedAt": "2026-12-23T22:08:48.666Z",
   "planningEntry": {
     "from": "WORKING",
     "at": "2026-12-23T21:58:57.537Z",
@@ -58,7 +58,9 @@
     "firstClaimAt": "2026-12-23T21:10:20.665Z",
     "plannedStepCount": 2,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-23T22:08:30.252Z",
+    "wallClockMs": 3489587
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -100,10 +102,11 @@
   "planApprovedAt": "2026-12-23T22:00:25.159Z",
   "approvedPlanRevision": 2,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-23T22:00:17Z",
-    "at": "2026-12-23T22:06:26.527Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-23T22:06:15Z",
+    "at": "2026-12-23T22:08:48.666Z"
   },
   "workStartedAt": "2026-12-23T21:13:59.101Z",
   "commits": [
@@ -149,5 +152,9 @@
     "reportedAt": "2026-12-23T22:05:41.096Z",
     "source": "agent-reported"
   },
-  "completionSummary": "The cap test seeds a full TaskCommit ledger and makes two real record_commit calls instead of 52, preserving the title and three assertions without increasing the timeout. WSL Node 24.21.0; whole-repo archive of target 1e0b7e7b plus the sole owned test file. Scoped Vitest passed 82/82; scratch tsconfig including the test passed tsc. With 100 ms at the top of each record call, the pre-checkpoint test hit the default 5000 ms timeout (5068 ms reported), and the updated test passed (692 ms). With no delay and the production trim call removed in the snapshot only, the cap assertion failed (expected 50, got 52). Restored and byte-compared both files before the final run: 82/82 passed (cap row 498 ms). Quality gate parity + lint exit 0. Self-review: only recordCommit.test.ts differs for this task; unchanged cap, oldest sha 3 and newest sha MAX+2; no production changes or timeout override."
+  "completionSummary": "The cap test seeds a full TaskCommit ledger and makes two real record_commit calls instead of 52, preserving the title and three assertions without increasing the timeout. WSL Node 24.21.0; whole-repo archive of target 1e0b7e7b plus the sole owned test file. Scoped Vitest passed 82/82; scratch tsconfig including the test passed tsc. With 100 ms at the top of each record call, the pre-checkpoint test hit the default 5000 ms timeout (5068 ms reported), and the updated test passed (692 ms). With no delay and the production trim call removed in the snapshot only, the cap assertion failed (expected 50, got 52). Restored and byte-compared both files before the final run: 82/82 passed (cap row 498 ms). Quality gate parity + lint exit 0. Self-review: only recordCommit.test.ts differs for this task; unchanged cap, oldest sha 3 and newest sha MAX+2; no production changes or timeout override.",
+  "completedAt": "2026-12-23T22:08:30.252Z",
+  "reviewCompletedAt": "2026-12-23T22:08:30.252Z",
+  "reviewSummary": "Reviewed completion 3c6be12e (tree e58a8978 = candidate, on moe/work-2026-10-24): one file, recordCommit.test.ts, +11/-7, no production change.\nRe-run in a whole-repo git archive of 3c6be12e under WSL /tmp (nvm node 24.21.0 on PATH, npm ci in the snapshot):\n- checkRefs[0] `npx vitest run src/tools/recordCommit.test.ts`: exit 0, 82/82.\n- scratch tsc including the test file: exit 0.\n- DoD1: 100 ms wait added to each record() call. Parent-commit test (same bytes as before checkpoint 329222fe) fails \"Test timed out in 5000ms\"; new test passes. The fix is 52 record calls -> 2, with no timeout override.\n- DoD2: title and the three expects unchanged (count MAX, oldest sha 3, newest MAX+2). With trimCommits removed from recordCommit.ts in the snapshot, the new test fails: 52 received, 50 expected. So it still goes past the cap.\n- Restored, byte-compared, re-ran: 82/82.\nNot run: full daemon suite and the quality gate (neither is in checkRefs; the diff is one test file).",
+  "requiredCheckAtDone": null
 }

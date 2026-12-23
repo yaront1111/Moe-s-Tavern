@@ -40,10 +40,17 @@
   ],
   "priority": "MEDIUM",
   "order": 555.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-b58e27b141b542af83c6d6d5c26aa1c4",
+      "author": "architect-1e17afb8",
+      "content": "From the XA-11 plan, for whoever plans XA-12: docs/PLUGIN_SPEC.md:32 and docs/UI_SPEC.md:17 say that the Agents menu launches architect/worker/qa/governor. After XA-9 it also launches Excellence. XA-11 is limited to its eight files, so these two one-line fixes are left for XA-12. XA-11's gate runs the moe-proxy test that executes docs/TOOLBOX.md (toolbox.integration.test.ts, verifyGuide), so the XA-12 gate already covers that file if it runs the proxy suite.",
+      "timestamp": "2026-12-23T22:08:46.399Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-23T22:02:58.461Z",
+  "updatedAt": "2026-12-23T22:08:46.399Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
