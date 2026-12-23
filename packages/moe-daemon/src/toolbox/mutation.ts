@@ -72,32 +72,30 @@ function locations(suite: Record<string, unknown>, { test, tests }: Selection) {
 function evidence(m: Record<string, unknown>, refs: Map<string, string>) {
   assert(m.static === undefined || typeof m.static === 'boolean');
   assert(optionalText(m.description) && optionalText(m.statusReason) && (m.duration === undefined || Number.isFinite(m.duration)));
-  const completed = integer('testsCompleted', m.testsCompleted, 1, refs.size);
-  const resolve = (field: 'coveredBy' | 'killedBy') => {
-    const max = field === 'coveredBy' && m.status === 'Killed' ? refs.size : completed;
-    const ids = list(field, m[field], 0, max, (_, v) => id(v));
-    assert(new Set(ids).size === ids.length && ids.every(key => refs.has(key)));
-    return ids.map(key => refs.get(key)).join(', ');
-  };
-  const covered = resolve('coveredBy'), killed = m.killedBy === undefined ? '' : resolve('killedBy');
-  // Static mutants run the suite even when Stryker has no per-test coverage.
-  assert(m.status === 'Killed' ? killed : m.status === 'Survived' && !killed && (covered || m.static === true));
-  const actual = [covered && 'coveredBy: ' + covered, killed && 'killedBy: ' + killed].filter(Boolean).join('; ');
-  assert(actual.length <= 2000);
-  return actual || 'static; testsCompleted: ' + completed;
+  // Stryker gives tests with the same title one id but counts each execution.
+  const { status, coveredBy = [], killedBy = [], testsCompleted = 0 } = m, max = Number.MAX_SAFE_INTEGER, displayLimit = 10;
+  const completed = integer('testsCompleted', testsCompleted, 0, max);
+  const ids = (value: unknown, limit: number) => [...new Set(list('test ids', value, 0, limit, (_, v) => id(v)))];
+  const covered = ids(coveredBy, status === 'Survived' ? completed : max), killed = ids(killedBy, status === 'Killed' ? completed : 0);
+  assert([...covered, ...killed].every(key => refs.has(key)));
+  if (status === 'NoCoverage' || status === 'RuntimeError' || status === 'Ignored') return;
+  assert(completed && m.coveredBy !== undefined);
+  const show = (keys: string[]) => keys.slice(0, displayLimit).map(key => refs.get(key)).join(', ') + (keys.length > displayLimit ? ', ...' : '');
+  const coverage = covered.length ? 'coveredBy: ' + show(covered) : '';
+  if (status === 'Killed' && killed.length) return (coverage && coverage + '; ') + 'killedBy: ' + show(killed);
+  assert(status === 'Survived' && (coverage || m.static === true));
+  return (coverage || 'static') + (completed > Math.min(displayLimit, covered.length) ? '; testsCompleted: ' + completed : '');
 }
 
 function findings(bytes: Buffer, selection: Selection) {
   const json = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   const raw = fields('native', JSON.parse(json), ['schemaVersion', 'framework', 'files', 'testFiles', 'config', 'projectRoot', 'thresholds']);
   refuseRepeatedKeys(json);
-  const { name, version, branding, dependencies } = requirePlainObject(raw.framework, 'framework');
+  const { name, version, branding, dependencies = {} } = requirePlainObject(raw.framework, 'framework');
   assert(raw.schemaVersion === '1.0' && name === 'StrykerJS' && version === '10.2.0' && optionalText(raw.projectRoot));
-  if (branding !== undefined) {
-    const { homepageUrl, imageUrl } = requirePlainObject(branding, 'branding');
-    assert(typeof homepageUrl === 'string' && URL.canParse(homepageUrl) && optionalText(imageUrl));
-  }
-  if (dependencies !== undefined) assert(Object.values(requirePlainObject(dependencies, 'dependencies')).every(v => typeof v === 'string'));
+  const { homepageUrl, imageUrl } = branding === undefined ? {} : requirePlainObject(branding, 'branding');
+  assert(branding === undefined || (homepageUrl === 'https://stryker-mutator.io' && optionalText(imageUrl)));
+  assert(Object.values(requirePlainObject(dependencies, 'dependencies')).every(v => typeof v === 'string'));
   const thresholds = requirePlainObject(raw.thresholds, 'thresholds'), config = requirePlainObject(raw.config, 'config');
   for (const key of ['high', 'low']) integer(key, thresholds[key], 0, 100);
   const { target, line, row, test } = selection;
@@ -112,18 +110,21 @@ function findings(bytes: Buffer, selection: Selection) {
   const mutants = list('mutants', file.mutants, 1, 64, (at, item) => requirePlainObject(item, at));
   if (mutants.some(m => m.status === 'Timeout')) return null;
   assert(new Set(mutants.map(m => id(m.id))).size === mutants.length);
-  return mutants.map(m => {
+  const items = mutants.flatMap(m => {
     const at = 'mutant', span = fields(at, m.location, ['start', 'end']);
     const start = fields(at, span.start, ['line', 'column']), end = fields(at, span.end, ['line', 'column']);
     assert(start.line === line && end.line === line);
     const startColumn = integer(at, start.column, 1, row.length), endColumn = integer(at, end.column, startColumn + 1, row.length + 1);
     const rule = oneOf(at, m.mutatorName, mutators) + ':sha256:' + hash('sha256', text(at, m.replacement, /^[^\p{Cs}]*$/u));
-    const identity = [rule, startColumn, endColumn].join();
+    const identity = [rule, startColumn, endColumn].join(), actual = evidence(m, refs);
     assert(!seen.has(identity)); seen.add(identity);
-    return { rule, path: target, range: { startLine: line, startColumn, endLine: line, endColumn }, actual: evidence(m, refs),
+    if (!actual) return [];
+    return { rule, path: target, range: { startLine: line, startColumn, endLine: line, endColumn }, actual,
       ...(m.status === 'Killed' ? { severity: 'info', message: 'Killed' }
         : { severity: 'warning', message: 'Survived: review test coverage; mutation may be equivalent.' }) };
   });
+  assert(items.length);
+  return { findings: items, coverage: { total: mutants.length, checked: items.length, skipped: mutants.length - items.length } };
 }
 
 type Mutation = { result: ToolExecutionResult & { failure?: 'unsupported-runner' }; report: (DiagnosticReport & { candidateId: string }) | null };
@@ -148,10 +149,9 @@ export async function runMutation(state: StateManager, candidateId: string, job:
     if (exitCode === 3) return failure('failed', 3);
     const limit = Math.min(tool.limits.maxOutputBytes, MAX_REPORT_BYTES);
     assert(exitCode === 0 && Buffer.isBuffer(stdout) && stdout.length <= limit);
-    const items = findings(stdout, selection);
-    if (!items) return failure('timeout');
-    const json = JSON.stringify({ moeReport: 1, tool: 'stryker', complete: true,
-      coverage: { total: items.length, checked: items.length, skipped: 0 }, findings: items });
+    const diagnostics = findings(stdout, selection);
+    if (!diagnostics) return failure('timeout');
+    const json = JSON.stringify({ moeReport: 1, tool: 'stryker', complete: true, ...diagnostics });
     const report = parseDiagnosticReport(json, true);
     assert(Buffer.byteLength(json) <= limit && report.status === 'complete');
     assert(isDeepStrictEqual(job, snapshot) && isDeepStrictEqual(candidate, binding(state, candidateId, job)));
