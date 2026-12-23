@@ -1,0 +1,27 @@
+{
+  "id": "task-b169097365ad4f679c1a850905b68bed",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: baselineRun.test.ts U3 two assessment launches can overrun Vitest's 5 s timeout on Windows",
+  "description": "Git Bash/Node 24.16.0, full daemon npm test at 1de77c87 + task-8a8f5caf patch (benchmarks unchanged): only baselineRun.test.ts:103 U3 timed out, 5007 ms, 9053 other tests passed. Same clone npx vitest run src/benchmarks/baselineRun.test.ts: U3 passed in 993 ms.\nThe case runs two serial runAssessment calls with 3000 ms budgets plus snapshot creation/cleanup. Keep both outcome and isolation assertions. Coordinate with EX-23b (task-e261168b) on this file.",
+  "definitionOfDone": [
+    "U3 in packages/moe-daemon/src/benchmarks/baselineRun.test.ts allows the two serial assessment budgets plus fixture overhead without changing production timeouts, global limits, or skipping checks.",
+    "The focused benchmark suite still asserts fail, pass and no held-out tests in the coding snapshot; verify under native Windows."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 548.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T11:52:39.228Z",
+  "updatedAt": "2026-12-23T11:52:39.228Z"
+}
