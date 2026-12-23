@@ -126,7 +126,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T20:54:54.251Z",
-  "updatedAt": "2026-12-23T00:07:38.359Z",
+  "updatedAt": "2026-12-23T00:07:58.684Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.347Z",
@@ -182,11 +182,10 @@
   "planApprovedAt": "2026-12-22T21:06:34.682Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-81b5b197@2026-12-22T21:00:22Z",
-    "at": "2026-12-22T21:07:09.123Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-26ae7953@2026-12-22T23:50:18Z",
+    "at": "2026-12-23T00:07:58.684Z"
   },
   "workStartedAt": "2026-12-22T23:52:09.098Z",
   "reviewStartedAt": "2026-12-23T00:07:38.357Z",
@@ -207,5 +206,29 @@
     "packages/moe-proxy/README.md",
     "docs/CONFIGURATION.md"
   ],
-  "completionSummary": "Connected moe.toolbox run/result to the landed receipt service and installed host. Run retains discovery, trust and pin checks, reserves before detached execution and returns the id. Result needs the bound caller, not today's manifest or host. No additional listed tool, execution channel change, patch application or protected evidence. Proxy fences workerId, attempt, generation and session on both invocation scopes under all spellings. Updated the MCP, configuration and proxy docs.\n\nReal McpAdapter tests with a deferred executor cover pending board access, owner/candidate/version refusals, replay, recovery, and a clean diagnostic leaving required-check:lint missing. Two real compiled daemons, three open proxies and an installed stand-in host child exercise missing host, no project fallback, V1/V2 pinned bytes and commits through reload, disable and readback. No live VM certification. Additional scratch probes: 24 concurrent retries → one execution, 200 findings → 64 returned, and oversized/forged inputs refused.\n\nNode 24.16 Windows Git Bash checkRefs[0] verbatim exit 0 in a fresh archive with both npm ci. Proxy build/typecheck and 364 passed, 8 skipped; daemon scoped tsc and 831 passed, 2 skipped. Earlier index.test.ts:891 timing failure passed alone and on full rerun unchanged (filed task-f71042436b784ae2b67ba53b0097cfc9). All 8 worktree files byte-match the green overlay. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Net +249 lines in packages/."
+  "completionSummary": "Connected moe.toolbox run/result to the landed receipt service and installed host. Run retains discovery, trust and pin checks, reserves before detached execution and returns the id. Result needs the bound caller, not today's manifest or host. No additional listed tool, execution channel change, patch application or protected evidence. Proxy fences workerId, attempt, generation and session on both invocation scopes under all spellings. Updated the MCP, configuration and proxy docs.\n\nReal McpAdapter tests with a deferred executor cover pending board access, owner/candidate/version refusals, replay, recovery, and a clean diagnostic leaving required-check:lint missing. Two real compiled daemons, three open proxies and an installed stand-in host child exercise missing host, no project fallback, V1/V2 pinned bytes and commits through reload, disable and readback. No live VM certification. Additional scratch probes: 24 concurrent retries → one execution, 200 findings → 64 returned, and oversized/forged inputs refused.\n\nNode 24.16 Windows Git Bash checkRefs[0] verbatim exit 0 in a fresh archive with both npm ci. Proxy build/typecheck and 364 passed, 8 skipped; daemon scoped tsc and 831 passed, 2 skipped. Earlier index.test.ts:891 timing failure passed alone and on full rerun unchanged (filed task-f71042436b784ae2b67ba53b0097cfc9). All 8 worktree files byte-match the green overlay. bash scripts/tests/parity-check.sh && npm run lint and git diff --check passed. Net +249 lines in packages/.",
+  "commits": [
+    {
+      "sha": "7759ec6c986d9e70e6f734c0b6c7b1a2b559c90c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-26ae7953@2026-12-22T23:50:18Z",
+      "paths": [
+        "docs/CONFIGURATION.md",
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-proxy/README.md",
+        "packages/moe-proxy/src/toolbox.integration.test.ts",
+        "packages/moe-proxy/src/utils.test.ts",
+        "packages/moe-proxy/src/utils.ts"
+      ],
+      "recordedBy": "worker-26ae7953",
+      "recordedAt": "2026-12-23T00:07:58.684Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

@@ -57,22 +57,28 @@
     {
       "stepId": "step-4",
       "description": "Use the same Git fixture with harness and landedSeam/jobSteps. Missing or mismatched candidate, owner, generation, workspace, revision or tree: zero sessions. Prove two checks see postCommit bytes, empty overlay, no .moe and all ordinary pins; general dispatch and stored evidence retain the recipe pin. Test missing, changed and symlink pins, supersession, replan or HEAD movement mid-run, stop, failure, daemon-downgraded pass, cancellation and failed delete. Check cleanup and channel close even on refusal.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/local-runner-dispatch.test.mjs"
       ],
-      "startedAt": "2026-12-23T00:02:56.080Z"
+      "modifiedFiles": [
+        "scripts/tests/local-runner-dispatch.test.mjs"
+      ],
+      "note": "AP7 extends the real fixture and scripted channel: detach exactly during get_context after the first removal, or after two recorded passes, without changing daemon state. It asserts the exact observations, session count and refusal; previous drift cases and cleanup assertions retained. Reproduced both failures on Windows/WSL with node --test --test-name-pattern='^AP7 ' scripts/tests/local-runner-dispatch.test.mjs: exit 1 (passed observation after detach); placing the final-read row first, exit 1 ({ok:true} after both observations). Existing AP5, AP6, AP8 cover the binding, VM inputs, protected evidence and failure paths. Named the AP2 equal-tree stale commit to keep the rejection table compact.",
+      "startedAt": "2026-12-23T00:02:56.080Z",
+      "completedAt": "2026-12-23T00:07:56.680Z"
     },
     {
       "stepId": "step-5",
       "description": "Implement checkApprovedPatch on EX-04b’s dispatchFocusedChecks. Export connect and allPassed unchanged from check-dispatch.mjs; use openRunnerChannel and close in finally. Verify postCommit’s sole parent and tree; use exportSourceSnapshot on that commit with overlay replaced by validateImport([]), since the clean checkout still holds baseCommit. Guard dispatch’s own get_context reply and refresh around each run: held WORKING task/worker, workspace, servedContext attempt/generation and positive approved/current revision, currentCandidate id/task/attempt/base/tree/target and complete protectedEntries matching requiredCheckSnapshot at baseTree. Stop on drift.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/local-runner/check-dispatch.mjs"
       ],
       "newFiles": [
         "scripts/local-runner/approved-patch.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T00:07:56.695Z"
     },
     {
       "stepId": "step-6",
@@ -121,12 +127,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:35:22.375Z",
-  "updatedAt": "2026-12-23T00:02:56.080Z",
+  "updatedAt": "2026-12-23T00:07:56.695Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:41:15.508Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 11,
+    "executedStepCount": 12,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -141,7 +147,8 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [
     {
