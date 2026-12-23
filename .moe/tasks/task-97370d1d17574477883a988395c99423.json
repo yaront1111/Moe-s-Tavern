@@ -1,0 +1,29 @@
+{
+  "id": "task-97370d1d17574477883a988395c99423",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: unblock_worker sends an all-done worktree task to REVIEW before complete_task, because it routes the release without the workspace mode",
+  "description": "tools/unblockWorker.ts:108 calls nextStatusForRelease(owned) with no mode; the other assigned-seat releases (release_task, deregister, deleteWorker, restart purge) pass assignedWorkspaceMode(state, task). Found by reading, not reproduced. Path: a worktree task with every step COMPLETED is parked by report_blocked with a busy resourceId (seat kept, worker BLOCKED); set_task_status WORKING restores the row to its seat but leaves the worker BLOCKED; unblock_worker without retryTask then routes the row to REVIEW with no verification or completion commit. Same symptom as task-62d87896. When fixed, add unblock_worker to the callers listed under Release routing in packages/moe-daemon/CLAUDE.md.",
+  "definitionOfDone": [
+    "unblock_worker without retryTask leaves an all-done WORKING row WORKING and unassigned when its assignee's newest attempt is pinned to a worktree; shared or absent mode without a landingRetry still goes to REVIEW, and BLOCKED rows stay BLOCKED. A daemon test covers the worktree case and fails without the fix."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-1d53b025ffa94c86b524696d82767a83"
+  ],
+  "priority": "LOW",
+  "order": 568.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T18:56:35.155Z",
+  "updatedAt": "2026-12-23T18:56:35.155Z"
+}

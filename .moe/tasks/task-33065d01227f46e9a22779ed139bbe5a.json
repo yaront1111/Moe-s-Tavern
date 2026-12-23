@@ -13,12 +13,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: plan the result feature now. Coding still waits for dependsOn.",
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
@@ -26,8 +26,20 @@
   ],
   "priority": "MEDIUM",
   "order": 10.3,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-241dd37eb64b48b6b25b4ff0a29a3523",
+      "author": "agent",
+      "content": "Correction of FACTS in the description. The launchers already change PATH in some cases, and the CLI inherits it: moe-agent.sh appends $HOME/.local/share/moe/npm/bin (line 138) and puts the folder of its node first (line 202), and moe-agent.ps1 puts the folder of node first in PowerShell 7 outside Windows (line 653). With MOE_RUNTIME_PROTECTED=1 both first reduce PATH to trusted folders (sh 70, ps1 639). None of these folders holds moe-tool. The other facts and the Definition of Done stay. No answer is needed.",
+      "timestamp": "2026-12-23T18:57:04.014Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-23T18:53:01.358Z"
+  "updatedAt": "2026-12-23T18:57:12.002Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:57:12.002Z",
+    "seq": 1
+  }
 }

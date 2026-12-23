@@ -29,8 +29,15 @@
   ],
   "priority": "MEDIUM",
   "order": 8,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-51fc406140eb42cf82ee61cb0d9ad868",
+      "author": "architect-3d3fe1bb",
+      "content": "For the plan of this task, from planning XA-4 (task-f3266667), checked at 963605c8:\n1. Until XA-4 lands, tools/list for an excellence- seat is almost empty, because no TOOL_AUDIENCE row names the role. This task depends on XA-3 and XA-6, not on XA-4, so a real launch test needs XA-4 first. Consider a dependsOn on XA-4.\n2. After XA-4 the daemon refuses three pre-flight calls that both launchers (chat_wait: moe-agent.ps1) make for a seat, when they carry its workerId: chat_join, get_pending_questions and chat_wait. Contract 2 does not list them. In moe-agent.sh the first two are fail-soft. Skip them for this role, so the start prints no warning. chat_channels, chat_read, chat_send, list_tasks and get_context are allowed.",
+      "timestamp": "2026-12-23T18:55:14.783Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:41:17.187Z",
-  "updatedAt": "2026-12-23T18:41:17.187Z"
+  "updatedAt": "2026-12-23T18:55:14.783Z"
 }

@@ -11,24 +11,34 @@
     {
       "stepId": "step-1",
       "description": "Correct moe.release_task (opening and Side effects) and moe.deregister_worker (opening, before finalizing). For an assigned WORKING task, use the current attempt’s pinned workspaceMode only if its worker matches the assignee, not today’s settings. A worktree stays WORKING unassigned after the last step: the next worker must verify and call moe.complete_task. This creates no retry. An existing landingRetry keeps either mode WORKING. Only a nonempty, fully COMPLETED plan with shared or absent mode and no retry goes to REVIEW; otherwise requeue as WORKING. Already-unassigned release_task repair has no mode and still respects retries. Keep refusal-cascade parking to BACKLOG distinct from deregistration, hot reload and post-completion recovery.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
       ],
-      "startedAt": "2026-12-23T18:54:40.808Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "startedAt": "2026-12-23T18:54:40.808Z",
+      "completedAt": "2026-12-23T18:55:14.580Z"
     },
     {
       "stepId": "step-2",
       "description": "Align Dead-worker handling → Release routing with the same rule (including workspaceMode, worktree, complete_task, landingRetry and shared or absent mode). Reconcile expiry uses the expiring attempt’s pin after checking ownership. Park takes precedence over requeue: distinguish the blocked-timeout sweep from the release_task refusal cascade. Preserve the BLOCKED exceptions. Cross-check all three passages against nextStatusForRelease and the loss cases in attemptHandback.test.ts and releaseTask.test.ts. Run checkRefs[0] verbatim from the task root in Git Bash or pwsh; record all three OK lines.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/CLAUDE.md"
+      ],
+      "note": "Checked all three passages against nextStatusForRelease, assignedWorkspaceMode, sweeps.ts, releaseTask.ts and the loss tests. checkRefs[0]: three OK lines, exit 0. Filed task-97370d1d17574477883a988395c99423: unblock_worker routes without the workspace mode (found by reading). The docs do not claim it reads the mode.",
+      "startedAt": "2026-12-23T18:55:14.596Z",
+      "completedAt": "2026-12-23T18:56:40.823Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-9ed3085a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -45,7 +55,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T14:58:07.882Z",
-  "updatedAt": "2026-12-23T18:54:40.808Z",
+  "updatedAt": "2026-12-23T18:57:47.356Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T15:04:21.868Z",
@@ -54,7 +64,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T15:05:32.364Z",
     "plannedStepCount": 2,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -65,7 +76,10 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6-luna",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T15:07:56.365Z",
   "executionContract": {
@@ -87,11 +101,41 @@
   "planApprovedAt": "2026-12-23T15:07:56.423Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-5144b70d@2026-12-23T15:05:26Z",
-    "at": "2026-12-23T15:08:22.678Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-23T18:54:14Z",
+    "at": "2026-12-23T18:57:47.356Z"
   },
-  "workStartedAt": "2026-12-23T18:54:40.808Z"
+  "workStartedAt": "2026-12-23T18:54:40.808Z",
+  "reviewStartedAt": "2026-12-23T18:56:54.010Z",
+  "verification": {
+    "command": "node -e 'const read=p=>require(\"fs\").readFileSync(p,\"utf8\").replace(/\\r/g,\"\"),m=read(\"docs/MCP_SERVER.md\"),a=require(\"assert\");function test(d,h,end){const s=(d.split(h)[1]||\"\").split(end)[0].replace(/\\s+/g,\" \");for(const k of [\"WORKING\",\"workspaceMode\",\"worktree\",\"complete_task\",\"landingRetry\",\"shared\",\"REVIEW\"])a(s.includes(k),h+\" lacks \"+k);a.match(s,/absent|missing|unset|no mode|without a mode/i);a.doesNotMatch(s,/all-steps-done → REVIEW|→REVIEW if (every step is already done|all steps are done);/);console.log(h.trim(),\"OK\")}test(m,\"### moe.release_task\\n\",\"\\n### \");test(m,\"### moe.deregister_worker\\n\",\"**Closes its own finalizing\");test(read(\"packages/moe-daemon/CLAUDE.md\"),\"Release routing\",\"- **Shared resources**\")'",
+    "exitCode": 0,
+    "outputTail": "### moe.release_task OK\n### moe.deregister_worker OK\nRelease routing OK",
+    "reportedAt": "2026-12-23T18:56:54.010Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/MCP_SERVER.md",
+    "packages/moe-daemon/CLAUDE.md"
+  ],
+  "completionSummary": "Docs only: docs/MCP_SERVER.md and packages/moe-daemon/CLAUDE.md. No code changed.\n\nDoD: the full rule is now stated once, under moe.release_task Side effects, \"Routing a WORKING row\": a pending landingRetry keeps the row WORKING; so does the matching attempt's pinned worktree, until a worker calls complete_task; a finished plan with a shared or absent mode and no retry goes to REVIEW; anything else stays WORKING. moe.deregister_worker summarises it and links there. The daemon guide's Release routing adds which release reads which attempt's mode, and that an already-unassigned release_task repair has no mode.\nPark exceptions: the guide called the blocked-timeout sweep the only park caller; it now also names release_task's refusal cascade. The BLOCKED exceptions are unchanged.\n\nI checked the text against nextStatusForRelease, assignedWorkspaceMode, sweeps.ts, workerStore.ts, releaseTask.ts and the loss tests.\n\nRuns (Windows)\n- checkRefs[0]: exit 0, three OK lines.\n- parity-check.sh and npm run lint: exit 0.\n- The 7 daemon test files that mention these docs, in a snapshot with both edits: 171/171.\n- account-trust-docs.test.mjs: 6/6.\nNot run: the full daemon suite.\n\nFiled task-97370d1d17574477883a988395c99423: unblock_worker routes a release without the workspace mode, so it can send an all-done worktree row to REVIEW before complete_task. Found by reading, not reproduced. The docs do not list unblock_worker among the callers that read the mode.",
+  "commits": [
+    {
+      "sha": "edcaca4e7601a7251d28bdb7d9e064527badecba",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-23T18:54:14Z",
+      "paths": [
+        "docs/MCP_SERVER.md",
+        "packages/moe-daemon/CLAUDE.md"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-23T18:57:42.262Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

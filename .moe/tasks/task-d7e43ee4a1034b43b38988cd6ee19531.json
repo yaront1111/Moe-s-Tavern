@@ -13,12 +13,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
+  "status": "PLANNING",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Owner, 2026-12-23: plan the result feature now. Coding still waits for dependsOn.",
   "createdBy": "HUMAN",
   "parentTaskId": null,
   "dependsOn": [
@@ -30,5 +30,10 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-23T18:53:02.589Z"
+  "updatedAt": "2026-12-23T18:57:13.536Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-23T18:57:13.536Z",
+    "seq": 1
+  }
 }
