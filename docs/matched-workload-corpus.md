@@ -145,7 +145,7 @@ node scripts/analyze-baseline.mjs --records before/records --project before/usag
   --comparison comparison.json --after-records after/records --after-project after/usage
 ```
 
-A gap (missing evidence or a mismatched pin) excludes the pair, not just one run; matched failures and rejections still count. An avoided invocation is the signed before-minus-after launch count only when both runs passed the held-out assessment and both logs are complete. A report is conclusive only when every workload matches, both arms have complete usage and the after arm loses no held-out acceptance. This is one observation per arm, not a cost or subscription-quota estimate. Missing tool stores are unknown; an observed empty store does not prove tools were enabled.
+A gap, such as a missing record or mismatched pin, excludes the whole pair. Matched failures and rejections still count. An avoided invocation is the signed before-minus-after launch count only when both runs passed the held-out assessment and both logs are complete. A report is conclusive only when every workload matches, both arms have complete usage, both runs of every pair have a held-out verdict, and the after arm accepts every workload the before arm accepted. If a verdict is missing, the pair and its tokens still count, but the deltas for accepted changes and tokens per accepted change are unknown. This is one observation per arm, not a cost or subscription-quota estimate. Missing tool stores are unknown; an observed empty store does not prove tools were enabled.
 
 ## What this corpus is not
 

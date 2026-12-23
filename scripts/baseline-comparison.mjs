@@ -58,20 +58,15 @@ function armGaps(arm, workload, expected, config, side) {
   return gaps.map(gap => `${side}.${gap}`);
 }
 
-const measured = (observed, unknownRecords = Number(observed === null)) => ({ observed, unknownRecords });
+const measured = (observed, unknownRecords = 0) => ({ observed, unknownRecords });
 
 function sum(parts, key = 'observed') {
   const known = parts.filter(part => part[key] !== null);
   const total = known.reduce((value, part) => value + part[key], 0);
   const overflow = !Number.isSafeInteger(total);
-  return { [key]: known.length && !overflow ? total : null,
-    unknownRecords: parts.reduce((count, part) => count + part.unknownRecords, Number(overflow)) };
+  const unknownRecords = parts.reduce((n, part) => n + Math.max(part.unknownRecords, Number(part[key] === null)), Number(overflow));
+  return { [key]: known.length && !overflow ? total : null, unknownRecords };
 }
-
-const tokenPart = (usage, field) => {
-  const metric = usage[field];
-  return { ...metric, unknownRecords: Math.max(Number(metric.observedTokens === null), metric.unknownRecords) };
-};
 
 function armMetrics(arm, arms, ids) {
   const { summary: { acceptance, efficiency, usage, byStatus } } = buildBaselineReport({
@@ -85,23 +80,22 @@ function armMetrics(arm, arms, ids) {
     return { launches: sum(roles.map(({ role, complete }) => role
       ? measured(role.launches || (role.unknownLaunchRecords ? null : 0), role.unknownLaunchRecords)
       : measured(complete ? 0 : null))),
-    usage: entries(fields, field => sum(roles.map(({ role, complete }) => role ? tokenPart(role.usage, field)
+    usage: entries(fields, field => sum(roles.map(({ role, complete }) => role ? role.usage[field]
       : { observedTokens: complete ? 0 : null, unknownRecords: complete ? 0 : 1 }), 'observedTokens')) };
   });
   return { acceptance, byStatus, efficiency, complete, byRole,
-    usage: entries(fields, field => sum(runs.map(run => tokenPart(run.usage.usage, field)), 'observedTokens')),
+    usage: entries(fields, field => sum(runs.map(run => run.usage.usage[field]), 'observedTokens')),
     ...entries(recordGroups, group => entries(counters[group], key => sum(runs.map(run => measured(run.row[group][key]))))) };
 }
 
 const deltaOf = (a, b, key) => !a.unknownRecords && !b.unknownRecords && a[key] !== null && b[key] !== null ? b[key] - a[key] : null;
 const deltas = (a, b, key = 'observed', complete = true) => entries(Object.keys(a), name => complete ? deltaOf(a[name], b[name], key) : null);
 
-function metricDelta(a, b) {
+function metricDelta(a, b, assessed) {
   const complete = a.complete && b.complete;
-  const x = a.efficiency.observedTokensPerAcceptedChange;
-  const y = b.efficiency.observedTokensPerAcceptedChange;
-  return { acceptedChanges: b.acceptance.accepted - a.acceptance.accepted,
-    tokensPerAcceptedChange: complete && x !== null && y !== null ? y - x : null,
+  const [x, y] = [a, b].map(arm => arm.efficiency.observedTokensPerAcceptedChange);
+  return { acceptedChanges: assessed ? b.acceptance.accepted - a.acceptance.accepted : null,
+    tokensPerAcceptedChange: assessed && complete && x !== null && y !== null ? y - x : null,
     usage: deltas(a.usage, b.usage, 'observedTokens', complete),
     byRole: entries(BASELINE_ROLES, role => ({ launches: complete ? deltaOf(a.byRole[role].launches, b.byRole[role].launches, 'observed') : null,
       usage: deltas(a.byRole[role].usage, b.byRole[role].usage, 'observedTokens', complete) })),
@@ -111,8 +105,7 @@ function metricDelta(a, b) {
 function toolMetrics(arm, ids) {
   const tools = [...ids].map(id => arm.get(id).usage.diagnosticTools);
   return { invocations: sum(tools.map(tool => measured(tool.invocations))),
-    durationMs: sum(tools.map(({ durationMs }) => ({ ...durationMs,
-      unknownRecords: Math.max(Number(durationMs.observedMs === null), durationMs.unknownRecords) })), 'observedMs') };
+    durationMs: sum(tools.map(tool => tool.durationMs), 'observedMs') };
 }
 
 function avoided(matched, a, b) {
@@ -147,13 +140,15 @@ export function buildComparisonReport({ config: rawConfig, expected: rawExpected
   const ids = new Set(pairs.filter(pair => pair.matched).map(pair => pair.id));
   const metrics = { before: armMetrics(before, arms.before, ids), after: armMetrics(after, arms.after, ids) };
   const tools = entries(sides, side => toolMetrics(arms[side], ids));
+  const unassessed = sides.filter(side => metrics[side].acceptance.notAssessed > 0);
   const reasons = [
     ids.size !== pairs.length && 'unmatched-workloads',
     ...sides.filter(side => !metrics[side].complete).map(side => `${side}-incomplete-usage`),
-    pairs.some(pair => pair.before.acceptance === 'accepted' && pair.after.acceptance !== 'accepted') && 'lost-acceptance',
+    ...unassessed.map(side => `${side}-not-assessed`),
+    pairs.some(pair => pair.before.acceptance === 'accepted' && pair.after.acceptance === 'rejected') && 'lost-acceptance',
   ].filter(Boolean);
   return { version: 1, config, pairs, conclusive: !reasons.length, reasons, limitations, metrics,
-    delta: metricDelta(metrics.before, metrics.after),
+    delta: metricDelta(metrics.before, metrics.after, unassessed.length === 0),
     diagnosticTools: { ...tools, delta: { invocations: deltaOf(tools.before.invocations, tools.after.invocations, 'observed'),
       durationMs: deltaOf(tools.before.durationMs, tools.after.durationMs, 'observedMs') } } };
 }

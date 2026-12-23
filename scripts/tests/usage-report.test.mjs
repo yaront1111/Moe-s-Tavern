@@ -1051,14 +1051,19 @@ test('each comparison gap independently excludes the pair and its metrics', t =>
   }
 });
 
-test('a newly rejected workload lowers tokens but its usage still counts and acceptance regresses', t => {
-  const input = comparisonFixture(t, { 'defect-a': { after: { 'assessment.criteria.0.result': 'fail' } } });
-  const report = comparison.buildComparisonReport(input);
-  assert.deepEqual(report.reasons, ['lost-acceptance']);
-  assert.equal(report.delta.acceptedChanges, -1);
-  assert.equal(report.metrics.after.efficiency.observedTokensPerAcceptedChange, 2400);
-  assert.equal(report.metrics.before.efficiency.observedTokensPerAcceptedChange, 3600);
-  assert.equal(report.pairs[1].invocationsAvoided.reason, 'not-accepted-in-both');
+const timedOut = { ...notRun('assessment timed out'), 'assessment.ran': true };
+for (const [edits, reasons, changes, rate] of [
+  [{ after: { 'assessment.criteria.0.result': 'fail' } }, ['lost-acceptance'], -1, -1200],
+  [{ before: timedOut }, ['before-not-assessed'], null, null],
+  [{ after: timedOut }, ['after-not-assessed'], null, null],
+  [{ before: timedOut, after: notRun('assessment unavailable') }, ['before-not-assessed', 'after-not-assessed'], null, null],
+]) test(`matched workload with ${reasons.join(' and ')} keeps usage but is inconclusive`, t => {
+  const { pairs, metrics, delta, conclusive, reasons: actual } = comparison.buildComparisonReport(comparisonFixture(t, { 'defect-a': edits }));
+  assert.deepEqual([conclusive, actual], [false, reasons]);
+  assert.deepEqual([delta.acceptedChanges, delta.tokensPerAcceptedChange], [changes, rate]);
+  assert.deepEqual([pairs[1].matched, pairs[1].invocationsAvoided.reason], [true, 'not-accepted-in-both']);
+  assert.equal(metrics.after.efficiency.observedTokensPerAcceptedChange, edits.after ? 2400 : 1200);
+  assert.equal(metrics.before.efficiency.observedTokensPerAcceptedChange, edits.before ? 7200 : 3600);
 });
 
 test('an unknown launch keeps known usage but invalidates deltas and avoidance', t => {
