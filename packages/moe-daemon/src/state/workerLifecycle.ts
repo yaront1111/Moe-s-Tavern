@@ -11,7 +11,7 @@ import type { ExecutionAttempt, LandingRetry, ProjectSettings, Task, TaskStatus,
 import { logger } from '../util/logger.js';
 import { generateId } from '../util/ids.js';
 import { completionCommitsForReview, roundCommits } from '../delivery/policy.js';
-import { announceAttemptClosed, closeOpenAttempts, listAttempts, setAttemptPhase } from './attemptStore.js';
+import { announceAttemptClosed, closeOpenAttempts, currentAttempt, listAttempts, setAttemptPhase } from './attemptStore.js';
 import { releaseDeregisteredClaims } from './resourceStore.js';
 import { forgetAccountLease } from './accountStore.js';
 
@@ -93,16 +93,13 @@ export type ReleaseContext = 'requeue' | 'park';
  *   - PLANNING          → PLANNING          (next architect picks it up)
  *   - AWAITING_APPROVAL → AWAITING_APPROVAL (human still owns approval)
  *   - REVIEW            → REVIEW            (next QA picks it up)
- *   - WORKING           → WORKING while landingRetry is set (nothing landed
- *                         yet, even if every step is already COMPLETED);
- *                         otherwise REVIEW if every step is COMPLETED (don't
- *                         discard a dead worker's finished work — hand to QA);
- *                         otherwise stay WORKING so the next worker claims it
- *                         and resumes from the plan's step statuses (plus any
- *                         priorHandoffs an explicit release recorded). Workers
- *                         claim ONLY the WORKING column — BACKLOG is a
- *                         human-triage column no agent claims, so routing
- *                         there strands the task until a human re-triages it.
+ *   - WORKING           → WORKING for a lost worktree attempt or a landingRetry.
+ *                         Finishing the last step in a worktree is not a
+ *                         landing: a worker still needs to call complete_task.
+ *                         With shared or absent mode and no retry, route to
+ *                         REVIEW if every step is COMPLETED. Otherwise stay
+ *                         WORKING so the next worker can claim and resume it.
+ *                         Workers never claim the human-gated BACKLOG.
  * park (blocked-timeout sweep only):
  *   - PLANNING / WORKING / REVIEW → BACKLOG. Every in-flight agent column is
  *                         an agent claim pool under the claim vocabulary, and
@@ -127,7 +124,8 @@ export type ReleaseContext = 'requeue' | 'park';
  */
 export function nextStatusForRelease(
   task: Pick<Task, 'status' | 'implementationPlan' | 'landingRetry'>,
-  context: ReleaseContext = 'requeue'
+  context: ReleaseContext = 'requeue',
+  workspaceMode?: ExecutionAttempt['workspaceMode']
 ): TaskStatus {
   switch (task.status) {
     case 'PLANNING':
@@ -138,7 +136,7 @@ export function nextStatusForRelease(
       return context === 'park' ? 'BACKLOG' : 'REVIEW';
     case 'WORKING':
       if (context === 'park') return 'BACKLOG';
-      if (task.landingRetry != null) return 'WORKING';
+      if (task.landingRetry != null || workspaceMode === 'worktree') return 'WORKING';
       return allStepsCompleted(task) ? 'REVIEW' : 'WORKING';
     case 'BLOCKED':
       // A release (restart purge, deregister, manual release_task) must NOT
@@ -180,7 +178,9 @@ export async function releaseWorkerTasks(
   for (const task of state.tasks.values()) {
     if (task.assignedWorkerId !== workerId) continue;
     const prevStatus = task.status;
-    const nextStatus = nextStatusForRelease(task, context);
+    const attempt = currentAttempt(state, task.id);
+    const workspaceMode = attempt?.workerId === workerId ? attempt.workspaceMode : undefined;
+    const nextStatus = nextStatusForRelease(task, context, workspaceMode);
     try {
       await state.updateTask(
         task.id,

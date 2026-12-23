@@ -277,12 +277,11 @@ export async function runReconcileWindowSweep(
       if (task.assignedWorkerId && task.assignedWorkerId !== attempt.workerId) continue;
       // Context 'requeue', NOT the blocked sweep's 'park': park routes to
       // BACKLOG, which is human-gated and invisible to agents, so it would
-      // yield no successor at all. Requeue returns the row to the column the
-      // shared routing chooses (WORKING stays WORKING-unassigned, or → REVIEW
-      // when every step is already done) where the next claim picks it up.
+      // yield no successor at all. Pass the closed attempt's pinned mode:
+      // a worktree still needs a worker even after its last completed step.
       await state.updateTask(task.id, {
         assignedWorkerId: null,
-        status: nextStatusForRelease(task, 'requeue'),
+        status: nextStatusForRelease(task, 'requeue', attempt.workspaceMode),
       }, 'WORKER_TIMEOUT');
 
       // The status usually does NOT change here (WORKING → WORKING), and

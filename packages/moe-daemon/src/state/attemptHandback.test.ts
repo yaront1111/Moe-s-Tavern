@@ -7,6 +7,7 @@ import { acquireResourceTool } from '../tools/acquireResource.js';
 import { archiveEpicTool } from '../tools/archiveEpic.js';
 import { archiveTaskTool } from '../tools/archiveTask.js';
 import { claimNextTaskTool } from '../tools/claimNextTask.js';
+import { completeStepTool } from '../tools/completeStep.js';
 import { completeTaskTool } from '../tools/completeTask.js';
 import { deleteTaskTool } from '../tools/deleteTask.js';
 import { deregisterWorkerTool } from '../tools/deregisterWorker.js';
@@ -15,15 +16,17 @@ import { getContextTool } from '../tools/getContext.js';
 import { qaApproveTool } from '../tools/qaApprove.js';
 import { qaRejectTool } from '../tools/qaReject.js';
 import { recordCandidateTool } from '../tools/recordCandidate.js';
+import { recordCommitTool } from '../tools/recordCommit.js';
 import { reportBlockedTool } from '../tools/reportBlocked.js';
 import { setTaskStatusTool } from '../tools/setTaskStatus.js';
+import { startStepTool } from '../tools/startStep.js';
 import { clearAllSpeedModeTimeouts, submitPlanTool } from '../tools/submitPlan.js';
 import { unblockWorkerTool } from '../tools/unblockWorker.js';
 import { activeWaiters, waitForTaskTool } from '../tools/waitForTask.js';
 import { listAttempts, openAttempt, reconcileRunningAttempts, setAttemptPhase } from './attemptStore.js';
 import { MoeError } from '../util/errors.js';
 import type { StateManager } from './StateManager.js';
-import type { ExecutionAttemptPhase } from '../types/schema.js';
+import type { ExecutionAttemptPhase, WorktreeMode } from '../types/schema.js';
 
 // =============================================================================
 // Close on hand-back: a seat that gives its task up keeps no open attempt.
@@ -203,6 +206,103 @@ describe('attempt close on hand-back', () => {
     vi.restoreAllMocks();
     expect(h.state.getTask('task-W')).toMatchObject({ status: 'BACKLOG', assignedWorkerId: null });
     expect(phases('task-W')).toEqual([[1, 'running']]);
+  });
+
+  describe.each(['deregister', 'reconcile expiry'])('worker lost after the last step, before complete_task: %s', (loss) => {
+    const first = { taskId: 'task-W', workerId: 'worker-1' };
+    const modifiedFiles = ['reported.ts']; // Different from affectedFiles: no fallback can recover this path.
+
+    async function finishOnlyStep(worktreeMode: WorktreeMode) {
+      h.createTask({ id: first.taskId, status: 'WORKING', implementationPlan: [{ ...DONE_PLAN[0], status: 'PENDING' }] });
+      await h.state.load();
+      await h.state.updateSettings({ worktreeMode });
+      const claimed = await claim(first.taskId, first.workerId, 'WORKING');
+      expect(claimed.generation).toBe(1);
+      await call(getContextTool(h.state), first);
+      const step = { ...first, stepId: 'step-1' };
+      await call(startStepTool(h.state), step);
+      await call(completeStepTool(h.state), { ...step, modifiedFiles });
+      return claimed.workspace;
+    }
+
+    async function loseSeat() {
+      if (loss === 'deregister') {
+        await call(deregisterWorkerTool(h.state), { workerId: first.workerId, reason: 'terminal_closed' });
+      } else {
+        const [held] = await reconcileRunningAttempts(h.state);
+        await h.state.checkReconcileWindow(Date.parse(held.lastPhaseAt) + h.state.reconcileWindowMs + 1);
+      }
+      expect(phases(first.taskId)).toEqual([[1, 'closed']]);
+    }
+
+    it('lets the next worker verify and land the worktree before QA takes it', async () => {
+      const workspace = await finishOnlyStep('on');
+      expect(workspace).toMatchObject({
+        mode: 'worktree', path: path.join(h.state.projectPath, '.worktrees', first.taskId), branch: 'moe/task/task-W',
+      });
+      await loseSeat();
+
+      const task = h.state.getTask(first.taskId);
+      expect(task).toMatchObject({
+        status: 'WORKING', assignedWorkerId: null, stepsCompleted: ['step-1'],
+        implementationPlan: [{ stepId: 'step-1', status: 'COMPLETED', modifiedFiles }],
+      });
+      expect(task?.verification).toBeUndefined();
+      expect(task?.completionSummary).toBeUndefined();
+      expect(task?.commits ?? []).toEqual([]);
+      expect(task?.landingRetry).toBeUndefined();
+
+      const next = { taskId: first.taskId, workerId: 'worker-2' };
+      const claimed = await call(claimNextTaskTool(h.state), { statuses: ['WORKING'], workerId: next.workerId });
+      expect(claimed).toMatchObject({ hasNext: true, generation: 2, workspace, task: { id: next.taskId } });
+      const context = await call(getContextTool(h.state), next);
+      expect(context.nextAction).toMatchObject({ tool: 'moe.complete_task', args: next });
+
+      const verification = { command: 'npm test', exitCode: 0, outputTail: '1 passed' };
+      const completed = await call(completeTaskTool(h.state), { ...next, currentBranch: 'moe/task/task-W', verification });
+      expect(h.state.getTask(next.taskId)).toMatchObject({
+        status: 'REVIEW', assignedWorkerId: null, verification, filesModified: modifiedFiles,
+      });
+      expect(listAttempts(h.state, next.taskId)).toMatchObject([
+        { generation: 1, phase: 'closed' },
+        { id: claimed.attemptId, generation: 2, workerId: next.workerId, phase: 'finalizing' },
+      ]);
+
+      const sha = 'ab'.repeat(20);
+      await call(recordCommitTool(h.state), {
+        ...next, outcome: 'committed', kind: 'completion', sha, ref: 'refs/heads/main',
+        paths: modifiedFiles, role: 'worker', sessionId: 'worker-2@2026-12-23T00:00:00Z',
+      });
+      await call(finalizeAttemptTool(h.state), {
+        ...next, attemptId: completed.attemptId, generation: completed.generation, runnerId: next.workerId,
+        outcome: 'landed', landedRevision: sha,
+      });
+      const qa = { taskId: next.taskId, workerId: 'qa-1' };
+      expect(await claim(qa.taskId, qa.workerId, 'REVIEW')).toMatchObject({ hasNext: true, generation: 3 });
+      const review = await call(getContextTool(h.state), qa);
+      expect(review.task).toMatchObject({ landing: { lastCompletion: { sha } } });
+    });
+
+    it('still sends a shared attempt to REVIEW even if worktrees were enabled after claim', async () => {
+      expect(await finishOnlyStep('off')).toMatchObject({ mode: 'shared' });
+      await h.state.updateSettings({ worktreeMode: 'on' });
+      await loseSeat();
+      expect(h.state.getTask(first.taskId)).toMatchObject({ status: 'REVIEW', assignedWorkerId: null });
+    });
+  });
+
+  it('ignores a stale worktree attempt belonging to another worker on deregistration', async () => {
+    h.createTask({ id: 'task-W', status: 'WORKING', assignedWorkerId: 'worker-1', implementationPlan: DONE_PLAN });
+    h.createWorker({ id: 'worker-1', status: 'CODING', currentTaskId: 'task-W' });
+    await h.state.load();
+    await openAttempt(h.state, {
+      taskId: 'task-W', workerId: 'worker-old', runnerId: 'worker-old',
+      workspaceMode: 'worktree', workspace: path.join(h.state.projectPath, '.worktrees', 'task-W'),
+    });
+
+    await call(deregisterWorkerTool(h.state), { workerId: 'worker-1' });
+
+    expect(h.state.getTask('task-W')).toMatchObject({ status: 'REVIEW', assignedWorkerId: null });
   });
 
   it('complete_task hands the row to QA without closing its finalizing attempt', async () => {
