@@ -54,27 +54,41 @@
     {
       "stepId": "step-4",
       "description": "Give the armed Windows codex exec guard its own stdout pipe and exact root handle. Inside Invoke-MoeGuardedCommand's Git env scope adapt MoeFrozenGateProcess's suspended launch/assign/resume pattern. Remove first-child polling and descendant adoption (can reattach escapees). Keep BREAKAWAY_OK, not kill-on-close. Preserve codexDescriptor's literal invocation, resolved CLI/shims, cwd, stdin/stderr and exit code. Reuse ConvertTo-MoeArgumentLine; group the rewritten guard with it at its early definition inside the existing exit-guard markers so both launcher test slices load it. Preserve unarmed/non-Windows behavior; no retry after spawn.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
       ],
-      "startedAt": "2026-12-23T11:39:23.195Z"
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Guard rewritten in scripts/moe-agent.ps1 and moved, with ConvertTo-MoeArgumentLine, to that function's early definition inside the existing exit-guard markers. Steps 4 and 5 are one edit: the guard's own pipe is useless without its reader.\n\nWhat it does now: Start-MoeCliExitGuard creates the job (BREAKAWAY_OK, no kill-on-close) and an own stdout pipe; Invoke-MoeGuardedCommand, inside its Git env scope, starts codex SUSPENDED, assigns it to the job, resumes it. The root is the exact CreateProcess handle. Gone: Toolhelp snapshots, first-child polling, descendant adoption, watcher thread. A guard that cannot arm, non-Windows and every other launch still take the plain `& $Command` path; nothing is retried after a spawn. The three codexDescriptor literals are each still present once.\n\nShims: .exe/.com/.cmd/.bat are started directly; npm's codex.ps1 runs under the wrapper's own PowerShell with -Command (-File hangs on an open stdin). Measured limit, written in the code comment and going into the docs: a packaged pwsh (MSIX, as on this host) starts its programs outside any job that allows breakaway, so for npm's .ps1 shim under such a pwsh codex's leftovers are left running (MOE_CLI_PIPE_DETACHED) rather than ended; the session still ends on time. Native codex.exe is in the job on both engines. A Windows PowerShell 5.1 host would avoid that but mangles quotes that pwsh prompts keep and breaks pwsh-only shims, so I did not use it.\n\nTests changed since step 3: the `outside` hold row launches through a codex.ps1 shim, the stopped launch through codex.cmd (ending only the shim's host would fail it), and the clean-exit check now rejects any MOE_CLI_ warning.\n\nEvidence: new launcher, all 6 guard tests green on 5.1 and on pwsh 7.7. HEAD's launcher with the same test file: hold rows red with post-flight 30.8 to 32.4 s after the CLI's exit, stopped launch red (`ended: True False`), launch kinds green on both. Suites that load this part of the launcher: prompt-cache-launcher 158/158, usage-launcher 47/47, prompt-cache-witness 32/32, moe-account-lease 77 pass + 2 skipped, taskless-handoff 182/182. daemon-json-cap has 8 red rows, the same 8 on HEAD: they need packages/moe-daemon and moe-proxy dist, which this worktree has not built. Codex rows of usage-launcher take as long as on HEAD (97 s against 93 s).",
+      "startedAt": "2026-12-23T11:39:23.195Z",
+      "completedAt": "2026-12-23T12:05:57.061Z"
     },
     {
       "stepId": "step-5",
       "description": "Stream raw bytes to the existing codex-stream helper. One reader: PeekNamedPipe then ReadFile only available bytes. Check root exit even under constant output; EOF needs no grace delay but still wait for the CLI. Start a single monotonic 10s grace at root exit. At expiry keep Members/TerminateJobObject and MOE_CLI_ORPHANS_ENDED for actual job leftovers. If still open after a short bounded settle, drain exactly the queued byte count, close our reader and warn MOE_CLI_PIPE_DETACHED. Distinguish broken pipe from I/O errors; release handles and helper stdin on failures. Preserve helper-only env, close/wait, witness harvest and post-flight order.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Done in the same edit as step 4 (MoeCliExitGuard.Forward / Pump / Dispose in scripts/moe-agent.ps1).\n\nReader: Forward peeks the queued byte count and reads exactly that many bytes, so a writer that never stops cannot keep it there; the bytes go raw to the codex-stream helper's stdin, flushed per pass. Error 109 from the peek is EOF; any other error throws. Pump checks codex's exit on every pass, also right after a pass that moved data. EOF ends at once when codex has exited, and still waits for codex when it closed its stdout early. One Stopwatch starts at codex's exit: 10 s grace, then Members/TerminateJobObject and MOE_CLI_ORPHANS_ENDED for real job members plus a 2 s settle, then a last exact drain, close, MOE_CLI_PIPE_DETACHED. Codex's last bytes are in the pipe when its exit is seen, and the next pass takes them, so nothing it wrote is lost.\n\nFailure paths: Dispose ends the job and codex only when codex's exit was never seen (a stopped or failed launch), then closes every handle and the helper's input. Helper-only env, close and wait, witness harvest and post-flight order are untouched; -Process now gets lines only from a launch without the guard.\n\nEvidence (both engines): the two hold rows burst 160 KB of UTF-8 (more than twice the 64 KB pipe) with an unterminated last line, and every message arrives whole, both file witnesses are merged, the receipt goes pending -> reported 1080, exit 23, and post-flight starts between 1 and 6 s after the exit with the grace cut to 1 s. `inside` is named and ended, `outside` and `noisy` are left alive. A clean exit prints no MOE_CLI_ warning.",
+      "startedAt": "2026-12-23T12:05:57.106Z",
+      "completedAt": "2026-12-23T12:06:09.907Z"
     },
     {
       "stepId": "step-6",
       "description": "Update “Codex exec session ends long after codex exits” with the verified hold, 10s grace, both warnings and the surviving writer. Replace blanket advice to end leftovers with safe guidance for shared Gradle/Kotlin daemons; retain guard-off and POSIX distinctions.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/TROUBLESHOOTING.md"
-      ]
+      ],
+      "startedAt": "2026-12-23T12:06:09.934Z"
     },
     {
       "stepId": "step-7",
@@ -115,12 +129,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T10:41:40.952Z",
-  "updatedAt": "2026-12-23T11:39:23.195Z",
+  "updatedAt": "2026-12-23T12:06:09.934Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T10:41:47.185Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -133,7 +147,9 @@
   "stepsCompleted": [
     "step-1",
     "step-2",
-    "step-3"
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T10:52:12.631Z",

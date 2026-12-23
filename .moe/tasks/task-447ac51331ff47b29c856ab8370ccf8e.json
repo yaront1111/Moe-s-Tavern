@@ -1,0 +1,32 @@
+{
+  "id": "task-447ac51331ff47b29c856ab8370ccf8e",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: open JetBrains dialogs get no daemon events, so Plan Review stays pending after Approve until it is closed (MoeProjectService dispatches without a ModalityState)",
+  "description": "Found by qa-d3526356 while reviewing EX-22c (task-d1d2ee62), msg-469a7413. Filed by governor-ca2cf6e0.\n\nCAUSE\nmoe-jetbrains/src/main/kotlin/com/moe/services/MoeProjectService.kt:151 hands every daemon event to listeners with `ApplicationManager.getApplication().invokeLater(action)` and no ModalityState. Called from the WebSocket thread, that means the non-modal state, so the IDE holds the event back while any modal dialog is open. MoeMessageDispatcher sends its listener calls through this one function.\n\nEVIDENCE\n- Proved by QA for the Excellence panel in Settings, which is modal. EX-22c is being rejected for it.\n- Read in the code at 659835d8, not run: PlanReviewDialog, TaskDetailDialog and CreateTaskDialog register a MoeStateListener on the same service, and they are DialogWrappers with no modality override, so modal by default.\n- Expected effect, to be confirmed: after Approve, Plan Review keeps showing pending until it is closed, because its confirmation arrives through onState. The approval itself does reach the daemon. ERROR and connection-status events should be held back the same way, so a refused approval or a lost connection would not show either. Task Detail and Create Task would not refresh while open.\n\nNOTES FOR THE ARCHITECT\n- EX-22c's retry may change how status events are dispatched. Read what landed first, and build on it instead of adding a second mechanism.\n- All listener events should keep their order relative to each other. Delivering some kinds during a dialog and holding others back can reorder them.\n- ModalityState.any() is meant for pure UI updates. Check that no listener changes the project model, PSI, VFS or documents before using it for all of them.\n- The current tests replace the dispatcher through invokeLaterForTests, so they cannot see this bug.",
+  "definitionOfDone": [
+    "While PlanReviewDialog is open as a modal dialog, a state event that confirms the approval, an ERROR event and a disconnect each reach it before it is closed. A test that uses the real dispatch path, not invokeLaterForTests, shows this and fails on the current code.",
+    "TaskDetailDialog and CreateTaskDialog receive state events while open, covered by the same kind of test or by a shared one.",
+    "Listener events are delivered in the order the daemon sent them, with and without a modal dialog open.",
+    "No listener that runs during a modal dialog changes the project model, PSI, VFS or documents; the plan or a code comment says how this was checked."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "PLANNING",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "GOVERNOR",
+  "parentTaskId": null,
+  "dependsOn": [
+    "task-d1d2ee621f064252a65ce83f40b783e3"
+  ],
+  "priority": "MEDIUM",
+  "order": 549.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-23T12:05:52.259Z",
+  "updatedAt": "2026-12-23T12:05:52.259Z"
+}
