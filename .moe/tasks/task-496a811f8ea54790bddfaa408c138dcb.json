@@ -127,14 +127,20 @@
     {
       "stepId": "step-8",
       "description": "Whole-epic adversarial self-review: trace concurrent reload, cancellation, stale and hostile reports, late dashboard replies, unrelated proposal input and missing checker vs code failure. Confirm advisory output never repairs, qualifies, delivers or bypasses readiness.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-23T16:24:00.145Z"
+      "modifiedFiles": [
+        "scripts/tests/toolbox-final-gate.sh",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts"
+      ],
+      "note": "Traced the whole epic in the code. No production defect found.\n- Concurrent reload: a tool is copied, frozen and hash-checked before use; trust is asserted again under the board lock.\n- Cancellation: a changed binding aborts automatic checks; a failed VM delete outranks any other outcome.\n- Stale results: a receipt is tied to its binding and candidate; an unfinished one reads `interrupted` after a restart.\n- Hostile reports: size cap, every field checked, control characters replaced; receipts keep only fingerprint and severity.\n- Late dashboard replies: the server drops a read whose lease changed; JetBrains matches client, request and connection.\n- Proposal input: an `exc-` tool is refused on the automatic path and as a patch producer.\n- Missing checker: unavailable, malformed, incomplete or empty reports escalate, never count as a code failure.\n- No check run, review, delivery receipt or readiness decision reads a toolbox receipt.\n\nChanged since step 7:\n- toolbox-final-gate.sh keeps its snapshot in memory. Rerun on the Windows drive under load, it failed on time limits (exit 1: baselineRun E1 and E4, the five /runner rows). In memory E1 takes 20 s of its 60.\n- approvedPatch.test.ts:305 waits up to 30 s, not 1 s, for a receipt that needs real Git work. 46/46 on Windows.\n\nIn-memory gate runs: merged with target f3bb6601 PASS; final bytes run 1 FAIL (exit 1, only local-runner-guard G1, a race in that test, which this task does not touch); run 2 PASS (exit 0, 268 s).\n\nFiled: task-526f7059 (G1, with a tested fix) and task-cf38f598 (QA's optional suggestions).\nTheoretical only, left alone: TOOLBOX.md's excerpt sentence omits the fixed text \"Unmet prerequisite.\"; ARCHITECTURE omits the tagged ERROR reply.",
+      "startedAt": "2026-12-23T16:24:00.145Z",
+      "completedAt": "2026-12-23T18:24:15.794Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-fd09310e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -247,7 +253,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:45.620Z",
-  "updatedAt": "2026-12-23T17:43:34.239Z",
+  "updatedAt": "2026-12-23T18:26:05.884Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.975Z",
@@ -257,7 +263,7 @@
     "firstClaimAt": "2026-12-22T23:14:29.238Z",
     "plannedStepCount": 8,
     "plannedDistinctFileCount": 10,
-    "executedStepCount": 7
+    "executedStepCount": 8
   },
   "contextFetchedBy": [
     "architect-5144b70d",
@@ -279,7 +285,8 @@
     "step-4",
     "step-5",
     "step-6",
-    "step-7"
+    "step-7",
+    "step-8"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-22T23:22:51.001Z",
@@ -310,9 +317,9 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
+    "kind": "completion",
     "sessionId": "worker-fd09310e@2026-12-23T17:43:21Z",
-    "at": "2026-12-23T17:43:34.239Z"
+    "at": "2026-12-23T18:26:05.884Z"
   },
   "workStartedAt": "2026-12-23T14:21:28.035Z",
   "commits": [
@@ -339,19 +346,51 @@
       "treeId": "b2a98c8278f8388868816ea77f19f9193d378c0e",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "702c46ef648cfc7314fa58fcff8749a82290650c",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-23T17:43:21Z",
+      "paths": [
+        "docs/ARCHITECTURE.md",
+        "docs/CONFIGURATION.md",
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/TOOLBOX.md",
+        "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
+        "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
+        "packages/moe-proxy/src/toolbox.integration.test.ts",
+        "scripts/tests/toolbox-final-gate.sh",
+        "scripts/tests/toolbox-install.mjs"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-23T18:26:05.884Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
-    "docs/ARCHITECTURE.md",
-    "docs/CONFIGURATION.md",
-    "docs/MCP_SERVER.md",
-    "docs/SCHEMA.md",
-    "docs/TOOLBOX.md",
-    "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
     "packages/moe-daemon/src/toolbox/approvedPatch.test.ts",
     "packages/moe-proxy/src/toolbox.integration.test.ts",
-    "scripts/tests/toolbox-final-gate.sh",
-    "scripts/tests/toolbox-install.mjs"
+    "scripts/tests/toolbox-install.mjs",
+    "packages/moe-daemon/src/benchmarks/baselineRun.test.ts",
+    "docs/TOOLBOX.md",
+    "docs/SCHEMA.md",
+    "docs/MCP_SERVER.md",
+    "docs/CONFIGURATION.md",
+    "docs/ARCHITECTURE.md",
+    "scripts/tests/toolbox-final-gate.sh"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-23T18:25:48.582Z",
+  "verification": {
+    "command": "wsl.exe -d Ubuntu-24.04 -e timeout 1150s bash scripts/tests/toolbox-final-gate.sh \"$env:TEMP\"",
+    "exitCode": 0,
+    "outputTail": "jetbrains: exit 0 after 52 s\n ✓ src/toolbox/approvedPatch.test.ts > never takes a clean advisory run on the same candidate for a missing check 553ms\n ✓ src/toolbox/approvedPatch.test.ts > takes one docs edit from its recipe to independent approval on a worker identity, with no model 653ms\n ✓ src/toolbox.integration.test.ts > reloads one tool in each of two projects from one install, and neither project reaches the other 6851ms\n ✓ src/benchmarks/baselineRun.test.ts > real daemon and wrapper, fake agent only > E12 a fresh matched pair: only the after worker acts on a real advisory finding, and both arms are accepted 35373ms\nEX-24 matched pair {\"before\":{\"heldOut\":{\"accepted\":1,\"rejected\":0,\"notAssessed\":0},\"launches\":[1,1,1],\"qaRejections\":0,\"reopens\":0,\"repairAttempts\":null,\"usageComplete\":true,\"unknownTokens\":[\"reasoningTokens\"],\"toolRuns\":0,\"toolMs\":0},\"after\":{\"heldOut\":{\"accepted\":1,\"rejected\":0,\"notAssessed\":0},\"launches\":[1,1,1],\"qaRejections\":0,\"reopens\":0,\"repairAttempts\":null,\"usageComplete\":true,\"unknownTokens\":[\"reasoningTokens\"],\"toolRuns\":1,\"toolMs\":132},\"reasons\":[],\"savings\":\"unknown (scripted launches, no paid run)\"}\nwall 268 s\nPASS toolbox-final-gate at 0adfd20ded85ea858ddb30b728dc7a059d383cb0",
+    "reportedAt": "2026-12-23T18:25:48.582Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "Tests, one gate script and docs only: 400 net lines, the cap. No production code changed; the review found no production defect.\n\nDoD\n1. Regression and launcher parity: the final gate is green (below), with both parity checks and lint.\n2. Trust, update, cancellation, stale-result and hostile-report tests: the existing EX suites, all in the gate, plus new cases for a drifted tool and for an advisory that cannot replace a missing check.\n3. Two projects each run and reload their own tool from one install, on the same daemon PID and client session.\n4. One fresh before/after pair: both arms accepted 1 of 1. Savings are marked unknown: the CLI is scripted, no paid run.\n5. The real verified-local refusal is exercised, never bypassed.\n6. Nothing is enabled in production. TOOLBOX.md has the rollout and rollback steps, each needing owner approval.\n\nEvery run of the final gate\n- Snapshot on the Windows drive: PASS (676 s), then FAIL under load, all time limits (baselineRun E1 and E4, five /runner rows). The snapshot now lives in memory.\n- In memory: one run ended with its session before any test started. Merged with target f3bb6601: PASS (280 s).\n- Final bytes, run 1: FAIL, only local-runner-guard G1, a test this task does not touch. It is a race: alone under load, 69 of 5280 runs fail. Filed with a tested fix as task-526f7059.\n- Final bytes, run 2: PASS (268 s). This is the submitted run.\nIf only G1 goes red for you, run the gate again.\n\nRun 2 counts: daemon 9109 + 44 passed (20 skipped), proxy 375, scripts 878 (14 skipped), starters 30, VS Code 31, JetBrains 9 + 42.\n\nNot covered: a tool in a live VM (runs use a stand-in), a paid comparison, the full wrapper postflights (nightly only).\nAlso filed: task-cf38f598, QA's optional suggestions from earlier rows."
 }
