@@ -13,6 +13,7 @@ const script = 'src/shop.js', settings = 'config/settings.env', generated = 'src
 const read = name => readFileSync(new URL(name, import.meta.url));
 const fixtures = { [script]: 'process.env.SHOP_KEY\r\n', [settings]: 'SHOP_KEY=1\n' };
 const row = { id: 'generated-keys', generator: 'keys.mjs', inputs: [script], output: generated };
+const [parity] = JSON.parse(read('drift.json'));
 const generator = `import { readFileSync } from 'node:fs';
 if (process.env.MOE_REPLAY_SECRET || process.argv.length !== 3) process.exit(9);
 process.stdout.write('generated\\n' + readFileSync(process.argv[2], 'utf8'));`;
@@ -24,7 +25,7 @@ function drift(files, exit, checked, skipped, rows, code = generator) {
     mkdirSync(cwd);
     mkdirSync(tool);
     copyFileSync(new URL('drift.mjs', import.meta.url), join(tool, 'drift.mjs'));
-    writeFileSync(join(tool, 'drift.json'), rows ? JSON.stringify(rows) : read('drift.json'));
+    writeFileSync(join(tool, 'drift.json'), typeof rows === 'object' ? JSON.stringify(rows) : rows ?? read('drift.json'));
     writeFileSync(join(tool, row.generator), code);
     for (const [name, bytes] of Object.entries(files)) {
       const path = join(cwd, name);
@@ -64,7 +65,16 @@ test('missing file, zero regex matches, and failed or empty generator runs count
     [{ ...fixtures, [generated]: '' }, [row], ''],
     [{ ...fixtures, [generated]: 'stale' }, [{ ...row, generator: '../source/src/shop.js' }]],
   ]) assert.deepEqual(drift(files, 2, 0, 1, rows, code).map(f => f.severity), ['warning']);
-  drift(fixtures, 2, 1, 1, [...JSON.parse(read('drift.json')), row]);
+  drift(fixtures, 2, 1, 1, [parity, row]);
+});
+
+for (const [name, rows, skipped] of [
+  ['the fields of both shapes', [{ ...parity, ...row }], 1],
+  ['an unknown field', [{ ...parity, left: { ...parity.left, flags: 'i' } }], 1],
+  ['a repeated field', JSON.stringify([parity]).replace('{', '{"left":{},'), 0],
+]) test(`a definition with ${name} is never reported as checked`, () => {
+  const findings = drift({ ...fixtures, [generated]: 'generated\nstale\n' }, 2, 0, skipped, rows);
+  assert.deepEqual(findings.map(f => f.severity), ['warning']);
 });
 
 const proto = 'proto/shop/v1/order.proto', api = 'api/openapi.yaml', alternate = 'api/revision.yaml';
