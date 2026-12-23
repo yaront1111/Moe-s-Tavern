@@ -330,6 +330,10 @@ jobs:
       - name: Test launcher literal project paths
         run: node --test scripts/tests/literal-project-path.test.mjs
 
+      - name: Test moe-tool in the agent shells
+        if: runner.os != 'macOS'
+        run: node --test scripts/tests/moe-tool-shell.test.mjs
+
       - name: Test launcher daemon.json cap and seat re-registration
         # Real launcher blocks: Linux runs bash and pwsh 7; Windows runs Git Bash,
         # PowerShell 5.1 and pwsh 7. Not macOS: its /bin/bash is 3.2 and these

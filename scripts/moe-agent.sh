@@ -218,6 +218,14 @@ fi
 # Secure temp directory creation (for any operations needing temp storage)
 # Uses mktemp with restricted permissions to prevent access on shared systems
 SECURE_TEMP_DIR=""
+MOE_TOOL_SHELL_DIR=""
+remove_moe_tool_shell() {
+    if [ -n "$MOE_TOOL_SHELL_DIR" ]; then
+        rm -rf -- "$MOE_TOOL_SHELL_DIR" 2>/dev/null || true
+        MOE_TOOL_SHELL_DIR=""
+    fi
+}
+
 create_secure_temp() {
     if [ -z "$SECURE_TEMP_DIR" ]; then
         # An explicit template: macOS `mktemp -d` ignores $TMPDIR.
@@ -322,6 +330,7 @@ cleanup_temp() {
             "{\"workerId\":\"$WORKER_ID\",\"reason\":\"$reason\"}" \
             --project "$PROJECT" >/dev/null 2>&1 || true
     fi
+    remove_moe_tool_shell
     if [ -n "$SECURE_TEMP_DIR" ] && [ -d "$SECURE_TEMP_DIR" ]; then
         rm -rf "$SECURE_TEMP_DIR" 2>/dev/null || true
     fi
@@ -10004,12 +10013,44 @@ prepare_agent_git_guard() {
     while IFS= read -r -d '' entry; do AGENT_GIT_GUARD_ENV+=("$entry"); done < "$AGENT_GIT_GUARD_ROOT/env"
     [ ${#AGENT_GIT_GUARD_ENV[@]} -eq 3 ]
 }
+
+prepare_moe_tool_shell() {
+    local base node node_dir reason
+    base=$([ -n "$SECURE_TEMP_DIR" ] && cd -- "$SECURE_TEMP_DIR" 2>/dev/null && pwd -P) || base=""
+    if [ "$RUNTIME_PROTECTED" = 1 ] && ! base=$(protected_trusted_dir "$base" "$PROJECT"); then
+        base=$(protected_trusted_dir "$(normalize_path "$HOME")" "$PROJECT") &&
+            mkdir -p -- "$base/.moe" 2>/dev/null &&
+            base=$(protected_trusted_dir "$base/.moe" "$PROJECT") || base=""
+    fi
+    case "$base" in *:*) base="";; esac
+    node=$(normalize_path "${NODE_EXECUTABLE:-}")
+    if [ ! -r "$SCRIPT_DIR/moe-tool.mjs" ]; then
+        reason="moe-tool.mjs is missing"
+    elif [[ "$node" != */* ]] || ! node_dir=$(cd -- "${node%/*}/" 2>/dev/null && pwd -P); then
+        reason="cannot resolve node"
+    elif [ -z "$base" ]; then
+        reason="no usable temporary directory"
+    elif MOE_TOOL_SHELL_DIR=$(mktemp -d "${base%/}/moe-tool.XXXXXX" 2>/dev/null) &&
+        { printf '%s\n' '#!/bin/sh' 'exec "$MOE_TOOL_NODE" "$MOE_TOOL_SCRIPT" "$@"' > "$MOE_TOOL_SHELL_DIR/moe-tool" &&
+            chmod 700 "$MOE_TOOL_SHELL_DIR/moe-tool"; } 2>/dev/null; then
+        MOE_TOOL_SHELL_NODE="${node_dir%/}/${node##*/}"
+        return 0
+    else
+        reason="cannot write the start file"
+        remove_moe_tool_shell
+    fi
+    printf '[WARN] MOE_TOOL_SHELL_UNAVAILABLE: %s; this CLI starts without the moe-tool command\n' "$reason" >&2
+}
+
 agent_git_exec() (
     if [ "${CLI_TYPE:-}" = codex ] && [ -n "${ACCOUNT_LEASED_ID:-}" ]; then
         export CODEX_HOME="$ACCOUNT_LEASED_DIR"
         unset CODEX_API_KEY OPENAI_API_KEY CODEX_ACCESS_TOKEN CODEX_AUTH_TOKEN OPENAI_BASE_URL CODEX_SQLITE_HOME CODEX_THREAD_ID
     fi
     if [ ${#AGENT_GIT_GUARD_ENV[@]} -gt 0 ]; then export "${AGENT_GIT_GUARD_ENV[@]}"; fi
+    if [ -n "${MOE_TOOL_SHELL_DIR:-}" ]; then
+        export PATH="${PATH:+$PATH:}$MOE_TOOL_SHELL_DIR" MOE_TOOL_NODE="$MOE_TOOL_SHELL_NODE" MOE_TOOL_SCRIPT="$SCRIPT_DIR/moe-tool.mjs"
+    fi
     exec "$@"
 )
 
@@ -11984,6 +12025,7 @@ $PROMPT_BODY"
     fi
     if [ "$MOE_SKIP_LAUNCH" != true ]; then
         prepare_agent_git_guard || { echo 'MOE_AGENT_GIT_GUARD_FAILED: refusing to launch an unprotected CLI' >&2; exit 1; }
+        if [ "$VM_ROUTE" != true ]; then prepare_moe_tool_shell; fi
     fi
     CLI_LAUNCHED_AT=$(date +%s)
     start_heartbeat_sidecar "$WORKER_ID"
@@ -12903,6 +12945,7 @@ PYEOF
     fi
 
     if [ -n "${AGENT_GIT_GUARD_ROOT:-}" ]; then rm -rf -- "$AGENT_GIT_GUARD_ROOT"; AGENT_GIT_GUARD_ROOT=""; fi
+    remove_moe_tool_shell
     if [ -n "$PROMPT_OVERFLOW_FILE" ]; then rm -f -- "$PROMPT_OVERFLOW_FILE"; PROMPT_OVERFLOW_FILE=""; fi
     stop_heartbeat_sidecar
 

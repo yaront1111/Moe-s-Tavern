@@ -587,7 +587,7 @@ function Get-MoeFinalPath([string]$Path) {
 # inside the project (task-89579137). ponytail: a file-level link inside a
 # trusted dir is not followed; resolve it if needed. An empty -Name lists every
 # trusted entry's real path in PATH order instead (the PATH scrub below).
-function Find-MoeProtectedFile([string]$Name, [string[]]$Extensions) {
+function Find-MoeProtectedFile([string]$Name, [string[]]$Extensions, [string]$SearchPath = $env:PATH) {
     $onWindows = $PSVersionTable.PSEdition -ne 'Core' -or $IsWindows
     $cmp = if ($onWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
     $sep = [IO.Path]::DirectorySeparatorChar
@@ -601,7 +601,7 @@ function Find-MoeProtectedFile([string]$Name, [string[]]$Extensions) {
         if (-not $final) { Write-Host "[WARN] Cannot resolve the final path of the project $projectFull ($why); no PATH entry counts as outside it." -ForegroundColor Yellow; return $null }
         $projectKey = $final.TrimEnd('\') + '\'
     }
-    foreach ($entry in "$env:PATH".Split([IO.Path]::PathSeparator)) {
+    foreach ($entry in $SearchPath.Split([IO.Path]::PathSeparator)) {
         if (-not $project) { break }
         $entry = $entry.Trim('"')
         $absolute = if ($onWindows) { $entry -match '^[A-Za-z]:[\\/]' -or $entry -match '^[\\/]{2}[^\\/]' } else { $entry.StartsWith('/', [StringComparison]::Ordinal) }
@@ -622,7 +622,7 @@ function Find-MoeProtectedFile([string]$Name, [string[]]$Extensions) {
             }
         } catch { continue }
     }
-    return $null
+    return
 }
 function Resolve-MoeProtectedCli([string]$Name) {
     # PowerShell's own order: .ps1 first, then PATHEXT on Windows.
@@ -669,6 +669,7 @@ if ($script:MoeRuntimeProtected) {
 # preflight and landing so native CLIs and .NET use the same private folder.
 # Keep the control project as the anchor when a task changes the working dir.
 $moeScratchProfile = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$script:MoeToolShellDir = $null
 $moeSeatTemp = $null
 if ($env:MOE_REPO_SCRATCH -ceq '1' -or (-not $env:MOE_REPO_SCRATCH -and $moeScratchProfile -and
     (Test-Path -LiteralPath (Join-Path $moeScratchProfile '.moe/use-repo-scratch') -PathType Leaf))) {
@@ -10065,6 +10066,12 @@ function Invoke-MoeGuardedCommand {
         foreach ($p in $script:AgentGitGuard.PSObject.Properties) {
             Set-MoeGitEnv $saved $p.Name $p.Value
         }
+        if ($script:MoeToolShellDir) {
+            $cliPath = if ($env:PATH) { $env:PATH + [IO.Path]::PathSeparator }
+            Set-MoeGitEnv $saved PATH ($cliPath + $script:MoeToolShellDir)
+            Set-MoeGitEnv $saved MOE_TOOL_NODE $script:MoeToolShellNode
+            Set-MoeGitEnv $saved MOE_TOOL_SCRIPT $script:MoeToolShellScript
+        }
         if ($script:CliExitGuard) { $global:LASTEXITCODE = Invoke-MoeCliExitGuard $args }
         elseif ($MyInvocation.ExpectingInput) { $input | & $Command @args } else { & $Command @args }
         $code = $LASTEXITCODE
@@ -10088,6 +10095,62 @@ function Remove-MoeAgentGitGuard {
     if ($script:AgentGitGuardRoot) { Remove-Item -LiteralPath $script:AgentGitGuardRoot -Recurse -Force }
     $script:AgentGitGuardRoot = $null
     $script:AgentGitGuard = $null
+}
+
+function Initialize-MoeToolShell {
+    try {
+        $runner = Join-Path $script:MoeScriptRoot 'moe-tool.mjs'
+        if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw 'moe-tool.mjs is missing' }
+        $node = if ($script:MoeNode) { $script:MoeNode } else { (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Path }
+        $sep = [IO.Path]::PathSeparator
+        $base = [IO.Path]::GetTempPath()
+        if ($base.Contains([string]$sep)) { $base = '' }
+        if ($script:MoeRuntimeProtected) {
+            $base = Find-MoeProtectedFile '' @() $base
+            if (-not $base -and $moeScratchProfile -and -not $moeScratchProfile.Contains([string]$sep)) {
+                $profileDir = Find-MoeProtectedFile '' @() $moeScratchProfile
+                if ($profileDir -and -not $profileDir.Contains([string]$sep)) {
+                    $fallback = Join-Path $profileDir '.moe'
+                    [void][IO.Directory]::CreateDirectory($fallback)
+                    $base = Find-MoeProtectedFile '' @() $fallback
+                }
+            }
+        }
+        if (-not $base -or $base.Contains([string]$sep)) { throw 'no usable temporary directory' }
+        $dir = Join-Path $base ('moe-tool.' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $dir -ErrorAction Stop
+        $script:MoeToolShellDir = $dir
+        $windows = $PSVersionTable.PSEdition -ne 'Core' -or $IsWindows
+        if ($windows) {
+            $acl = Get-Acl -LiteralPath $dir -ErrorAction Stop
+            $acl.SetAccessRuleProtection($true, $false)
+            $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+                [Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+            Set-Acl -LiteralPath $dir -AclObject $acl -ErrorAction Stop
+        } else {
+            & chmod 700 $dir
+            if ($LASTEXITCODE -ne 0) { throw 'cannot restrict the start directory' }
+        }
+        $sh = Join-Path $dir 'moe-tool'
+        [IO.File]::WriteAllText($sh, ('#!/bin/sh' + "`n" + 'exec "$MOE_TOOL_NODE" "$MOE_TOOL_SCRIPT" "$@"' + "`n"))
+        [IO.File]::WriteAllText((Join-Path $dir 'moe-tool.ps1'), ('& $env:MOE_TOOL_NODE $env:MOE_TOOL_SCRIPT @args' + "`n" + 'exit $LASTEXITCODE' + "`n"))
+        if (-not $windows) {
+            & chmod 700 $sh
+            if ($LASTEXITCODE -ne 0) { throw 'cannot make the start file executable' }
+        }
+        $script:MoeToolShellNode = $node
+        $script:MoeToolShellScript = $runner
+    } catch {
+        Remove-MoeToolShell
+        Write-Host "[WARN] MOE_TOOL_SHELL_UNAVAILABLE: $($_.Exception.Message); this CLI starts without the moe-tool command" -ForegroundColor Yellow
+    }
+}
+
+function Remove-MoeToolShell {
+    if ($script:MoeToolShellDir) {
+        try { Remove-Item -LiteralPath $script:MoeToolShellDir -Recurse -Force -ErrorAction Stop } catch {}
+        $script:MoeToolShellDir = $null
+    }
 }
 
 # Unlike the CLI-only hooks, this applies to the wrapper and all its children.
@@ -11674,7 +11737,10 @@ $mentionsJson
         # A wait for a free or trusted account is not launch time.
         $script:CliLaunchedAt = Get-Date
     }
-    if (-not $moeSkipLaunch) { Initialize-MoeAgentGitGuard }
+    if (-not $moeSkipLaunch) {
+        Initialize-MoeAgentGitGuard
+        if (-not $script:MoeVmRoute) { Initialize-MoeToolShell }
+    }
     if ($moeSkipLaunch) {
         # One reason per skipped iteration. vm-route comes first because only the
         # route stopped a launch the legacy rules allow (a routed mention, a
@@ -12587,6 +12653,7 @@ $mentionsJson
     }
 
     Remove-MoeAgentGitGuard
+    Remove-MoeToolShell
 
     # Launch-failure classification (tracker declared above the main loop).
     $cliElapsedSec = if ($script:CliLaunchedAt) { [int]((Get-Date) - $script:CliLaunchedAt).TotalSeconds } else { -1 }
@@ -12982,6 +13049,7 @@ $mentionsJson
     # persisted baseline is the recovery there).
     try { if ($script:cliRootPushed) { Pop-Location; $script:cliRootPushed = $false } } catch {}
     try { Remove-MoeAgentGitGuard } catch {}
+    Remove-MoeToolShell
     try { Stop-MoeGateChild } catch {}
     try { Stop-MoeCheckDispatch $script:CheckDispatchGraceSec } catch {}
     try { Invoke-MoeTeardownRescue } catch {}
