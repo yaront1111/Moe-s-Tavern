@@ -94,7 +94,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -124,7 +124,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.567Z",
-  "updatedAt": "2026-12-23T04:54:28.729Z",
+  "updatedAt": "2026-12-23T05:07:04.416Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.674Z",
@@ -136,7 +136,9 @@
     "plannedDistinctFileCount": 4,
     "executedStepCount": 12,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T05:06:06.864Z",
+    "wallClockMs": 25519614
   },
   "contextFetchedBy": [
     "qa-d3526356",
@@ -188,10 +190,11 @@
   "planApprovedAt": "2026-12-22T22:12:05.800Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-dda2780b@2026-12-23T04:13:31Z",
-    "at": "2026-12-23T04:54:28.729Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-d3526356@2026-12-23T04:54:29Z",
+    "at": "2026-12-23T05:07:04.416Z"
   },
   "workStartedAt": "2026-12-23T03:39:41.633Z",
   "reviewStartedAt": "2026-12-23T04:54:08.624Z",
@@ -242,7 +245,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-23T04:13:15.094Z",
+  "reviewCompletedAt": "2026-12-23T05:06:06.864Z",
   "rejectionDetails": {
     "failedDodItems": [
       "no broad tests silently removed."
@@ -295,5 +298,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T05:06:06.864Z",
+  "reviewSummary": "QA round 2: approved. Reviewed completion ae0086d9 (candidate tree, on origin/moe/work-2026-10-24) and both completions together.\n\nRound 1 points\na. Coverage gap: fixed. My repro (good, hang, other) gives coverage 2/0/2, property-timeout hang.mjs, module-skipped other.mjs, both good.mjs properties listed, exit 2. With process.exit(0) the counts are the same. The round 1 script fails exactly the two new rows, on Windows and Linux.\nb. Size: 399 net lines without package-lock.json (script 242, tests 156, package.json 1). No row or assertion was lost.\nc. checkRefs[0] re-run verbatim: exit 0, 60 of 60, typecheck clean, 18 s.\n\nDoD\n1. Replay: for 24 seeds, a replay by seed and path gave the same counterexample, always [[\"lock\",\"open\"]]. fast-check 4.11.1 replays too.\n2. Caps: --runs over 10000 and --seconds over 540 are refused. A 1 s cap ended a hang and an endless loop in 1.2 to 1.4 s.\n3. Pass is property-holds, exit 0, clean. Timeout is property-timeout, exit 2, incomplete.\n4. Nothing dropped silently: 215 ordered combinations of up to three modules, from 9 kinds, matched my own model. The same sweep finds 33 problems in 90 runs of the round 1 script.\n\nTests: 32 of 32 on Linux with Node 24.21 and 22.23.4. 26 of 26 QA mutants caught. No error text leaked the working directory in 48 runs (6 folder names, 8 kinds of error). parity-check, lint and git diff --check pass.\n\nLimit, as the contract says: inside moe.toolbox it answers tool-unavailable until EX-06d (task-8af0dd2d).\n\nOptional, no action needed: if the cap ends the worker thread before its first line, the report is incomplete (exit 2) and names each module as module-skipped, but no finding says that the time cap was the cause.",
+  "requiredCheckAtDone": null
 }

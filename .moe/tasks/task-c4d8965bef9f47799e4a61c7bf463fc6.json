@@ -15,32 +15,49 @@
     {
       "stepId": "step-1",
       "description": "Only QA round 3's DoD 3 finding is open in the landed code (b18c776c). Read mem:gotcha-toolbox-invocation-recovery and the contract invariants below.\n\nIn `verify()` of runMilestoneInvocation keep the order: board read, stamp, refresh(), two measurements. Replace the final stamp compare with one synchronous check:\n1. The stamp equals the first one. This also bounds what is read next.\n2. The manifest bytes are UTF-8 and parse to the pinned identity. Entry and configs equal the bytes in the pin (`data`).\n3. The stamp still equals the first one.\n\nstamp() keeps its four stats and also applies pinTool's path rule to the entry and configs: `fs.realpathSync.native(file)` equals the declared path under the real project root. Plain `realpathSync` misses a rename from bin to Bin on Windows. Do not apply the rule to the manifest, because readManifest does not.\n\nUse the default `fs` import, so a test can spy on lstatSync. In comments, state the event-loop cost, and call the two measurements matching evidence, not a snapshot. trust.ts and toolbox.ts do not change.\n\nReference, to read and not to apply: D:/projexts/moes/.scratch/architect-81b5b197/ex13b-round4-prototype.patch. It passed typecheck, the three gate suites on Windows and invocation.test.ts on WSL, all with a mocked host.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts"
       ],
-      "startedAt": "2026-12-23T04:29:55.644Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "note": "verify() now ends with one synchronous check: stamp equals the first, manifest bytes are UTF-8 and parse to the pinned identity, entry and configs equal the pinned bytes, stamp still equal. stamp() also applies pinTool's path rule with realpathSync.native. One difference from the prototype: the project root is resolved on every call, as pinTool does, because it may be a link that is re-pointed. The prototype resolved it once at admission. Comments state the event-loop cost, and that two matching measurements are evidence, not an atomic snapshot. check() moved into reserve(), same order and effect. trust.ts and toolbox.ts are unchanged this round. Cost measured here: about 75 ms at 256 MiB, 3 to 5 ms at 8 MiB.",
+      "startedAt": "2026-12-23T04:29:55.644Z",
+      "completedAt": "2026-12-23T04:56:51.555Z"
     },
     {
       "stepId": "step-2",
       "description": "Extend the test 'discards drift while waiting' in invocation.test.ts. Give automatic() a nested entry (bin/tool) and config (etc/lint.json).\n\nModel one clock tick: after the paused terminal write, make fs.lstatSync return the stats it first saw for each path, in every row except 'undone'. New rows, all expecting only {state:'refused'}:\n- version in pin (QA's repro): at the first post-save trust.pinTool call, edit the manifest from version 1 to 2 and leave it.\n- bin and etc (QA's repro): during the last measurement, rename the folder to moved and put a junction in its place.\n- Bin: rename bin to Bin during the last measurement. It is red on the old code only on Windows.\n- undone: edit the entry during the first post-save measurement and restore it during the second.\nThe moe-toolbox.json row now changes the version instead of writing invalid JSON. See the new rows except undone fail on the landed code first, after switching it to the default fs import.\n\nSize: the total over the three files must stay at most 400 net lines, `git diff --numstat 537997c9`. The prototype ends at 399 with every test and assertion kept. It gets there by running check inside reserve(), a shorter candidateBinding and taskBinding, and tables instead of the `if` chains in the two drift tests. Do not drop a case or an assertion to save lines.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.test.ts",
         "packages/moe-daemon/src/toolbox/invocation.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/toolbox/invocation.ts"
+      ],
+      "note": "All planned rows added. Red first: on the landed code with the default fs import, 10 of 54 tests fail, each because it returns 'fresh': tool after pin, version in pin, bin/tool, etc/lint.json, moe-toolbox.json, UTF-8, bin, etc, root, Bin. 'undone' passes there, as planned. Green on the new code: 54/54 on Windows, WSL ext4 and WSL on /mnt/d. Two rows go beyond the plan: UTF-8 (an invalid byte that decodes to the approved text) and root (a linked project root re-pointed). Tool edits now keep the size ('clean' to 'drift'), so a length-only compare fails. The no-reservation test also changes the environments while the reservation waits for the board. Bin is a case-only rename on Windows and a plain rename elsewhere, because realpath under WSL on a Windows drive keeps the case it is given and pinTool then accepts the rename. No case or assertion was dropped: 81 expect calls before and after. Size: 400 net lines over the three files.",
+      "startedAt": "2026-12-23T04:56:51.571Z",
+      "completedAt": "2026-12-23T04:57:22.883Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. A pass is exit 0 with a clean typecheck and all three suites green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran checkRefs[0] verbatim from the task worktree in Git Bash, Node 24.16.0: exit 0 in 11 s, clean typecheck, 3 files and 122 tests passed (54 invocation, 68 comparison and toolbox). Also green: parity-check.sh, npm run lint, git diff --check.",
+      "startedAt": "2026-12-23T04:57:22.908Z",
+      "completedAt": "2026-12-23T04:57:48.806Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this round's diff. Look for an await after the final check, a path or error text in a refusal, and a lost assertion in the table rewrite. Then repeat QA's repros where they were found: compiled daemon, linked worktree, forked tool-host and the simulated VM from host.test.ts. Cover the junction, bin to Bin, a same-size version edit left in place, and an unchanged control that must stay fresh. In the completion summary give the cumulative net line count and the event-loop cost from the invariants.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T04:57:48.823Z"
     }
   ],
   "planRevision": 3,
@@ -87,12 +104,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T04:30:10.614Z",
+  "updatedAt": "2026-12-23T04:57:48.823Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 20,
+    "executedStepCount": 23,
     "rejectCount": 3,
     "reopenCount": 3
   },
@@ -105,7 +122,11 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T04:29:27.034Z",
   "executionContract": {

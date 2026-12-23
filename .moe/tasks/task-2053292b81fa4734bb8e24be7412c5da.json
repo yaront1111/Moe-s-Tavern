@@ -13,65 +13,46 @@
   "implementationPlan": [
     {
       "stepId": "step-1",
-      "description": "Test first (test-driven-development) with two candidate commits in a tiny Git fixture. Under EX16_REAL=1 the EX-06 executor fixture must run the actual guest script on committed bytes under pair/ in the archive. Change one line to export const positive = (n: number) => n > 0; leave a second mutable line unchanged. A nested Vitest check of positive(1) leaves n >= 0 alive; adding positive(0) is false kills that mutant. Assert both candidate IDs, exact mutant and covering/killing test locations, no other line mutated, and unchanged checkout/index.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
+      "description": "In evidence() in mutation.ts, stop refusing valid reports (rejectionDetails issues 1 to 3; measured shapes in mem:gotcha-toolbox-mutation). Do not cap testsCompleted by the number of ids. De-duplicate repeated ids, and still refuse ids missing from testFiles. When a survivor ran more tests than the locations shown, add '; testsCompleted: N' to actual. Keep the texts 'coveredBy: ...', 'killedBy: ...' and 'static; testsCompleted: 1'. Replace the 2000-character assert, which loses a report with about 100 covering tests: show the first 10 locations of each list, then ', ...'. Still refuse zero tests, nonstatic empty coverage, a survivor with more covering ids than testsCompleted, and Timeout.\n\nTests: add accepted mutants to the native report in the receipt test ('persists only candidate-bound...') and assert each exact actual: a static survivor without coverage, a repeated-title survivor (testsCompleted 3, one id), a kill with killedBy ['7','7'], and a survivor covered by 12 tests.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
         "packages/moe-daemon/src/toolbox/mutation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ],
+      "note": "Reproduced QA’s lost receipt before the fix: new default mock report returned failed instead of completed. Stryker counts executions, not title IDs. Validate all IDs before displaying up to ten unique IDs per list, preserve per-mutant execution bounds and mark unlisted survivor executions. Added exact actual assertions for static, repeated-title, duplicate kill and 12-covering-test evidence; kill has 13 executions for 12 IDs to catch the old cap. Offline archive, Node 24.16.0: vitest run src/toolbox/mutation.test.ts --fsModuleCache=false --testTimeout=30000: 80 passed, only EX16_REAL opt-in skipped. Step 2 trims for final size; real pair gate in step 3.",
+      "startedAt": "2026-12-23T04:59:06.386Z",
+      "completedAt": "2026-12-23T05:01:58.993Z"
     },
     {
       "stepId": "step-2",
-      "description": "Add runMutation(state, candidateId, job, execute) at EX-06’s admitted executor boundary using its landed types. Match the request’s stored candidate to the task, attempt and bound tree, never a preview. Require a pinned on-demand Node diagnostics tool stryker with just target (path) and line (integer). Read one portable src/<simple-stem>.ts and its sibling .test.ts within scope using readRepositorySource at the captured commit. Require complete files. Via openProjectGit use bounded diff-tree -r -p -U0 --no-ext-diff --no-textconv --no-renames on the literal target from full baseRevision to that commit. Require a line ≤512 bytes within a nonempty added-side hunk. Test no launch for wrong binding, unsafe/test paths, unchanged/deleted line or incomplete reads.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.ts"
-      ]
+      "description": "Decision on QA's open question: a NoCoverage, RuntimeError or Ignored mutant no longer drops the line's other findings. In findings() and runMutation, count it in coverage.skipped and give it no finding. Validate its fields, ids, span and identity first, as for any other mutant. Refuse the report when no mutant was checked, so the existing single NoCoverage rows stay refused. Any Timeout still fails the whole run.\n\nTests: add one mutant of each of the three statuses to the same receipt test and assert total, checked and skipped. Add a refused row for a skipped mutant with an unknown coveredBy id beside a valid survivor.\n\nSize: the three task files together must stay at or below 399 lines (now 161 + 182 + 56). My scratch version of both steps passed 81/81 with the real pair at 404, so trim at least 5. Safe trims: default values for branding and dependencies instead of two ifs, the startLine assertion in the real test (the adapter already enforces it), the duplicate static NoCoverage row, and one loop for the split/513/65537 fixture files. Remove no other assertion, and leave stryker.mjs unchanged.",
+      "status": "IN_PROGRESS",
+      "affectedFiles": [
+        "packages/moe-daemon/src/toolbox/mutation.ts",
+        "packages/moe-daemon/src/toolbox/mutation.test.ts"
+      ],
+      "startedAt": "2026-12-23T05:01:59.011Z"
     },
     {
       "stepId": "step-3",
-      "description": "Add the guest-only Node entry. Accept only --line=N and --target=path. Require approved project-local @stryker-mutator/core and @stryker-mutator/vitest-runner 10.2.0 with Vitest 5.1.2; missing or incompatible → exit 2, no install or fallback. Stage only those two regular files and fixed JSON config in a fresh directory under the disposable source root. Run node_modules/@stryker-mutator/core/bin/stryker.js via process.execPath and argv run <config>, Vitest plugin only, mutate [target:N-N], concurrency 1, inPlace/incremental/symlinkNodeModules false. Suppress child logs. Forward only fresh bounded native JSON privately on success, other failures exit 3. Clean in finally; EX-03 limits the whole process tree and removes the VM.",
-      "status": "PENDING",
-      "affectedFiles": [],
-      "newFiles": [
-        "scripts/toolbox/stryker.mjs"
-      ]
-    },
-    {
-      "stepId": "step-4",
-      "description": "Execute the unchanged job once. Only after completion with matching measured commit/tree and approved environment attach the stored candidateId to the advisory report. Validate schema 1.0, StrykerJS version, exact files and source bytes, and 1–64 unique in-range mutants. Join coveredBy/killedBy to testFiles[path].tests by ID. Emit EX-04 findings with mutator + replacement digest, one-based source span and bounded test path:line:column references in actual. Survived is a review warning (possibly equivalent), never proof of a bug; Killed is info. Return {result, report}; only normalized result goes to EX-06. No raw sources, test names or errors in either.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.ts"
-      ]
-    },
-    {
-      "stepId": "step-5",
-      "description": "Make executor timeout, native Timeout, unsupported-runner (exit 2) and tool failure explicit non-successes. Zero tests, NoCoverage or invalid evidence cannot count as tested. Bound input/output by pin limits and MAX_REPORT_BYTES; use fatal UTF-8, refuseRepeatedKeys and parseDiagnosticReport. Test each failure, duplicate/dangling IDs, truncated/oversized or stale reports, wrong environment/tree and forged guest ID. Exercise the callback through runToolInvocation/readToolInvocation: candidate-bound advisory receipt, no raw secrets or check writes. Assert scratch cleanup on success and failure.",
-      "status": "PENDING",
-      "affectedFiles": [
-        "packages/moe-daemon/src/toolbox/mutation.ts",
-        "packages/moe-daemon/src/toolbox/mutation.test.ts",
-        "scripts/toolbox/stryker.mjs"
-      ]
-    },
-    {
-      "stepId": "step-6",
-      "description": "Adversarial self-review: race two scratch runs, dirty the checkout and substitute a stale report. Check that neither temporary files nor a result attributed to the wrong candidate can escape.",
+      "description": "Run executionContract.checkRefs[0] verbatim in Git Bash on Node 24. A pass is exit 0, a clean typecheck and no skipped test in mutation.test.ts.",
       "status": "PENDING",
       "affectedFiles": []
     },
     {
-      "stepId": "step-7",
-      "description": "Run executionContract.checkRefs[0] verbatim in Bash (Git Bash on Windows), Node 24. Require clean typecheck and passing focused suites including the real weak/strong test. Record fresh output for complete_task.",
+      "stepId": "step-4",
+      "description": "Adversarial self-review of this round's diff. In scratch, run real guests in parallel, each on its own src/<stem>, and feed their reports to the adapter: fixed-title it.each weak and strong, two it('works') where only the first covers the line, a throwing describe-level beforeAll over it.each, 120 distinct tests, clamp(11) on n > 10 ? 10 : n * 1, and a line with no covered mutant. Then corrupt one field at a time in those reports, skipped mutants included, and confirm that nothing Stryker's published schema refuses is accepted. Rerun the step 3 command if the code changes.",
       "status": "PENDING",
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-81b5b197",
+  "planRevision": 2,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-26ae7953",
   "branch": null,
   "prLink": null,
   "reopenCount": 2,
@@ -94,7 +75,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.841Z",
-  "updatedAt": "2026-12-23T04:49:44.778Z",
+  "updatedAt": "2026-12-23T05:01:59.011Z",
   "planningEntry": {
     "from": "REVIEW",
     "at": "2026-12-23T04:49:08.631Z",
@@ -102,39 +83,26 @@
   },
   "metrics": {
     "firstClaimAt": "2026-12-22T22:06:13.321Z",
-    "plannedStepCount": 7,
-    "plannedDistinctFileCount": 3,
-    "executedStepCount": 14,
+    "plannedStepCount": 4,
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 15,
     "rejectCount": 2,
     "reopenCount": 2
   },
   "contextFetchedBy": [
     "architect-81b5b197",
-    "qa-d3526356"
+    "qa-d3526356",
+    "worker-26ae7953"
   ],
   "tier": "heavy",
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
-  "failedDodItems": [
-    {
-      "item": "Known weak test yields survivor, strong test kills it",
-      "rejectedAt": "2026-12-23T04:08:13.090Z",
-      "rejectedBy": "qa-a19b17a1"
-    },
-    {
-      "item": "report verified candidate id.",
-      "rejectedAt": "2026-12-23T04:08:13.090Z",
-      "rejectedBy": "qa-a19b17a1"
-    },
-    {
-      "item": "Known weak test yields survivor, strong test kills it",
-      "rejectedAt": "2026-12-23T04:49:08.612Z",
-      "rejectedBy": "qa-d3526356"
-    }
+  "stepsCompleted": [
+    "step-1"
   ],
-  "planSubmittedAt": "2026-12-22T22:16:32.804Z",
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-23T04:58:23.198Z",
   "executionContract": {
     "checkRefs": [
       "cd \"$(git rev-parse --show-toplevel)\" && ( set -o pipefail; S=$(mktemp -d) && P=packages/moe-daemon && git archive HEAD | tar -x -C \"$S\" && cp --parents scripts/toolbox/stryker.mjs $P/src/toolbox/mutation{,.test}.ts \"$S\" && cd \"$S/$P\" && npm ci --offline --no-audit --no-fund -q && mkdir pair && npm install --prefix pair --offline --ignore-scripts --no-audit --no-fund --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 vitest@5.1.2 && printf '{\"extends\":\"./tsconfig.json\",\"compilerOptions\":{\"noEmit\":true,\"types\":[\"node\"]},\"include\":[\"src/toolbox/mutation.test.ts\"],\"exclude\":[]}' > tt.json && { node node_modules/typescript/bin/tsc -p tt.json & t=$!; EX16_REAL=1 NO_COLOR=1 node node_modules/vitest/vitest.mjs run src/toolbox/{mutation,diagnostics,invocation,vitestAdapter}.test.ts --testTimeout=120000; r=$?; wait $t && exit $r; } )"
@@ -147,22 +115,22 @@
   "executionPolicySnapshot": {
     "version": 2,
     "profile": "legacy",
-    "planRevision": 1,
+    "planRevision": 2,
     "deliveryPolicy": "legacy"
   },
   "planSourceBasis": {
     "version": 1,
-    "commit": "b53c2e4a1236432a675b24a4864cbc2c37e0312e",
-    "planRevision": 1
+    "commit": "ae0086d990b902ee1b3afbc5251ed23fc31d57f6",
+    "planRevision": 2
   },
-  "planApprovedAt": "2026-12-22T22:16:32.855Z",
-  "approvedPlanRevision": 1,
+  "planApprovedAt": "2026-12-23T04:58:23.229Z",
+  "approvedPlanRevision": 2,
   "lastCommitOutcome": {
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T04:28:13Z",
-    "at": "2026-12-23T04:49:44.778Z"
+    "sessionId": "architect-81b5b197@2026-12-23T04:49:07Z",
+    "at": "2026-12-23T04:58:48.320Z"
   },
   "workStartedAt": "2026-12-23T03:40:11.455Z",
   "reviewStartedAt": "2026-12-23T04:27:43.111Z",
