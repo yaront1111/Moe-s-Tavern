@@ -104,8 +104,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-d3526356",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -122,7 +122,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:40.663Z",
-  "updatedAt": "2026-12-23T03:08:34.545Z",
+  "updatedAt": "2026-12-23T03:39:59.934Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.411Z",
@@ -134,7 +134,9 @@
     "plannedDistinctFileCount": 3,
     "executedStepCount": 12,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-23T03:39:22.734Z",
+    "wallClockMs": 23455053
   },
   "contextFetchedBy": [
     "worker-66e0abfe",
@@ -197,8 +199,8 @@
     "outcome": "nothing",
     "kind": "checkpoint",
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-d3526356@2026-12-23T02:48:05Z",
-    "at": "2026-12-23T03:08:34.545Z"
+    "sessionId": "qa-d3526356@2026-12-23T03:08:39Z",
+    "at": "2026-12-23T03:39:59.934Z"
   },
   "workStartedAt": "2026-12-22T23:18:06.403Z",
   "reviewStartedAt": "2026-12-23T02:47:26.569Z",
@@ -283,7 +285,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-22T23:41:17.642Z",
+  "reviewCompletedAt": "2026-12-23T03:39:22.734Z",
   "rejectionDetails": {
     "failedDodItems": [
       "dynamic or unknown deps fall back broad",
@@ -340,5 +342,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-23T03:39:22.734Z",
+  "reviewSummary": "Approved a6a90821 (tree 8cf6ca83, the current candidate), confirmed on the remote target. 3 files, +130/-124 this round, 380 lines for the whole task.\n\nChecks I ran\n- checkRefs[0] verbatim: exit 0, tsc clean, 403 tests in 7 files. The same checks on Linux (Node 24.16): 403 passed.\n- parity-check.sh and npm run lint on an archive of the commit: both exit 0.\n\nDoD\n1. Focus: real Vitest ran only the one consumer, imported directly or through a re-export. The report stays incomplete, exit 2.\n2. Broad fallback: both round 1 cases and 35 fixtures with hidden or uncertain dependencies ran everything. On 2,041 random projects, checked against what Vitest really loaded, 1,180 runs narrowed and none hid an affected test.\n3. Not a pass: round 1's doctored report now exits 2, the untouched one 0. Of 16,804 corrupted reports only changes to times, positions, metadata or filesRemoved still pass. Zero-test, skipped, todo and crashed runs all exit nonzero.\n4. Full gates: on 30 small suites nothing Vitest fails came out as a pass. Duplicate titles, same-named describes and retried passes exit 2 where Vitest exits 0.\n\nTests: 79 of 84 mutants killed. Four survivors are redundant or id-only guards. The fifth is the fallback for unreadable sources, which I checked by hand.\n\nKnown limits, not blocking\n- `benchmark.provider` is missing from HOOKS. With benchmark files named *.test.ts, a changed provider was wrongly narrowed (reproduced). It takes an experimental option and non-default names, no config here has it, and the full gate still catches it. Add `benchmark` and a test row when this file next changes.\n- Under pool vmThreads or vmForks, test files share process.env. Vitest's own full run is order-dependent there.\n- The command cannot pass on packages/moe-daemon itself: its report is 3.5 MB, the planned cap is 256 KB, and advisory runs never narrow there. It fits packages up to roughly 650 tests.\n\nComplexity pass: lean already, net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }

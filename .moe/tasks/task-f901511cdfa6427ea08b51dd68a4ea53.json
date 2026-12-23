@@ -14,14 +14,15 @@
     {
       "stepId": "step-1",
       "description": "Pin `fast-check` ^5.0.1 as a devDependency of packages/moe-daemon; only the tests here use it. The lockfile gains two dev packages, fast-check and pure-rand. Generate it with `npm install --package-lock-only` in a snapshot, then apply the same lines with your editor.\nCreate scripts/toolbox/property-check.mjs, self-contained with Node built-ins only, because a toolbox run can import only pinned files. CLI: `--module=<project path>` (one or more), `--property=<id>`, `--seed=<int32>` (default 1, fixed, so the same arguments give the same result), `--path=<fast-check path>` (needs --property), `--runs=1..10000` (default 100), `--seconds=1..540` (default 60, whole run). Unknown or repeated flags, values over a cap, and modules outside cwd (realpath too): usage on stderr, exit 2.\nA module default-exports `{ id: fc.property(...) }`. Load fast-check with createRequire from the nearest node_modules from the module's folder up to cwd, never above and never an install. Missing, or older than 4.11: `tool-unavailable`.\nIn the header say: properties belong to invariants and state transitions; write a state transition as an array of actions, because `fc.commands` cannot be replayed by seed and path; a model adds a property module only after `property-undefined`; this never replaces a test suite.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/package.json",
         "packages/moe-daemon/package-lock.json"
       ],
       "newFiles": [
         "scripts/toolbox/property-check.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-23T03:39:41.633Z"
     },
     {
       "stepId": "step-2",
@@ -63,7 +64,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-66e0abfe",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -79,7 +80,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T17:37:42.567Z",
-  "updatedAt": "2026-12-22T22:12:35.810Z",
+  "updatedAt": "2026-12-23T03:39:41.633Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-22T21:00:00.674Z",
@@ -91,7 +92,8 @@
     "plannedDistinctFileCount": 4
   },
   "contextFetchedBy": [
-    "architect-81b5b197"
+    "architect-81b5b197",
+    "worker-66e0abfe"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -131,5 +133,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-81b5b197@2026-12-22T22:00:46Z",
     "at": "2026-12-22T22:12:35.810Z"
-  }
+  },
+  "workStartedAt": "2026-12-23T03:39:41.633Z"
 }

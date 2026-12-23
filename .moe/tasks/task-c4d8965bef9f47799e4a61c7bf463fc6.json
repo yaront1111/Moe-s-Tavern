@@ -15,28 +15,42 @@
     {
       "stepId": "step-1",
       "description": "The feature is landed (8e8a08a3, bf0b5b40). Only QA round 2's DoD 3 finding is open: `verify()` in runMilestoneInvocation measures the source, then awaits a slow re-pin. Read mem:gotcha-toolbox-invocation-recovery.\n\nKeep the board read first in `verify()`, then in this order:\n1. Take a synchronous stamp of the tool: lstat (bigint) ino, size, mtimeNs and ctimeNs of the manifest, the entry and each config. Export MANIFEST_FILE from tools/toolbox.ts for it.\n2. `refresh()`, the existing content re-pin.\n3. `host.measure` twice, one after the other. Both must equal the original measurement.\n4. Compare the stamp again. Nothing is awaited after this: the final check(), receipt comparison and hints stay synchronous.\n\nTwo measurements, because one reads file after file. The stamp, because the tool can change during them. Do not run pin and measure in parallel: a failed pin would return before the host child exits. The pre-save call in work() shares this function.\n\nAdd rows to the 'discards drift while waiting' test, each paused in the terminal write and expecting only {state:'refused'} after one launch:\n- QA's regression: file.ts is 'drift' at the terminal write; the first post-save trust.pinTool call changes the preview digest, then restores file.ts, then forwards to the real pin. See it fail on the landed code first.\n- The preview changes between the two post-save measurements.\n- The tool changes during the last measurement.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts",
         "packages/moe-daemon/src/tools/toolbox.ts"
       ],
-      "startedAt": "2026-12-23T03:12:36.372Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.ts",
+        "packages/moe-daemon/src/toolbox/invocation.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "note": "verify() now: board read, tool stamp (lstat ino/size/mtimeNs/ctimeNs of manifest, entry, configs), content re-pin, two sequential equal measurements, stamp compare; nothing awaited after it. RED on the landed code: 9 drift rows returned 'fresh' (QA's split regression, plus preview edit during the pin and tool edit after the pin read it, which QA also reproduced). GREEN: 47/47 invocation, 68/68 comparison+toolbox, scoped tsc clean. 15 source mutants of verify() and the checks after it (order swapped, one measurement, stamp missing/late/partial, no re-pin, no final check(), no receipt compare...) are all killed; the unmutated control passes. Beyond the plan's rows I added: preview in pin, tool after pin, approval lost and receipt replaced during the last measurement, because mutants survived without them. Net lines are over 400 until step-2.",
+      "startedAt": "2026-12-23T03:12:36.372Z",
+      "completedAt": "2026-12-23T03:34:44.640Z"
     },
     {
       "stepId": "step-2",
       "description": "Bring the task back to at most 400 net lines: `git diff --numstat 537997c9` over the three files, summed. It is at exactly 400 now, and QA rejects above that. In a scratch prototype step 1 cost 13 lines, and 11 came back without losing an assertion: the held-lock and missing-signal test merged into the next test, repeated `not.toHaveBeenCalled()` lines joined in one loop, the check() that directly follows `await refresh()` in work() dropped. Find the rest the same way, only in lines this task added. Do not drop a test case or an assertion.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/toolbox/invocation.ts",
         "packages/moe-daemon/src/toolbox/invocation.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/invocation.test.ts"
+      ],
+      "note": "Cumulative net vs 537997c9: 254-12 + 192-36 + 2-2 = 398 (limit 400). Only this task's own test lines shrank: the held-lock and missing-signal test is merged into the next one, a `denied` helper replaces the repeated refused expectation, `automatic()` returns the write spy, repeated not.toHaveBeenCalled() lines share a loop. No case or assertion dropped: I recorded which test kills which of 53 source mutants of the milestone path before and after, and every mutant killed before is still killed by the same or the merged test. Three more now die at no net cost: the candidate-id mismatch, a new tool version while the old approval remains, and an abort during the last measurement (+1 line). invocation.test.ts 47/47, comparison+toolbox 68/68, scoped tsc clean.",
+      "startedAt": "2026-12-23T03:34:44.661Z",
+      "completedAt": "2026-12-23T03:39:36.499Z"
     },
     {
       "stepId": "step-3",
       "description": "Verify from the task worktree in Bash (Git Bash on Windows), Node 24: run executionContract.checkRefs[0] verbatim. A pass is exit 0 with a clean typecheck and all three suites green.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-23T03:39:36.515Z"
     },
     {
       "stepId": "step-4",
@@ -71,12 +85,12 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-22T21:52:03.222Z",
-  "updatedAt": "2026-12-23T03:12:36.372Z",
+  "updatedAt": "2026-12-23T03:39:36.515Z",
   "metrics": {
     "firstClaimAt": "2026-12-22T21:54:51.009Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 16,
+    "executedStepCount": 18,
     "rejectCount": 2,
     "reopenCount": 2
   },
@@ -89,7 +103,10 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T03:11:23.389Z",
   "executionContract": {
