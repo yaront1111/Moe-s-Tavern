@@ -66,7 +66,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-1833b315",
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -78,7 +78,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T02:00:30.909Z",
+  "updatedAt": "2026-12-24T02:00:34.475Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,

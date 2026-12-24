@@ -7,14 +7,37 @@
     "Task completed as described"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Correct these comments under packages/moe-daemon/src; no code line changes. The rule to state: verified-local is refused (`EXECUTION_PROFILE_NOT_READY`) only while the daemon's held readiness is not ready. `util/executionAuthorization.ts` already words it that way.\n\n- `delivery/policy.ts`: the header's \"unreachable until certified\" and \"refused until verified-local is certified\", and the doc of `resolveTaskDeliveryPolicy`. Once ready, a strict task gets the live policy like any other, and `evaluateDeliveryEvidence` judges its owed checks even under legacy.\n- `state/taskStore.ts`: the last sentence of the `planSubmissionSnapshot` doc, the error note of `assertProgressionReady`, and the \"may not approve unchecked\" comment in `updateTask`.\n- `tools/qaApprove.ts`, delivery evidence gate: the refusal, and \"Under the default policy evaluation is satisfied at once\", which holds only for legacy and observe tasks. Under legacy a verified-local task's landing is not judged, so the soft gate is still its whole commit gate.\n- Same mistake, not in the description: `types/schema.ts` (`executionProfile`, \"not yet runnable\") and `state/profileRollout.ts` (`updateProjectSettings`, \"unconditional readiness refusal\").\n\nLeave `benchmarks/defectWorkloads.ts` (its digests are pinned) and the test files.\n\nVerify in the task worktree or a snapshot: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts` (these read source comments). Every changed line in the diff is a comment, and `git grep -nE 'until certified|local is certified|refuses every verified-local|not yet runnable|unconditional readiness' -- packages/moe-daemon/src ':!*.test.ts' ':!*/defectWorkloads.ts'`, run from the repo root, finds nothing.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "packages/moe-daemon/src/delivery/policy.ts",
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/qaApprove.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/state/profileRollout.ts"
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/delivery/policy.ts",
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/qaApprove.ts",
+        "packages/moe-daemon/src/types/schema.ts",
+        "packages/moe-daemon/src/state/profileRollout.ts"
+      ],
+      "note": "Comment-only diff (0 non-comment changed lines). In the worktree: npm ci, tsc --noEmit and the 3 doc tests (38 passed); the plan's git grep finds nothing. Checked reportBlocked.ts \"empty under the default policy\": it is scoped to legacy/observe consumers, so left as is.",
+      "startedAt": "2026-12-24T02:13:06.991Z",
+      "completedAt": "2026-12-24T02:15:00.011Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Bug filed by a worker; planning capacity is free.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -22,5 +45,86 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T01:40:38.005Z",
-  "updatedAt": "2026-12-24T01:40:38.005Z"
+  "updatedAt": "2026-12-24T02:17:25.054Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-24T02:10:24.331Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-24T02:10:46.120Z",
+    "plannedStepCount": 1,
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
+  },
+  "contextFetchedBy": [
+    "architect-3c03da39",
+    "worker-82ddd80a"
+  ],
+  "tier": "standard",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-24T02:12:19.332Z",
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "979ecf9de6eeb349ed01ac6e0b91f7cb1c3de83b",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-24T02:12:19.370Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-24T02:12:14Z",
+    "at": "2026-12-24T02:17:25.054Z"
+  },
+  "workStartedAt": "2026-12-24T02:13:06.991Z",
+  "reviewStartedAt": "2026-12-24T02:15:28.072Z",
+  "verification": {
+    "command": "(cd packages/moe-daemon && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts) && ! git grep -nE 'until certified|local is certified|refuses every verified-local|not yet runnable|unconditional readiness' -- packages/moe-daemon/src ':!*.test.ts' ':!*/defectWorkloads.ts'",
+    "exitCode": 0,
+    "outputTail": "added 77 packages in 3s\n RUN  v5.1.2 packages/moe-daemon\n Test Files  3 passed (3)\n      Tests  38 passed (38)\n   Duration  1.18s\n(git grep: no matches)\nexit=0",
+    "reportedAt": "2026-12-24T02:15:28.072Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/delivery/policy.ts",
+    "packages/moe-daemon/src/state/taskStore.ts",
+    "packages/moe-daemon/src/tools/qaApprove.ts",
+    "packages/moe-daemon/src/types/schema.ts",
+    "packages/moe-daemon/src/state/profileRollout.ts"
+  ],
+  "completionSummary": "Comment-only: the daemon comments now say verified-local is refused (EXECUTION_PROFILE_NOT_READY) only while the held readiness is not ready. 5 files: delivery/policy.ts, state/taskStore.ts, tools/qaApprove.ts, types/schema.ts, state/profileRollout.ts; 0 non-comment changed lines. Results: tsc --noEmit clean, 3 doc tests files 38/38 pass, the stale-wording git grep finds nothing. Quality gate (parity-check.sh && npm run lint) passed. reportBlocked.ts \"empty under the default policy\" is scoped to legacy/observe consumers, so unchanged. defectWorkloads.ts and tests untouched as planned.",
+  "commits": [
+    {
+      "sha": "aa4b87d9ba854a5fedf93496be39a2d14669ce8b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-24T02:12:14Z",
+      "paths": [
+        "packages/moe-daemon/src/delivery/policy.ts",
+        "packages/moe-daemon/src/state/profileRollout.ts",
+        "packages/moe-daemon/src/state/taskStore.ts",
+        "packages/moe-daemon/src/tools/qaApprove.ts",
+        "packages/moe-daemon/src/types/schema.ts"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-24T02:17:08.130Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

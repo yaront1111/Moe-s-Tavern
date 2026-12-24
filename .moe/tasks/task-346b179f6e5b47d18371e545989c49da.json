@@ -15,25 +15,32 @@
     {
       "stepId": "step-1",
       "description": "Create `scripts/tests/excellence-e2e.test.mjs`: the real launcher, and the real daemon and proxy from the `dist` folders of the same checkout, with a fake `claude`. Engine: bash on Linux, Windows PowerShell 5.1 on Windows (the plugin's route). A missing `dist` fails the test; it does not skip. Follow the launch fixture of excellence-seat.test.mjs and `startDaemon` of copilot-smoke.mjs. The traps are in planningNotes.risks.\n\nThe fake CLI takes the moe server from the config that the launcher gives it (`--mcp-config`, else `<project>/.mcp.json`) and starts one proxy process per call, without `initialize`.\n\n- Excellence seat: the first prompt names its worker id and the 7 days; its worker record is in the team Excellence; search returns the shared command; create_task sent with status WORKING and createdBy HUMAN gives BACKLOG and EXCELLENCE; claim_next_task is NOT_ALLOWED and a waiting PLANNING task stays unassigned.\n- An architect seat that holds this PLANNING task runs `moe-tool <id> 'a b'`, by name, in a shell of its system.\n- Then a governor seat finds the result as `last` in search (passed, the architect's id), and the same moe-tool line prints the saved result. The job ran exactly once.\n\nName the file in a step of its own in ci.yml, in build-all-platforms after the daemon and proxy builds, with `if: runner.os != 'macOS'`.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
       "newFiles": [
         "scripts/tests/excellence-e2e.test.mjs"
       ],
-      "startedAt": "2026-12-24T01:37:50.355Z"
+      "modifiedFiles": [
+        "scripts/tests/excellence-e2e.test.mjs",
+        ".github/workflows/ci.yml"
+      ],
+      "note": "New scripts/tests/excellence-e2e.test.mjs: real launcher (bash; Windows PowerShell 5.1 on Windows), daemon and proxy from the dist folders of the same checkout, fake claude. Three rows: Excellence seat, architect seat, governor seat. Results in snapshots of ef6da787 plus this file: Linux 4/4 in 10.2 s, Windows PowerShell 5.1 4/4 in 55 s; no process or folder left. Mutants on Linux, each failed the expected row: create_task keeps the asked status; createdBy from the caller; claim_next_task allowed; other default team; other period in the prompt; no `last` in search; no moe-tool on PATH; saved result never used. A missing dist of the daemon or the proxy fails within 3 s on both systems; a daemon that never gets ready fails after 90 s and cleanup does not hang. ci.yml: own step in build-all-platforms, `if: runner.os != 'macOS'`; ci-workflows.test.mjs 10/10. The gate runs both files again on both systems.",
+      "startedAt": "2026-12-24T01:37:50.355Z",
+      "completedAt": "2026-12-24T02:05:14.846Z"
     },
     {
       "stepId": "step-2",
       "description": "Replace `scripts/tests/toolbox-final-gate.sh` by `scripts/tests/excellence-final-gate.sh`: same frame, new legs, old file deleted. Do not copy the frame. EX-24 is done, nothing calls the old script, and the legs you drop (native starters, VS Code settings, compiler-lint, most local-runner files) run in ci.yml on every push.\n\nLegs, in parallel after the builds:\n- the daemon suite (baselineRun apart, as today) and the proxy suite;\n- Linux `node --test`: excellence-e2e, excellence-seat, moe-tool, moe-tool-shell, agent-git-guard, protected-agent-command, seat-registration, taskless-handoff, prompt-cache-launcher, usage-report, usage-receipt, local-runner-bundle, ci-workflows;\n- Windows `node --test --test-concurrency=2`: excellence-e2e, excellence-seat, moe-tool, moe-tool-shell. Windows cannot see the memory snapshot. Give them a second snapshot of the same files beside `logs`, with its own npm ci and builds, and a TEMP inside that gate folder;\n- both parity checks and lint;\n- JetBrains, in the checkout: TerminalAgentLauncherTest and MoeProjectInitializerTest (XA-9), ExcellencePanelTest and MoeProjectConnectionTest (the unchanged Excellence tab).\n\nEach leg prints its test counts and seconds. The end-to-end rows must show as passed in both logs, as `ROWS` does today. `OWN` names this task's files. Say in the header that the Windows rows of agent-git-guard and protected-agent-command stay nightly.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/toolbox-final-gate.sh"
       ],
       "newFiles": [
         "scripts/tests/excellence-final-gate.sh"
-      ]
+      ],
+      "startedAt": "2026-12-24T02:05:14.865Z"
     },
     {
       "stepId": "step-3",
@@ -98,7 +105,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-24T01:37:50.355Z",
+  "updatedAt": "2026-12-24T02:05:14.865Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
@@ -107,7 +114,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T22:02:51.863Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 8
+    "plannedDistinctFileCount": 8,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -119,7 +127,9 @@
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:23:32.610Z",
   "executionContract": {

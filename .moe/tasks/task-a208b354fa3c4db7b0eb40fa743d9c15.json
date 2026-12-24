@@ -10,12 +10,12 @@
   "taskRails": [],
   "implementationPlan": [],
   "planRevision": 0,
-  "status": "BACKLOG",
-  "assignedWorkerId": null,
+  "status": "PLANNING",
+  "assignedWorkerId": "architect-1e17afb8",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Bug filed by QA during the XA-16 review; planning capacity is free. A CI step on Windows is expected to fail because of it.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -23,5 +23,16 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T00:02:20.640Z",
-  "updatedAt": "2026-12-24T00:02:20.640Z"
+  "updatedAt": "2026-12-24T02:10:30.216Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-24T02:10:22.324Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-24T02:10:25.671Z"
+  },
+  "contextFetchedBy": [
+    "architect-1e17afb8"
+  ]
 }
