@@ -170,6 +170,8 @@ describe('Task comments', () => {
     }, h.state) as { totalComments: number };
 
     expect(result.totalComments).toBe(MAX_COMMENTS_PER_TASK);
+    expect(result).not.toHaveProperty('droppedComments');
+    expect(result).not.toHaveProperty('droppedHint');
     const task = h.state.getTask('task-1');
     expect(task?.comments.length).toBe(MAX_COMMENTS_PER_TASK);
     expect(task?.comments[0].content).toBe('Comment 0');
@@ -182,9 +184,11 @@ describe('Task comments', () => {
     const result = await tool.handler({
       taskId: 'task-1',
       content: 'Newest at limit',
-    }, h.state) as { totalComments: number };
+    }, h.state) as { totalComments: number; droppedComments: number; droppedHint: string };
 
     expect(result.totalComments).toBe(MAX_COMMENTS_PER_TASK);
+    expect(result.droppedComments).toBe(1);
+    expect(result.droppedHint).toContain(`newest ${MAX_COMMENTS_PER_TASK} comments`);
     const task = h.state.getTask('task-1');
     expect(task?.comments.length).toBe(MAX_COMMENTS_PER_TASK);
     expect(task?.comments.some((c) => c.content === 'Comment 0')).toBe(false);
@@ -204,9 +208,10 @@ describe('Task comments', () => {
     const result = await tool.handler({
       taskId: 'task-1',
       content: 'Newest with 300 existing',
-    }, h.state) as { totalComments: number };
+    }, h.state) as { totalComments: number; droppedComments: number };
 
     expect(result.totalComments).toBe(MAX_COMMENTS_PER_TASK);
+    expect(result.droppedComments).toBe(301 - MAX_COMMENTS_PER_TASK);
     const updatedTask = h.state.getTask('task-1');
     expect(updatedTask?.comments.length).toBe(MAX_COMMENTS_PER_TASK);
     expect(updatedTask?.comments[0].content).toBe('Comment 101');

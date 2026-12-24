@@ -2662,6 +2662,7 @@ Add a comment to a task (for questions or responses). This is how agents answer 
 ```typescript
 {
   success: true, taskId, commentId, totalComments,
+  droppedComments?: number, droppedHint?: string,    // only when storing this comment removed older ones
   routing?: { messageId, channel, routingTargets,    // the comment's @mentions were relayed to chat
               routingPaused, hint? },               // as in moe.chat_send: the relay channel's loop guard swallowed it
   routingError?: string                               // they were not; the comment is stored regardless
@@ -2672,7 +2673,7 @@ Add a comment to a task (for questions or responses). This is how agents answer 
 - A comment whose @mentions would route (the same parse as `moe.chat_send`: quoted, code-span and mid-sentence group mentions do not) is relayed as ONE chat message, `💬 <author> on <taskId> (<commentId>):` followed by the comment, so the named seats' `moe.chat_wait` wakes. It goes to the task's channel (a channel named by the task id) when one exists, else `#general`, sent as the author: the loop guard counts it as one agent hop, and when that channel is paused the relay is stored but wakes nobody (`routing.routingPaused: true`, with `routing.hint`; see **Loop guard** under `moe.chat_send`). Only a registered worker's comment is relayed; any other author gets `routingError`. A comment too long for one chat message is relayed as its explicit `@<workerId>` list instead. A relay failure never fails the comment, and a comment that addresses nobody posts nothing.
 - The stored comment is `{ id, author, content, timestamp }`; `content` is trimmed before storage and validation.
 - Posting a comment clears `hasPendingQuestion` on the task — it counts as answering the outstanding human question (and stops `moe.wait_for_task` waking for it).
-- The task's comment list is bounded: only the most recent `MAX_COMMENTS_PER_TASK` comments are kept (default 200, override via `MOE_MAX_COMMENTS_PER_TASK`); older comments are dropped.
+- The task's comment list is bounded: only the most recent `MAX_COMMENTS_PER_TASK` comments are kept (default 200, override via `MOE_MAX_COMMENTS_PER_TASK`); older comments are dropped. The call that drops some says so: `droppedComments` counts them and `droppedHint` says to keep long-lived notes in a file.
 - The update is broadcast as a `TASK_COMMENT_ADDED` event.
 
 **Errors:**
