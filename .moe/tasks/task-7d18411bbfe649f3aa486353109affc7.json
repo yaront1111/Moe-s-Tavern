@@ -30,42 +30,72 @@
     {
       "stepId": "step-2",
       "description": "`docs/MCP_SERVER.md`:\n- \"Role-scoped `tools/list`\": add the `excellence-` prefix and the calls of this role from `TOOL_AUDIENCE` and `excellenceMayCall`. Any other call is refused NOT_ALLOWED, for this role only, so \"`tools/call` still serves every registered tool\" is no longer true. It is a guard against mistakes, not a security boundary. The list of wrapper-only tools in this bullet is out of date too. `get_context` gives this role no `nextAction`.\n- `moe.toolbox`: the command fields in search, describe and result, how a query matches commands and tools, the shared limit of 20, and the refusals for a command. The daemon reads the manifest in the project root, but `moe-tool` reads the one in the caller's worktree.\n- Project scope: a seat that holds no task can start a run. The daemon checks its own records, for `run` only. Correct the `Project` bullet and the INVALID_INPUT row.\n- `moe.create_task`: \"creation never hard-fails\" has one exception now. An Excellence task is always BACKLOG with createdBy EXCELLENCE, and is refused while three are open. Add the value to `createdBy`.\n- `moe.set_task_status`: only a call without workerId moves such a task out of BACKLOG.\n- At the sentence that the guest bridge does not offer `moe.toolbox`, add what a VM seat can still do (step 1).\n\nDo not give `moe-tool` a heading that starts with `### moe.`: a test compares those headings with the tool registry.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
       ],
-      "startedAt": "2026-12-24T01:28:34.644Z"
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "Updated the MCP contract from TOOL_AUDIENCE, excellenceMayCall, createTask/setTaskStatus, commandResults and invocation.admit. EXCELLENCE is a stored createdBy value, not an advertised input option. Project run checks PLANNING, WORKING, REVIEW and BLOCKED assignments; result does not. git diff --check clean.",
+      "startedAt": "2026-12-24T01:28:34.644Z",
+      "completedAt": "2026-12-24T01:30:56.513Z"
     },
     {
       "stepId": "step-3",
       "description": "`docs/SCHEMA.md`: `excellence` in TeamRole, with the note that no team has this role (`create_team` refuses it) and the worker id gives it; EXCELLENCE in `createdBy`; a short section with the `commands` entry of `moe-toolbox.json` and its limits, and the result file in `logs/moe-tools/` that `moe-tool` writes and the daemon only reads.\n\n`docs/CONFIGURATION.md`: the `toolbox` row says that `disabled` also hides a command and that `moe-tool` refuses it; the `models.{role}` row names `excellence`; the environment table gets `MOE_TOOL_WAIT_SECONDS` (default 540), which no document names today.\n\n`docs/DEVELOPMENT.md`: add `excellence` to `-Role` / `--role`, with an example and its launch facts: one pass, never claims, no loop even with `-Loop` / `--loop`, team Excellence by default, Claude opens a TUI and Codex runs once. Correct the flag lines that list which roles are interactive or run once.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/SCHEMA.md",
         "docs/CONFIGURATION.md",
         "docs/DEVELOPMENT.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/SCHEMA.md",
+        "docs/CONFIGURATION.md",
+        "docs/DEVELOPMENT.md"
+      ],
+      "note": "Updated command limits, saved result fields, TeamRole and createdBy, model and disabled settings, wait timeout and examples for both launchers. Checked the defaults and loop precedence against the Bash and PowerShell implementations, including the Claude compact-window fallback. git diff --check clean.",
+      "startedAt": "2026-12-24T01:30:56.529Z",
+      "completedAt": "2026-12-24T01:31:53.586Z"
     },
     {
       "stepId": "step-4",
       "description": "Five roles in the three overviews:\n- `README.md`: the role table, the \"Agents with distinct jobs\" row and the role guide links. \"Project Toolbox\" (the row and the section) also covers shared commands, which need no approval and no VM. \"Excellence dashboard\" is the JetBrains tab only: \"makes no model calls\" is true of the tab, not of the agent, so name the agent separately and link `docs/TOOLBOX.md#excellence`.\n- `CLAUDE.md`: the Roles line, the launch paragraph (default mode by role), the note on the role guides without a line limit, and the role guide row in the reference table. Add one sentence on `moe-tool`. Keep it short, because every agent loads this file.\n- `docs/ARCHITECTURE.md`: it has no list of roles today. Add a short \"Agent roles\" part after the Moe Proxy part: the five roles, how the daemon finds a role (team role, else the id prefix), and that only Excellence is limited at call time. Add the way of a shared command: agent shell, `moe-tool`, `logs/moe-tools/`, read by the daemon. At the paragraph on the Excellence observer, say that it is not the agent.\n\nMake no claim about savings, cost or speed in any of the eight files.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "README.md",
         "CLAUDE.md",
         "docs/ARCHITECTURE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "README.md",
+        "CLAUDE.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "note": "Documented all five roles and launcher defaults in README, CLAUDE and ARCHITECTURE, including the JetBrains agent vs observer, host and VM access, shared command flow and role guide links. README toolbox work had already landed per QA's comment. Cross-checked the JetBrains menu and All Agents list, CLI defaults and role-doc lint set. git diff --check clean.",
+      "startedAt": "2026-12-24T01:31:53.602Z",
+      "completedAt": "2026-12-24T01:32:29.585Z"
     },
     {
       "stepId": "step-5",
       "description": "Verification: run `executionContract.checkRefs[0]` in Git Bash from the root of the task worktree. It checks every relative link and anchor in the eight files, then runs lint, the three daemon test files that pin these documents, and the moe-proxy test that executes `docs/TOOLBOX.md`, in a snapshot outside the repository. Pass: `EXIT=0`. It took 120 s at 3c6be12e.\n\nIt cannot see a wrong statement. So check each name, limit, refusal code and default in your added lines against the code, and search the eight files for old text: lists of four roles, \"standalone\" as the only way to project scope, and approval as a condition for everything in the toolbox.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "docs/CONFIGURATION.md",
+        "docs/SCHEMA.md",
+        "docs/TOOLBOX.md",
+        "docs/MCP_SERVER.md"
+      ],
+      "note": "The verification sweep found two leftover 'creation never fails' phrases in taskSizing; narrowed those to the advisory size limit, clarified VM-only approval and included the example fixture for reproduction. All are within the original eight files. checkRefs[0] in Git Bash after edits: exit 0, 132 relative links, lint, 38 daemon tests and the selected proxy guide test passed (2 filtered out). Separate qualityGate (parity-check.sh and lint) and git diff --check passed. Compared the 14 visible, 12 wrapper and 4 additional Excellence calls with the registry; verified defaults, limits, result shapes and refusal paths against landed source.",
+      "startedAt": "2026-12-24T01:32:29.599Z",
+      "completedAt": "2026-12-24T01:34:05.050Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-0208be19",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -106,7 +136,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-24T01:28:34.644Z",
+  "updatedAt": "2026-12-24T01:34:14.982Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:22.432Z",
@@ -116,7 +146,7 @@
     "firstClaimAt": "2026-12-23T22:03:30.470Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 1
+    "executedStepCount": 5
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -131,7 +161,11 @@
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:23.078Z",
@@ -167,5 +201,24 @@
     "sessionId": "architect-1e17afb8@2026-12-23T22:03:25Z",
     "at": "2026-12-23T22:11:47.010Z"
   },
-  "workStartedAt": "2026-12-24T01:26:57.065Z"
+  "workStartedAt": "2026-12-24T01:26:57.065Z",
+  "reviewStartedAt": "2026-12-24T01:34:14.978Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; set -- {README,CLAUDE}.md docs/{ARCHITECTURE,TOOLBOX,MCP_SERVER,SCHEMA,CONFIGURATION,DEVELOPMENT}.md; S=$(mktemp -d); git archive HEAD | tar -x -C \"$S\"; cp --parents \"$@\" \"$S\"; cd \"$S\"; node -e 'const{readFileSync:r,existsSync:e}=fs;for(const f of process.argv.slice(1))for(const[,u]of r(f,\"utf8\").matchAll(/\\]\\((?!https?:)([^)\\s]+)\\)/g)){const[p,a]=u.split(\"#\"),t=p?path.join(f,\"..\",p):f;if(!e(t)||a&&!r(t,\"utf8\").split(/\\r?\\n/).some(l=>/^#+ /.test(l)&&l.replace(/^#+ /,\"\").trim().toLowerCase().replace(/[^\\w -]/g,\"\").replace(/ /g,\"-\")==a))throw f+\" \"+u}' \"$@\"; npm run -s lint; cd packages; i(){ cd moe-$1; npm ci -s --no-audit --no-fund; }; (i proxy; npm run -s build)& B=$!; (i daemon); wait $B; V=\"npx vitest run\"; R=0; (cd moe-proxy; $V src/toolbox.integration.test.ts -t project-authored)& I=$!; (cd moe-daemon; $V src/util/{daemonGit,executionContract,taskTimeBudget}Docs)||R=1; wait $I||R=1; echo SECS=$SECONDS EXIT=$R; exit $R)",
+    "exitCode": 0,
+    "outputTail": " Test Files  3 passed (3)\n      Tests  38 passed (38)\n   Start at  03:33:21\n   Duration  1.32s (transform 81%, import 15%, tests 4%, worker 1%)\n\n\n Test Files  1 passed (1)\n      Tests  1 passed | 2 skipped (3)\n   Start at  03:33:21\n   Duration  13.10s (tests 100%)\n\nSECS=34 EXIT=0\n",
+    "reportedAt": "2026-12-24T01:34:14.978Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/TOOLBOX.md",
+    "docs/MCP_SERVER.md",
+    "docs/SCHEMA.md",
+    "docs/CONFIGURATION.md",
+    "docs/DEVELOPMENT.md",
+    "README.md",
+    "CLAUDE.md",
+    "docs/ARCHITECTURE.md"
+  ],
+  "completionSummary": "XA-11: Updated exactly the eight planned documents for the five roles, the owner-started Excellence agent vs the JetBrains observer, shared commands and VM tools. The toolbox example uses a real Node 24 scratch run (log path shortened); verified reuse and --fresh separately. Workers and QA inside a Moe VM can run the manifest text but cannot search or use moe-tool.\n\nQA: EXCELLENCE is a stored createdBy value inferred from the role, not a create_task input enum choice; excellence is not a create_team choice. The MCP reference distinguishes the 14 listed calls, 12 wrapper calls and 4 other exceptions, checked against tools/index.ts. Project-scope VM run checks active assignments including BLOCKED; result does not. See mem:gotcha-excellence-doc-contracts.\n\nFresh checkRefs[0] after final edits in Git Bash: exit 0; 132 relative links, lint, 38 daemon tests and 1 selected proxy test passed (2 filtered out). Worktree qualityGate (parity and lint) and git diff --check passed."
 }

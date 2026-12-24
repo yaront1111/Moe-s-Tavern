@@ -58,7 +58,7 @@
     }
   ],
   "planRevision": 2,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -78,7 +78,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:43:29.542Z",
-  "updatedAt": "2026-12-24T01:28:36.399Z",
+  "updatedAt": "2026-12-24T01:34:35.297Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:26.167Z",
@@ -88,14 +88,17 @@
     "firstClaimAt": "2026-12-23T22:00:44.271Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-24T01:34:22.270Z",
+    "wallClockMs": 12817999
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
     "worker-c83cf41f",
     "governor-29e35503",
     "architect-3d3fe1bb",
-    "worker-82ddd80a"
+    "worker-82ddd80a",
+    "qa-306f7beb"
   ],
   "dependsOn": [
     "task-60cc22a6290f4b11a50c76b668e35802",
@@ -126,10 +129,11 @@
   "planApprovedAt": "2026-12-23T22:02:23.985Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-24T01:19:58Z",
-    "at": "2026-12-24T01:28:36.399Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-24T01:28:44Z",
+    "at": "2026-12-24T01:34:35.297Z"
   },
   "workStartedAt": "2026-12-24T00:59:12.547Z",
   "blockedReason": null,
@@ -184,5 +188,9 @@
     "reportedAt": "2026-12-24T01:28:21.563Z",
     "source": "agent-reported"
   },
-  "completionSummary": "scripts/moe-agent.ps1 now lower-cases $Role once, before the Excellence block, so `-Role QA` / `-Role Architect` without -WorkerId mint qa-/architect- IDs that roleFromWorkerId matches. Daemon, explicit -WorkerId and moe-agent.sh are unchanged. excellence-seat.test.mjs has two Windows-only rows (powershell.exe QA, pwsh.exe Architect); both fail with 'QA-…'/'Architect-…' when the new line is removed (checked in a scratch copy). The earlier hang was in the test, not the launcher: rows registered above the fake-CLI guard recursed (amend-1). Gate run in Git Bash on the Windows host: exit 0, 73 pass / 0 fail / 1 skip, both parity checks PASS; in WSL the new rows do not exist. Quality gate (parity-check.sh && npm run lint) exit 0."
+  "completionSummary": "scripts/moe-agent.ps1 now lower-cases $Role once, before the Excellence block, so `-Role QA` / `-Role Architect` without -WorkerId mint qa-/architect- IDs that roleFromWorkerId matches. Daemon, explicit -WorkerId and moe-agent.sh are unchanged. excellence-seat.test.mjs has two Windows-only rows (powershell.exe QA, pwsh.exe Architect); both fail with 'QA-…'/'Architect-…' when the new line is removed (checked in a scratch copy). The earlier hang was in the test, not the launcher: rows registered above the fake-CLI guard recursed (amend-1). Gate run in Git Bash on the Windows host: exit 0, 73 pass / 0 fail / 1 skip, both parity checks PASS; in WSL the new rows do not exist. Quality gate (parity-check.sh && npm run lint) exit 0.",
+  "completedAt": "2026-12-24T01:34:22.270Z",
+  "reviewCompletedAt": "2026-12-24T01:34:22.270Z",
+  "reviewSummary": "Verified completion e77d9471 (on moe/work-2026-10-24, tree b6b28742 matches the candidate). 2 files, +14/-5. moe-agent.ps1 lower-cases $Role once, before any use. It is a no-op for lower-case roles, and moe-agent.sh already refuses mixed case.\n\nRe-run in a git archive snapshot of e77d9471 on Windows Git Bash: node --test excellence-seat + seat-registration: 73 pass, 0 fail, 1 skip (POSIX exec-bit row), 214 s. Both new rows ran. parity-check.sh, parity-check.ps1 and npm run lint all exit 0.\n\nWith the parent commit's moe-agent.ps1, both new rows FAIL ('QA-44b168b9', 'Architect-23447a0c'), so they pin the bug. No test process or moe-xa-* fixture was left.\n\nNit, not blocking: the plan said to move the \"ValidateSet ignores case; the daemon matches the ID prefix exactly\" comment above the new line; the diff deleted it.",
+  "requiredCheckAtDone": null
 }
