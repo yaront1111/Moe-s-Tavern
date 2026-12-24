@@ -136,7 +136,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-24T01:34:14.982Z",
+  "updatedAt": "2026-12-24T01:34:37.240Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:22.432Z",
@@ -195,11 +195,10 @@
   "planApprovedAt": "2026-12-23T22:11:23.119Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T22:03:25Z",
-    "at": "2026-12-23T22:11:47.010Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-0208be19@2026-12-24T01:26:09Z",
+    "at": "2026-12-24T01:34:37.240Z"
   },
   "workStartedAt": "2026-12-24T01:26:57.065Z",
   "reviewStartedAt": "2026-12-24T01:34:14.978Z",
@@ -220,5 +219,29 @@
     "CLAUDE.md",
     "docs/ARCHITECTURE.md"
   ],
-  "completionSummary": "XA-11: Updated exactly the eight planned documents for the five roles, the owner-started Excellence agent vs the JetBrains observer, shared commands and VM tools. The toolbox example uses a real Node 24 scratch run (log path shortened); verified reuse and --fresh separately. Workers and QA inside a Moe VM can run the manifest text but cannot search or use moe-tool.\n\nQA: EXCELLENCE is a stored createdBy value inferred from the role, not a create_task input enum choice; excellence is not a create_team choice. The MCP reference distinguishes the 14 listed calls, 12 wrapper calls and 4 other exceptions, checked against tools/index.ts. Project-scope VM run checks active assignments including BLOCKED; result does not. See mem:gotcha-excellence-doc-contracts.\n\nFresh checkRefs[0] after final edits in Git Bash: exit 0; 132 relative links, lint, 38 daemon tests and 1 selected proxy test passed (2 filtered out). Worktree qualityGate (parity and lint) and git diff --check passed."
+  "completionSummary": "XA-11: Updated exactly the eight planned documents for the five roles, the owner-started Excellence agent vs the JetBrains observer, shared commands and VM tools. The toolbox example uses a real Node 24 scratch run (log path shortened); verified reuse and --fresh separately. Workers and QA inside a Moe VM can run the manifest text but cannot search or use moe-tool.\n\nQA: EXCELLENCE is a stored createdBy value inferred from the role, not a create_task input enum choice; excellence is not a create_team choice. The MCP reference distinguishes the 14 listed calls, 12 wrapper calls and 4 other exceptions, checked against tools/index.ts. Project-scope VM run checks active assignments including BLOCKED; result does not. See mem:gotcha-excellence-doc-contracts.\n\nFresh checkRefs[0] after final edits in Git Bash: exit 0; 132 relative links, lint, 38 daemon tests and 1 selected proxy test passed (2 filtered out). Worktree qualityGate (parity and lint) and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "ef6da7874db3f1afc7b66560fe4a5b44b3a66c01",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-0208be19@2026-12-24T01:26:09Z",
+      "paths": [
+        "CLAUDE.md",
+        "README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/CONFIGURATION.md",
+        "docs/DEVELOPMENT.md",
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/TOOLBOX.md"
+      ],
+      "recordedBy": "worker-0208be19",
+      "recordedAt": "2026-12-24T01:34:37.240Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
