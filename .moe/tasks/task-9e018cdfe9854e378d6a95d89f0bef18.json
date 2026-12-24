@@ -8,14 +8,57 @@
     "Sampling still reports sign-in state and usage on a Codex that does not know the option used"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Make `codex-sample` start its app-server with `-c features.plugins=false`, the option `codex-trust` already passes, and ask once more without the option when Codex refuses it.\n\nIn `moe-account-lease.mjs`, hand `measureCodex` both commands (with the option, then without). In `codex-account.mjs`, `snapshot` runs the second only when Codex ended before it answered `initialize`. A fast exit can show up as a stdin error before `close`, so treat both as ended. Do not ask again after the 8 s timeout (a hung Codex would take 16 s, and the second run would start the plugin sync) or once Codex has answered. Do not match Codex's error text. `codex-trust` stays as it is. Do not remove `git-*` folders that are already in an account.\n\nTests in `moe-account-lease.test.mjs`, through `helper(['codex-sample', ...])` with a fake codex `.mjs` that logs the argv of each start:\n- a Codex that exits 1 on any `features.` argument: prints `subscription`, writes the usage windows, and was started twice, first with the option and then without;\n- a Codex that accepts the option: started once, with it;\n- the existing hanging `codex.cmd` test (Windows only) also asserts one start.\n\n`packages/moe-daemon/src/accounts/cli.test.ts` pins the exact argv in its `fake-run.json` assertion, so add the option there. Its \"no answer\" fake exits 3 and will now be started twice; its expected output does not change.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs",
+        "scripts/tests/moe-account-lease.test.mjs",
+        "packages/moe-daemon/src/accounts/cli.test.ts"
+      ],
+      "modifiedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs",
+        "scripts/tests/moe-account-lease.test.mjs",
+        "packages/moe-daemon/src/accounts/cli.test.ts"
+      ],
+      "note": "Sampling starts with plugins disabled and retries once without the override only after the first app-server closes before answering initialize. The stdin-error path drains replies and waits for close. Tests pin both argv paths, no retry after initialize or timeout, descendant teardown, and stored usage. RED: 3/3 new cases failed on missing override argv. GREEN (native Windows, targeted codex-sample/full Codex window): 5 passed; git diff --check clean.",
+      "startedAt": "2026-12-24T04:13:47.163Z",
+      "completedAt": "2026-12-24T04:15:41.132Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify once with checkRefs[0], from Git Bash on Windows at the root of the tree under test. Its three legs run side by side, take about 3 minutes together and must end with `windows=0 linux=0 daemon=0`.\n\nThen show the first DoD item with the real Codex in WSL and put the output in the step note. This uses a throwaway CODEX_HOME; never point it at an account folder:\n`wsl.exe -e bash -lc 'H=$(mktemp -d /tmp/moe-9e01-XXXXXX); for i in 1 2 3; do node scripts/moe-account-lease.mjs codex-sample codex.1 \"$H\" \"$H/s.json\" codex; done; ls -A \"$H/.tmp\" 2>/dev/null | grep -c \"^git-\"'`\nIt must print `signed_out` three times and then 0. Before the change it prints 3.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Approved checkRefs[0] from Git Bash: windows=0 linux=0 daemon=0 SECS=188. Windows 108 passed/2 skipped; WSL 75 passed/3 skipped; daemon accounts CLI 27 passed. Real WSL Codex 0.162.1 with a fresh throwaway CODEX_HOME: signed_out / signed_out / signed_out / 0 git-* directories. Landing quality gate `bash scripts/tests/parity-check.sh && npm run lint` exited 0.",
+      "startedAt": "2026-12-24T04:15:41.160Z",
+      "completedAt": "2026-12-24T04:19:11.250Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this task's diff. Look hardest at: a second app-server start after a timeout or after an answer; the first process or its pipes still open when the second one starts; a missing codex command, which must still print `unknown` and write no sample.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "scripts/codex-account.mjs"
+      ],
+      "note": "Adversarial review: only child close before an initialize reply can start the fallback; that event follows both process exit and stdio closure. Timeout, spawn error, initialize reply (including error), and later exits cannot restart sampling. Added a done guard so a late stdin error after cleanup does not request a second kill. Missing executable smoke test on Windows and WSL: exit 0, unknown, no sample. Final exact checkRefs[0] again exited 0 (windows=0 linux=0 daemon=0 SECS=188; 108 Windows, 75 WSL and 27 daemon tests passed). Final parity/lint and diff --check clean. Repeated fresh real WSL probe: signed_out x3, 0 new git-*.",
+      "startedAt": "2026-12-24T04:19:11.277Z",
+      "completedAt": "2026-12-24T04:22:56.481Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Bug filed by a worker during task-25da5fbb; planning capacity is free. Tests must use a throwaway CODEX_HOME, and nothing in the owner's real Codex account folders may be deleted.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "LOW",
@@ -23,5 +66,96 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T03:43:23.128Z",
-  "updatedAt": "2026-12-24T03:43:23.128Z"
+  "updatedAt": "2026-12-24T04:23:33.283Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-24T04:04:20.633Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-24T04:04:22.418Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 3
+  },
+  "contextFetchedBy": [
+    "architect-eef8457c",
+    "worker-c83cf41f"
+  ],
+  "tier": "standard",
+  "effort": "xhigh",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6.2-sol",
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-24T04:13:01.244Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "Measured 2026-12-24 with the real codex-sample and throwaway homes, passing the option as part of the command words. codex 0.162.1 in WSL: three runs leave three .tmp/git-* folders without the option and none with it, and sign-in is reported both ways. codex 0.180.0 on Windows: the option is accepted, and no .tmp folder is created.",
+      "codex 0.180.0 on an unknown feature name prints `unknown configuration field` on stderr and exits 1 in about a second, so codex-sample prints `unknown`. codex 0.162.1 ignores an unknown name.",
+      "With the option set, codex 0.162.1 still answers account/rateLimits/read, checked with a fake signed-in home against a local usage server. account/read for a signed-in account was not checked with the real Codex: the fake server's account reply was incomplete, and it failed the same way without the option."
+    ],
+    "checkRefs": [
+      "S=$(mktemp -d); t=\"scripts/tests/moe-account-lease.test.mjs scripts/tests/excellence-seat.test.mjs\"; node --test $t >$S/win.log 2>&1 & w=$!; MSYS_NO_PATHCONV=1 wsl.exe -e bash -lc \"node --test $t\" >$S/wsl.log 2>&1 & l=$!; (mkdir $S/t && git ls-files -z -co --exclude-standard -- scripts packages/moe-daemon | tar --null -T - -c | tar -x -C $S/t && cd $S/t/packages/moe-daemon && npm ci --no-audit --no-fund -q && npx vitest run src/accounts/cli.test.ts) >$S/daemon.log 2>&1; d=$?; wait $w; w=$?; wait $l; l=$?; tail -n 12 $S/*.log; echo \"windows=$w linux=$l daemon=$d SECS=$SECONDS\"; [ \"$w$l$d\" = 000 ]"
+    ]
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "0e9e9886794da1472ac0757e86b0f0ac2ca61e80",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-24T04:13:01.282Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-c83cf41f@2026-12-24T04:13:03Z",
+    "at": "2026-12-24T04:23:33.283Z"
+  },
+  "workStartedAt": "2026-12-24T04:13:47.163Z",
+  "reviewStartedAt": "2026-12-24T04:23:11.920Z",
+  "verification": {
+    "command": "S=$(mktemp -d); t=\"scripts/tests/moe-account-lease.test.mjs scripts/tests/excellence-seat.test.mjs\"; node --test $t >$S/win.log 2>&1 & w=$!; MSYS_NO_PATHCONV=1 wsl.exe -e bash -lc \"node --test $t\" >$S/wsl.log 2>&1 & l=$!; (mkdir $S/t && git ls-files -z -co --exclude-standard -- scripts packages/moe-daemon | tar --null -T - -c | tar -x -C $S/t && cd $S/t/packages/moe-daemon && npm ci --no-audit --no-fund -q && npx vitest run src/accounts/cli.test.ts) >$S/daemon.log 2>&1; d=$?; wait $w; w=$?; wait $l; l=$?; tail -n 12 $S/*.log; echo \"windows=$w linux=$l daemon=$d SECS=$SECONDS\"; [ \"$w$l$d\" = 000 ]",
+    "exitCode": 0,
+    "outputTail": "==> /d/projexts/moes/.scratch/worker-c83cf41f/tmp-mN0HgS/tmp.fMFs8gmpxP/daemon.log <==\n\nadded 77 packages in 5s\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-c83cf41f/tmp-mN0HgS/tmp.fMFs8gmpxP/t/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  27 passed (27)\n   Start at  06:19:58\n   Duration  97.91s (tests 100%)\n\n\n==> /d/projexts/moes/.scratch/worker-c83cf41f/tmp-mN0HgS/tmp.fMFs8gmpxP/win.log <==\n✔ codex-sample gives up on an npm-style codex.cmd that hangs, and ends everything below it (8534.0954ms)\n✔ Codex leases never accept Claude replies or honor Claude cloud overrides (0.3835ms)\n✔ Codex quota samples use only the Codex bucket and explicit provider failures (1.3941ms)\n✔ a full Codex window parks the account without retrying a successful task (634.471ms)\nℹ tests 110\nℹ suites 1\nℹ pass 108\nℹ fail 0\nℹ cancelled 0\nℹ skipped 2\nℹ todo 0\nℹ duration_ms 187026.7547\n\n==> /d/projexts/moes/.scratch/worker-c83cf41f/tmp-mN0HgS/tmp.fMFs8gmpxP/wsl.log <==\n  ---\n  duration_ms: 43.306756\n  ...\n1..68\n# tests 78\n# suites 1\n# pass 75\n# fail 0\n# cancelled 0\n# skipped 3\n# todo 0\n# duration_ms 6129.406457\nwindows=0 linux=0 daemon=0 SECS=188",
+    "reportedAt": "2026-12-24T04:23:11.920Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/codex-account.mjs",
+    "scripts/moe-account-lease.mjs",
+    "scripts/tests/moe-account-lease.test.mjs",
+    "packages/moe-daemon/src/accounts/cli.test.ts"
+  ],
+  "completionSummary": "Codex usage sampling disables plugin sync by default and makes one compatibility retry without the override only after the first app-server closes before answering initialize. A broken stdin waits for close (draining possible replies); timeouts, spawn failures and replies to initialize cannot trigger the fallback. No existing account files were deleted. Regressions cover fallback sign-in/usage, exact argv/order, no retry after initialize or timeout, and Windows tree teardown. Missing codex still returns unknown/exit 0 with no sample on Windows and WSL. Real WSL Codex 0.162.1 with throwaway CODEX_HOME: signed_out three times, zero git-* folders. Final checkRefs[0] exited 0 in 188s: 108 Windows, 75 WSL and 27 daemon tests passed. Parity, lint and git diff --check passed.",
+  "commits": [
+    {
+      "sha": "b01d8c0a92689227a4e3ff424583e980faa7d88e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-c83cf41f@2026-12-24T04:13:03Z",
+      "paths": [
+        "packages/moe-daemon/src/accounts/cli.test.ts",
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs",
+        "scripts/tests/moe-account-lease.test.mjs"
+      ],
+      "recordedBy": "worker-c83cf41f",
+      "recordedAt": "2026-12-24T04:23:33.283Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
