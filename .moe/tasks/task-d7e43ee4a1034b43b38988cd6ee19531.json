@@ -15,7 +15,7 @@
     {
       "stepId": "step-1",
       "description": "Create `src/toolbox/commandResults.ts`: given the project root, a list of command ids and a count, it returns the newest valid results of each id. It never throws; without results an id gets an empty list.\n\n- Folder: `<project root>/logs/moe-tools`. lstat `logs` and `moe-tools`: if either is a link or missing, there are no results. Do not compare real paths, because a project on Windows can already have a folder `Logs`.\n- List the folder once per call. The files of an id are named `<id>.<rest>.json`; the dot keeps `a` and `a-b` apart. Order them by mtime, newest first, not by name: XA-14 changes the names, and moe-tool renames a finished file into place. Read files only until the count is reached.\n- Skip a file that is not a regular file, is over 64 KiB, does not parse, has another `id`, or has a field of the wrong type. Saved fields (XA-13): `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`; `workerId` and `taskId` can be null. XA-14 adds an optional `sourceChanged: true`. Accept unknown fields. Never open `log`.\n- Reuse the guarded read in `readManifest` (`tools/toolbox.ts`: lstat, no link followed, bounded stream): move that part to one function that both call. The refusals of `readManifest` stay as toolbox.test.ts pins them.\n\nTests: the order follows mtime when names and `startedAt` say otherwise; ids `a` and `a-b`; each kind of bad file beside a good older one, which is still returned; no folder. For links, put a valid newer result outside the folder and reach it through a linked file, a linked `moe-tools` and a linked `logs`: it is never returned. Use type 'junction', which needs no right on Windows.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts"
       ],
@@ -23,33 +23,56 @@
         "packages/moe-daemon/src/toolbox/commandResults.ts",
         "packages/moe-daemon/src/toolbox/commandResults.test.ts"
       ],
-      "startedAt": "2026-12-24T00:58:42.450Z"
+      "modifiedFiles": [
+        "packages/moe-daemon/src/toolbox/commandResults.ts",
+        "packages/moe-daemon/src/toolbox/commandResults.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "note": "New reader readCommandResults(root, ids, count) and the shared guarded read readRegularFile, which readManifest now uses too; its refusals are unchanged (toolbox.test.ts 76/76 before any edit there). 25 reader tests pass, tsc clean. 26 mutants of the reader: all caught except the dot in the name prefix, which changes only how many files are read, because the id check gives the same result. Linux (WSL, Node 24): a linked file, a linked moe-tools, a linked logs and a FIFO are all skipped; without the lstat and O_NOFOLLOW guards the linked file outside is returned, so the check is real.",
+      "startedAt": "2026-12-24T00:58:42.450Z",
+      "completedAt": "2026-12-24T01:02:46.688Z"
     },
     {
       "stepId": "step-2",
       "description": "Use the reader in `src/tools/toolbox.ts`. Replies:\n- search and describe, per command: `{ id, purpose, run: \"moe-tool <id>\", command, last? }`. `command` is the entry's run text, because the agent must see its <placeholders>. `lines` is not in the reply. `last` is `{ outcome: 'passed' | 'failed', startedAt, args, commit, localChanges, workerId, text }`, plus `sourceChanged: true` when it was saved. `args` is there because a pass with one argument says nothing about another. In search, `text` is the last 500 characters, since a test run prints its counts at the end. Read results only for the commands that search shows.\n- result with `tool` and no `invocationId`: `{ id, results }`, at most five, each with the fields of `last` plus `exitCode, durationMs, platform, taskId, log`. It ignores the fields that the proxy adds. A disabled command is TOOL_DISABLED; an id that is not a command is INVALID_INPUT and names `invocationId`. Every other result call goes to `readToolInvocation` before the manifest is read, as today.\n- run on a command is still refused; the message now names `moe-tool <id>`.\n\nThe tool description says: `moe-tool <id> [arguments]` in the agent's own shell starts a command, arguments fill the <placeholders> of `command` in order, `last` is its last saved result, and a result is information, not proof. Keep the search-first sentence that a test pins. Update the schema texts of `tool` and `invocationId`; add no new input field, a test pins the list. Correct the module comment.\n\nTests in toolbox.test.ts: update the replies in the `shared commands` block. New: `last` in search and describe, and no `last` key without a result; a 4096-character text is cut to its last 500 in search only; six results give five, newest first, through McpAdapter for the five roles, each with and without a held task and with attemptId, generation, sessionId and workerId; disabled, unknown and VM tool ids. The invocation block passes unchanged.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts",
         "packages/moe-daemon/src/tools/toolbox.test.ts"
-      ]
+      ],
+      "modifiedFiles": [
+        "packages/moe-daemon/src/tools/toolbox.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/toolbox/commandResults.test.ts"
+      ],
+      "note": "search, describe and result use the reader as planned. The new tests were run against the old handler first: 26 failed, 63 passed. Now 89/89 in toolbox.test.ts and 25/25 reader tests, on Windows before a small refactor of the text cut and on Linux after it; the invocation block is unchanged. 18 mutants of the handler, one per behaviour, all caught. One detail beyond the plan: the 500-character cut drops half of a surrogate pair, because such text is not valid JSON for some clients. docs/MCP_SERVER.md and TOOLBOX.md still describe the old replies; XA-11 (task-7d18411b) owns them.",
+      "startedAt": "2026-12-24T01:02:46.708Z",
+      "completedAt": "2026-12-24T01:09:37.765Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification: run `executionContract.checkRefs[0]` in Git Bash from the task worktree. It tests the uncommitted files in a snapshot outside the checkout. Pass: two test files green and `EXIT=0`. Then run the landed `scripts/moe-tool.mjs` once in a scratch project and read its file with the new reader: the fields that XA-13 landed must match the ones this plan names.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "checkRefs[0] verbatim in Git Bash on the final files: 2 test files, 114 tests passed, tsc clean, SECS=170 EXIT=0. The landed scripts/moe-tool.mjs ran in a scratch project on Windows and on Linux, one passing and one failing (exit 3) run each: the reader accepted all four files, with every field the plan names, non-ASCII arguments included. Also on Linux: src/toolbox, src/tools and src/server, 171 files, 4181 tests passed, and the real-proxy toolbox integration test, 3 passed.",
+      "startedAt": "2026-12-24T01:09:37.784Z",
+      "completedAt": "2026-12-24T01:17:27.552Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look for: one bad or vanished file that makes the whole reply fail, a file that is opened outside `logs/moe-tools`, a folder with thousands of files where search reads more than it needs, and any change in a reply of a manifest without commands.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Review done before the final gate run; its one code change (the handler was 51 lines, now 50) is in the gated files. (1) A bad or vanished file is skipped at lstat, open and parse; the damaged-file case is tested in the reader and in a search and describe reply. (2) Links: the file, moe-tools and logs are each tested, and a FIFO was tried on Linux; the log path in a result is never opened. (3) 20 commands with 250 results each: 20 files opened, 210 ms on Linux and 60 ms on Windows. (4) A manifest without commands reads no result and keeps its reply; the existing tests for that are unchanged. Considered, no code added: `last` does not say that the text of the command changed after the run (only its commit tells); args are not cut in search, and the 64 KiB file limit bounds them.",
+      "startedAt": "2026-12-24T01:17:27.575Z",
+      "completedAt": "2026-12-24T01:17:31.508Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-9ed3085a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -73,7 +96,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-24T00:58:42.450Z",
+  "updatedAt": "2026-12-24T01:18:09.067Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:13.536Z",
@@ -82,7 +105,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T19:15:16.818Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 4
+    "plannedDistinctFileCount": 4,
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -92,7 +116,12 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T19:18:50.908Z",
   "executionContract": {
@@ -119,11 +148,45 @@
   "planApprovedAt": "2026-12-23T19:18:50.952Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3c03da39@2026-12-23T19:15:05Z",
-    "at": "2026-12-23T19:19:24.393Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-9ed3085a@2026-12-24T00:58:22Z",
+    "at": "2026-12-24T01:18:09.067Z"
   },
-  "workStartedAt": "2026-12-24T00:58:42.450Z"
+  "workStartedAt": "2026-12-24T00:58:42.450Z",
+  "reviewStartedAt": "2026-12-24T01:17:42.600Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); D=packages/moe-daemon; git archive HEAD $D examples scripts docs | tar -x -C \"$S\"; cp --parents $D/src/{toolbox/commandResults,tools/toolbox}{,.test}.ts \"$S\"; cd \"$S/$D\"; export NO_COLOR=1; npm ci --no-audit --no-fund --loglevel=error; R=0; npx tsc --noEmit -p . & T=$!; npx vitest run src/toolbox/commandResults.test.ts src/tools/toolbox.test.ts || R=1; wait $T || R=1; echo \"SECS=$SECONDS EXIT=$R\"; exit $R)",
+    "exitCode": 0,
+    "outputTail": " Test Files  2 passed (2)\n      Tests  114 passed (114)\n   Start at  03:16:11\n   Duration  66.02s (tests 98%, transform 1%)\n\nSECS=170 EXIT=0",
+    "reportedAt": "2026-12-24T01:17:42.600Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "packages/moe-daemon/src/toolbox/commandResults.ts",
+    "packages/moe-daemon/src/toolbox/commandResults.test.ts",
+    "packages/moe-daemon/src/tools/toolbox.ts",
+    "packages/moe-daemon/src/tools/toolbox.test.ts"
+  ],
+  "completionSummary": "moe.toolbox now shows the saved results of shared commands. New reader src/toolbox/commandResults.ts; src/tools/toolbox.ts uses it.\n- search and describe, per command: { id, purpose, run: \"moe-tool <id>\", command, last? }. No result, no `last`. In search the text is its last 500 characters.\n- result with a command id: the last five results, newest first by file mtime. With an invocationId, or without tool, it goes to readToolInvocation as before.\n- A damaged, oversized (over 64 KiB) or linked file is skipped. readManifest shares the guarded read; its refusals are unchanged.\n\nEVIDENCE: checkRefs[0] in Git Bash on the final files: 114/114 tests, tsc clean, SECS=170 EXIT=0. On Linux: src/toolbox + src/tools + src/server 4181 passed, 16 skipped; real-proxy toolbox test 3/3. parity-check.sh and lint: exit 0. The new handler tests failed first against the old handler (26 failed). 44 mutants: all caught except the dot in the file-name prefix, which gives the same results because the id is checked too. The landed moe-tool was run on Windows and Linux, and the reader accepted its files.\n\nDoD 4, links: on Windows the linked-file case cannot fail, because a junction to a file never opens. The linked folders prove it there; on Linux I removed the guard and the outside file was returned.\n\nFOR QA: `command` (the run text) and `args` are in the reply because the plan says so; contract 6 does not list them. The 500-character cut drops half of a surrogate pair. `last` does not tell when the text of the command changed after the run. The invocation tests start Node processes; on this busy host a bare `node -e 0` took 18 s, so a slow gate is not from this change. docs/MCP_SERVER.md and TOOLBOX.md still show the old replies: XA-11 (task-7d18411b) owns them.",
+  "commits": [
+    {
+      "sha": "11476fa5663ec5dcf3534a579cd277a9d1ff9389",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-9ed3085a@2026-12-24T00:58:22Z",
+      "paths": [
+        "packages/moe-daemon/src/toolbox/commandResults.test.ts",
+        "packages/moe-daemon/src/toolbox/commandResults.ts",
+        "packages/moe-daemon/src/tools/toolbox.test.ts",
+        "packages/moe-daemon/src/tools/toolbox.ts"
+      ],
+      "recordedBy": "worker-9ed3085a",
+      "recordedAt": "2026-12-24T01:18:09.067Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

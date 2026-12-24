@@ -11,17 +11,25 @@
     {
       "stepId": "step-1",
       "description": "In `scripts/moe-agent.ps1`, lower-case `$Role` (`ToLowerInvariant()`) for every role, once, directly before the `if ($Role -eq 'excellence')` block near the top. Move that block's comment about ValidateSet there and remove its own `$Role = 'excellence'`. The generated worker ID and every later use then get the spelling that `roleFromWorkerId` matches. Do not change the daemon, an explicit `-WorkerId`, or moe-agent.sh, which already refuses mixed case.\n\nTests in `scripts/tests/excellence-seat.test.mjs`, Windows only, write them first and see them fail: launch `-Role QA` with powershell.exe and `-Role Architect` with pwsh.exe, both without `-WorkerId`. Reuse `launch()` with an optional role. These seats do not turn off claiming and looping by themselves, so the driver passes `-AutoClaim:$false -NoLoop -Interactive:$false` and not `-Loop`. Assert that the workerId of `join_team` matches `/^qa-[a-f0-9]{8}$/` and `/^architect-[a-f0-9]{8}$/`, case-sensitive, and that the CLI ran once. The existing `-Role Excellence` row must stay green.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.ps1",
         "scripts/tests/excellence-seat.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "Added Windows-only mixed-case QA/Architect launch rows and lower-cased Role once before the Excellence-specific block. Initial isolated QA row reached the expected qa-<8 hex> join_team ID but its fake CLI process timed out after launch (150s); investigate/verify with full planned gate.",
+      "startedAt": "2026-12-24T00:59:12.547Z",
+      "completedAt": "2026-12-24T01:08:58.670Z"
     },
     {
       "stepId": "step-2",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1`. It exits 0, and the two new rows are not skipped. In WSL they do not exist, so a run there proves nothing for this task.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-24T01:08:58.699Z"
     },
     {
       "stepId": "step-3",
@@ -31,8 +39,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-c83cf41f",
+  "status": "BLOCKED",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -44,7 +52,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:43:29.542Z",
-  "updatedAt": "2026-12-24T00:58:39.889Z",
+  "updatedAt": "2026-12-24T01:17:28.817Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:26.167Z",
@@ -53,11 +61,13 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T22:00:44.271Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 2
+    "plannedDistinctFileCount": 2,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
-    "worker-c83cf41f"
+    "worker-c83cf41f",
+    "governor-29e35503"
   ],
   "dependsOn": [
     "task-60cc22a6290f4b11a50c76b668e35802",
@@ -67,7 +77,9 @@
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6-luna",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:02:23.939Z",
   "executionPolicySnapshot": {
@@ -89,5 +101,11 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-1e17afb8@2026-12-23T22:00:37Z",
     "at": "2026-12-23T22:02:51.793Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T00:59:12.547Z",
+  "blockedReason": "The planned Windows gate cannot be completed safely: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs` hangs in the QA mixed-case launch until the helper's 150-second timeout, after printing `Launching claude CLI...`; the exact full command therefore does not pass. Both parity checks independently passed. The launch harness/process hang needs diagnosis before verification can be claimed.",
+  "blockedOnTaskIds": null,
+  "blockedResourceId": null,
+  "blockedFromStatus": "WORKING",
+  "blockedAt": "2026-12-24T01:17:25.016Z"
 }
