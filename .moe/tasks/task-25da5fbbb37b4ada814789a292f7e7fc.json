@@ -103,7 +103,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -116,7 +116,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T02:55:32.090Z",
-  "updatedAt": "2026-12-24T03:44:17.941Z",
+  "updatedAt": "2026-12-24T03:50:35.267Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T03:12:37.568Z",
@@ -126,11 +126,14 @@
     "firstClaimAt": "2026-12-24T03:12:42.925Z",
     "plannedStepCount": 6,
     "plannedDistinctFileCount": 9,
-    "executedStepCount": 6
+    "executedStepCount": 6,
+    "doneAt": "2026-12-24T03:50:17.207Z",
+    "wallClockMs": 2254282
   },
   "contextFetchedBy": [
     "architect-3c03da39",
-    "worker-fd09310e"
+    "worker-fd09310e",
+    "qa-ea1df29e"
   ],
   "tier": "heavy",
   "effort": "xhigh",
@@ -177,10 +180,11 @@
   "approvedPlanRevision": 1,
   "workStartedAt": "2026-12-24T03:23:31.320Z",
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-24T03:23:13Z",
-    "at": "2026-12-24T03:44:17.941Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-24T03:44:24Z",
+    "at": "2026-12-24T03:50:35.267Z"
   },
   "reviewStartedAt": "2026-12-24T03:43:54.161Z",
   "verification": {
@@ -226,5 +230,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T03:50:17.207Z",
+  "reviewCompletedAt": "2026-12-24T03:50:17.207Z",
+  "reviewSummary": "Reviewed commit 0e9e9886 (on origin/moe/work-2026-10-24): 9 files, +192/-39, net 153. It matches the plan, and no trust entry or answer is written for the user.\n\nGate checkRefs[0], re-run verbatim: windows=0 linux=0 parity=0 in 4m52s. Windows 342 tests, 340 pass, 0 fail, 2 skipped (both need symlinks or POSIX permissions). Linux 42/42. npm run lint passes.\n\nDoD 1 (the launcher says what it is waiting for): met.\n- Helper with the real Codex and throwaway homes, Windows 0.180.0 and WSL 0.162.1: no entry = untrusted, trusted = trusted, trust_level untrusted = untrusted. On Windows a folder without .codex and a missing command give unknown, and config.toml stays unchanged.\n- Both real launchers (Git Bash, Windows PowerShell 5.1) with the real codex.exe and a fake daemon that leases codex.1, which no landed test covers. The leased and default homes disagreed on trust, and the answer followed the leased one. Untrusted: the console [WARN] and one #governors message per launch, before Codex starts, naming codex.1 and never the account folder. Trusted: silent.\n- Not checked again here: the trust question on screen. That codex run had no terminal, so it exited with \"stdin is not a terminal\".\n\nDoD 2 (exec and trusted launches as today): met. The check is called only in the interactive Codex branch. The exec rows assert it is never asked, and the trusted rows are silent and launch the TUI.\n\nDoD 3 (test fails without the fix): met. With the parent commit's launchers and the new test, all 6 trust rows fail (3 on Git Bash, 3 on PowerShell 5.1).\n\nAlso checked: both launchers and both postflight files parse, and the ps1 BOM is kept. The scenario Z fakes (sh and ps1), run by hand, ignore app-server and still record a launch. The scenario AH fakes I only read. The full postflight suites were not run (nightly only, per the gate budget rail).\n\nComplexity pass: nothing to cut.",
+  "requiredCheckAtDone": null
 }
