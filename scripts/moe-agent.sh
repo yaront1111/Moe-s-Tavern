@@ -9815,6 +9815,27 @@ announce_account_untrusted() {
     return 0
 }
 
+# Before an interactive Codex launch. In a folder its login does not trust, Codex's
+# TUI asks first, also with --yolo, and starts no session until someone answers. Its
+# full-screen question hides this console line, so #governors gets the same fact.
+# Moe never answers for the user and never writes trust into a Codex account.
+# agent_git_exec gives the check the launch's own CODEX_HOME.
+warn_codex_folder_trust() {
+    local folder="${CLI_ROOT:-$PROJECT}" who="The default Codex login" trust fact rpc_args
+    trust=$(agent_git_exec "$NODE_CMD" "$ACCOUNT_HELPER" codex-trust "$folder" "$COMMAND_BIN" "${COMMAND_ARGV[@]}" 2>/dev/null) || trust=""
+    if [ "$trust" = trusted ]; then return 0; fi
+    if [ "$trust" != untrusted ]; then
+        printf '%b[WARN]%b %s\n' "$YELLOW" "$NC" "Could not check whether Codex trusts $folder. If it does not, Codex asks in this terminal before the session starts."
+        return 0
+    fi
+    if [ -n "$ACCOUNT_LEASED_ID" ]; then who="Account $ACCOUNT_LEASED_ID"; fi
+    fact="$who does not trust $folder. Codex asks about this folder, and the seat starts no session until someone answers in its terminal."
+    printf '%b[WARN]%b %s\n' "$YELLOW" "$NC" "MOE_CODEX_FOLDER_UNTRUSTED: $fact"
+    rpc_args=$($PYTHON_CMD -c "import json,sys; print(json.dumps({'channel':'governors','workerId':sys.argv[1],'content':sys.argv[2]}))" \
+        "$WORKER_ID" "@governors $WORKER_ID: MOE_CODEX_FOLDER_UNTRUSTED - $fact" 2>/dev/null || true)
+    moe_rpc chat_send "$rpc_args" > /dev/null 2>&1 || true
+}
+
 # Sets ACCOUNT_LEASED_ID and ACCOUNT_LEASED_DIR, or leaves them empty to launch
 # unrotated. moe-account-lease.mjs reads the reply and maps the directory to
 # this machine (a Windows path becomes its /mnt form under WSL).
@@ -12220,6 +12241,7 @@ $PROMPT_BODY"
             echo "Starting Codex (interactive TUI)..."
             echo ""
             echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' $(printf '%q ' "${CODEX_TASK_ARGS[@]}")-C \"${CLI_ROOT:-$PROJECT}\" \"<prompt>\""
+            warn_codex_folder_trust
             start_moe_usage_receipt codex interactive
             set +e
 

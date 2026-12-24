@@ -1,5 +1,5 @@
-// Host Codex only. Ask the local app-server for account metadata and quota.
-// Only a sign-in classification and numeric usage windows leave this process.
+// Host Codex only. Ask the local app-server for account metadata, quota and folder trust.
+// Only a sign-in or trust classification and numeric usage windows leave this process.
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import os from 'node:os';
@@ -34,25 +34,22 @@ function endTree(child) {
   spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 30_000 });
 }
 
-function snapshot(plan, dir) {
+// One app-server conversation. `onReply` gets each reply after the initialize handshake (id 1) and
+// calls finish(answer). An error reply, an exit or 8 s without an answer resolves undefined.
+function askCodex(plan, env, onReply) {
   return new Promise((resolve) => {
-    const env = { ...process.env, CODEX_HOME: dir };
-    for (const name of Object.keys(env)) {
-      if (/^(CODEX_(API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SQLITE_HOME|THREAD_ID)|OPENAI_(API_KEY|BASE_URL))$/i.test(name)) delete env[name];
-    }
     const child = spawn(plan.file, plan.args, { shell: plan.shell, cwd: os.homedir(), env,
       stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     const lines = createInterface({ input: child.stdout });
-    let state = 'unknown';
     let done = false;
-    const finish = (windows = {}) => {
+    const finish = (answer) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       lines.close();
       child.stdin.end();
       if (child.pid && child.exitCode === null) endTree(child);
-      resolve({ state, windows });
+      resolve(answer);
     };
     const timer = setTimeout(() => finish(), 8000);
     child.on('error', () => finish());
@@ -64,20 +61,46 @@ function snapshot(plan, dir) {
       try { reply = JSON.parse(line); } catch { return; }
       if (done || reply.id == null) return;
       if (reply.error) return finish();
-      if (reply.id === 1) {
-        send('initialized', undefined);
-        send('account/read', 2, { refreshToken: false });
-      } else if (reply.id === 2) {
-        const account = reply.result?.account;
-        if (account === null) state = 'signed_out';
-        else if (account?.type === 'apiKey') state = 'other';
-        else if (account?.type === 'chatgpt') state = 'subscription';
-        if (state !== 'subscription') return finish();
-        send('account/rateLimits/read', 3);
-      } else if (reply.id === 3) finish(codexWindows(reply.result));
+      if (reply.id === 1) send('initialized', undefined);
+      onReply(reply, send, finish);
     });
     send('initialize', 1, { clientInfo: { name: 'moe', version: '1' } });
   });
+}
+
+async function snapshot(plan, dir) {
+  const env = { ...process.env, CODEX_HOME: dir };
+  for (const name of Object.keys(env)) {
+    if (/^(CODEX_(API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SQLITE_HOME|THREAD_ID)|OPENAI_(API_KEY|BASE_URL))$/i.test(name)) delete env[name];
+  }
+  let state = 'unknown';
+  const windows = await askCodex(plan, env, ({ id, result }, send, finish) => {
+    if (id === 1) send('account/read', 2, { refreshToken: false });
+    else if (id === 2) {
+      const account = result?.account;
+      if (account === null) state = 'signed_out';
+      else if (account?.type === 'apiKey') state = 'other';
+      else if (account?.type === 'chatgpt') state = 'subscription';
+      if (state !== 'subscription') return finish();
+      send('account/rateLimits/read', 3);
+    } else if (id === 3) finish(codexWindows(result));
+  });
+  return { state, windows: windows ?? {} };
+}
+
+// Whether the login in the caller's environment trusts `folder`. Codex turns the project's config
+// layer off, with a reason, in a folder where its TUI stops to ask. Codex itself decides: it matches
+// trust entries through the git root, worktrees and managed config. No trust entry is written.
+export async function codexTrust(plan, folder) {
+  if (!plan || !folder) return 'unknown';
+  const layers = await askCodex(plan, process.env, ({ id, result }, send, finish) => {
+    if (id === 1) send('config/read', 2, { includeLayers: true, cwd: folder });
+    else if (id === 2) finish(result?.layers);
+  });
+  // A folder without a .codex directory has no project layer, so nothing says whether Codex will ask.
+  const project = Array.isArray(layers) ? layers.filter((layer) => layer?.name?.type === 'project') : [];
+  if (project.length === 0) return 'unknown';
+  return project.some((layer) => layer.disabledReason) ? 'untrusted' : 'trusted';
 }
 
 export async function measureCodex(plan, id, dir, file, writeSample, holdsRefusal) {

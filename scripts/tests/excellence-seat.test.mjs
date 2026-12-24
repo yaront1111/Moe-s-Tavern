@@ -3,6 +3,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -24,6 +25,7 @@ const forward = p => p.replaceAll('\\', '/');
 
 // Use the proxy's log so the order relative to registration and teardown is observable.
 function fakeCli(args) {
+  if (args.at(-1) === 'app-server') return fakeAppServer();
   // Read Codex's private file before the wrapper removes it. Git Bash leaves a
   // POSIX path alone when embedded in a sentence, unlike a standalone argument.
   let file = args.at(-1)?.match(/^First read the private session context file at (.+?)\. It contains/)?.[1];
@@ -34,12 +36,28 @@ function fakeCli(args) {
   process.exitCode = Number(process.env.FAKE_EXIT);
 }
 
-async function launch(t, engine, { cli, fail, model, pin, role }) {
+// The replies of codex 0.180's app-server to the launcher's folder-trust question.
+function fakeAppServer() {
+  assert.ok(process.argv.includes('features.plugins=false'), 'a short run must not start the plugin sync');
+  createInterface({ input: process.stdin }).on('line', line => {
+    const { method, id, params } = JSON.parse(line);
+    fs.appendFileSync(process.env.FAKE_CALL_LOG, JSON.stringify({ tool: 'app-server', method, params }) + '\n');
+    if (id == null) return;
+    const project = { name: { type: 'project' }, ...(process.env.FAKE_TRUST === 'untrusted' && { disabledReason: 'fixture' }) };
+    const layers = [{ name: { type: 'user' } }, ...(process.env.FAKE_TRUST === 'no .codex folder' ? [] : [project])];
+    console.log(JSON.stringify(method === 'config/read' && process.env.FAKE_TRUST === 'error'
+      ? { id, error: { code: -32600, message: 'fixture' } }
+      : { id, result: method === 'config/read' ? { layers } : {} }));
+  });
+}
+
+// `trust` is the fake app-server's answer, and opens the TUI.
+async function launch(t, engine, { cli, fail, model, pin, role, trust }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-xa-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const project = path.join(root, 'repo');
   const sh = engine === bash;
-  const exe = path.join(root, cli + (sh ? '' : '.ps1'));
+  const exe = path.join(root, cli + (sh ? '' : trust ? '.cmd' : '.ps1'));
   const log = path.join(root, 'calls.jsonl');
   const env = {
     ...clean, HOME: root, USERPROFILE: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
@@ -47,7 +65,7 @@ async function launch(t, engine, { cli, fail, model, pin, role }) {
     MOE_POSTFLIGHT_TEST_ALLOW_WORKTREE_WRAPPER: '1', MOE_ACCOUNT_ROTATION: 'off',
     MOE_DISABLE_HEARTBEAT: '1', MOE_DISABLE_ARGV_PROBE: '1', MOE_COPILOT_EFFORT: 'high',
     FAKE_CALL_LOG: log, FAKE_EXIT: fail ? '7' : '0', FAKE_SCRIPT: forward(source), FAKE_EXE: exe,
-    FAKE_LAUNCHER: path.join(scripts, 'moe-agent.ps1'),
+    FAKE_LAUNCHER: path.join(scripts, 'moe-agent.ps1'), FAKE_TRUST: trust ?? '',
   };
   if (cli === 'codex') {
     // No account config (or trust entry): Codex would only use argv for these settings.
@@ -64,11 +82,14 @@ async function launch(t, engine, { cli, fail, model, pin, role }) {
   }));
   fs.writeFileSync(exe, sh ? '#!/bin/sh\nexec node "$FAKE_SCRIPT" cli "$@"\n'
     : '& node $env:FAKE_SCRIPT cli @args\nexit $LASTEXITCODE\n', { mode: 0o755 });
+  // npm's shim. On Windows the trust check runs it from Git Bash too, beside the sh one.
+  if (win && trust) fs.writeFileSync(path.join(root, cli + '.cmd'), '@node "%FAKE_SCRIPT%" cli %*\r\n');
   let args;
   if (sh) {
     args = [forward(path.join(scripts, 'moe-agent.sh')), '--role', 'excellence', '--project', forward(project),
       '--command', forward(exe), '--worker-id', workerId, '--no-start-daemon', '--loop'];
     if (fail) args.push('--no-interactive');
+    if (trust) args.push('--interactive');
     if (pin) args.push('--model', pin);
   } else {
     // A driver can pass an explicit false switch even on Windows PowerShell 5.1.
@@ -76,14 +97,14 @@ async function launch(t, engine, { cli, fail, model, pin, role }) {
     const seat = role ? `-Role ${role}` : engine === 'pwsh.exe' ? '-Role Excellence' : `-Role excellence -WorkerId ${workerId}`;
     const safety = role ? ' -AutoClaim:$false -NoLoop -Interactive:$false' : ' -Loop';
     fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'\n& $env:FAKE_LAUNCHER ${seat} -Project . -Command $env:FAKE_EXE -NoStartDaemon${safety}` +
-      (fail ? ' -Interactive:$false' : '') + (pin ? ' -Model ' + pin : '') + '\nexit $LASTEXITCODE\n');
+      (fail ? ' -Interactive:$false' : trust ? ' -Interactive' : '') + (pin ? ' -Model ' + pin : '') + '\nexit $LASTEXITCODE\n');
     args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', driver];
   }
   const { stdout, stderr } = await promisify(execFile)(engine, args, { cwd: project, env, timeout: 150_000 });
   assert.ok(fs.existsSync(log), stdout + stderr);
   const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map(row => JSON.parse(row));
   const codexConfig = cli === 'codex' ? fs.readFileSync(path.join(project, '.codex', 'config.toml'), 'utf8') : null;
-  return { calls, stdout, codexConfig };
+  return { calls, stdout, codexConfig, project };
 }
 
 const cases = [
@@ -174,6 +195,14 @@ async function parityWithoutEvidence(t, engine, launcher) {
 
 if (process.argv[2] === 'cli') fakeCli(process.argv.slice(3));
 else describe('Excellence', { concurrency: 4 }, () => {
+  // Codex lists a project layer only for a folder with a .codex directory.
+  test('codex-trust does not call a folder without a project layer trusted', t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-trust-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+    const answer = execFileSync(process.execPath, [path.join(scripts, 'moe-account-lease.mjs'), 'codex-trust', root, source, 'cli'],
+      { env: { ...clean, FAKE_CALL_LOG: path.join(root, 'calls.jsonl'), FAKE_TRUST: 'no .codex folder' }, encoding: 'utf8' });
+    assert.equal(answer.trim(), 'unknown');
+  });
   for (const engine of win ? [bash, 'powershell.exe', 'pwsh.exe'] : [bash]) {
     test(`${engine} Claude worker keeps its tools`, () => {
       assert.deepEqual(workerArgs(engine), ['--model', 'test']);
@@ -201,13 +230,36 @@ else describe('Excellence', { concurrency: 4 }, () => {
           return;
         }
         const claude = row.cli === 'claude';
-        if (row.cli === 'codex') checkCodexOverrides(args, codexConfig);
+        if (row.cli === 'codex') {
+          checkCodexOverrides(args, codexConfig);
+          assert.ok(!calls.some(c => c.tool === 'app-server') && !/whether Codex trusts/.test(stdout), 'exec never asks about trust');
+        }
         assert.equal(args.includes(claude ? '--print' : 'exec'), !claude || !!row.fail);
         const i = args.indexOf(claude ? '--model' : '-m');
         assert.notEqual(i, -1);
         assert.equal(args[i + 1], row.pin ?? row.model ?? 'claude-opus-5-6');
         checkPrompt(relevant[2], claude, id);
         assert.doesNotMatch(stdout, /Starting .* with auto-claim/);
+      });
+    }
+    for (const trust of engine === 'pwsh.exe' ? [] : ['untrusted', 'trusted', 'error']) {
+      test(`${engine} codex opens the TUI after the folder-trust answer: ${trust}`, async t => {
+        const { calls, stdout, project } = await launch(t, engine, { cli: 'codex', trust });
+        const asked = calls.filter(c => c.method === 'config/read').map(c => c.params);
+        assert.deepEqual(asked.map(p => [p.includeLayers, fs.realpathSync.native(p.cwd)]), [[true, fs.realpathSync.native(project)]]);
+        const tui = calls.findIndex(c => c.tool === 'cli');
+        assert.ok(tui !== -1, 'the TUI launches');
+        assert.ok(!calls[tui].args.includes('exec'));
+        assert.equal(/\[WARN\]\S* MOE_CODEX_FOLDER_UNTRUSTED: The default Codex login does not trust /.test(stdout), trust === 'untrusted');
+        assert.equal(/\[WARN\]\S* Could not check whether Codex trusts /.test(stdout), trust === 'error');
+        const told = calls.filter(c => c.tool === 'chat_send' && /governors|MOE_CODEX/.test(JSON.stringify(c.args)));
+        assert.equal(told.length, trust === 'untrusted' ? 1 : 0);
+        for (const chat of told) {
+          assert.equal(chat.args.channel, 'governors');
+          assert.match(chat.args.content, new RegExp(`^@governors ${workerId}: MOE_CODEX_FOLDER_UNTRUSTED - The default Codex login does not trust .*repo\\. `));
+          assert.doesNotMatch(chat.args.content, /\.codex/, 'never the account folder');
+          assert.ok(calls.indexOf(chat) < tui, 'the message goes out before the TUI blocks the launcher');
+        }
       });
     }
   }

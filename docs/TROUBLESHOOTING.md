@@ -594,6 +594,30 @@ uses it, such as a forgotten shell loop. For a Gradle or Kotlin daemon the advic
 stdout itself. In a seat started by hand from a Microsoft Store (MSIX) PowerShell 7, npm's `codex.ps1` starts
 codex outside the job, so the wrapper ends no leftovers there and prints only `MOE_CLI_PIPE_DETACHED`.
 
+### Interactive Codex seat waits at the folder-trust question: `MOE_CODEX_FOLDER_UNTRUSTED`
+
+**Symptom:** an interactive codex seat (a governor, or any role started with `-Interactive`/`--interactive`) does no
+work. `#governors` has a line from it:
+
+```
+@governors <workerId>: MOE_CODEX_FOLDER_UNTRUSTED - Account codex.2 does not trust <folder>. Codex asks about this folder, and the seat starts no session until someone answers in its terminal.
+```
+
+The launcher prints the same fact as a `[WARN]` line, but Codex's full-screen question covers it until someone answers.
+
+**Cause:** the Codex account of this launch has no trust entry for the folder, or marks it `untrusted`. Codex asks in
+both cases, also with `--yolo`, before it starts a session or an MCP server. `codex exec` seats are never asked. The
+launcher finds out by asking Codex itself (`scripts/moe-account-lease.mjs codex-trust`). Moe never answers the question
+for you and never writes trust into a Codex account.
+
+**Fix:** answer in the seat's terminal, and the session starts. `Trust and continue` is saved in that account, so later
+launches do not ask. `Open restricted` is not saved, so Codex asks again at the next launch. With account rotation each
+account needs its own answer.
+
+`[WARN] Could not check whether Codex trusts <folder>` means Codex gave no usable answer within 8 seconds, the folder
+has no `.codex` directory, or the seat's command is a `.ps1` file, which the check does not run. The seat launches as
+usual and nothing is posted, so look at its terminal if it does no work.
+
 ### Copilot seat stops with a `MOE_COPILOT_*` or `MOE_CLI_ARGV_REJECTED` line
 
 **Symptom:** a copilot seat (`agentCommand` `copilot`, or `--command copilot`) prints one of the `[ERROR]` lines

@@ -38,6 +38,9 @@
 //                                                else exit 3 with MOE_VM_CREDENTIAL_UNAVAILABLE reason=<reason>
 //   vm-credential-state <id> <configDir> <claude command...>
 //                                                minted | signin<TAB><expiresAt ISO> | unavailable<TAB><reason>, never a credential
+//   codex-trust <folder> <codex command...>      trusted | untrusted | unknown: whether the Codex login of the caller's
+//                                                CODEX_HOME trusts the folder. Codex answers (codex-account.mjs), and
+//                                                no trust entry is written
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,7 +66,8 @@ const OFF_RE = /^(0|false|off|no)$/i;
 const UNREADABLE = 'unavailable\tunreadable reply from the daemon';
 const USAGE = 'usage: node moe-account-lease.mjs gate | pick | signin-state <configDir> <claude command...> '
   + '| trust <configDir> <projectDir> [<launchDir>] | statusline | statusline-settings <file> | vm-credential <id> '
-  + '| vm-credential <id> <configDir> <claude command...> | vm-credential-state <id> <configDir> <claude command...> | retry-sec';
+  + '| vm-credential <id> <configDir> <claude command...> | vm-credential-state <id> <configDir> <claude command...> | retry-sec '
+  + '| codex-trust <folder> <codex command...>';
 const MAX_CONFIG_BYTES = 16 * 1024 * 1024;
 const TRUST_LOCK_WAIT_MS = 2000;
 const TRUST_POLL_MS = 50;
@@ -205,7 +209,8 @@ function quoteForCmd(word) {
  * Windows the command is resolved first (findWindowsCommand); an .exe/.com runs
  * directly and anything else (npm's claude.cmd shim) through cmd.exe, which
  * expands %VAR% even inside quotes and has no escape for '"', so a word
- * carrying either is not run at all.
+ * carrying either is not run at all. Neither is a .ps1: cmd.exe would open it
+ * with its file association instead of running it.
  */
 export function claudeCommand(words, tail, env = process.env, platform = process.platform, exists = isFile) {
   const [bin, ...rest] = words;
@@ -214,7 +219,7 @@ export function claudeCommand(words, tail, env = process.env, platform = process
   if (/\.[cm]?js$/i.test(bin)) return exists(bin) ? { file: process.execPath, args: [bin, ...args], shell: false } : null;
   if (platform !== 'win32') return { file: bin, args, shell: false };
   const found = findWindowsCommand(bin, env, exists);
-  if (found === null) return null;
+  if (found === null || /\.ps1$/i.test(found)) return null;
   if (/\.(exe|com)$/i.test(found)) return { file: found, args, shell: false };
   const line = [found, ...args];
   if (line.some((word) => /["%!\r\n]/.test(word))) return null;
@@ -820,11 +825,16 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
+    const codexServer = (words, ...extra) => claudeCommand(words, ['-c', 'cli_auth_credentials_store=file', ...extra, 'app-server']);
     if (process.argv[2] === 'codex-sample') {
       const { measureCodex } = await import('./codex-account.mjs');
       const [, , , id, dir, sample, ...words] = process.argv;
-      const plan = claudeCommand(words, ['-c', 'cli_auth_credentials_store=file', 'app-server']);
-      console.log(await measureCodex(plan, id, dir, sample, writeSample, holdsRefusal));
+      console.log(await measureCodex(codexServer(words), id, dir, sample, writeSample, holdsRefusal));
+    } else if (process.argv[2] === 'codex-trust') {
+      const { codexTrust } = await import('./codex-account.mjs');
+      const [, , , folder, ...words] = process.argv;
+      // Codex starts a plugin sync, and ending it this soon leaves a partial clone in CODEX_HOME.
+      console.log(await codexTrust(codexServer(words, '-c', 'features.plugins=false'), folder));
     } else process.exitCode = main(process.argv.slice(2));
   } catch (error) {
     console.error(`moe-account-lease: ${error.message}`);

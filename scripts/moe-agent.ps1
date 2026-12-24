@@ -10524,6 +10524,21 @@ function Get-MoeAccountProbeWords {
     if ($script:MoeProtectedCli) { return @([IO.Path]::Combine([IO.Path]::GetDirectoryName($Command), [IO.Path]::GetFileNameWithoutExtension($Command))) }
     return @($Command) + @($CommandArgs | Where-Object { $null -ne $_ })
 }
+# Twin: warn_codex_folder_trust, which says why. Set-MoeAccountEnv has already set a
+# leased account's CODEX_HOME.
+function Write-MoeCodexFolderTrust {
+    $folder = $script:cliRoot
+    $trust = Invoke-MoeAccountHelper -HelperArgs (@('codex-trust', $folder) + (Get-MoeAccountProbeWords))
+    if ($trust -ceq 'trusted') { return }
+    if ($trust -cne 'untrusted') {
+        Write-Host "[WARN] Could not check whether Codex trusts $folder. If it does not, Codex asks in this terminal before the session starts." -ForegroundColor Yellow
+        return
+    }
+    $who = if ($script:AccountLeasedId) { "Account $($script:AccountLeasedId)" } else { 'The default Codex login' }
+    $fact = "$who does not trust $folder. Codex asks about this folder, and the seat starts no session until someone answers in its terminal."
+    Write-Host "[WARN] MOE_CODEX_FOLDER_UNTRUSTED: $fact" -ForegroundColor Yellow
+    try { Invoke-MoeRpc -Tool 'chat_send' -Args @{ channel = 'governors'; workerId = $WorkerId; content = "@governors ${WorkerId}: MOE_CODEX_FOLDER_UNTRUSTED - $fact" } 6>$null | Out-Null } catch {}
+}
 # A VM job gets only the access token, never the refresh token, so the job
 # cannot outlive that token. Claude renews only in the token's last 5 minutes,
 # so a token with less than an hour left waits for that window instead of
@@ -11999,6 +12014,7 @@ $mentionsJson
             } else {
                 $codexSeatArgs += $codexSandboxArgs
                 Write-Host "Command: $Command $($codexSeatArgs -join ' ') -C `"$script:cliRoot`" `"<prompt>`""
+                Write-MoeCodexFolderTrust
                 Start-MoeUsageReceipt 'codex' 'interactive'
                 Invoke-MoeGuardedCommand @CommandArgs @codexSeatArgs -C "$script:cliRoot" "$shortPrompt"
                 $script:CliExitCode = $LASTEXITCODE

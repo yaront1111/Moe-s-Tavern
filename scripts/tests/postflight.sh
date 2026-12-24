@@ -4600,9 +4600,11 @@ EOF
   # Appends (the wrapper may invoke codex more than once per launch: the argv
   # probe, then --version, then the real launch); each run rm -f's the file.
   # FAKE_CODEX_REJECT_ARGV=1 makes every invocation fail the way clap does for
-  # a flag the installed CLI no longer accepts.
+  # a flag the installed CLI no longer accepts. The folder-trust check before a
+  # TUI launch (app-server) is no launch and is not recorded.
   cat > "$CODEX_CLI" <<EOF
 #!/usr/bin/env bash
+[ "\${*: -1}" != app-server ] || exit 0
 printf '%s\n' "\$@" >> "$CODEX_ARGS_FILE"
 if [ "\${FAKE_CODEX_REJECT_ARGV:-}" = "1" ]; then
   echo "error: unexpected argument '--sandbox' found" >&2
@@ -5463,8 +5465,9 @@ if(JSON.stringify(got)!==JSON.stringify(want.sort())){console.error("skipped "+c
 # any other launch exits 0 at once. Each launch is logged into the fake daemon's
 # RPC log, so its order against the claim, landing and release calls is on
 # record.
-# The first headless launch checks argv with --help. It does not start a session.
-case "${*: -1}" in --help|--version) exit 0 ;; esac
+# The first headless launch checks argv with --help, and a TUI launch asks app-server
+# about folder trust first. Neither starts a session.
+case "${*: -1}" in --help|--version|app-server) exit 0 ;; esac
 moe="$MOE_PROJECT_PATH/.moe"
 n=$(( $(cat "$moe/outage-launches" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$moe/outage-launches"

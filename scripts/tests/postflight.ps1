@@ -1330,8 +1330,10 @@ finally{if(!process.env.MOE_KEEP_FROZEN_FIXTURE)for(const d of [root,wrapperTmp]
     # invoke codex several times per launch: the argv probe, --version, the launch;
     # each run removes the file), answers --version, and with FAKE_CODEX_REJECT_ARGV=1
     # fails every invocation the way clap does for a flag the CLI no longer accepts.
+    # The folder-trust check before a TUI launch (app-server) is no launch and is not recorded.
     $codexImpl = Join-Path $tempRoot 'codex-impl.ps1'
-    Set-Content -Path $codexImpl -Encoding ASCII -Value ("`$args | Add-Content -Path `$env:FAKE_CODEX_ARGV_FILE`r`n" +
+    Set-Content -Path $codexImpl -Encoding ASCII -Value ("if (`$args.Count -gt 0 -and `$args[-1] -eq 'app-server') { exit 0 }`r`n" +
+        "`$args | Add-Content -Path `$env:FAKE_CODEX_ARGV_FILE`r`n" +
         "if (`$env:FAKE_CODEX_REJECT_ARGV -eq '1') { [Console]::Error.WriteLine(`"error: unexpected argument '--sandbox' found`"); exit 2 }`r`n" +
         "if (`$args -contains '--version') { 'codex-cli 0.0.0-fake'; exit 0 }`r`n" +
         "if (`$env:FAKE_CODEX_EXIT) { exit [int]`$env:FAKE_CODEX_EXIT }`r`n" +
@@ -4693,8 +4695,9 @@ if (mode === 'link') fs.symlinkSync('crlf-copy.txt', f, 'file');
                 # fake daemon's RPC log, so its order against the claim, landing
                 # and release calls is on record.
                 Set-Content -Path (Join-Path $outageBin 'codex-impl.ps1') -Encoding ASCII -Value @'
-# The first headless launch checks argv with --help. It does not start a session.
-if ($args.Count -gt 0 -and $args[-1] -in '--help','--version') { exit 0 }
+# The first headless launch checks argv with --help, and a TUI launch asks app-server
+# about folder trust first. Neither starts a session.
+if ($args.Count -gt 0 -and $args[-1] -in '--help','--version','app-server') { exit 0 }
 $moe = Join-Path $env:MOE_PROJECT_PATH '.moe'
 $countFile = Join-Path $moe 'outage-launches'
 $n = 1

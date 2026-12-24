@@ -37,7 +37,7 @@ function probeFsmonitor(f) {
 }
 function agent() {
   const f = JSON.parse(process.env.GUARD_FIXTURE), env = process.env;
-  if (process.argv.includes('--help') || process.argv.includes('--version')) return;
+  if (process.argv.includes('--help') || process.argv.includes('--version') || process.argv.at(-1) === 'app-server') return;
   if (f.mode === 'fsmonitor') return probeFsmonitor(f);
   if (f.mode === 'repo-temp') {
     const hooks = git(f.repo, ['config', '--get', 'core.hooksPath'], env);
