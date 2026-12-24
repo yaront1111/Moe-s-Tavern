@@ -14,38 +14,59 @@
     {
       "stepId": "step-1",
       "description": "The cause is confirmed on codex 0.179 (`mem:gotcha-codex-untrusted-project-config`): an untrusted project loses all of `.codex/config.toml`. Of what the launchers write there, three settings are not on argv yet: `[mcp_servers.serena]`, `developer_instructions`, `project_doc_fallback_filenames`. Pass each with its own `-c`, on every Codex launch. Leave account trust alone (no `--trust`).\n\nAdd one reader per launcher, `codex_project_overrides` right after `codex_moe_server_override` (sh) and `Get-CodexProjectOverrides` right after `Get-CodexMoeServerOverride` (ps1). It reads the config the writer just wrote and returns `mcp_servers.serena={...}` as a complete table (only if the section exists), the bare text of `developer_instructions` (sh writes it on one line, ps1 on three) and the one-line file list. Use the ps1 quote rule of the moe override. In sh, write bytes so that Windows Python adds no CR. If the file has no `developer_instructions` (a sibling seat can be rewriting it), print one [WARN] naming what may be missing, and launch.\n\nAdd the values just before the `# Per-task model/effort` comment, because usage-launcher.test.mjs cuts and runs that block alone. ps1: `$codexSeatArgs +=`. sh: start `CODEX_TASK_ARGS` there and make the line in the block `+=`. The launch lines stay as they are (codexDescriptor.ts pins them). Print `CODEX_TASK_ARGS` with `printf '%q '` in both sh Command banners.\n\nTests in prompt-cache-launcher.test.mjs, every engine: the three values from a config with a `[mcp_servers.serena.tools.x]` subtable, which stays out of the table; no Serena section gives no Serena value; no `developer_instructions` gives the warning.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/moe-agent.ps1",
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Reopen 1: Get-CodexProjectOverrides now captures only the one generated line between TOML delimiters, excluding LF/CRLF like the sh reader (unchanged). Windows PowerShell 5.1 and pwsh each run a new codex.cmd %* recorder row alongside the direct native argv tests. RED before the fix: node --test --test-name-pattern='Codex project override' scripts/tests/prompt-cache-launcher.test.mjs failed 6/11: native argv contained the final LF, and both .cmd rows lost project_doc_fallback_filenames, exec and --json. GREEN with the fix: 11/11, no skips. bash scripts/tests/parity-check.sh passed. Preserved the rest of prior delivery 3f68eda4.",
+      "startedAt": "2026-12-24T01:50:23.515Z",
+      "completedAt": "2026-12-24T01:53:22.898Z"
     },
     {
       "stepId": "step-2",
       "description": "Real-launch test for the untrusted account: extend the codex row of `scripts/tests/excellence-seat.test.mjs`, which already runs both launchers with a fake CLI. Its HOME has no `.codex/config.toml`, so no account trusts the project and argv is all that codex would use; say so in a comment and in the row's name. Give that row a dummy `MOE_SERENA_PATH`. Assert that argv has exactly one `mcp_servers.serena=` value whose command and args equal those in the project's written `.codex/config.toml` (compare after making the quotes equal), and that `developer_instructions` and `project_doc_fallback_filenames` carry the file's values. Equal values are also what keeps a trusted account unchanged: codex merges the two tables and starts Serena once (measured, same memory). See the row fail on both launchers without step 1.\n\nIn the MCP servers paragraph of `scripts/CLAUDE.md`, add one sentence: codex reads `.codex/config.toml` only on an account that trusts the project, so the launchers also pass these three settings with `-c`.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/excellence-seat.test.mjs",
         "scripts/CLAUDE.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "The existing real-launch untrusted-account row now compares argv exactly against the trimmed TOML body (never trims argv). The existing generated settings, fake account, dummy Serena path and scripts/CLAUDE.md explanation were already in place. node --test --test-name-pattern='untrusted account' scripts/tests/excellence-seat.test.mjs showed the old PS expectation failed on the LF alone. With the updated test, both rows failed against the pre-overrides launchers (git archive ac328f5a; missing Serena on argv), then 2/2 passed on the worktree (Git Bash and powershell.exe).",
+      "startedAt": "2026-12-24T01:53:22.924Z",
+      "completedAt": "2026-12-24T01:54:29.453Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run (first `npm ci --prefer-offline` in packages/moe-daemon): `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)`. Exit 0, about 5 minutes; all of it was green on 1e0b7e7b. The postflight suites are not in this gate.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Windows Git Bash plan check (node --test excellence-seat, prompt-cache-launcher, usage-launcher; both parity scripts; npx vitest run src/providers/providerDescriptor.contract.test.ts) exit 0 in 173s: 230/230 Node, 0 skips, both parity PASS, 24/24 Vitest. Per snapshot rail: git archive 5ddf1a45 plus exactly the three changed paths (SHA256 checked); npm ci --prefer-offline in that snapshot’s packages/moe-daemon. Worktree quality gate bash scripts/tests/parity-check.sh && npm run lint exit 0. Also ran a separate scratch copy of the full Excellence fixture with a codex.cmd shim, operator pin and Serena path with a space and ü on both powershell.exe and pwsh.exe: both failed against 3f68eda4 (8 tokens, cut at developer_instructions; no fallback, --yolo or prompt); both passed after overlaying the fixed PS launcher alone (23 tokens including the operator pin, fallback list, exec, --yolo and final prompt). No full postflight suites per gate budget.",
+      "startedAt": "2026-12-24T01:54:29.479Z",
+      "completedAt": "2026-12-24T01:58:03.516Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look for: a second loop iteration in sh that keeps the previous launch's `CODEX_TASK_ARGS`; a double quote that reaches native argv from ps1 on PowerShell 5.1; a project or Serena path with a space or a non-ASCII letter; and postflight scenario Z's banner pins, `-c 'mcp_servers.moe={command=` and `-c approvals_reviewer=user exec --json -C`, which this gate does not run.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed the entire reopen diff and original argv wiring. No writes, shared state, quote conversion or probe/banner changes in the fix. The PS reader accepts the writer's single payload line, not arbitrary multiline TOML. Scratch checks of the actual reader on 5.1/7.7.1 passed for inline/LF/CRLF; missing config and embedded LF warned without returning unsafe text. Extracted bash launch loop twice: second argv contained only the new instructions + effort, no first-seat model, lease or Serena. Native tests preserved quotes, spaces and Unicode. A scratch full-wrapper Excellence check passed 3/3 (Git Bash + two PS codex.cmd launches), verifying no newline in -c values, later flags and both scenario Z banner pins. Scenario Z itself/full postflight not run. git diff --check clean and all edits still match the gate snapshot; 230/230 Node, both parity checks, 24/24 Vitest, lint passed.",
+      "startedAt": "2026-12-24T01:58:03.542Z",
+      "completedAt": "2026-12-24T01:59:31.348Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ef737eee",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -57,12 +78,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T01:49:30.600Z",
+  "updatedAt": "2026-12-24T02:00:30.909Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4,
+    "executedStepCount": 8,
     "rejectCount": 1,
     "reopenCount": 1
   },
@@ -78,7 +99,12 @@
   "effort": "max",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.3-astra",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4"
+  ],
   "failedDodItems": [
     {
       "item": "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
@@ -113,29 +139,26 @@
   "planApprovedAt": "2026-12-23T22:11:55.287Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "qa-1833b315@2026-12-24T01:43:11Z",
-    "at": "2026-12-24T01:49:30.600Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-24T01:49:20Z",
+    "at": "2026-12-24T02:00:30.909Z"
   },
   "workStartedAt": "2026-12-24T01:34:57.966Z",
-  "reviewStartedAt": "2026-12-24T01:42:19.356Z",
+  "reviewStartedAt": "2026-12-24T02:00:03.923Z",
   "verification": {
     "command": "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)",
     "exitCode": 0,
-    "outputTail": "ℹ tests 228\nℹ pass 228\nℹ fail 0\nℹ skipped 0\nℹ duration_ms 146704.0181\nPASS parity-check.sh\nPASS parity-check.ps1\nVitest: Test Files 1 passed (1); Tests 24 passed (24).",
-    "reportedAt": "2026-12-24T01:42:19.356Z",
+    "outputTail": "ℹ tests 230\nℹ suites 1\nℹ pass 230\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 156224.3664\nPASS parity-check.sh\nPASS parity-check.ps1\n\n RUN  v5.1.2 D:/projexts/moes/.scratch/worker-ef737eee/tmp-Qmzw8A/review-04ca5711/gate/packages/moe-daemon\n\n\n Test Files  1 passed (1)\n      Tests  24 passed (24)\n   Start at  03:57:53\n   Duration  169ms (transform 47%, import 29%, tests 18%, worker 6%)\n\n",
+    "reportedAt": "2026-12-24T02:00:03.923Z",
     "source": "agent-reported"
   },
   "filesModified": [
-    "scripts/moe-agent.sh",
     "scripts/moe-agent.ps1",
     "scripts/tests/prompt-cache-launcher.test.mjs",
-    "scripts/tests/excellence-seat.test.mjs",
-    "scripts/CLAUDE.md"
+    "scripts/tests/excellence-seat.test.mjs"
   ],
-  "completionSummary": "Both Codex launchers mirror the project’s generated Serena transport, developer instructions and fallback filenames onto argv without changing account trust. They keep the provider-pinned probe and launch calls; absent Serena is omitted and missing developer instructions warn. The Serena per-tool subtables stay in project config, not the override. The native-argv tests exercise spaces and Unicode, and the full-wrapper untrusted-account rows failed on the original launchers (no Serena override) and passed with the fix. Matching config/argv values preserve the trusted-account merge measured in the Codex 0.179 planning probe. Exact gate passed on Windows Git Bash in a hash-checked source snapshot: 228 Node tests, both parity checks, and 24 Vitest provider-contract tests. The worktree parity + lint quality gate also passed. Scenario Z banner pins were reviewed statically; the full postflight suite was not run.",
+  "completionSummary": "Reopen 1: PowerShell now forwards only the generated developer instruction line, without the TOML delimiter newlines that cut off codex.cmd. The fallback list, model, exec flags and prompt reach the CLI. Kept the Bash/PowerShell untrusted-account overrides and trust behavior from 3f68eda4 unchanged otherwise. Updated both tests' expected text; the new codex.cmd regression rows fail before the fix on Windows PowerShell 5.1 and pwsh 7 and pass after it. A separate end-to-end scratch run of both engines with the real Excellence wrapper, codex.cmd recorder, pinned model and dummy Serena showed 8 tokens before vs. 23 with the fix, including --yolo and the prompt. Windows Git Bash verification in a SHA-256-checked source snapshot: 230/230 Node (0 skipped), both parity checks PASS, 24/24 provider contract tests. Worktree parity + lint gate passed. Checked scenario Z banner pins and flags on the three launchers via the Excellence harness; full postflights not run.",
   "commits": [
     {
       "sha": "3f68eda4399172f178bc0439f7534ab77c2c7ce5",
@@ -152,6 +175,22 @@
       ],
       "recordedBy": "worker-ef737eee",
       "recordedAt": "2026-12-24T01:42:41.542Z",
+      "status": "REVIEW",
+      "pushed": true
+    },
+    {
+      "sha": "979ecf9de6eeb349ed01ac6e0b91f7cb1c3de83b",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-24T01:49:20Z",
+      "paths": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-24T02:00:30.909Z",
       "status": "REVIEW",
       "pushed": true
     }
