@@ -1290,6 +1290,48 @@ test('vm-credential renews through an npm-style claude.cmd, keeping the empty --
   assertNoCredential('claude.cmd', fetch, null);
 });
 
+for (const [mode, state, retry] of [
+  ['accepts the plugin override', 'subscription', false],
+  ['rejects the plugin override', 'subscription', true],
+  ['exits after answering initialize', 'unknown', false],
+]) {
+  test(`codex-sample when Codex ${mode}`, (t) => {
+    const dir = tempDir(t);
+    const bin = path.join(dir, 'codex.mjs');
+    const log = path.join(dir, 'argv.jsonl');
+    const sample = path.join(dir, 'sample.json');
+    fs.writeFileSync(bin, `
+      import fs from 'node:fs';
+      import { createInterface } from 'node:readline';
+      const args = process.argv.slice(2);
+      fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+      if (${retry} && args.some(arg => arg.startsWith('features.'))) process.exit(1);
+      createInterface({ input: process.stdin }).on('line', line => {
+        const { id } = JSON.parse(line);
+        if (id == null) return;
+        if (id === 2 && ${state === 'unknown'}) process.exit(1);
+        const result = id === 2 ? { account: { type: 'chatgpt' } }
+          : id === 3 ? { rateLimits: { primary: { usedPercent: 38, windowDurationMins: 300 } } } : {};
+        console.log(JSON.stringify({ id, result }));
+      });
+    `);
+    const run = helper(['codex-sample', 'codex.1', dir, sample, bin], { timeout: 30_000 });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, state + '\n');
+    const args = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    const auth = ['-c', 'cli_auth_credentials_store=file'];
+    assert.deepEqual(args, [
+      [...auth, '-c', 'features.plugins=false', 'app-server'],
+      ...(retry ? [[...auth, 'app-server']] : []),
+    ]);
+    if (state === 'subscription') {
+      assert.deepEqual(JSON.parse(fs.readFileSync(sample, 'utf8')), {
+        accountId: 'codex.1', windows: { five_hour: { percent: 38 } }, refused: false,
+      });
+    } else assert.equal(fs.existsSync(sample), false);
+  });
+}
+
 test('codex-sample gives up on an npm-style codex.cmd that hangs, and ends everything below it', { skip: process.platform !== 'win32' && 'Windows only' }, async (t) => {
   const dir = tempDir(t);
   const bin = path.join(dir, 'npm global');
@@ -1298,7 +1340,7 @@ test('codex-sample gives up on an npm-style codex.cmd that hangs, and ends every
   fs.mkdirSync(bin);
   // Ends by itself only long after the helper's 30 s limit below, so that end cannot pass the test.
   fs.writeFileSync(path.join(bin, 'codex.mjs'),
-    `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\nsetTimeout(() => {}, 60_000);\n`);
+    `import fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n');\nsetTimeout(() => {}, 60_000);\n`);
   fs.writeFileSync(path.join(bin, 'codex.cmd'), `@echo off\r\n"${process.execPath}" "%~dp0codex.mjs" %*\r\n`);
   const run = helper(['codex-sample', 'codex.1', dir, sample, 'codex'],
     { env: cleanEnv({ PATH: `${bin};${process.env.SystemRoot}\\System32` }), timeout: 30_000 });
@@ -1306,7 +1348,9 @@ test('codex-sample gives up on an npm-style codex.cmd that hangs, and ends every
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, 'unknown\n');
   assert.equal(fs.existsSync(sample), false);
-  const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+  const pids = fs.readFileSync(pidFile, 'utf8').trim().split('\n').map(Number);
+  assert.equal(pids.length, 1, 'a timeout must not start another Codex');
+  const [pid] = pids;
   const alive = () => {
     try { return process.kill(pid, 0); } catch (error) { return error.code !== 'ESRCH'; }
   };
@@ -1339,7 +1383,7 @@ test('Codex quota samples use only the Codex bucket and explicit provider failur
   assert.equal(codexRefused({ type: 'item.completed', message: "You've hit your usage limit." }), false);
 });
 
-test('a full Codex window parks the account without retrying a successful task', async () => {
+test('a full Codex window parks the account without retrying a successful task', async (t) => {
   const { measureCodex } = await import('../codex-account.mjs');
   const mock = `
     const lines = require('node:readline').createInterface({ input: process.stdin });
@@ -1352,9 +1396,10 @@ test('a full Codex window parks the account without retrying a successful task',
     });
   `;
   const plan = { file: process.execPath, args: ['-e', mock], shell: false };
+  const dir = tempDir(t);
   for (const refused of [false, true]) {
     let sample;
-    const state = await measureCodex(plan, 'codex.1', os.tmpdir(), 'test', (_, data) => { sample = data; }, () => refused);
+    const state = await measureCodex([plan], 'codex.1', dir, 'test', (_, data) => { sample = data; }, () => refused);
     assert.equal(state, 'subscription');
     assert.deepEqual(sample, { accountId: 'codex.1', windows: { five_hour: { percent: 100 } }, refused });
   }

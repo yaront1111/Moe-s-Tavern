@@ -425,7 +425,7 @@ describe('refresh of a Codex account', { timeout: 60_000 }, () => {
       windows: { seven_day: { percent: 0, resetsAt: resetIso } }, refusedUntil: null,
     });
     expect(JSON.parse(fs.readFileSync(path.join(home('codex.2'), 'fake-run.json'), 'utf8'))).toMatchObject({
-      args: ['-c', 'cli_auth_credentials_store=file', 'app-server'], leaked: [],
+      args: ['-c', 'cli_auth_credentials_store=file', '-c', 'features.plugins=false', 'app-server'], leaked: [],
     });
   });
 

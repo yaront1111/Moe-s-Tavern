@@ -829,7 +829,8 @@ if (invokedDirectly()) {
     if (process.argv[2] === 'codex-sample') {
       const { measureCodex } = await import('./codex-account.mjs');
       const [, , , id, dir, sample, ...words] = process.argv;
-      console.log(await measureCodex(codexServer(words), id, dir, sample, writeSample, holdsRefusal));
+      const plans = [codexServer(words, '-c', 'features.plugins=false'), codexServer(words)];
+      console.log(await measureCodex(plans, id, dir, sample, writeSample, holdsRefusal));
     } else if (process.argv[2] === 'codex-trust') {
       const { codexTrust } = await import('./codex-account.mjs');
       const [, , , folder, ...words] = process.argv;

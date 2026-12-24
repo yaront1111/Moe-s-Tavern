@@ -34,32 +34,44 @@ function endTree(child) {
   spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 30_000 });
 }
 
-// One app-server conversation. `onReply` gets each reply after the initialize handshake (id 1) and
-// calls finish(answer). An error reply, an exit or 8 s without an answer resolves undefined.
+const ENDED_BEFORE_INITIALIZE = Symbol('ended before initialize');
+
+// One app-server conversation. `onReply` gets the initialize reply (id 1) and subsequent replies
+// and calls finish(answer). A close before initialize is distinct from an error reply or timeout.
 function askCodex(plan, env, onReply) {
   return new Promise((resolve) => {
     const child = spawn(plan.file, plan.args, { shell: plan.shell, cwd: os.homedir(), env,
       stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     const lines = createInterface({ input: child.stdout });
     let done = false;
+    let answeredInitialize = false;
+    const stopChild = () => {
+      if (child.pid && child.exitCode === null && child.signalCode === null) endTree(child);
+    };
     const finish = (answer) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       lines.close();
       child.stdin.end();
-      if (child.pid && child.exitCode === null) endTree(child);
+      stopChild();
       resolve(answer);
     };
     const timer = setTimeout(() => finish(), 8000);
     child.on('error', () => finish());
-    child.on('close', () => finish());
-    child.stdin.on('error', () => finish());
+    child.on('close', () => finish(answeredInitialize ? undefined : ENDED_BEFORE_INITIALIZE));
+    child.stdin.on('error', () => {
+      if (done) return;
+      if (answeredInitialize) return finish();
+      // A fast exit can break stdin first. Wait for close before retrying, and drain any reply.
+      stopChild();
+    });
     const send = (method, id, params = {}) => child.stdin.write(JSON.stringify({ method, id, params }) + '\n');
     lines.on('line', (line) => {
       let reply;
       try { reply = JSON.parse(line); } catch { return; }
       if (done || reply.id == null) return;
+      if (reply.id === 1) answeredInitialize = true;
       if (reply.error) return finish();
       if (reply.id === 1) send('initialized', undefined);
       onReply(reply, send, finish);
@@ -68,13 +80,13 @@ function askCodex(plan, env, onReply) {
   });
 }
 
-async function snapshot(plan, dir) {
+async function snapshot([plan, fallback], dir) {
   const env = { ...process.env, CODEX_HOME: dir };
   for (const name of Object.keys(env)) {
     if (/^(CODEX_(API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SQLITE_HOME|THREAD_ID)|OPENAI_(API_KEY|BASE_URL))$/i.test(name)) delete env[name];
   }
   let state = 'unknown';
-  const windows = await askCodex(plan, env, ({ id, result }, send, finish) => {
+  const onReply = ({ id, result }, send, finish) => {
     if (id === 1) send('account/read', 2, { refreshToken: false });
     else if (id === 2) {
       const account = result?.account;
@@ -84,8 +96,10 @@ async function snapshot(plan, dir) {
       if (state !== 'subscription') return finish();
       send('account/rateLimits/read', 3);
     } else if (id === 3) finish(codexWindows(result));
-  });
-  return { state, windows: windows ?? {} };
+  };
+  let windows = await askCodex(plan, env, onReply);
+  if (windows === ENDED_BEFORE_INITIALIZE && fallback) windows = await askCodex(fallback, env, onReply);
+  return { state, windows: windows === ENDED_BEFORE_INITIALIZE ? {} : windows ?? {} };
 }
 
 // Whether the login in the caller's environment trusts `folder`. Codex turns the project's config
@@ -103,9 +117,9 @@ export async function codexTrust(plan, folder) {
   return project.some((layer) => layer.disabledReason) ? 'untrusted' : 'trusted';
 }
 
-export async function measureCodex(plan, id, dir, file, writeSample, holdsRefusal) {
-  if (!plan || !dir || !file || !/^codex\.[1-9][0-9]{0,57}$/.test(id)) return 'unknown';
-  const { state, windows } = await snapshot(plan, dir);
+export async function measureCodex(plans, id, dir, file, writeSample, holdsRefusal) {
+  if (!plans[0] || !dir || !file || !/^codex\.[1-9][0-9]{0,57}$/.test(id)) return 'unknown';
+  const { state, windows } = await snapshot(plans, dir);
   if (Object.keys(windows).length) {
     // At 100% the daemon parks the account for the next launch. Only a refusal
     // reported by the running CLI should cause an immediate retry of this task.
