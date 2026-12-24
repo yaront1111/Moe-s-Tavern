@@ -12,25 +12,37 @@
     {
       "stepId": "step-1",
       "description": "In both parity checks, look for the 12 Serena tool names of the group \"Serena TOOL-tier tools\" inside each launcher's TOOL-evidence list instead of anywhere in the file. 'occurrence(s) in' stays a whole-file literal. Do not change the launchers.\n\nThe lists:\n- moe-agent.sh: the `SERENA_TOOLS = (...)` tuple, three lines.\n- moe-agent.ps1: the two `} elseif ($ToolName -match '(^|__)(...)$')` lines of Get-MoeToolWrittenPaths. The `if` in Register-MoeToolWrite repeats three of the names; it must not count, nor may comments or `serena_changed`.\n\nMatch whole names, so a misspelled `insert_at_linex` counts as lost. If a list cannot be found, the check reports all 12 names as missing; under `set -euo pipefail` a plain grep without a match would end parity-check.sh silently. Failure lines keep naming the tool and the launcher.\n\nTest, in scripts/tests/excellence-seat.test.mjs (it already has the names and the engines): copy both launchers, both parity checks, postflight.sh, postflight.ps1 and postflight-fake-proxy.js to a temp folder with the same layout. For each launcher in turn, misspell all 12 names in its evidence list only, and assert that the `mcp__serena__` names of the disallow list are still there. Run parity-check.sh for the bash engine and parity-check.ps1 for the two PowerShell engines. Expect a non-zero exit and exactly 12 failures, one per name, each naming that launcher. The exact count also shows that the unchanged launcher passes. See this test fail with the old checks first: parity-check.sh passes on such a copy today.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/parity-check.sh",
         "scripts/tests/parity-check.ps1",
         "scripts/tests/excellence-seat.test.mjs"
       ],
-      "startedAt": "2026-12-24T02:56:36.950Z"
+      "modifiedFiles": [
+        "scripts/tests/parity-check.sh",
+        "scripts/tests/parity-check.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "Both parity checks now look for the 12 names as whole words in each launcher's TOOL-evidence list only; 'occurrence(s) in' stays whole-file. RED first: the 6 new cases (2 launchers x bash, PS 5.1, pwsh 7) all failed with \"the parity check passed\". GREEN: 20/20, both checks PASS on the unchanged launchers.",
+      "startedAt": "2026-12-24T02:56:36.950Z",
+      "completedAt": "2026-12-24T02:59:17.861Z"
     },
     {
       "stepId": "step-2",
       "description": "Verification, on Windows (only there does the test file run both PowerShell engines), from the root of the task worktree in PowerShell 7: `node --test scripts/tests/excellence-seat.test.mjs && bash scripts/tests/parity-check.sh && pwsh -NoProfile -File scripts/tests/parity-check.ps1`. Pass: exit 0, no failed or skipped tests, and the lines `PASS parity-check.sh` and `PASS parity-check.ps1`.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Planned command from the worktree root in PowerShell 7: exit 0; node 20 tests, 20 pass, 0 fail, 0 skipped; PASS parity-check.sh; PASS parity-check.ps1.",
+      "startedAt": "2026-12-24T02:59:17.879Z",
+      "completedAt": "2026-12-24T03:00:56.099Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this task's diff. Look for: a name that still passes because it is found outside the list (rename_symbol, safe_delete_symbol and replace_in_files occur in several places); a sed or grep option that macOS bash 3.2 tools lack; a PowerShell match that ignores letter case.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-24T03:00:56.115Z"
     }
   ],
   "planRevision": 1,
@@ -47,7 +59,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:15:15.018Z",
-  "updatedAt": "2026-12-24T02:56:36.950Z",
+  "updatedAt": "2026-12-24T03:00:56.115Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:23.424Z",
@@ -56,7 +68,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-24T02:10:41.179Z",
     "plannedStepCount": 3,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -70,7 +83,10 @@
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1",
+    "step-2"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-24T02:13:22.083Z",
   "executionPolicySnapshot": {

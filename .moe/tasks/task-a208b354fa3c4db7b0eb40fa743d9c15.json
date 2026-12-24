@@ -26,20 +26,27 @@
     {
       "stepId": "step-2",
       "description": "Verify on Windows with the native Windows node, not a WSL node, which skips the Windows rows and still exits 0:\n`node --test scripts/tests/literal-project-path.test.mjs scripts/tests/prompt-cache-launcher.test.mjs`\nPass means exit 0, 0 failed and 0 skipped. The second file holds the exit guard's own rows. The two files run side by side; allow about 11 minutes on a busy host.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-24T02:57:18.639Z"
+      "modifiedFiles": [],
+      "note": "Gate on Windows node (win32): exit 0, 181/181 pass, 0 skipped, 262 s. parity-check.sh and npm run lint also pass.",
+      "startedAt": "2026-12-24T02:57:18.639Z",
+      "completedAt": "2026-12-24T03:01:47.677Z"
     },
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this diff. Check the quoting of a folder that has `'`, `$`, `;` and a space, that the CLI's argv and exit code are unchanged, and that no test file changed.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review: the folder goes through the same single-quote escape as the argv words (test folder has space, é, [ ], $, ; and '); CLI words and `exit $LASTEXITCODE` unchanged; only scripts/moe-agent.ps1 differs, no test file touched. .exe/.cmd/.bat branch still gets the same folder. No new test: the existing codex row was RED before and passes now.",
+      "startedAt": "2026-12-24T03:01:47.692Z",
+      "completedAt": "2026-12-24T03:01:55.902Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -51,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T00:02:20.640Z",
-  "updatedAt": "2026-12-24T02:57:18.639Z",
+  "updatedAt": "2026-12-24T03:02:47.144Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:22.324Z",
@@ -61,7 +68,7 @@
     "firstClaimAt": "2026-12-24T02:10:25.671Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -75,7 +82,9 @@
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6-luna",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-24T02:21:09.538Z",
@@ -101,11 +110,39 @@
   "planApprovedAt": "2026-12-24T02:21:09.573Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-24T02:10:17Z",
-    "at": "2026-12-24T02:21:38.999Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-82ddd80a@2026-12-24T02:56:02Z",
+    "at": "2026-12-24T03:02:47.144Z"
   },
-  "workStartedAt": "2026-12-24T02:56:29.661Z"
+  "workStartedAt": "2026-12-24T02:56:29.661Z",
+  "reviewStartedAt": "2026-12-24T03:02:06.400Z",
+  "verification": {
+    "command": "node --test scripts/tests/literal-project-path.test.mjs scripts/tests/prompt-cache-launcher.test.mjs",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 181\nℹ suites 0\nℹ pass 181\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 261808.8179",
+    "reportedAt": "2026-12-24T03:02:06.400Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/moe-agent.ps1"
+  ],
+  "completionSummary": "On Windows PowerShell 5.1, the codex.ps1 started by the CLI exit guard now runs in the project folder when the path has [ or ]. Only scripts/moe-agent.ps1 changed (+7/-3): in Invoke-MoeCliExitGuard's *.ps1 branch the -Command text runs Set-Location -LiteralPath on the folder before the CLI. CLI argv, exit code and the .exe/.cmd/.bat path are unchanged. The existing row \"powershell.exe codex: literal project launch and completion\" failed before the change (cwd ...\\WindowsPowerShell\\v1.0) and passes now; no test file was touched. Gate on Windows node: 181/181 pass, 0 skipped. parity-check.sh and npm run lint also pass. Full postflight suites not run (gate budget).",
+  "commits": [
+    {
+      "sha": "c2971841c699e5639ff4469354e3d31802923a2f",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-24T02:56:02Z",
+      "paths": [
+        "scripts/moe-agent.ps1"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-24T03:02:47.144Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
