@@ -34,7 +34,7 @@ function fakeCli(args) {
   process.exitCode = Number(process.env.FAKE_EXIT);
 }
 
-async function launch(t, engine, { cli, fail, model, pin }) {
+async function launch(t, engine, { cli, fail, model, pin, role }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-xa-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const project = path.join(root, 'repo');
@@ -67,8 +67,9 @@ async function launch(t, engine, { cli, fail, model, pin }) {
   } else {
     // A driver can pass an explicit false switch even on Windows PowerShell 5.1.
     const driver = path.join(root, 'driver.ps1');
-    const seat = engine === 'pwsh.exe' ? '-Role Excellence' : `-Role excellence -WorkerId ${workerId}`;
-    fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'\n& $env:FAKE_LAUNCHER ${seat} -Project . -Command $env:FAKE_EXE -NoStartDaemon -Loop` +
+    const seat = role ? `-Role ${role}` : engine === 'pwsh.exe' ? '-Role Excellence' : `-Role excellence -WorkerId ${workerId}`;
+    const safety = role ? ' -AutoClaim:$false -NoLoop -Interactive:$false' : ' -Loop';
+    fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'\n& $env:FAKE_LAUNCHER ${seat} -Project . -Command $env:FAKE_EXE -NoStartDaemon${safety}` +
       (fail ? ' -Interactive:$false' : '') + (pin ? ' -Model ' + pin : '') + '\nexit $LASTEXITCODE\n');
     args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', driver];
   }
@@ -149,5 +150,14 @@ else describe('Excellence', { concurrency: 4 }, () => {
         assert.doesNotMatch(stdout, /Starting .* with auto-claim/);
       });
     }
+  }
+  for (const [engine, role, prefix] of win ? [['powershell.exe', 'QA', 'qa'], ['pwsh.exe', 'Architect', 'architect']] : []) {
+    test(`${engine} normalizes mixed-case ${role} worker IDs`, async t => {
+      const { calls } = await launch(t, engine, { cli: 'claude', role });
+      const joined = calls.filter(call => call.tool === 'join_team');
+      assert.equal(joined.length, 1);
+      assert.match(joined[0].args.workerId, new RegExp(`^${prefix}-[a-f0-9]{8}$`));
+      assert.equal(calls.filter(call => call.tool === 'cli').length, 1);
+    });
   }
 });
