@@ -29,7 +29,7 @@ JetBrains is the **primary** IDE surface — implement and test here first; the 
 - `ProposalPanel` — rail proposals (approve/reject)
 
 **Agents & lifecycle**
-- `TerminalAgentLauncher` — Agents menu: launch architect/worker/qa/governor in the IDE terminal, including the "Run Agents in WSL" toggle
+- `TerminalAgentLauncher` — Agents menu: launch architect/worker/qa/governor/excellence in the IDE terminal, including the "Run Agents in WSL" toggle
 - `MoeProjectService` — WS client, daemon spawn/supervision, reconnect
 - `MoeProjectRegistry` — multi-project daemon tracking (kills the daemon only when the last project using that PID closes)
 - `MoeNotificationService` — IDE notifications ("Moe Notifications" group)

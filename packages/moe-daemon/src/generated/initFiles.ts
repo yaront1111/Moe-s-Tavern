@@ -207,7 +207,7 @@ Rules that keep this safe:
 - **It is not part of your task's diff.** This work lands in the Moe repo, never in the product repo's task commit, and never counts against the task's owned paths or file caps.
 
 Then say what you did: post the defect, the pull request, and what it unblocks to \`#architects\` and \`#governors\`, and carry on with the plan you were writing.`,
-  'excellence.md': `<!-- moe-generated: sha=361cadae86e0 -->
+  'excellence.md': `<!-- moe-generated: sha=1dd11650ad02 -->
 
 # Excellence
 
@@ -232,9 +232,9 @@ You find work that many agents repeat and problems that keep coming back, and yo
 - You may run a shared command to check its result: run the \`run\` text that \`moe.toolbox\` search returns, in your own shell.
 
 ## What a good shared command is
-The project's library is \`moe-toolbox.json\`. Its \`commands\` list holds entries of the form \`{ id, purpose, run }\`. A shared command saves tokens, because each call makes an agent read its whole context again:
+The project's library is \`moe-toolbox.json\`. Its \`commands\` list holds entries of the form \`{ id, purpose, run, lines }\`, where \`lines\` is optional. \`moe-tool <id> [arguments]\` runs the command, with the arguments in place of the \`<placeholders>\` in \`run\`. It shows pass or fail from the exit code, the last \`lines\` lines of the output (40 by default) and the path of the full log. A shared command saves tokens, because each call makes an agent read its whole context again:
 - One call does the whole job: it sets up what the job needs, runs the right parts and ends.
-- It prints a short result: pass or fail, the counts, the first failures with file and line, and the path of the full log.
+- Its output ends with a short result: the counts, and the first failures with file and line.
 
 The job can be a test suite, a compile check, a build, a benchmark, or a group of small look-ups that agents do in the same order.
 
@@ -243,7 +243,8 @@ The period is the last 7 days, unless the owner names another one.
 
 1. **Start from what is known.** Read the Serena memory \`excellence-notes\`, if it exists. Search the library with an empty query. Read the open tasks of your role. \`moe.list_tasks\` does not return the author and no call lists the epics, so use a read-only script: \`createdBy\` (\`EXCELLENCE\`), \`status\` and \`epicId\` are in \`.moe/tasks/*.json\`, and the epic titles are in \`.moe/epics/*.json\`.
 2. **Find quality problems.** Read \`rejectionHistory\` and \`reopenReason\` in \`.moe/tasks/*.json\`, and group the rejects by cause.
-3. **Find repeated work** in the shell commands of the agents' transcripts and in the scripts in \`.scratch/\`. Look for big runs that many agents start with command lines of their own, such as a test suite. Look also for groups of small look-ups in the same order, such as commit, files and diff before a review. \`moe.toolbox\` result shows who ran each shared command and how often.
+3. **Find repeated work** in the shell commands of the agents' transcripts and in the scripts in \`.scratch/\`. Look for big runs that many agents start with command lines of their own, such as a test suite. Look also for groups of small look-ups in the same order, such as commit, files and diff before a review.
+   - Shared commands: each finished run leaves one \`logs/moe-tools/<id>.*.json\` in the project root for 30 days, with the worker and the arguments. \`moe.toolbox\` result shows only the last five. A call that got a saved result leaves no file, so count \`moe-tool <id>\` in the transcripts too.
    - Claude: \`~/.moe/claude-accounts/*/projects/\`, or \`~/.claude/projects/\` without account rotation. The folders are named after the project path. A task worktree has a folder of its own that starts with the project's folder name. Another project can share that start, so check \`cwd\` in the lines.
    - A Claude transcript can hold the same call twice: lines of type \`api-request-blob\` repeat it. Count \`tool_use\` only in \`assistant\` lines, once per id.
    - Codex: \`~/.moe/codex-accounts/*/sessions/\`, or \`~/.codex/sessions/\`. All projects share one folder; \`cwd\` is in the \`session_meta\` line.
@@ -844,7 +845,7 @@ cannot tell agreement from progress — only you can.
 const SHIPPED_ROLE_BODY_SHAS: Record<string, readonly string[]> = {
   'architect.md': ['005701cf18c9', '02fbfb6da557', '042af6bd58fb', '0716645bd848', '0f3a3788e50c', '0f8484b44ff2', '10f85ae26bfe', '1196d0c3f677', '1a1b87de66ef', '1eb2a6b8ae47', '2a2e5b1b46d8', '334a9268175f', '34f5914e26d6', '36c12e0f6b86', '38d016858dca', '3b8022e8b9eb', '421a1622436a', '5095739efdb8', '6082557e8a7b', '78f381a0ed75', '9164f8003053', '93b0a870d380', '9baf82c2cea5', '9ef88be32dd8', '9f7db18855c1', 'a7b918e76e42', 'b0c0bbe4188c', 'b3cbfdd18adf', 'b4a63b0579ba', 'd96ade954aa2', 'da51e10b1521', 'e7d9ec2dbdab', 'ee5edb736b88', 'efd88ce46ea5', 'f1d9a58427c9', 'f4f5d55cee56', 'fbdb940cb978', 'fe151bcb0a86', 'ff1e6da9fd65'],
   'architect.reference.md': ['08b07943437a', '168bfad12f83', '1b490070945a', '1d66722f1763', '28353487e190', '399590c0e5e5', '4b268f5ee405', '4c37fa33d82a', '4cc7254d0592', '4e6e159ba84b', '5388f881e40d', '64a50f8344b8', 'b94904ea606a', 'bbb60a02bce5', 'c016fd59a81e', 'c16de6533b52', 'c342299c94ea', 'c540e2042420', 'da49d54ff8fe', 'e2a8f3f9711d', 'e66914283b7c'],
-  'excellence.md': ['361cadae86e0'],
+  'excellence.md': ['1dd11650ad02', '361cadae86e0'],
   'governor.md': ['0a7989883e31', '169df925b8fe', '2556278c295b', '25c82c346bf9', '2bb8f8dcffe4', '3aa528c96f55', '3cc74da53e14', '47cd96f6320d', '51008a3c3b0f', '5b0e3fc9406b', '5d0001f387ef', '6542c9ae745b', '669f916cafc6', '6a424808f431', '6cedbe83add8', '7c3cbd419aa0', '950057755174', '9b4b1f77fc16', 'a0c5bc216e41', 'a4a2b1250609', 'b1c15c152e75', 'c23118a34d21', 'c9d4b13ad50b', 'ca538e6ae2e0', 'cdba5a508ed7', 'ce9e493456b0', 'd048b3fddbf1', 'd3da43241c7d', 'f7b48a339d0b', 'f882385984d6'],
   'governor.reference.md': ['00267f739525', '2621926c807a', '62d4b73873ab', '656141cc44f8', '81ea7e05636b', '86f01763da81', '8c117a8d61d4', '93549db35473', '9a404246e6ed', 'ad9aa1bf6271', 'b613fb62e997', 'c4d8411512a0', 'c6bbadd9b263', 'd95b284d3f3c', 'e0ec62c46b0a', 'f57ea78fcf8c'],
   'qa.md': ['01fddd0ac2e9', '110188570bd8', '213db26d2afe', '238cdf8a5a75', '30ac5f670af8', '33353d0a6b31', '36b05245a387', '3807a4f08ba9', '3d85e1e8146a', '3fe8f5bc58c7', '5267e2ff5337', '52ffd8f5e35c', '546f3f3da3d2', '63bc69fbfc61', '6473c77edf4c', '6c93ce3fa773', '6cf327f722c6', '7a4154466321', '7f0344ccc9be', '844f1e64f292', '8719e56dc532', '91114123fce3', '92c2a20e7089', '9a582b89c068', '9b836c3f6cec', '9d69be0c41a9', 'a6f9de8de220', 'ab2a9113b813', 'b9c7e994dc61', 'bdf6c4fed023', 'bed60d21289f', 'ce63bc2f01b1', 'd1a0ce0b5964', 'd663617d2440', 'e07cffb350ef', 'e13f67cfacdd', 'ed2d54b4a630', 'fe6ee0d3b5a0'],

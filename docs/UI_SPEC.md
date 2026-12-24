@@ -14,7 +14,7 @@
 - Task cards with status dots; double-click opens a detail dialog with status, description, DoD, comments, and approve/reject/reopen actions.
 - Plan review, task/epic create, epic detail, and settings dialogs.
 - Chat, Metrics, Activity Log, Worker, and Proposal panels; IDE notifications; connection indicator with "Restart Daemon".
-- Agents menu launches architect/worker/qa/governor in the IDE terminal (incl. WSL mode).
+- Agents menu launches architect/worker/qa/governor/excellence in the IDE terminal (incl. WSL mode).
 
 See `docs/PLUGIN_SPEC.md` for the implemented feature list. Everything below is the target UX spec for future iterations — parts of it are now built.
 

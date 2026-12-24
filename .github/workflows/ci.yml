@@ -334,6 +334,11 @@ jobs:
         if: runner.os != 'macOS'
         run: node --test scripts/tests/moe-tool-shell.test.mjs
 
+      - name: Test the Excellence role end to end
+        # Real launcher (bash, and Windows PowerShell 5.1), daemon and proxy; only the CLI is fake.
+        if: runner.os != 'macOS'
+        run: node --test scripts/tests/excellence-e2e.test.mjs
+
       - name: Test launcher daemon.json cap and seat re-registration
         # Real launcher blocks: Linux runs bash and pwsh 7; Windows runs Git Bash,
         # PowerShell 5.1 and pwsh 7. Not macOS: its /bin/bash is 3.2 and these

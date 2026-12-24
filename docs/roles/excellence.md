@@ -21,9 +21,9 @@ You find work that many agents repeat and problems that keep coming back, and yo
 - You may run a shared command to check its result: run the `run` text that `moe.toolbox` search returns, in your own shell.
 
 ## What a good shared command is
-The project's library is `moe-toolbox.json`. Its `commands` list holds entries of the form `{ id, purpose, run }`. A shared command saves tokens, because each call makes an agent read its whole context again:
+The project's library is `moe-toolbox.json`. Its `commands` list holds entries of the form `{ id, purpose, run, lines }`, where `lines` is optional. `moe-tool <id> [arguments]` runs the command, with the arguments in place of the `<placeholders>` in `run`. It shows pass or fail from the exit code, the last `lines` lines of the output (40 by default) and the path of the full log. A shared command saves tokens, because each call makes an agent read its whole context again:
 - One call does the whole job: it sets up what the job needs, runs the right parts and ends.
-- It prints a short result: pass or fail, the counts, the first failures with file and line, and the path of the full log.
+- Its output ends with a short result: the counts, and the first failures with file and line.
 
 The job can be a test suite, a compile check, a build, a benchmark, or a group of small look-ups that agents do in the same order.
 
@@ -32,7 +32,8 @@ The period is the last 7 days, unless the owner names another one.
 
 1. **Start from what is known.** Read the Serena memory `excellence-notes`, if it exists. Search the library with an empty query. Read the open tasks of your role. `moe.list_tasks` does not return the author and no call lists the epics, so use a read-only script: `createdBy` (`EXCELLENCE`), `status` and `epicId` are in `.moe/tasks/*.json`, and the epic titles are in `.moe/epics/*.json`.
 2. **Find quality problems.** Read `rejectionHistory` and `reopenReason` in `.moe/tasks/*.json`, and group the rejects by cause.
-3. **Find repeated work** in the shell commands of the agents' transcripts and in the scripts in `.scratch/`. Look for big runs that many agents start with command lines of their own, such as a test suite. Look also for groups of small look-ups in the same order, such as commit, files and diff before a review. `moe.toolbox` result shows who ran each shared command and how often.
+3. **Find repeated work** in the shell commands of the agents' transcripts and in the scripts in `.scratch/`. Look for big runs that many agents start with command lines of their own, such as a test suite. Look also for groups of small look-ups in the same order, such as commit, files and diff before a review.
+   - Shared commands: each finished run leaves one `logs/moe-tools/<id>.*.json` in the project root for 30 days, with the worker and the arguments. `moe.toolbox` result shows only the last five. A call that got a saved result leaves no file, so count `moe-tool <id>` in the transcripts too.
    - Claude: `~/.moe/claude-accounts/*/projects/`, or `~/.claude/projects/` without account rotation. The folders are named after the project path. A task worktree has a folder of its own that starts with the project's folder name. Another project can share that start, so check `cwd` in the lines.
    - A Claude transcript can hold the same call twice: lines of type `api-request-blob` repeat it. Count `tool_use` only in `assistant` lines, once per id.
    - Codex: `~/.moe/codex-accounts/*/sessions/`, or `~/.codex/sessions/`. All projects share one folder; `cwd` is in the `session_meta` line.
