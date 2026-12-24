@@ -160,12 +160,24 @@ describe('moe.toolbox', () => {
 });
 
 describe('moe.toolbox shared commands', () => {
+  const roles = ['architect-1', 'worker-1', 'qa-1', 'governor-1', 'excellence-1'];
   const command = (id: string, purpose = 'Run the Daemon tests, print a short result') => ({ id, purpose, run: `node scripts/${id}.mjs <files>` });
   const tests = command('pytest-qa');
   /** Adds commands to the manifest that declare wrote, or writes one that holds only commands. */
   const share = (...commands: object[]): void => {
     const declared = fs.existsSync(manifestFile()) ? JSON.parse(fs.readFileSync(manifestFile(), 'utf8')) as object : { protocol: 1 };
     fs.writeFileSync(manifestFile(), JSON.stringify({ ...declared, commands }));
+  };
+  /** A command without a result, as search and describe show it. */
+  const listed = ({ id, purpose, run }: ReturnType<typeof command>) => ({ id, purpose, run: `moe-tool ${id}`, command: run });
+  const last = { startedAt: '2026-12-24T00:00:00.000Z', args: ['src'], commit: 'c'.repeat(40), localChanges: true, workerId: 'qa-2' };
+  const more = { exitCode: 0, durationMs: 5, platform: 'linux', taskId: null, log: '/logs/x.log' };
+  /** Saves the nth result of the command tests, as moe-tool does. */
+  const save = (n: number, over: object): void => {
+    const file = path.join(h.testDir, `logs/moe-tools/${tests.id}.k.${n}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ id: tests.id, run: tests.run, source: 's', ...last, ...more, ...over }));
+    fs.utimesSync(file, n, n);
   };
 
   it.each([
@@ -174,44 +186,86 @@ describe('moe.toolbox shared commands', () => {
     declare([spec('lint')]);
     share(tests);
     const tools = query === '' ? [row('lint')] : [];
-    expect(await call({ action: 'search', query })).toEqual({ total: tools.length + (found ? 1 : 0), tools, commands: found ? [tests] : [] });
+    expect(await call({ action: 'search', query })).toEqual({ total: tools.length + (found ? 1 : 0), tools, commands: found ? [listed(tests)] : [] });
   });
 
   it('search counts both kinds and returns at most 20 together, commands first', async () => {
     const commands = Array.from({ length: 15 }, (_, i) => command(`job-${i}`));
     declare(Array.from({ length: 15 }, (_, i) => spec(`lint-${i}`)));
     share(...commands);
-    expect(await call({ action: 'search' })).toEqual({ total: 30, commands, tools: Array.from({ length: 5 }, (_, i) => row(`lint-${i}`)) });
+    expect(await call({ action: 'search' })).toEqual({ total: 30, commands: commands.map(listed), tools: Array.from({ length: 5 }, (_, i) => row(`lint-${i}`)) });
     const many = Array.from({ length: 21 }, (_, i) => command(`job-${i}`));
     share(...many);
-    expect(await call({ action: 'search' })).toEqual({ total: 36, commands: many.slice(0, 20), tools: [] });
+    expect(await call({ action: 'search' })).toEqual({ total: 36, commands: many.slice(0, 20).map(listed), tools: [] });
   });
 
-  it.each([undefined, 'architect-1', 'worker-1', 'qa-1', 'governor-1', 'excellence-1'])('workerId %j without a task finds and describes a command', async workerId => {
+  it.each([undefined, ...roles])('workerId %j without a task finds and describes a command, which has no last before its first result', async workerId => {
+    share({ ...tests, lines: 5 });
+    expect(await call({ action: 'search', query: 'pytest', workerId })).toStrictEqual({ total: 1, tools: [], commands: [listed(tests)] });
+    expect(await call({ action: 'describe', tool: tests.id, workerId })).toStrictEqual(listed(tests));
+  });
+
+  it.each([
+    { saved: { exitCode: 0 }, shown: { outcome: 'passed' }, text: 'a'.repeat(3596) + 'b'.repeat(500), end: 'b'.repeat(500) },
+    // The 500 characters start inside the emoji. Half of it would not be valid text.
+    { saved: { exitCode: 1, sourceChanged: true }, shown: { outcome: 'failed', sourceChanged: true }, text: `a\u{1f600}${'b'.repeat(499)}`, end: 'b'.repeat(499) },
+  ])('search and describe show the last result ($shown.outcome), and search only the end of its text', async ({ saved, shown, text, end }) => {
+    share(tests, command('build'));
+    save(1, { text: 'older' });
+    save(2, { ...saved, text });
+    fs.writeFileSync(path.join(h.testDir, `logs/moe-tools/${tests.id}.k.3.json`), '{"id":'); // damaged
+    expect(await call({ action: 'search' })).toStrictEqual({
+      total: 2, tools: [], commands: [{ ...listed(tests), last: { ...last, ...shown, text: end } }, listed(command('build'))],
+    });
+    expect(await call({ action: 'describe', tool: tests.id })).toStrictEqual({ ...listed(tests), last: { ...last, ...shown, text } });
+  });
+
+  it.each(roles.flatMap(workerId => [false, true].map(held => ({ workerId, held }))))(
+    'result returns the last five results, newest first, to $workerId, also with the proxy fields (holds a task: $held)', async ({ workerId, held }) => {
+      if (held) {
+        h.createTask({ status: 'WORKING', assignedWorkerId: workerId });
+        await h.state.load();
+      }
+      share(tests);
+      const text = 'x'.repeat(4096);
+      for (const n of [3, 1, 6, 2, 5, 4]) save(n, { exitCode: n, text });
+      const proxy = { workerId, sessionId: `${workerId}@session`, attemptId: 'attempt-1', generation: 1 };
+      expect(await rpc(new McpAdapter(h.state), { action: 'result', tool: tests.id, ...proxy })).toEqual({
+        id: tests.id, results: [6, 5, 4, 3, 2].map(exitCode => ({ ...last, ...more, outcome: 'failed', exitCode, text })),
+      });
+    });
+
+  it('result without a saved result is empty, and an id that is no command is refused', async () => {
+    declare([spec('lint')]);
     share(tests);
-    expect(await call({ action: 'search', query: 'pytest', workerId })).toEqual({ total: 1, tools: [], commands: [tests] });
-    expect(await call({ action: 'describe', tool: tests.id, workerId })).toEqual(tests);
+    expect(await call({ action: 'result', tool: tests.id })).toEqual({ id: tests.id, results: [] });
+    for (const tool of ['lint', 'none']) expect(await refusal({ action: 'result', tool })).toMatch(/^\[INVALID_INPUT\] Invalid tool: .*invocationId/);
+    // With an invocationId, or without a tool, it is about a tool run, as before.
+    expect(await refusal({ ...result, tool: tests.id })).toContain('[INVALID_INPUT] Invalid invocation: unknown key "tool"');
+    expect(await refusal({ action: 'result' })).toContain('[INVALID_INPUT] Invalid invocationId');
   });
 
-  it('run refuses a command with its run text, and starts and records nothing', async () => {
+  it('run refuses a command and names moe-tool, and starts and records nothing', async () => {
     share(tests);
     const createToolExecutor = vi.spyOn(host, 'createToolExecutor');
     const request = { ...run, tool: tests.id };
-    await expect(rpc(new McpAdapter(h.state), request)).rejects.toThrow(/^\[TOOL_NOT_CALLABLE\].* in your own shell: node scripts\/pytest-qa\.mjs <files>$/);
+    await expect(rpc(new McpAdapter(h.state), request)).rejects.toThrow(/^\[TOOL_NOT_CALLABLE\].* in your own shell: moe-tool pytest-qa$/);
     expect(createToolExecutor).not.toHaveBeenCalled();
     expect(fs.existsSync(receipts())).toBe(false);
   });
 
-  it('settings.toolbox.disabled hides a command, and describe and run refuse it', async () => {
+  it('settings.toolbox.disabled hides a command, and describe, run and result refuse it', async () => {
     share(tests, command('build'));
     setToolbox({ disabled: [tests.id] });
-    expect(await call({ action: 'search' })).toEqual({ total: 1, tools: [], commands: [command('build')] });
-    for (const action of ['describe', 'run']) expect(await refusal({ action, tool: tests.id })).toMatch(/^\[TOOL_DISABLED\]/);
+    expect(await call({ action: 'search' })).toEqual({ total: 1, tools: [], commands: [listed(command('build'))] });
+    for (const action of ['describe', 'run', 'result']) expect(await refusal({ action, tool: tests.id })).toMatch(/^\[TOOL_DISABLED\]/);
   });
 
-  it('the description holds the search-first rule', () => {
-    expect(toolboxTool(h.state).description).toContain('efore you run a big job (tests, a build, a benchmark) or write a script for one, '
+  it('the description holds the search-first rule, how to start a command and what its last result is', () => {
+    const { description } = toolboxTool(h.state);
+    expect(description).toContain('efore you run a big job (tests, a build, a benchmark) or write a script for one, '
       + 'search moe.toolbox and use a shared command that fits');
+    for (const part of ['`moe-tool <id> [arguments]`', '`last`', 'information, not proof']) expect(description).toContain(part);
   });
 });
 
