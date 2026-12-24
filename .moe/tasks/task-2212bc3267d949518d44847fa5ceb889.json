@@ -48,20 +48,27 @@
     {
       "stepId": "step-3",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run (first `npm ci --prefer-offline` in packages/moe-daemon): `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)`. Exit 0, about 5 minutes; all of it was green on 1e0b7e7b. The postflight suites are not in this gate.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-24T01:38:45.861Z"
+      "modifiedFiles": [],
+      "note": "Exact plan gate exit 0 on Windows Git Bash, using a git archive of e77d9471 with the five owned paths overlaid and hash-checked so npm ci stays off the live checkout. Node 228 passed / 0 failed / 0 skipped (147 s); both parity checks PASS; provider descriptor Vitest 24 passed. Worktree quality gate (parity-check.sh && npm run lint) also exit 0.",
+      "startedAt": "2026-12-24T01:38:45.861Z",
+      "completedAt": "2026-12-24T01:41:47.855Z"
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look for: a second loop iteration in sh that keeps the previous launch's `CODEX_TASK_ARGS`; a double quote that reaches native argv from ps1 on PowerShell 5.1; a project or Serena path with a space or a non-ASCII letter; and postflight scenario Z's banner pins, `-c 'mcp_servers.moe={command=` and `-c approvals_reviewer=user exec --json -C`, which this gate does not run.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Reviewed diff and extraction anchors. Bash clears CODEX_TASK_ARGS inside the dispatch on each launch and adds model/account/TUI flags only afterward. Native 5.1 recorder confirms TOML quote delimiters and space/Unicode paths survive; developer instructions remain a single argv token. The two scenario-Z banner substrings are unchanged by %q (only task args are escaped; reviewer args remain adjacent to exec). No postflight suite run; git diff --check clean.",
+      "startedAt": "2026-12-24T01:41:47.886Z",
+      "completedAt": "2026-12-24T01:41:59.002Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-ef737eee",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -73,12 +80,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T01:38:45.861Z",
+  "updatedAt": "2026-12-24T01:42:41.542Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 2
+    "executedStepCount": 4
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -93,7 +100,9 @@
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3",
+    "step-4"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:55.245Z",
@@ -118,11 +127,47 @@
   "planApprovedAt": "2026-12-23T22:11:55.287Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-23T22:01:40Z",
-    "at": "2026-12-23T22:12:26.971Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-ef737eee@2026-12-24T01:34:19Z",
+    "at": "2026-12-24T01:42:41.542Z"
   },
-  "workStartedAt": "2026-12-24T01:34:57.966Z"
+  "workStartedAt": "2026-12-24T01:34:57.966Z",
+  "reviewStartedAt": "2026-12-24T01:42:19.356Z",
+  "verification": {
+    "command": "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 228\nℹ pass 228\nℹ fail 0\nℹ skipped 0\nℹ duration_ms 146704.0181\nPASS parity-check.sh\nPASS parity-check.ps1\nVitest: Test Files 1 passed (1); Tests 24 passed (24).",
+    "reportedAt": "2026-12-24T01:42:19.356Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/moe-agent.sh",
+    "scripts/moe-agent.ps1",
+    "scripts/tests/prompt-cache-launcher.test.mjs",
+    "scripts/tests/excellence-seat.test.mjs",
+    "scripts/CLAUDE.md"
+  ],
+  "completionSummary": "Both Codex launchers mirror the project’s generated Serena transport, developer instructions and fallback filenames onto argv without changing account trust. They keep the provider-pinned probe and launch calls; absent Serena is omitted and missing developer instructions warn. The Serena per-tool subtables stay in project config, not the override. The native-argv tests exercise spaces and Unicode, and the full-wrapper untrusted-account rows failed on the original launchers (no Serena override) and passed with the fix. Matching config/argv values preserve the trusted-account merge measured in the Codex 0.179 planning probe. Exact gate passed on Windows Git Bash in a hash-checked source snapshot: 228 Node tests, both parity checks, and 24 Vitest provider-contract tests. The worktree parity + lint quality gate also passed. Scenario Z banner pins were reviewed statically; the full postflight suite was not run.",
+  "commits": [
+    {
+      "sha": "3f68eda4399172f178bc0439f7534ab77c2c7ce5",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-ef737eee@2026-12-24T01:34:19Z",
+      "paths": [
+        "scripts/CLAUDE.md",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "recordedBy": "worker-ef737eee",
+      "recordedAt": "2026-12-24T01:42:41.542Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
