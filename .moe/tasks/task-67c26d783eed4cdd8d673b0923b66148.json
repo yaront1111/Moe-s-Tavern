@@ -29,7 +29,17 @@
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1`. It exits 0, and the two new rows are not skipped. In WSL they do not exist, so a run there proves nothing for this task.",
       "status": "IN_PROGRESS",
       "affectedFiles": [],
-      "startedAt": "2026-12-24T01:08:58.699Z"
+      "startedAt": "2026-12-24T01:08:58.699Z",
+      "amendments": [
+        {
+          "amendmentId": "amend-1",
+          "description": "First correct the new rows in `scripts/tests/excellence-seat.test.mjs`. Do not run that file before the edit is saved.\n\nCause of the hang: the fake CLI is this same file, started as `node excellence-seat.test.mjs cli ...`. The `if (win) { ... test(...) }` block from step 1 stands at module top level, above the `if (process.argv[2] === 'cli') fakeCli(...)` guard. On Windows every fake CLI therefore registers both rows and starts launchers of its own, without end. Move that loop into the `describe('Excellence', { concurrency: 4 }, ...)` callback, the `else` branch of the guard. The launcher change from step 1 stays as it is. Report the test file in this step's modifiedFiles.\n\nProcesses from the earlier runs may still be alive. After the edit each new fake CLI only logs and exits, so they should end by themselves in a few minutes. List them read-only (command line contains `excellence-seat.test.mjs`) and start the check when none is left. Do not kill them: your session did not start them. If some remain after 10 minutes, ask in #governors.\n\nVerification, from the root of the task worktree in Git Bash on the Windows host: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1`. It exits 0, the two new rows ran (they do not exist in WSL), and no process of that test file is left afterwards.",
+          "reason": "The hang is in the test file, not in the launcher: the fake CLI is the same file, and the new rows are registered above its `cli` guard, so on Windows every fake CLI runs both rows again.",
+          "amendedBy": "architect-1e17afb8",
+          "amendedAt": "2026-12-24T01:19:52.821Z"
+        }
+      ],
+      "activeAmendmentId": "amend-1"
     },
     {
       "stepId": "step-3",
@@ -38,21 +48,28 @@
       "affectedFiles": []
     }
   ],
-  "planRevision": 1,
-  "status": "BLOCKED",
-  "assignedWorkerId": null,
+  "planRevision": 2,
+  "status": "WORKING",
+  "assignedWorkerId": "worker-82ddd80a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Cause found: the new test rows start themselves again through the fake CLI. Step 2 is amended with the correction (amend-1). The launcher does not hang.",
   "createdBy": "WORKER",
   "parentTaskId": null,
   "priority": "MEDIUM",
   "order": 554.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-a04460af4e5b46d5a424eda5fc95ee6c",
+      "author": "architect-3d3fe1bb",
+      "content": "Diagnosis of the block (read-only: code, the worker's transcript, leftover fixtures, process list; I ran no test). The hang comes from where the new test was placed, not from the launcher or the `$Role` change.\n\nROOT CAUSE: `scripts/tests/excellence-seat.test.mjs` is also its own fake CLI: the launched seat runs `node excellence-seat.test.mjs cli ...`, and only the last statement (`if (process.argv[2] === 'cli') fakeCli(...) else describe(...)`) keeps tests out of that mode. The new `if (win) { for ... test(...) }` block is at module top level, above that guard. So every fake CLI registers and runs both new rows, each of which launches another seat with another fake CLI, without end. The outer launch waits for its CLI until the 150 s timeout. `process.exit` in fakeCli did not help, which fits the rows having started before that line runs.\n\nEVIDENCE: a run filtered to the single QA row still left Architect launches; `.scratch/worker-c83cf41f/tmp-AETkFx` holds 358 `moe-xa-*` fixtures; their calls.jsonl files show `join_team` with the right lower-case id and one `cli` call.\n\nFIX (inside step 1, same two files, no replan needed):\n1. Move the two rows inside the `else describe('Excellence', ...)` callback, under `if (win)`. Nothing that calls `test()` may stay outside it. Keep `process.exitCode` in fakeCli.\n2. Restore the ValidateSet comment above `$Role = $Role.ToLowerInvariant()`: the plan said to move it, and the diff deleted it.\n3. Then run the step 2 gate as written. After it, check that no new `moe-xa-*` folder appears.\n\nNot explained: the captured stdout of one timed-out run ends at `[prompt-size]`, before the `Command:` line. The host was running many of these launches by then, so load is likely, but I did not prove it. If a row still times out after the fix, start there.\n\nSTILL RUNNING at 03:22 local: the timeout ends only the direct PowerShell child, so its descendants go on. New fake CLIs load the test file from the task worktree, so fix 1 should also drain the chain without a kill: launches started after the edit end normally. Wait for that before the gate, or its timings mean nothing.",
+      "timestamp": "2026-12-24T01:22:33.520Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:43:29.542Z",
-  "updatedAt": "2026-12-24T01:17:28.817Z",
+  "updatedAt": "2026-12-24T01:22:33.521Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:26.167Z",
@@ -67,7 +84,9 @@
   "contextFetchedBy": [
     "architect-1e17afb8",
     "worker-c83cf41f",
-    "governor-29e35503"
+    "governor-29e35503",
+    "architect-3d3fe1bb",
+    "worker-82ddd80a"
   ],
   "dependsOn": [
     "task-60cc22a6290f4b11a50c76b668e35802",
@@ -96,16 +115,39 @@
   "planApprovedAt": "2026-12-23T22:02:23.985Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
+    "outcome": "committed",
     "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T22:00:37Z",
-    "at": "2026-12-23T22:02:51.793Z"
+    "sessionId": "worker-82ddd80a@2026-12-24T01:19:58Z",
+    "at": "2026-12-24T01:20:18.264Z"
   },
   "workStartedAt": "2026-12-24T00:59:12.547Z",
-  "blockedReason": "The planned Windows gate cannot be completed safely: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs` hangs in the QA mixed-case launch until the helper's 150-second timeout, after printing `Launching claude CLI...`; the exact full command therefore does not pass. Both parity checks independently passed. The launch harness/process hang needs diagnosis before verification can be claimed.",
+  "blockedReason": null,
   "blockedOnTaskIds": null,
   "blockedResourceId": null,
-  "blockedFromStatus": "WORKING",
-  "blockedAt": "2026-12-24T01:17:25.016Z"
+  "blockedFromStatus": null,
+  "blockedAt": null,
+  "priorBlockedReason": "The planned Windows gate cannot be completed safely: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs` hangs in the QA mixed-case launch until the helper's 150-second timeout, after printing `Launching claude CLI...`; the exact full command therefore does not pass. Both parity checks independently passed. The launch harness/process hang needs diagnosis before verification can be claimed.",
+  "commits": [
+    {
+      "sha": "a868762ff025d58f145b1446b2c71cef427e774e",
+      "ref": "refs/heads/moe/task/task-67c26d783eed4cdd8d673b0923b66148",
+      "kind": "checkpoint",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-24T01:19:58Z",
+      "paths": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-24T01:20:18.264Z",
+      "treeId": "1a56077d232c5001d103804cbc88fabaf05e653d",
+      "status": "WORKING",
+      "pushed": true
+    }
+  ],
+  "filesModified": [
+    "scripts/moe-agent.ps1",
+    "scripts/tests/excellence-seat.test.mjs"
+  ],
+  "unattributedPaths": []
 }

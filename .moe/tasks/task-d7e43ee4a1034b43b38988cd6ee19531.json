@@ -71,7 +71,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -96,7 +96,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-24T01:18:09.067Z",
+  "updatedAt": "2026-12-24T01:26:26.636Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:13.536Z",
@@ -106,11 +106,14 @@
     "firstClaimAt": "2026-12-23T19:15:16.818Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "doneAt": "2026-12-24T01:26:09.977Z",
+    "wallClockMs": 22253159
   },
   "contextFetchedBy": [
     "architect-3c03da39",
-    "worker-9ed3085a"
+    "worker-9ed3085a",
+    "qa-1833b315"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -148,10 +151,11 @@
   "planApprovedAt": "2026-12-23T19:18:50.952Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-9ed3085a@2026-12-24T00:58:22Z",
-    "at": "2026-12-24T01:18:09.067Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T01:18:32Z",
+    "at": "2026-12-24T01:26:26.636Z"
   },
   "workStartedAt": "2026-12-24T00:58:42.450Z",
   "reviewStartedAt": "2026-12-24T01:17:42.600Z",
@@ -188,5 +192,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T01:26:09.977Z",
+  "reviewCompletedAt": "2026-12-24T01:26:09.977Z",
+  "reviewSummary": "Reviewed completion 11476fa5 (pushed; tree equals the candidate tree). 4 planned files, net 271 lines. No test removed or weakened; the invocation block is unchanged.\n\nQA RUNS\n- checkRefs[0] verbatim in Git Bash: 114/114, tsc clean, SECS=21 EXIT=0; snapshot files byte-equal to the commit.\n- Same tests on Linux (Node 24.21): 114/114. 9 mutants there, all caught (link guards, size, id, order, 500 cut, count 5, outcome, result routing).\n- src/toolbox + McpAdapter + excellence tests: 951 passed, 1 skipped. Real-proxy toolbox test on Linux: 3/3. parity-check.sh and lint: exit 0.\n- End to end: the landed moe-tool.mjs made 6 passing runs and 1 failing run; the handler read them correctly.\n\nDoD\n1. run \"moe-tool <id>\" and last with the contract 6 fields, plus args; no last key without a result.\n2. result with a command id: last five, newest first, for the five roles, with and without a task and with the proxy fields. With an invocationId it goes to readToolInvocation as before.\n3. Search text is the last 500 characters (801 cut to 500 end to end).\n4. Damaged, oversized and linked files are skipped. Without the file-link guard the Linux test fails, so the check is real.\n5. Exit 0.\n\nRails: the daemon only reads results; readManifest keeps its refusals. The new replies are not in docs/MCP_SERVER.md and docs/TOOLBOX.md yet: XA-11 (task-7d18411b) depends on this task and its DoD covers them.\nComplexity pass: Lean already. net: -0 lines possible.",
+  "requiredCheckAtDone": null
 }
