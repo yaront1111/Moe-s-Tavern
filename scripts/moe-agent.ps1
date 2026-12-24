@@ -333,6 +333,42 @@ function Get-CodexMoeServerOverride([string]$ConfigPath, [string]$WorkerId, [boo
     return 'mcp_servers.moe={' + (($server + @('env={' + ($envPairs -join ',') + '}')) -join ',') + '}'
 }
 
+# Codex skips project-local config on an untrusted account. Forward the other
+# launcher-owned values without changing the account's trust settings.
+function Get-CodexProjectOverrides([string]$ConfigPath) {
+    try { $content = [IO.File]::ReadAllText($ConfigPath) }
+    catch { $content = '' }
+
+    $sections = [regex]::Split($content, '(?m)^[ \t]*(\[[^\r\n]+\])[ \t]*(?:#[^\r\n]*)?\r?$')
+    for ($i = 1; $i -lt $sections.Length; $i += 2) {
+        if ($sections[$i] -cne '[mcp_servers.serena]') { continue }
+        $pairs = foreach ($line in ($sections[$i + 1] -split '\r?\n')) {
+            if ($line -notmatch '^[ \t]*(\w+)[ \t]*=[ \t]*(.+)$') { continue }
+            $key, $value = $Matches[1], $Matches[2].Trim()
+            # As in the moe override, uncomplicated literals must use single
+            # quotes so legacy PowerShell's native argv preserves the quotes.
+            if (-not $value.Contains("'") -and -not $value.Contains('\')) { $value = $value.Replace('"', "'") }
+            "$key=$value"
+        }
+        if ($pairs | Where-Object { $_.StartsWith('command=') }) {
+            'mcp_servers.serena={' + ($pairs -join ',') + '}'
+        }
+        break
+    }
+
+    $top = $sections[0]
+    if ($top -cmatch '(?ms)^developer_instructions[ \t]*=[ \t]*"""(?:\r?\n)?(.+?)"""') {
+        'developer_instructions=' + $Matches[1]
+    } else {
+        Write-Host '[WARN] Codex project config has no developer_instructions; mcp_servers.serena and project_doc_fallback_filenames may also be missing.' -ForegroundColor Yellow
+    }
+    if ($top -cmatch '(?m)^project_doc_fallback_filenames[ \t]*=[ \t]*(\[[^\r\n]*\])') {
+        $value = $Matches[1]
+        if (-not $value.Contains("'") -and -not $value.Contains('\')) { $value = $value.Replace('"', "'") }
+        "project_doc_fallback_filenames=$value"
+    }
+}
+
 function Get-MoeInstallPath {
     $configPath = Join-Path $env:USERPROFILE ".moe\\config.json"
     if (-not (Test-Path -LiteralPath $configPath)) { return $null }
@@ -11819,6 +11855,9 @@ $mentionsJson
             }
             $singlePlan = $Role -eq 'architect' -and -not $moeLaunchInteractive -and $preflightTaskId
             $codexSeatArgs += @('-c', (Get-CodexMoeServerOverride (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml') $WorkerId $singlePlan))
+            foreach ($override in (Get-CodexProjectOverrides (Join-Path (Join-Path $script:cliRoot '.codex') 'config.toml'))) {
+                $codexSeatArgs += @('-c', $override)
+            }
             # Per-task model/effort (launch.codex hint). Pin both on argv for exec and TUI.
             # The project config can be ignored by Codex or rewritten by a sibling seat.
             $iterCodexModel = if ($explicitModel) { $explicitModel } else { $taskLaunchCodexModel }

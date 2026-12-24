@@ -1587,6 +1587,42 @@ print("mcp_servers.moe={" + ",".join(server + ["env={" + ",".join(env) + "}"]) +
 PYEOF
 }
 
+# Codex skips project-local config on an untrusted account. Forward the other
+# launcher-owned values without changing the account's trust settings.
+codex_project_overrides() {
+    $PYTHON_CMD - "$1" << 'PYEOF'
+import re, sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8-sig") as f:
+        content = f.read()
+except (OSError, UnicodeError):
+    content = ""
+
+sections = re.split(r"(?m)^[ \t]*(\[[^\n]+\])[ \t]*(?:#.*)?$", content)
+overrides = []
+for header, body in zip(sections[1::2], sections[2::2]):
+    if header != "[mcp_servers.serena]":
+        continue
+    pairs = re.findall(r"(?m)^[ \t]*(\w+)[ \t]*=[ \t]*(.+)$", body)
+    if any(key == "command" for key, _ in pairs):
+        overrides.append("mcp_servers.serena={" + ",".join(key + "=" + value.strip() for key, value in pairs) + "}")
+    break
+
+instructions = re.search(r'^developer_instructions[ \t]*=[ \t]*"""([^\n]*?)"""', sections[0], re.M)
+if instructions and instructions[1]:
+    overrides.append("developer_instructions=" + instructions[1])
+else:
+    print("[WARN] Codex project config has no developer_instructions; mcp_servers.serena and project_doc_fallback_filenames may also be missing.", file=sys.stderr)
+fallback = re.search(r"(?m)^project_doc_fallback_filenames[ \t]*=[ \t]*(\[.*\])", sections[0])
+if fallback:
+    overrides.append("project_doc_fallback_filenames=" + fallback[1])
+
+# Write LF even when Git Bash calls a native Windows Python.
+sys.stdout.buffer.write("".join(value + "\n" for value in overrides).encode("utf-8"))
+PYEOF
+}
+
 # For grok: write project-scoped .grok/config.toml (same [mcp_servers.*] TOML
 # shape as codex). Project-level grok config may ONLY carry [mcp_servers.*] /
 # [plugins] / [permission] / [mcp] tables -- NO top-level keys -- so this is a
@@ -12079,7 +12115,7 @@ $PROMPT_BODY"
         # Codex instruction delivery chain:
         # 1. AGENTS.md → loaded automatically as project docs (generic project context)
         # 2. model_instructions_file → private stable role instructions
-        # 3. developer_instructions in config.toml → stable role-neutral Moe guidance
+        # 3. developer_instructions → stable role-neutral Moe guidance
         # 4. SHORT_PROMPT below → the user message prompt (role-aware first action)
         SHORT_PROMPT="$PROMPT"
 
@@ -12095,10 +12131,15 @@ $PROMPT_BODY"
             fi
         fi
 
+        CODEX_TASK_ARGS=()
+        while IFS= read -r override; do
+            CODEX_TASK_ARGS+=(-c "$override")
+        done < <(codex_project_overrides "${CLI_ROOT:-$PROJECT}/.codex/config.toml")
+
         # Per-task model/effort (launch.codex hint). Pin both on argv for exec and TUI.
         ITER_CODEX_MODEL="${EXPLICIT_MODEL:-${TASK_LAUNCH_CODEX_MODEL:-}}"
         ITER_CODEX_EFFORT="${MOE_CODEX_REASONING_EFFORT:-${TASK_LAUNCH_CODEX_EFFORT:-xhigh}}"
-        CODEX_TASK_ARGS=(-c "model_reasoning_effort=$ITER_CODEX_EFFORT")
+        CODEX_TASK_ARGS+=(-c "model_reasoning_effort=$ITER_CODEX_EFFORT")
         if [ -n "$ITER_CODEX_MODEL" ]; then CODEX_TASK_ARGS+=(-m "$ITER_CODEX_MODEL"); fi
         if [ -n "${ACCOUNT_LEASED_ID:-}" ]; then CODEX_TASK_ARGS+=(--no-daemon -c cli_auth_credentials_store=file); fi
         echo -e "${GREEN}[OK]${NC} Task tier: ${TASK_LAUNCH_TIER:-default} (model ${ITER_CODEX_MODEL:-default}, effort $ITER_CODEX_EFFORT)"
@@ -12156,7 +12197,7 @@ $PROMPT_BODY"
             echo ""
             # The banner is the line the launch-failure hint tells the operator to re-run by
             # hand, so it carries every argv token the real launch does (ps1 twin parity).
-            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' ${CODEX_TASK_ARGS[*]} ${CODEX_EXEC_OVERRIDES[*]} exec --json -C \"${CLI_ROOT:-$PROJECT}\"${CODEX_SANDBOX_BANNER} \"<prompt>\""
+            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' $(printf '%q ' "${CODEX_TASK_ARGS[@]}")${CODEX_EXEC_OVERRIDES[*]} exec --json -C \"${CLI_ROOT:-$PROJECT}\"${CODEX_SANDBOX_BANNER} \"<prompt>\""
             start_moe_usage_receipt codex headless
             set +e
 
@@ -12178,7 +12219,7 @@ $PROMPT_BODY"
             CODEX_TASK_ARGS+=("${CODEX_SANDBOX_ARGS[@]}")
             echo "Starting Codex (interactive TUI)..."
             echo ""
-            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' ${CODEX_TASK_ARGS[*]} -C \"${CLI_ROOT:-$PROJECT}\" \"<prompt>\""
+            echo "Command: $COMMAND_BIN ${COMMAND_ARGV[*]} -c model_instructions_file=$CODEX_SEAT_INSTRUCTIONS_FILE -c '$CODEX_MOE_OVERRIDE' $(printf '%q ' "${CODEX_TASK_ARGS[@]}")-C \"${CLI_ROOT:-$PROJECT}\" \"<prompt>\""
             start_moe_usage_receipt codex interactive
             set +e
 

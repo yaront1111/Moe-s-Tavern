@@ -49,6 +49,12 @@ async function launch(t, engine, { cli, fail, model, pin, role }) {
     FAKE_CALL_LOG: log, FAKE_EXIT: fail ? '7' : '0', FAKE_SCRIPT: forward(source), FAKE_EXE: exe,
     FAKE_LAUNCHER: path.join(scripts, 'moe-agent.ps1'),
   };
+  if (cli === 'codex') {
+    // No account config (or trust entry): Codex would only use argv for these settings.
+    env.CODEX_HOME = path.join(root, '.codex');
+    env.MOE_SERENA_PATH = forward(path.join(root, 'serena ü fixture.exe'));
+    fs.writeFileSync(env.MOE_SERENA_PATH, '');
+  }
   // TEMP may itself be inside a live control checkout. Never let the wrapper discover it.
   execFileSync('git', ['init', '-q', project], { env });
   fs.mkdirSync(path.join(project, '.moe'));
@@ -76,15 +82,32 @@ async function launch(t, engine, { cli, fail, model, pin, role }) {
   const { stdout, stderr } = await promisify(execFile)(engine, args, { cwd: project, env, timeout: 150_000 });
   assert.ok(fs.existsSync(log), stdout + stderr);
   const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map(row => JSON.parse(row));
-  return { calls, stdout };
+  const codexConfig = cli === 'codex' ? fs.readFileSync(path.join(project, '.codex', 'config.toml'), 'utf8') : null;
+  return { calls, stdout, codexConfig };
 }
 
 const cases = [
   { cli: 'claude', name: 'opens the TUI with the default model' },
   { cli: 'claude', name: 'does not retry a failed one-shot with the project model', model: 'project-model', fail: true },
-  { cli: 'codex', name: 'uses exec and prefers the operator pin', model: 'project-model', pin: 'pinned-model' },
+  { cli: 'codex', name: 'uses exec with the operator pin and project overrides on an untrusted account', model: 'project-model', pin: 'pinned-model' },
   { cli: 'copilot', name: 'does not retry a rejected effort', fail: true },
 ];
+
+function checkCodexOverrides(args, config) {
+  const normalizeQuotes = value => value.replaceAll("'", '"');
+  const overrides = args.filter((_, i) => args[i - 1] === '-c');
+  const serena = config.match(/^\[mcp_servers\.serena\]\r?\ncommand = (.+)\r?\nargs = (.+)\r?\n/m);
+  assert.ok(serena, 'the fixture must generate a Serena transport');
+  assert.deepEqual(overrides.filter(arg => arg.startsWith('mcp_servers.serena=')).map(normalizeQuotes),
+    [`mcp_servers.serena={command=${serena[1]},args=${serena[2]},default_tools_approval_mode="approve"}`]);
+  const instructions = config.match(/^developer_instructions = """(?:\r?\n)?([\s\S]+?)"""/m);
+  assert.ok(instructions, 'the fixture must generate developer instructions');
+  assert.deepEqual(overrides.filter(arg => arg.startsWith('developer_instructions=')), [`developer_instructions=${instructions[1]}`]);
+  const fallback = config.match(/^project_doc_fallback_filenames = (.+)$/m);
+  assert.ok(fallback, 'the fixture must generate fallback filenames');
+  assert.deepEqual(overrides.filter(arg => arg.startsWith('project_doc_fallback_filenames=')).map(normalizeQuotes),
+    [`project_doc_fallback_filenames=${fallback[1]}`]);
+}
 
 function checkPrompt({ args, context }, claude, id) {
   const message = args.at(-1);
@@ -125,7 +148,7 @@ else describe('Excellence', { concurrency: 4 }, () => {
     });
     for (const row of engine === 'pwsh.exe' ? cases.slice(0, 1) : cases) {
       test(`${engine} ${row.cli} ${row.name}`, async t => {
-        const { calls, stdout } = await launch(t, engine, row);
+        const { calls, stdout, codexConfig } = await launch(t, engine, row);
         const relevant = calls.filter(c => /^(create_team|join_team|cli|deregister_worker|claim_next_task|chat_join|chat_wait|get_pending_questions)$/.test(c.tool));
         assert.deepEqual(relevant.map(c => c.tool), ['create_team', 'join_team', 'cli', 'deregister_worker']);
         assert.deepEqual(relevant[0].args, { name: 'Excellence' });
@@ -142,6 +165,7 @@ else describe('Excellence', { concurrency: 4 }, () => {
           return;
         }
         const claude = row.cli === 'claude';
+        if (row.cli === 'codex') checkCodexOverrides(args, codexConfig);
         assert.equal(args.includes(claude ? '--print' : 'exec'), !claude || !!row.fail);
         const i = args.indexOf(claude ? '--model' : '-m');
         assert.notEqual(i, -1);
