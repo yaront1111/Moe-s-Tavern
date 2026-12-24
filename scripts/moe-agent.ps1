@@ -132,9 +132,8 @@ if ($Loop -and $NoLoop) {
     [Console]::Error.WriteLine("Conflicting switches: -Loop and -NoLoop cannot be used together. Choose -Loop for polling mode or -NoLoop for single-shot mode.")
     exit 2
 }
+$Role = $Role.ToLowerInvariant()
 if ($Role -eq 'excellence') {
-    # ValidateSet ignores case; the daemon matches the generated ID prefix exactly.
-    $Role = 'excellence'
     $AutoClaim = $false
     $NoLoop = $true
 }

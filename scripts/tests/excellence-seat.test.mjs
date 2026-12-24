@@ -34,7 +34,7 @@ function fakeCli(args) {
   process.exitCode = Number(process.env.FAKE_EXIT);
 }
 
-async function launch(t, engine, { cli, fail, model, pin }) {
+async function launch(t, engine, { cli, fail, model, pin, role }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-xa-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const project = path.join(root, 'repo');
@@ -67,8 +67,9 @@ async function launch(t, engine, { cli, fail, model, pin }) {
   } else {
     // A driver can pass an explicit false switch even on Windows PowerShell 5.1.
     const driver = path.join(root, 'driver.ps1');
-    const seat = engine === 'pwsh.exe' ? '-Role Excellence' : `-Role excellence -WorkerId ${workerId}`;
-    fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'\n& $env:FAKE_LAUNCHER ${seat} -Project . -Command $env:FAKE_EXE -NoStartDaemon -Loop` +
+    const seat = role ? `-Role ${role}` : engine === 'pwsh.exe' ? '-Role Excellence' : `-Role excellence -WorkerId ${workerId}`;
+    const safety = role ? ' -AutoClaim:$false -NoLoop -Interactive:$false' : ' -Loop';
+    fs.writeFileSync(driver, `$ErrorActionPreference = 'Stop'\n& $env:FAKE_LAUNCHER ${seat} -Project . -Command $env:FAKE_EXE -NoStartDaemon${safety}` +
       (fail ? ' -Interactive:$false' : '') + (pin ? ' -Model ' + pin : '') + '\nexit $LASTEXITCODE\n');
     args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', driver];
   }
@@ -84,6 +85,22 @@ const cases = [
   { cli: 'codex', name: 'uses exec and prefers the operator pin', model: 'project-model', pin: 'pinned-model' },
   { cli: 'copilot', name: 'does not retry a rejected effort', fail: true },
 ];
+
+if (win) {
+  for (const [engine, role, prefix] of [
+    ['powershell.exe', 'QA', 'qa'],
+    ['pwsh.exe', 'Architect', 'architect'],
+  ]) {
+    test(`${engine} normalizes mixed-case ${role} worker IDs`, async t => {
+      const { calls } = await launch(t, engine, { cli: 'claude', role });
+      const joined = calls.filter(call => call.tool === 'join_team');
+      const launched = calls.filter(call => call.tool === 'cli');
+      assert.equal(joined.length, 1);
+      assert.match(joined[0].args.workerId, new RegExp(`^${prefix}-[a-f0-9]{8}$`));
+      assert.equal(launched.length, 1);
+    });
+  }
+}
 
 function checkPrompt({ args, context }, claude, id) {
   const message = args.at(-1);
