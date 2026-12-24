@@ -15,14 +15,15 @@
     {
       "stepId": "step-1",
       "description": "Create `src/toolbox/commandResults.ts`: given the project root, a list of command ids and a count, it returns the newest valid results of each id. It never throws; without results an id gets an empty list.\n\n- Folder: `<project root>/logs/moe-tools`. lstat `logs` and `moe-tools`: if either is a link or missing, there are no results. Do not compare real paths, because a project on Windows can already have a folder `Logs`.\n- List the folder once per call. The files of an id are named `<id>.<rest>.json`; the dot keeps `a` and `a-b` apart. Order them by mtime, newest first, not by name: XA-14 changes the names, and moe-tool renames a finished file into place. Read files only until the count is reached.\n- Skip a file that is not a regular file, is over 64 KiB, does not parse, has another `id`, or has a field of the wrong type. Saved fields (XA-13): `id, run, args, platform, source, commit, localChanges, exitCode, startedAt, durationMs, workerId, taskId, text, log`; `workerId` and `taskId` can be null. XA-14 adds an optional `sourceChanged: true`. Accept unknown fields. Never open `log`.\n- Reuse the guarded read in `readManifest` (`tools/toolbox.ts`: lstat, no link followed, bounded stream): move that part to one function that both call. The refusals of `readManifest` stay as toolbox.test.ts pins them.\n\nTests: the order follows mtime when names and `startedAt` say otherwise; ids `a` and `a-b`; each kind of bad file beside a good older one, which is still returned; no folder. For links, put a valid newer result outside the folder and reach it through a linked file, a linked `moe-tools` and a linked `logs`: it is never returned. Use type 'junction', which needs no right on Windows.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "packages/moe-daemon/src/tools/toolbox.ts"
       ],
       "newFiles": [
         "packages/moe-daemon/src/toolbox/commandResults.ts",
         "packages/moe-daemon/src/toolbox/commandResults.test.ts"
-      ]
+      ],
+      "startedAt": "2026-12-24T00:58:42.450Z"
     },
     {
       "stepId": "step-2",
@@ -48,7 +49,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-9ed3085a",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -72,7 +73,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:02.589Z",
-  "updatedAt": "2026-12-23T19:19:24.393Z",
+  "updatedAt": "2026-12-24T00:58:42.450Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:13.536Z",
@@ -84,7 +85,8 @@
     "plannedDistinctFileCount": 4
   },
   "contextFetchedBy": [
-    "architect-3c03da39"
+    "architect-3c03da39",
+    "worker-9ed3085a"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -122,5 +124,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3c03da39@2026-12-23T19:15:05Z",
     "at": "2026-12-23T19:19:24.393Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T00:58:42.450Z"
 }

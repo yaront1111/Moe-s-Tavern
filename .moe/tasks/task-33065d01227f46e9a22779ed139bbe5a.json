@@ -92,7 +92,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -122,7 +122,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:01.358Z",
-  "updatedAt": "2026-12-24T00:27:01.227Z",
+  "updatedAt": "2026-12-24T00:58:59.417Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T18:57:12.002Z",
@@ -134,7 +134,9 @@
     "plannedDistinctFileCount": 5,
     "executedStepCount": 18,
     "rejectCount": 2,
-    "reopenCount": 2
+    "reopenCount": 2,
+    "doneAt": "2026-12-24T00:58:24.647Z",
+    "wallClockMs": 21130170
   },
   "contextFetchedBy": [
     "governor-29e35503",
@@ -185,10 +187,11 @@
   "planApprovedAt": "2026-12-23T19:43:07.448Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-24T00:05:40Z",
-    "at": "2026-12-24T00:27:01.227Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T00:27:07Z",
+    "at": "2026-12-24T00:58:59.416Z"
   },
   "workStartedAt": "2026-12-23T22:16:24.730Z",
   "reviewStartedAt": "2026-12-24T00:26:39.085Z",
@@ -253,7 +256,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-24T00:05:35.062Z",
+  "reviewCompletedAt": "2026-12-24T00:58:24.647Z",
   "rejectionDetails": {
     "issues": [
       {
@@ -306,5 +309,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-24T00:58:24.647Z",
+  "reviewSummary": "Approved at 3203195d: pushed, tip of moe/work-2026-10-24, same tree as the candidate. This round adds one line: account-wait-attempt.test.mjs stubs prepare_moe_tool_shell.\n\nLast rejection, fixed:\n- account-wait-attempt.test.mjs passes 5/5 on Linux and 15/15 on Windows. At a2f10716 it still fails 4 Linux and 4 Git Bash rows.\n- The stub hides nothing: without the launcher's account_wait_recheck call, exactly the two stale-pin rows fail.\n\ncheckRefs[0], verbatim in a clone: EXIT=0 in 909 s. WSL 249 pass, 46 skipped. Windows 343 pass, 64 skipped. 0 fail. All 21 moe-tool-shell rows ran.\n\nDoD: items 1 to 4 are proven by those rows on bash, PowerShell 5.1 and 7. The protected and Git guard tests are unchanged since bfb7fc1f. ci.yml:335 names the new test. My live seat has moe-tool in Git Bash and pwsh.\n\nAlso run, because the gate had missed a test before:\n- Linux: the 53 files of scripts/tests that are not in the gate, the daemon suite (9299 pass), the proxy suite (374 pass), mention-provenance.sh and worktree-landing.sh.\n- Windows: 22 more launcher test files, plus mention-provenance, importee-guard, hooked-commit, landing-ledger and worktree-landing on 5.1 and 7.\nTwo files fail, neither because of this task: compiler-lint.test.mjs on Linux (my snapshot had no moe-vscode install) and one Codex row of literal-project-path.test.mjs on Windows (task-a208b354). Both fail at bfb7fc1f too.\n\nNot run: macOS and the nightly postflight suites.\nSize: 346 net lines for the whole task. Complexity pass: lean, net -0 lines.",
+  "requiredCheckAtDone": null
 }
