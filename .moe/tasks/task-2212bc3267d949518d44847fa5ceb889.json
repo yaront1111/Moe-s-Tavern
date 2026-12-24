@@ -14,21 +14,30 @@
     {
       "stepId": "step-1",
       "description": "The cause is confirmed on codex 0.179 (`mem:gotcha-codex-untrusted-project-config`): an untrusted project loses all of `.codex/config.toml`. Of what the launchers write there, three settings are not on argv yet: `[mcp_servers.serena]`, `developer_instructions`, `project_doc_fallback_filenames`. Pass each with its own `-c`, on every Codex launch. Leave account trust alone (no `--trust`).\n\nAdd one reader per launcher, `codex_project_overrides` right after `codex_moe_server_override` (sh) and `Get-CodexProjectOverrides` right after `Get-CodexMoeServerOverride` (ps1). It reads the config the writer just wrote and returns `mcp_servers.serena={...}` as a complete table (only if the section exists), the bare text of `developer_instructions` (sh writes it on one line, ps1 on three) and the one-line file list. Use the ps1 quote rule of the moe override. In sh, write bytes so that Windows Python adds no CR. If the file has no `developer_instructions` (a sibling seat can be rewriting it), print one [WARN] naming what may be missing, and launch.\n\nAdd the values just before the `# Per-task model/effort` comment, because usage-launcher.test.mjs cuts and runs that block alone. ps1: `$codexSeatArgs +=`. sh: start `CODEX_TASK_ARGS` there and make the line in the block `+=`. The launch lines stay as they are (codexDescriptor.ts pins them). Print `CODEX_TASK_ARGS` with `printf '%q '` in both sh Command banners.\n\nTests in prompt-cache-launcher.test.mjs, every engine: the three values from a config with a `[mcp_servers.serena.tools.x]` subtable, which stays out of the table; no Serena section gives no Serena value; no `developer_instructions` gives the warning.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/moe-agent.ps1",
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ]
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/moe-agent.ps1",
+        "scripts/tests/prompt-cache-launcher.test.mjs"
+      ],
+      "note": "Added all three project overrides without touching trust or the provider-pinned launch lines. Bash resets per-launch args and uses %q for their banners. Native-argv fixture failed in all 9 rows before implementation; after, the focused override tests passed 12/12 across Git Bash, Windows PowerShell 5.1 and pwsh.",
+      "startedAt": "2026-12-24T01:34:57.966Z",
+      "completedAt": "2026-12-24T01:37:27.548Z"
     },
     {
       "stepId": "step-2",
       "description": "Real-launch test for the untrusted account: extend the codex row of `scripts/tests/excellence-seat.test.mjs`, which already runs both launchers with a fake CLI. Its HOME has no `.codex/config.toml`, so no account trusts the project and argv is all that codex would use; say so in a comment and in the row's name. Give that row a dummy `MOE_SERENA_PATH`. Assert that argv has exactly one `mcp_servers.serena=` value whose command and args equal those in the project's written `.codex/config.toml` (compare after making the quotes equal), and that `developer_instructions` and `project_doc_fallback_filenames` carry the file's values. Equal values are also what keeps a trusted account unchanged: codex merges the two tables and starts Serena once (measured, same memory). See the row fail on both launchers without step 1.\n\nIn the MCP servers paragraph of `scripts/CLAUDE.md`, add one sentence: codex reads `.codex/config.toml` only on an account that trusts the project, so the launchers also pass these three settings with `-c`.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/excellence-seat.test.mjs",
         "scripts/CLAUDE.md"
-      ]
+      ],
+      "startedAt": "2026-12-24T01:37:27.565Z"
     },
     {
       "stepId": "step-3",
@@ -57,11 +66,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T01:34:25.046Z",
+  "updatedAt": "2026-12-24T01:37:27.565Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
-    "plannedDistinctFileCount": 5
+    "plannedDistinctFileCount": 5,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -74,7 +84,9 @@
   "effort": "xhigh",
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:55.245Z",
   "executionContract": {
@@ -103,5 +115,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3d3fe1bb@2026-12-23T22:01:40Z",
     "at": "2026-12-23T22:12:26.971Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T01:34:57.966Z"
 }

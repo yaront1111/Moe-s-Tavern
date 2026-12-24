@@ -94,7 +94,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -136,7 +136,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-24T01:34:37.240Z",
+  "updatedAt": "2026-12-24T01:37:32.878Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:22.432Z",
@@ -146,11 +146,14 @@
     "firstClaimAt": "2026-12-23T22:03:30.470Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-24T01:37:17.320Z",
+    "wallClockMs": 12826850
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
-    "worker-0208be19"
+    "worker-0208be19",
+    "qa-1833b315"
   ],
   "tier": "heavy",
   "effort": "high",
@@ -195,10 +198,11 @@
   "planApprovedAt": "2026-12-23T22:11:23.119Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-0208be19@2026-12-24T01:26:09Z",
-    "at": "2026-12-24T01:34:37.240Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T01:34:53Z",
+    "at": "2026-12-24T01:37:32.878Z"
   },
   "workStartedAt": "2026-12-24T01:26:57.065Z",
   "reviewStartedAt": "2026-12-24T01:34:14.978Z",
@@ -243,5 +247,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T01:37:17.320Z",
+  "reviewCompletedAt": "2026-12-24T01:37:17.320Z",
+  "reviewSummary": "Reviewed completion ef6da787 (on moe/work-2026-10-24 and origin; exactly the 8 planned docs, +221/-61, net 160).\n\nRe-ran: checkRefs[0] verbatim from the control checkout at ef6da787: exit 0 in 26 s (all links and anchors resolve, lint, 38 daemon tests, 1 selected proxy test that executes TOOLBOX.md, 2 filtered out). parity-check.sh PASS, lint 0, account-trust-docs 6/6, git diff --check clean, and 370 tests in 7 daemon files (toolbox, manifest, commandResults, toolAudience, leanPlanGuidance, routing, architectureRules).\n\nRan the TOOLBOX.md example with the landed moe-tool.mjs in a scratch repo: pass output matches the guide; the second call returned the saved result; --fresh before the id re-ran, after the id it went to node as an argument; missing argument is an error; wait 0 gave 'still running' and exit 75; a disabled id is refused. Saved result fields match SCHEMA.md.\n\nDoD against code:\n1. TOOLBOX.md starts with shared commands, has the full example, who can use them, saved results, --fresh, when to choose a VM tool, and agent vs tab.\n2. MCP_SERVER.md: 14 listed, 12 wrapper and 4 extra calls match TOOL_AUDIENCE/excellenceMayCall; search, describe, result, limit of 20 and refusals match tools/toolbox.ts; project scope matches invocation.ts admit (run only, BLOCKED included); create_task and set_task_status rules match.\n3. SCHEMA.md limits match manifest.ts; TeamRole and createdBy updated. CONFIGURATION.md has models.excellence, disabled for commands and MOE_TOOL_WAIT_SECONDS. DEVELOPMENT.md launch facts match both launchers.\n4. README, CLAUDE.md and ARCHITECTURE.md describe five roles.\n5. VM limits stated in five of the docs and match guest-bridge TOOLS.\nNo savings, cost or speed claims were added.\n\nNon-blocking: CONFIGURATION.md:41-42 (unchanged lines) still say the runner identity is set for architect, QA and governor seats only; moe-agent.sh:4202 also sets it for Excellence, which never claims. PLUGIN_SPEC.md:32 and UI_SPEC.md:17 are already planned in XA-12.",
+  "requiredCheckAtDone": null
 }
