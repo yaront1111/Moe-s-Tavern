@@ -90,8 +90,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -128,7 +128,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-24T02:50:08.983Z",
+  "updatedAt": "2026-12-24T03:10:45.201Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
@@ -138,7 +138,9 @@
     "firstClaimAt": "2026-12-23T22:02:51.863Z",
     "plannedStepCount": 5,
     "plannedDistinctFileCount": 8,
-    "executedStepCount": 5
+    "executedStepCount": 5,
+    "doneAt": "2026-12-24T03:10:12.612Z",
+    "wallClockMs": 18440749
   },
   "contextFetchedBy": [
     "architect-3c03da39",
@@ -191,10 +193,11 @@
   "planApprovedAt": "2026-12-23T22:23:32.648Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-fd09310e@2026-12-24T01:37:21Z",
-    "at": "2026-12-24T02:49:51.440Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-24T02:50:03Z",
+    "at": "2026-12-24T03:10:45.201Z"
   },
   "workStartedAt": "2026-12-24T01:37:50.355Z",
   "reviewStartedAt": "2026-12-24T02:49:36.334Z",
@@ -239,5 +242,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T03:10:12.612Z",
+  "reviewCompletedAt": "2026-12-24T03:10:12.612Z",
+  "reviewSummary": "Reviewed d435efd5 (tree = candidate, on origin/moe/work-2026-10-24): 8 files, +274/-93, as planned.\n\nGATE, checkRefs[0] verbatim at d435efd5: exit 0 in 334 s (limit 1200), no failure. Passed: daemon 9293 + 44, proxy 374, launcher files 386 on Linux and 57 on Windows, JetBrains 142 of 143 (1 skipped), both parity checks, lint.\n\nDoD 1, 2: the three end-to-end rows pass on Linux and on Windows PowerShell 5.1. I broke launcher, proxy, daemon and moe-tool on purpose: 14 faults on Linux and 2 on PowerShell each failed the expected row. A third PowerShell fault (moe-tool folder not added to PATH) gets through only when the test starts from an agent's shell, whose PATH already holds such a folder. With a clean PATH the test catches it and the landed launcher passes. moe-tool-shell.test.mjs, in the same gate, catches it from an agent's shell too. Not blocking.\nDoD 3: see GATE.\nDoD 4: read the epic's 21 other commits, no defect. I launched the four older roles at 963605c8 and at d435efd5 on Bash and PowerShell 5.1: same arguments and tool names. The epic adds the search-first rule to their guides, the moe.toolbox text, moe-tool's two variables and its folder at the end of PATH. Not in rail 1's list, but disclosed and accepted: a passage on EXCELLENCE tasks in create_task and set_task_status (contract 2), and lower-casing of a mixed-case role name (task-67c26d78). The Excellence tab is unchanged.\nDoD 5: the steps match install-all.ps1, DEVELOPMENT.md, the plugin code and the menu. For step 4: when this repository is the open project, the plugin runs packages\\moe-daemon\\dist\\index.js, so look for that process too.\n\nRemark: docs/CONFIGURATION.md:41-42 and packages/moe-proxy/README.md:54 do not name Excellence for MOE_RUNNER_* (harmless).\nNOT RUN: the trial on OSIOS, a click on the menu item in a running IDE, macOS, a short 8.3 TEMP path.",
+  "requiredCheckAtDone": "bash scripts/tests/parity-check.sh && npm run lint"
 }
