@@ -27,9 +27,14 @@
     {
       "stepId": "step-2",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run: `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1`. It exits 0, and the two new rows are not skipped. In WSL they do not exist, so a run there proves nothing for this task.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
+      "modifiedFiles": [
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "note": "Moved the two mixed-case rows into the describe callback (below the `cli` guard); launcher change unchanged. Old processes drained on their own (none killed). Gate in Git Bash on Windows: exit 0 in 210 s; node --test 73 pass, 0 fail, 1 skip (Git Bash exec-bit row); both new rows ran; both parity checks PASS; 0 leftover processes.",
       "startedAt": "2026-12-24T01:08:58.699Z",
+      "completedAt": "2026-12-24T01:27:38.760Z",
       "amendments": [
         {
           "amendmentId": "amend-1",
@@ -44,13 +49,17 @@
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this task's diff. Look for: a use of `$Role` above the new line, a changed launch for a role that is already lower case, and a new test that would also pass without the fix (a case-insensitive match).",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Self-review: no $Role use above the new line; lower-casing is a no-op for lower-case roles; regex is case-sensitive. Mutation in a scratch copy (line removed): both new rows FAIL with 'QA-…' / 'Architect-…', so they depend on the fix. No code change from review. Quality gate (parity-check.sh && npm run lint) exit 0.",
+      "startedAt": "2026-12-24T01:27:38.776Z",
+      "completedAt": "2026-12-24T01:28:13.603Z"
     }
   ],
   "planRevision": 2,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-82ddd80a",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -69,7 +78,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:43:29.542Z",
-  "updatedAt": "2026-12-24T01:22:33.521Z",
+  "updatedAt": "2026-12-24T01:28:36.399Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:26.167Z",
@@ -79,7 +88,7 @@
     "firstClaimAt": "2026-12-23T22:00:44.271Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 2,
-    "executedStepCount": 1
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -97,7 +106,9 @@
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6-luna",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:02:23.939Z",
@@ -116,9 +127,9 @@
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
     "outcome": "committed",
-    "kind": "checkpoint",
+    "kind": "completion",
     "sessionId": "worker-82ddd80a@2026-12-24T01:19:58Z",
-    "at": "2026-12-24T01:20:18.264Z"
+    "at": "2026-12-24T01:28:36.399Z"
   },
   "workStartedAt": "2026-12-24T00:59:12.547Z",
   "blockedReason": null,
@@ -143,11 +154,35 @@
       "treeId": "1a56077d232c5001d103804cbc88fabaf05e653d",
       "status": "WORKING",
       "pushed": true
+    },
+    {
+      "sha": "e77d94717aef17828f77f29ac9158eec6231b106",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-82ddd80a@2026-12-24T01:19:58Z",
+      "paths": [
+        "scripts/moe-agent.ps1",
+        "scripts/tests/excellence-seat.test.mjs"
+      ],
+      "recordedBy": "worker-82ddd80a",
+      "recordedAt": "2026-12-24T01:28:36.399Z",
+      "status": "REVIEW",
+      "pushed": true
     }
   ],
   "filesModified": [
     "scripts/moe-agent.ps1",
     "scripts/tests/excellence-seat.test.mjs"
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewStartedAt": "2026-12-24T01:28:21.563Z",
+  "verification": {
+    "command": "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/seat-registration.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1",
+    "exitCode": 0,
+    "outputTail": "✔ powershell.exe normalizes mixed-case QA worker IDs\n✔ pwsh.exe normalizes mixed-case Architect worker IDs\nℹ tests 74\nℹ pass 73\nℹ fail 0\nℹ skipped 1\nPASS parity-check.sh\nPASS parity-check.ps1\nEXIT=0 SECS=210",
+    "reportedAt": "2026-12-24T01:28:21.563Z",
+    "source": "agent-reported"
+  },
+  "completionSummary": "scripts/moe-agent.ps1 now lower-cases $Role once, before the Excellence block, so `-Role QA` / `-Role Architect` without -WorkerId mint qa-/architect- IDs that roleFromWorkerId matches. Daemon, explicit -WorkerId and moe-agent.sh are unchanged. excellence-seat.test.mjs has two Windows-only rows (powershell.exe QA, pwsh.exe Architect); both fail with 'QA-…'/'Architect-…' when the new line is removed (checked in a scratch copy). The earlier hang was in the test, not the launcher: rows registered above the fake-CLI guard recursed (amend-1). Gate run in Git Bash on the Windows host: exit 0, 73 pass / 0 fail / 1 skip, both parity checks PASS; in WSL the new rows do not exist. Quality gate (parity-check.sh && npm run lint) exit 0."
 }

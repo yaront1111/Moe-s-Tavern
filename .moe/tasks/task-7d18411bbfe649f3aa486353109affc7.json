@@ -16,18 +16,25 @@
     {
       "stepId": "step-1",
       "description": "`docs/TOOLBOX.md`. In all steps take facts from the landed code, not from the plans of the sibling tasks.\n- Begin with shared commands: one example from the `commands` entry to `moe-tool <id>` and its printed result. Choose a `run` text that works in sh and in cmd.exe, such as `node --test <file>`, and paste real output from a run of the landed `scripts/moe-tool.mjs` in a scratch project.\n- Then: `<placeholders>` and `lines`; who can use them (every role, with or without a task, without approval or VM); when a saved result is returned; `--fresh`, which goes before the id; exit 75 and the next call; `last` and `result` in `moe.toolbox`. A result is information, not proof.\n- Say when a VM tool is the better choice.\n- Say that a worker or QA seat in a Moe VM can run the `run` text of an entry in its own shell, but has no `moe.toolbox` and no `moe-tool`.\n- Correct the VM guide: step 5 (a seat without a task can use project scope) and `Operate the toolbox` (approvals are for VM tools only; `disabled` also hides a command).\n- Under `Excellence`, explain the agent (a role that the owner starts, uses a model, files BACKLOG tasks) against the tab (an observer without a model). Keep the headings `Operate the toolbox` and `Excellence`, because other documents link to them.\n\nA moe-proxy test executes this file (mem:gotcha-toolbox-guide-is-executed-by-proxy-test): it needs exactly one `js` block, and the first `json` block must be the VM tool's manifest. Fence the new entry as `jsonc` and the output as `text`.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/TOOLBOX.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/TOOLBOX.md"
+      ],
+      "note": "Documented shared commands first, VM alternatives, taskless project scope, disabling, and agent vs tab. Exercised scripts/moe-tool.mjs with a one-test fixture in a scratch checkout (pass, reuse, fresh), then took the eight-line example from a run with lines:8, abbreviating only its log path. Preserved the proxy fixture fences. No production code or test edits; git diff --check clean.",
+      "startedAt": "2026-12-24T01:26:57.065Z",
+      "completedAt": "2026-12-24T01:28:34.627Z"
     },
     {
       "stepId": "step-2",
       "description": "`docs/MCP_SERVER.md`:\n- \"Role-scoped `tools/list`\": add the `excellence-` prefix and the calls of this role from `TOOL_AUDIENCE` and `excellenceMayCall`. Any other call is refused NOT_ALLOWED, for this role only, so \"`tools/call` still serves every registered tool\" is no longer true. It is a guard against mistakes, not a security boundary. The list of wrapper-only tools in this bullet is out of date too. `get_context` gives this role no `nextAction`.\n- `moe.toolbox`: the command fields in search, describe and result, how a query matches commands and tools, the shared limit of 20, and the refusals for a command. The daemon reads the manifest in the project root, but `moe-tool` reads the one in the caller's worktree.\n- Project scope: a seat that holds no task can start a run. The daemon checks its own records, for `run` only. Correct the `Project` bullet and the INVALID_INPUT row.\n- `moe.create_task`: \"creation never hard-fails\" has one exception now. An Excellence task is always BACKLOG with createdBy EXCELLENCE, and is refused while three are open. Add the value to `createdBy`.\n- `moe.set_task_status`: only a call without workerId moves such a task out of BACKLOG.\n- At the sentence that the guest bridge does not offer `moe.toolbox`, add what a VM seat can still do (step 1).\n\nDo not give `moe-tool` a heading that starts with `### moe.`: a test compares those headings with the tool registry.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "docs/MCP_SERVER.md"
-      ]
+      ],
+      "startedAt": "2026-12-24T01:28:34.644Z"
     },
     {
       "stepId": "step-3",
@@ -99,7 +106,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:04.000Z",
-  "updatedAt": "2026-12-24T01:26:14.640Z",
+  "updatedAt": "2026-12-24T01:28:34.644Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:22.432Z",
@@ -108,7 +115,8 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T22:03:30.470Z",
     "plannedStepCount": 5,
-    "plannedDistinctFileCount": 8
+    "plannedDistinctFileCount": 8,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -122,7 +130,9 @@
   "planSizeWarnings": [
     "Plan touches 8 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
   ],
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:23.078Z",
   "executionContract": {
@@ -156,5 +166,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-1e17afb8@2026-12-23T22:03:25Z",
     "at": "2026-12-23T22:11:47.010Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T01:26:57.065Z"
 }
