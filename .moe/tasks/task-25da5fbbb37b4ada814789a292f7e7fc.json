@@ -9,14 +9,106 @@
     "A launcher test covers the untrusted interactive seat in both launchers and fails without the fix"
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "BACKLOG",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "Helper: let the launchers ask Codex itself whether it trusts a folder. Add `node moe-account-lease.mjs codex-trust <folder> <codex command...>`, dispatched next to `codex-sample`, which prints `trusted`, `untrusted` or `unknown`. It uses the caller's CODEX_HOME and takes no config-dir argument (Windows PowerShell 5.1 drops an empty native argument).\n\nIn `codex-account.mjs`, share the app-server spawn, timeout and endTree code of `snapshot()` instead of copying it. The conversation is initialize, initialized, then `config/read` with `{ includeLayers: true, cwd: <folder> }`. A layer whose `name.type` is `project` and that has a `disabledReason` means `untrusted`; layers without one mean `trusted`; an error reply, a timeout, an exit or no `layers` means `unknown`. Do not parse the reason text and do not read config.toml.\n\nIn `claudeCommand`, return null when Windows resolves the command to a `.ps1`: cmd.exe would open the file's association instead of running it. Update the helper's header comment and USAGE.\n\nThe helper never writes to the account.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs"
+      ],
+      "modifiedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs"
+      ],
+      "note": "codex-trust added; snapshot() now shares askCodex() with it. Real codex, throwaway CODEX_HOME: 0.180.0 on Windows (codex.exe and codex.cmd) and 0.162.1 in WSL answer untrusted with no entry or trust_level untrusted, trusted with a trusted entry; config.toml unchanged, no app-server left in WSL. Missing command, .ps1 and a non-codex command answer unknown. moe-account-lease.test.mjs: 78 pass, 2 skipped.",
+      "startedAt": "2026-12-24T03:23:31.320Z",
+      "completedAt": "2026-12-24T03:26:48.212Z"
+    },
+    {
+      "stepId": "step-2",
+      "description": "Launchers: in the interactive Codex branch only, call `codex-trust` for the launch directory (`${CLI_ROOT:-$PROJECT}` / `$script:cliRoot`) with the probe words `codex-sample` already uses. Put the call before the `start_moe_usage_receipt codex interactive` / `Start-MoeUsageReceipt 'codex' 'interactive'` line: usage-launcher.test.mjs cuts the source from there. In bash, export CODEX_HOME for a leased account in a subshell; ps1 has already set it at that point.\n\n- `untrusted`: print a `[WARN] MOE_CODEX_FOLDER_UNTRUSTED` line and send the same fact with chat_send to channel `governors` (not #general), starting `@governors <workerId>:`. Name the account id (or the default Codex login) and the folder, never the account's config directory. Say that Codex is asking about this folder and that the seat starts no session until someone answers in its terminal. Then launch as today. A failed chat_send must not stop the launch.\n- `unknown` or no reply: one [WARN] on the console that trust could not be checked, no chat, launch as today.\n- `trusted`: silent.\n\nDo not write a trust entry, pass a trust override or answer the question: the owner has not allowed that.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/moe-agent.ps1"
+      ],
+      "modifiedFiles": [
+        "scripts/moe-agent.sh",
+        "scripts/moe-agent.ps1"
+      ],
+      "note": "warn_codex_folder_trust / Write-MoeCodexFolderTrust, called only in the interactive Codex branch, just before the usage receipt. The bash probe runs through agent_git_exec, the existing subshell that sets a leased account's CODEX_HOME, so nothing leaks into the wrapper. bash -n, ParseFile and parity-check.sh pass; the ps1 BOM is kept.",
+      "startedAt": "2026-12-24T03:26:48.226Z",
+      "completedAt": "2026-12-24T03:27:37.835Z"
+    },
+    {
+      "stepId": "step-3",
+      "description": "Tests, in `excellence-seat.test.mjs`: add an interactive option to `launch()` and let the fake codex answer the `app-server` conversation. For bash and powershell.exe cover:\n- untrusted: stdout has MOE_CODEX_FOLDER_UNTRUSTED, exactly one chat_send goes to `governors` with that code and without the CODEX_HOME path, it is logged before the TUI launch, and the TUI still launches (no `exec` in argv);\n- trusted: neither the line nor the chat_send;\n- the app-server returns an error: the console [WARN], no chat_send, the TUI launches;\n- the existing exec row: the fake never gets an `app-server` call.\nOn PowerShell the interactive rows need a `codex.cmd` fake, because a `.ps1` command answers `unknown`.\n\nThree other fakes treat every codex call as a launch and would now miscount the probe. Make each exit at once when its last argument is `app-server`: `agent()` in agent-git-guard.test.mjs; in both postflight files the scenario Z fake (before it records argv, since a governor row counts `--yolo`) and the scenario AH outage fake (it counts launches; extend its `--help|--version` line). The postflight suites run only nightly, so check those edits by running each fake by hand with `app-server`.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/agent-git-guard.test.mjs",
+        "scripts/tests/postflight.sh",
+        "scripts/tests/postflight.ps1"
+      ],
+      "modifiedFiles": [
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/agent-git-guard.test.mjs",
+        "scripts/tests/postflight.sh",
+        "scripts/tests/postflight.ps1"
+      ],
+      "note": "Codex rows of excellence-seat.test.mjs: 8 pass on Windows (Git Bash and PowerShell 5.1), 4 pass in WSL. Against a scratch copy with the old launchers all 6 trust rows fail on both engines, because the app-server is never asked. Each edited postflight fake was cut out of its file and run by hand: app-server exits 0 and records or counts nothing, a launch still does. Both postflight files parse.",
+      "startedAt": "2026-12-24T03:27:37.859Z",
+      "completedAt": "2026-12-24T03:30:21.857Z"
+    },
+    {
+      "stepId": "step-4",
+      "description": "Docs: add a `MOE_CODEX_FOLDER_UNTRUSTED` entry to docs/TROUBLESHOOTING.md beside the other Codex entries under MCP/Proxy Issues. Symptom, cause (the account has no trust entry for the folder, or marks it untrusted; Codex asks in both cases, also with --yolo; `codex exec` does not ask), and fix: answer in the seat's terminal. `Trust and continue` is saved in the account; `Open restricted` is not, so Codex asks again at the next launch. Say that Moe never answers for the user, and that Codex's full-screen question covers the console line until it is answered. Leave the `## Claude Account Rotation Issues` section alone: account-trust-docs.test.mjs pins it.",
+      "status": "COMPLETED",
+      "affectedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "modifiedFiles": [
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "New entry under MCP/Proxy Issues, before the Copilot entry. It also explains the \"Could not check\" line. The Claude Account Rotation Issues section is unchanged.",
+      "startedAt": "2026-12-24T03:30:21.873Z",
+      "completedAt": "2026-12-24T03:30:32.007Z"
+    },
+    {
+      "stepId": "step-5",
+      "description": "Verify once, with checkRefs[0], from Git Bash on Windows at the root of the tree under test. It runs the Windows and Linux halves side by side (about 3 minutes) and must end with `windows=0 linux=0 parity=0`. agent-git-guard is in the Linux half on purpose: started from Git Bash on Windows it fails without this change too, because it looks for bash beside the mingw64 git. Then show that the new untrusted test fails without the fix: run that row on both engines against a scratch copy whose launchers lack the call.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [],
+      "note": "Ran the checkRefs[0] parts in parallel with output to files: windows=0 linux=0 parity=0. Windows: 341 tests, 339 pass, 0 fail, 2 skipped (210 s). Linux: 41 tests, 41 pass, 0 fail (85 s). parity-check.sh PASS. Fails without the fix: against a scratch copy with the old launchers and the new test, all 6 trust rows (untrusted, trusted and error, on Git Bash and PowerShell 5.1) fail on an assertion because Codex's app-server was never asked.",
+      "startedAt": "2026-12-24T03:30:32.049Z",
+      "completedAt": "2026-12-24T03:35:19.259Z"
+    },
+    {
+      "stepId": "step-6",
+      "description": "Adversarial self-review of this task's diff. Look hardest at: a codex app-server left running after the probe (timeout, codex.cmd, launcher interrupted); the bash CODEX_HOME export leaking out of its subshell; the probe reached from an exec, VM or skipped launch.",
+      "status": "COMPLETED",
+      "affectedFiles": [],
+      "modifiedFiles": [
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs",
+        "scripts/tests/excellence-seat.test.mjs",
+        "docs/TROUBLESHOOTING.md"
+      ],
+      "note": "Self-review found two defects in this task's own code, both fixed. (1) codex-trust answered `trusted` when Codex listed no project layer, which happens when the folder has no .codex directory. It now answers `unknown`, so the launcher prints the \"Could not check\" line. New helper test, seen failing first ('trusted' instead of 'unknown'). (2) Ending app-server after about 0.4 s cut off Codex's plugin sync and left a partial .tmp/git-* clone per run in CODEX_HOME on Linux. The trust check now passes -c features.plugins=false; the fake app-server asserts it. Usage sampling keeps its old arguments, because codex 0.180 exits 1 on an unknown feature name; its own older leftover is filed as task-9e018cdf.\nChecked by hand with the real codex, Windows 0.180.0 and WSL 0.162.1: no entry = untrusted, trusted = trusted, untrusted = untrusted, no .codex = unknown, nothing left in .tmp, codex-sample still says signed_out.\nAsked for in the step: a prober killed mid-conversation left no app-server after 3 s (codex.exe and Linux; not repeated through codex.cmd, there is no npm shim on this host's PATH). Timeout uses the endTree that codex-sample already used. CODEX_HOME is exported only inside agent_git_exec's subshell. The check is called only in the interactive Codex branch, and the exec rows assert that it is never asked. Leased account: a scratch copy whose fake daemon leases codex.1 passes all 9 trust rows, with the leased CODEX_HOME, no OPENAI_API_KEY, `Account codex.1` in the text and the account folder in neither console nor chat. No landed test covers that path.\nGate rerun after the last edit: windows=0 linux=0 parity=0.",
+      "startedAt": "2026-12-24T03:35:19.278Z",
+      "completedAt": "2026-12-24T03:43:35.728Z"
+    }
+  ],
+  "planRevision": 1,
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
-  "reopenReason": null,
+  "reopenReason": "Bug filed by QA; planning capacity is free. Limit for the plan: do not write a trust entry into a Codex account and do not answer the trust question for the user. The owner has not allowed that. Plan the other option in DoD 1: the launcher says on the console and in #governors what the seat is waiting for. If that option can't work, say so in #governors before you submit a plan.",
   "createdBy": "QA",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -24,5 +116,115 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T02:55:32.090Z",
-  "updatedAt": "2026-12-24T02:55:32.090Z"
+  "updatedAt": "2026-12-24T03:44:17.941Z",
+  "planningEntry": {
+    "from": "BACKLOG",
+    "at": "2026-12-24T03:12:37.568Z",
+    "seq": 1
+  },
+  "metrics": {
+    "firstClaimAt": "2026-12-24T03:12:42.925Z",
+    "plannedStepCount": 6,
+    "plannedDistinctFileCount": 9,
+    "executedStepCount": 6
+  },
+  "contextFetchedBy": [
+    "architect-3c03da39",
+    "worker-fd09310e"
+  ],
+  "tier": "heavy",
+  "effort": "xhigh",
+  "planSizeWarnings": [
+    "Plan touches 9 distinct files (target <=5); plans over 10 are rejected. Small file-disjoint tasks review better and parallelize."
+  ],
+  "stepsCompleted": [
+    "step-1",
+    "step-2",
+    "step-3",
+    "step-4",
+    "step-5",
+    "step-6"
+  ],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-24T03:23:12.849Z",
+  "executionContract": {
+    "sourceAssumptions": [
+      "Measured 2026-12-24, codex-cli 0.180.0 on Windows and 0.162.1 in WSL: config/read with includeLayers returns the project layer with disabledReason both with no trust entry and with trust_level \"untrusted\", and the TUI asks in both cases (\"Trust and continue\" / \"Open restricted\"). With a trusted entry on Windows there is no disabledReason and the TUI starts its session.",
+      "config/read answers in about 0.05 s on Windows and 0.3 s in WSL. It accepts forward and backward slashes and finds a linked worktree's trust through the main repository (0.180.0). `codex --yolo app-server` is accepted.",
+      "The project layer is listed only when <folder>/.codex exists; both launchers write <launch dir>/.codex/config.toml before a Codex launch.",
+      "scripts/moe-account-lease.mjs claudeCommand and scripts/codex-account.mjs snapshot already run the operator's codex command as an app-server, codex.cmd included."
+    ],
+    "checkRefs": [
+      "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/moe-account-lease.test.mjs scripts/tests/usage-launcher.test.mjs scripts/tests/taskless-handoff.test.mjs scripts/tests/account-trust-docs.test.mjs & w=$!; wsl.exe -e bash -lc 'node --test scripts/tests/excellence-seat.test.mjs scripts/tests/agent-git-guard.test.mjs' & l=$!; bash scripts/tests/parity-check.sh; p=$?; wait $w; a=$?; wait $l; b=$?; echo \"windows=$a linux=$b parity=$p\"; [ \"$a$b$p\" = 000 ]"
+    ]
+  },
+  "planningNotes": {
+    "approachesConsidered": "Reading [projects.*] from the account's config.toml was rejected: Codex matches keys through the git root, the main repository of a worktree, lower-cased Windows paths and managed config, so a copy of that logic would warn wrongly or stay silent. Holding the launch until the folder is trusted, as the Claude seats do, was rejected: the person at the terminal could no longer just answer the question.",
+    "risks": "The TUI uses the alternate screen, so the launcher's line is on the console but hidden while Codex's own question is shown (measured on Windows). The #governors message is what reaches someone who is not at that terminal."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "3da421a7220395637fe5ce5ee4ccce39df473ab6",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-24T03:23:12.879Z",
+  "approvedPlanRevision": 1,
+  "workStartedAt": "2026-12-24T03:23:31.320Z",
+  "lastCommitOutcome": {
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-fd09310e@2026-12-24T03:23:13Z",
+    "at": "2026-12-24T03:44:17.941Z"
+  },
+  "reviewStartedAt": "2026-12-24T03:43:54.161Z",
+  "verification": {
+    "command": "node --test scripts/tests/excellence-seat.test.mjs scripts/tests/moe-account-lease.test.mjs scripts/tests/usage-launcher.test.mjs scripts/tests/taskless-handoff.test.mjs scripts/tests/account-trust-docs.test.mjs & w=$!; wsl.exe -e bash -lc 'node --test scripts/tests/excellence-seat.test.mjs scripts/tests/agent-git-guard.test.mjs' & l=$!; bash scripts/tests/parity-check.sh; p=$?; wait $w; a=$?; wait $l; b=$?; echo \"windows=$a linux=$b parity=$p\"; [ \"$a$b$p\" = 000 ]",
+    "exitCode": 0,
+    "outputTail": "Linux: # tests 42 # pass 42 # fail 0 # skipped 0 # duration_ms 85555.66598\nWindows: tests 342, pass 340, fail 0, cancelled 0, skipped 2, todo 0, duration_ms 202260.8624\nwindows=0 linux=0 parity=0",
+    "reportedAt": "2026-12-24T03:43:54.161Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/codex-account.mjs",
+    "scripts/moe-account-lease.mjs",
+    "scripts/moe-agent.sh",
+    "scripts/moe-agent.ps1",
+    "scripts/tests/excellence-seat.test.mjs",
+    "scripts/tests/agent-git-guard.test.mjs",
+    "scripts/tests/postflight.sh",
+    "scripts/tests/postflight.ps1",
+    "docs/TROUBLESHOOTING.md"
+  ],
+  "completionSummary": "Before an interactive Codex launch, both launchers now ask Codex whether the launch's login trusts the folder (`moe-account-lease.mjs codex-trust`, through Codex's own app-server). Untrusted: a `MOE_CODEX_FOLDER_UNTRUSTED` line on the console and in #governors, sent before the TUI starts, naming the account id or the default login and the folder. No clear answer: a console-only \"Could not check\" warning. Trusted: silent. Moe writes no trust entry and never answers the question. `codex exec` launches never run the check.\n\nGate (checkRefs[0]) after the last edit: windows=0 linux=0 parity=0. Windows 342 tests, 340 pass, 0 fail, 2 skipped; Linux 42/42. Parity check plus role-doc lint also pass. With the old launchers, all 6 trust rows fail (Git Bash and PowerShell 5.1).\n\nReal codex (Windows 0.180.0, WSL 0.162.1): no entry = untrusted, trusted = trusted, untrusted = untrusted, no .codex folder = unknown.\n\nFor QA:\n- Self-review fixed two defects in my own code: a folder without .codex was called trusted, and the short check left a partial plugin clone in CODEX_HOME on Linux.\n- No landed test covers a leased account, because the shared fake daemon never leases Codex. A scratch copy that leases codex.1 passed all 9 trust rows, before the two fixes above.\n- The full postflight suites were not run. Their fakes now ignore the app-server call; I ran those edited fakes by hand.\n- `claudeCommand` now returns null for a .ps1 command, so usage sampling reports unknown for one instead of handing it to cmd.exe.\n- Filed task-9e018cdf: usage sampling leaves the same partial clones. It predates this task.",
+  "commits": [
+    {
+      "sha": "0e9e9886794da1472ac0757e86b0f0ac2ca61e80",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-fd09310e@2026-12-24T03:23:13Z",
+      "paths": [
+        "docs/TROUBLESHOOTING.md",
+        "scripts/codex-account.mjs",
+        "scripts/moe-account-lease.mjs",
+        "scripts/moe-agent.ps1",
+        "scripts/moe-agent.sh",
+        "scripts/tests/agent-git-guard.test.mjs",
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/postflight.ps1",
+        "scripts/tests/postflight.sh"
+      ],
+      "recordedBy": "worker-fd09310e",
+      "recordedAt": "2026-12-24T03:44:17.941Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

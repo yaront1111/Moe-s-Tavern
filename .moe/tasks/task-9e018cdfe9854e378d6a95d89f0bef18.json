@@ -1,0 +1,27 @@
+{
+  "id": "task-9e018cdfe9854e378d6a95d89f0bef18",
+  "epicId": "epic-be924fb8",
+  "title": "bug: Codex usage sampling leaves a partial plugin clone in the account folder on Linux after every run",
+  "description": "Found while working on task-25da5fbb, which did not cause it. `moe-account-lease.mjs codex-sample` starts `codex app-server` and ends it as soon as it has the sign-in and usage. Codex starts a plugin sync (git) at every app-server start, so ending it early leaves one `<CODEX_HOME>/.tmp/git-XXXXXX` folder per run. Measured in WSL with codex 0.162.1: three codex-sample runs on a fresh signed-out home left three such folders, and four short app-server runs on a home whose sync had finished left four more. Windows (0.180.0) kept one `.staging/marketplace-windows-*` folder after four runs. Each folder is small, but nothing was seen to remove them.\n\n`-c features.plugins=false` stops the sync, and the new codex-trust check passes it. Do not simply copy it: codex 0.180 exits 1 on a feature name it does not know, so a Codex without that feature would break sampling and with it Codex rotation. codex-trust only prints a warning in that case.",
+  "definitionOfDone": [
+    "Repeated codex-sample runs on Linux leave no new git-* folder in the account's .tmp, shown with the real codex",
+    "Sampling still reports sign-in state and usage on a Codex that does not know the option used"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 551.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-24T03:43:23.128Z",
+  "updatedAt": "2026-12-24T03:43:23.128Z"
+}
