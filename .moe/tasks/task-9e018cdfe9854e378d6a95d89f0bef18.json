@@ -53,7 +53,7 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
+  "status": "DONE",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -66,7 +66,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T03:43:23.128Z",
-  "updatedAt": "2026-12-24T04:23:33.283Z",
+  "updatedAt": "2026-12-24T04:31:59.122Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T04:04:20.633Z",
@@ -76,11 +76,14 @@
     "firstClaimAt": "2026-12-24T04:04:22.418Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 4,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-24T04:31:40.993Z",
+    "wallClockMs": 1638575
   },
   "contextFetchedBy": [
     "architect-eef8457c",
-    "worker-c83cf41f"
+    "worker-c83cf41f",
+    "qa-1833b315"
   ],
   "tier": "standard",
   "effort": "xhigh",
@@ -117,10 +120,11 @@
   "planApprovedAt": "2026-12-24T04:13:01.282Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-c83cf41f@2026-12-24T04:13:03Z",
-    "at": "2026-12-24T04:23:33.283Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T04:23:42Z",
+    "at": "2026-12-24T04:31:59.122Z"
   },
   "workStartedAt": "2026-12-24T04:13:47.163Z",
   "reviewStartedAt": "2026-12-24T04:23:11.920Z",
@@ -157,5 +161,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T04:31:40.993Z",
+  "reviewCompletedAt": "2026-12-24T04:31:40.993Z",
+  "reviewSummary": "Reviewed landed commit b01d8c0a (tree 42bb51b1 = candidate; on moe/work-2026-10-24). 4 files, +78/-18. Diff matches the plan; no dead code or duplication.\nRe-ran checkRefs[0] verbatim: exit 0 in 185s (Windows 108 pass/2 skip, WSL 75 pass/3 skip, daemon cli.test.ts 27 pass). parity-check, npm run lint and diff --check pass.\nDoD 1: real codex 0.162.1 in WSL, throwaway CODEX_HOME, three codex-sample runs: parent commit left 3 git-* folders, b01d8c0a left 0.\nDoD 2: real codex 0.180.0 given an unknown feature name exits 1 with no stdout, and codex-sample then falls back and reports signed_out, or subscription with both usage windows (fake sign-in, local stand-in backend). With the option it reports the same, as does the parent commit. Same results on WSL 0.162.1, which ignores unknown names. This also covers the signed-in account/read the plan listed as unchecked. No real sign-in or account folder was used.",
+  "requiredCheckAtDone": "bash scripts/tests/parity-check.sh && npm run lint"
 }
