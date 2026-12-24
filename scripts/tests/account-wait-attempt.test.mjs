@@ -67,6 +67,7 @@ function shScript(fx) {
     between(src, '# printf, not echo -e: a reason from the daemon is printed as is.', "# Runs inside the CLI's subshell"),
     ...(fx.beforeClaim ? ['CLAIM_ITER_JSON=\'{}\'', 'claim_for_launch', 'echo "CLAIM=$CLAIM_RESULT"', 'exit 0'] : []),
     'prepare_agent_git_guard() { :; }',
+    'prepare_moe_tool_shell() { :; }',
     'live_marker_remove() { printf \'%s\\n\' "$1" >> "$MARKER_LOG"; }',
     'PASS=0',
     'while :; do',
