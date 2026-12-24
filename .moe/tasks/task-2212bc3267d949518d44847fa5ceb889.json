@@ -32,18 +32,25 @@
     {
       "stepId": "step-2",
       "description": "Real-launch test for the untrusted account: extend the codex row of `scripts/tests/excellence-seat.test.mjs`, which already runs both launchers with a fake CLI. Its HOME has no `.codex/config.toml`, so no account trusts the project and argv is all that codex would use; say so in a comment and in the row's name. Give that row a dummy `MOE_SERENA_PATH`. Assert that argv has exactly one `mcp_servers.serena=` value whose command and args equal those in the project's written `.codex/config.toml` (compare after making the quotes equal), and that `developer_instructions` and `project_doc_fallback_filenames` carry the file's values. Equal values are also what keeps a trusted account unchanged: codex merges the two tables and starts Serena once (measured, same memory). See the row fail on both launchers without step 1.\n\nIn the MCP servers paragraph of `scripts/CLAUDE.md`, add one sentence: codex reads `.codex/config.toml` only on an account that trusts the project, so the launchers also pass these three settings with `-c`.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [
         "scripts/tests/excellence-seat.test.mjs",
         "scripts/CLAUDE.md"
       ],
-      "startedAt": "2026-12-24T01:37:27.565Z"
+      "modifiedFiles": [
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/CLAUDE.md"
+      ],
+      "note": "Isolated CODEX_HOME has no account trust; real wrappers launch a recorder with a space/Unicode Serena path. Both rows failed on the parent scripts (0 Serena values) and passed with the fix. Asserted exactly one -c value per key with values from the generated config, and documented why argv mirrors it.",
+      "startedAt": "2026-12-24T01:37:27.565Z",
+      "completedAt": "2026-12-24T01:38:45.846Z"
     },
     {
       "stepId": "step-3",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run (first `npm ci --prefer-offline` in packages/moe-daemon): `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)`. Exit 0, about 5 minutes; all of it was green on 1e0b7e7b. The postflight suites are not in this gate.",
-      "status": "PENDING",
-      "affectedFiles": []
+      "status": "IN_PROGRESS",
+      "affectedFiles": [],
+      "startedAt": "2026-12-24T01:38:45.861Z"
     },
     {
       "stepId": "step-4",
@@ -66,12 +73,12 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T01:37:27.565Z",
+  "updatedAt": "2026-12-24T01:38:45.861Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 2
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -85,7 +92,8 @@
   "model": "claude-opus-5-6",
   "codexModel": "gpt-6.2-sol",
   "stepsCompleted": [
-    "step-1"
+    "step-1",
+    "step-2"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:55.245Z",

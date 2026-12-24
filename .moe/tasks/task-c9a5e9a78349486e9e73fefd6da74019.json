@@ -12,16 +12,24 @@
     {
       "stepId": "step-1",
       "description": "Text only. In each passage the description names, say that the daemon refuses verified-local (`EXECUTION_PROFILE_NOT_READY`) only while its held readiness is not ready. Reuse the wording under claim_next_task **Dependency gating**. Keep `INVALID_INPUT` for a malformed snapshot or setting unconditional: it does not depend on readiness.\n\nPoints the code decides:\n- claim_next_task **Execution profile admission**: the condition also covers \"The ranked pool skips such rows\" and the re-claim of a task that has since become strict. Once ready, the next paragraph (**Execution route**) applies.\n- qa_approve **Delivery evidence gate** and the `deliveryPolicy` comment in SCHEMA.md: once ready, the task's checks are judged under every policy, `legacy` included.\n- SCHEMA.md `executionProfile` comment (\"until ... certified\") is already conditional. Leave it.\n\nThree more sentences have the same fault. Correct them too:\n- MCP_SERVER.md, moe.complete_task: \"is still refused `EXECUTION_PROFILE_NOT_READY`: attempt-level strictness\". The strict inputs stay required after a rollback; only the refusal depends on readiness.\n- MCP_SERVER.md, /ws: \"Store readiness runs first and still refuses such writes\".\n- CONFIGURATION.md, `executionProfile` row: \"`moe.complete_task` keeps refusing such an attempt\".\n\nVerify in the task worktree, never in the shared checkout: `cd packages/moe-daemon && npm ci --no-audit --no-fund && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts`. Then read every `git grep -n EXECUTION_PROFILE_NOT_READY` hit in the three files: none may state the refusal without the condition.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "affectedFiles": [
         "docs/MCP_SERVER.md",
         "docs/SCHEMA.md",
         "docs/CONFIGURATION.md"
-      ]
+      ],
+      "modifiedFiles": [
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md",
+        "docs/CONFIGURATION.md"
+      ],
+      "note": "Corrected the named verified-local refusal passages and audited every EXECUTION_PROFILE_NOT_READY hit in the three docs. Readiness does not waive VM routing, rollback strict inputs, or evidence checks; malformed snapshots/settings still fail independently. Ran the planned npm ci + focused Vitest command in a fresh git archive with only these three docs overlaid, per the package-gate rail (4 files, 41 tests passed); parity, role lint, and git diff --check passed. Filed separate source-comment drift as task-6507d7cfdd024f3498678368e44f2947.",
+      "startedAt": "2026-12-24T01:38:13.048Z",
+      "completedAt": "2026-12-24T01:40:54.962Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
+  "status": "REVIEW",
   "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
@@ -38,7 +46,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:34:54.025Z",
-  "updatedAt": "2026-12-23T22:14:24.318Z",
+  "updatedAt": "2026-12-24T01:41:33.734Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:21.834Z",
@@ -47,17 +55,21 @@
   "metrics": {
     "firstClaimAt": "2026-12-23T22:12:21.617Z",
     "plannedStepCount": 1,
-    "plannedDistinctFileCount": 3
+    "plannedDistinctFileCount": 3,
+    "executedStepCount": 1
   },
   "contextFetchedBy": [
-    "architect-1e17afb8"
+    "architect-1e17afb8",
+    "worker-c83cf41f"
   ],
   "tier": "standard",
   "effort": "high",
   "model": "claude-sonnet-5-6",
   "codexModel": "gpt-6.2-sol",
   "lowEffortEligible": true,
-  "stepsCompleted": [],
+  "stepsCompleted": [
+    "step-1"
+  ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:13:55.651Z",
   "executionPolicySnapshot": {
@@ -74,10 +86,43 @@
   "planApprovedAt": "2026-12-23T22:13:55.686Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-1e17afb8@2026-12-23T22:12:18Z",
-    "at": "2026-12-23T22:14:24.318Z"
-  }
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-c83cf41f@2026-12-24T01:37:33Z",
+    "at": "2026-12-24T01:41:33.734Z"
+  },
+  "workStartedAt": "2026-12-24T01:38:13.048Z",
+  "reviewStartedAt": "2026-12-24T01:41:10.141Z",
+  "verification": {
+    "command": "(set -eo pipefail; cd \"$(git rev-parse --show-toplevel)\"; S=$(mktemp -d); git archive HEAD | tar -x -C \"$S\"; cp --parents docs/MCP_SERVER.md docs/SCHEMA.md docs/CONFIGURATION.md \"$S\"; cd \"$S\"; cd packages/moe-daemon && npm ci --no-audit --no-fund && npx vitest run src/util/daemonGitDocs.test.ts src/util/executionContractDocs.test.ts src/util/taskTimeBudgetDocs.test.ts src/util/leanPlanGuidance.test.ts)",
+    "exitCode": 0,
+    "outputTail": "added 77 packages in 2s\n RUN  v5.1.2\n Test Files  4 passed (4)\n      Tests  41 passed (41)\n   Start at  03:40:16\n   Duration  1.38s (transform 81%, import 15%, tests 4%, worker 1%)",
+    "reportedAt": "2026-12-24T01:41:10.141Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "docs/MCP_SERVER.md",
+    "docs/SCHEMA.md",
+    "docs/CONFIGURATION.md"
+  ],
+  "completionSummary": "Updated MCP_SERVER.md, SCHEMA.md and CONFIGURATION.md: EXECUTION_PROFILE_NOT_READY applies only while the daemon’s held readiness is not ready. Invalid input remains independent of readiness, and strict inputs after rollback, VM routing, and delivery checks (including under legacy) still apply. Audited every refusal-code hit. Four focused daemon doc suites passed (41/41) in an isolated archive with the edited docs overlaid; Bash parity, role lint and git diff --check also passed. Separate daemon source-comment drift is tracked in task-6507d7cfdd024f3498678368e44f2947.",
+  "commits": [
+    {
+      "sha": "ac328f5a2966c68e0be7716617dbbca31a4e8c2e",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-c83cf41f@2026-12-24T01:37:33Z",
+      "paths": [
+        "docs/CONFIGURATION.md",
+        "docs/MCP_SERVER.md",
+        "docs/SCHEMA.md"
+      ],
+      "recordedBy": "worker-c83cf41f",
+      "recordedAt": "2026-12-24T01:41:33.734Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }

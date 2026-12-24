@@ -1,0 +1,26 @@
+{
+  "id": "task-6507d7cfdd024f3498678368e44f2947",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: daemon source comments describe the verified-local readiness refusal as unconditional",
+  "description": "Text only: delivery/policy.ts (resolveTaskDeliveryPolicy), state/taskStore.ts (assertProgressionReady and the unchecked approval guard), and tools/qaApprove.ts still describe an unconditional refusal. The guard in delivery/executionProfile.ts actually admits verified-local when the daemon's held readiness is ready; approval then judges owed checks even under legacy.",
+  "definitionOfDone": [
+    "Task completed as described"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "WORKER",
+  "parentTaskId": null,
+  "priority": "LOW",
+  "order": 573.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-24T01:40:38.005Z",
+  "updatedAt": "2026-12-24T01:40:38.005Z"
+}

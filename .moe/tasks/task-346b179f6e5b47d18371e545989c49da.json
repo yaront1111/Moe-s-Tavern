@@ -15,13 +15,14 @@
     {
       "stepId": "step-1",
       "description": "Create `scripts/tests/excellence-e2e.test.mjs`: the real launcher, and the real daemon and proxy from the `dist` folders of the same checkout, with a fake `claude`. Engine: bash on Linux, Windows PowerShell 5.1 on Windows (the plugin's route). A missing `dist` fails the test; it does not skip. Follow the launch fixture of excellence-seat.test.mjs and `startDaemon` of copilot-smoke.mjs. The traps are in planningNotes.risks.\n\nThe fake CLI takes the moe server from the config that the launcher gives it (`--mcp-config`, else `<project>/.mcp.json`) and starts one proxy process per call, without `initialize`.\n\n- Excellence seat: the first prompt names its worker id and the 7 days; its worker record is in the team Excellence; search returns the shared command; create_task sent with status WORKING and createdBy HUMAN gives BACKLOG and EXCELLENCE; claim_next_task is NOT_ALLOWED and a waiting PLANNING task stays unassigned.\n- An architect seat that holds this PLANNING task runs `moe-tool <id> 'a b'`, by name, in a shell of its system.\n- Then a governor seat finds the result as `last` in search (passed, the architect's id), and the same moe-tool line prints the saved result. The job ran exactly once.\n\nName the file in a step of its own in ci.yml, in build-all-platforms after the daemon and proxy builds, with `if: runner.os != 'macOS'`.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         ".github/workflows/ci.yml"
       ],
       "newFiles": [
         "scripts/tests/excellence-e2e.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-24T01:37:50.355Z"
     },
     {
       "stepId": "step-2",
@@ -97,7 +98,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-24T01:37:24.744Z",
+  "updatedAt": "2026-12-24T01:37:50.355Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
@@ -157,5 +158,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3c03da39@2026-12-23T22:02:38Z",
     "at": "2026-12-23T22:24:10.574Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T01:37:50.355Z"
 }
