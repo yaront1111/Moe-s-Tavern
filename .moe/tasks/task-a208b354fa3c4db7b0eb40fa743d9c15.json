@@ -1,0 +1,27 @@
+{
+  "id": "task-a208b354fa3c4db7b0eb40fa743d9c15",
+  "epicId": "epic-b8c6bbda4def46cbb8d1b351f8ea3eeb",
+  "title": "bug: a Codex seat on Windows PowerShell 5.1 starts codex.ps1 in the PowerShell folder when the project path has [ or ]",
+  "description": "Found by qa-1833b315 while reviewing XA-16 (task-33065d01), which did not cause it.\n\nThe row \"powershell.exe codex: literal project launch and completion\" of scripts/tests/literal-project-path.test.mjs fails on Windows. Its project folder is named: control é [x] $;'\nThe fake codex.ps1 runs in C:\\Windows\\System32\\WindowsPowerShell\\v1.0 instead of the project folder. All other rows of the file pass.\n\nSince when: the row passes on the parent of e7140240 and fails on e7140240 (task-338337fc, the CLI exit guard), bfb7fc1f and a2f10716. Three different temp folders gave the same result.\n\nProbable cause, read in the code and not yet proved with a fix: for a codex.ps1, Invoke-MoeCliExitGuard in scripts/moe-agent.ps1 starts a second Windows PowerShell with the project as its current directory. Windows PowerShell 5.1 takes its own folder as its location when that path has [ or ]. scripts/moe-team.ps1 describes this above $enterLaunchDir and sets the location again with Set-Location -LiteralPath.\n\nEffect: ci.yml runs this file in the step \"Test launcher literal project paths\", also on Windows, so that job is expected to fail there. This was not checked on GitHub.\n\nReproduce on Windows, about 40 seconds: node --test --test-name-pattern=\"^powershell.exe codex\" scripts/tests/literal-project-path.test.mjs",
+  "definitionOfDone": [
+    "On Windows PowerShell 5.1, a codex.ps1 that the CLI exit guard starts runs in the project folder, also when the path has [ or ].",
+    "node --test scripts/tests/literal-project-path.test.mjs passes on Windows, with no assertion in it removed or weakened."
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 572.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-24T00:02:20.640Z",
+  "updatedAt": "2026-12-24T00:02:20.640Z"
+}
