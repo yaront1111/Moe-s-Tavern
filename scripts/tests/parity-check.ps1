@@ -176,11 +176,9 @@ $required = [ordered]@{
     # seat's claims are refused NO_TEAM_MEMBERSHIP; both are named, never hidden.
     'team join prose' = @('moe.join_team refused: ', 'this seat has NO team, so claim_next_task skips every epic a live worker already holds', 'moe.join_team got no answer; team membership is unconfirmed.', 'claim_next_task refused with NO_TEAM_MEMBERSHIP', 'moe.join_team retry refused: ', 'this seat is still TEAMLESS; the wrapper retries before the next claim.', 'on retry; this seat is no longer teamless.', 'MOE_TASKLESS_NO_LAUNCH reason=teamless', 'so claims skip every epic+status a live worker already holds', 'a claiming seat retries the join before every claim.')
     'claimed prompt contract' = @('the wrapper will pick up the next task in a fresh session', 'INTERACTIVE session: this TUI stays open after you stop', 'This interactive session may plan up to', 'MOE_ARCHITECT_TASKS_PER_SESSION')
-    # Serena TOOL-tier tools: the editing calls whose successful result is TOOL
-    # evidence (old names kept for older Serena installs), and the
-    # replace_in_files summary header both wrappers parse.
-    'Serena TOOL-tier tools' = @('replace_symbol_body', 'insert_after_symbol', 'insert_before_symbol', 'create_text_file', 'replace_regex',
-        'replace_content', 'replace_in_files', 'rename_symbol', 'safe_delete_symbol', 'delete_lines', 'replace_lines', 'insert_at_line', 'occurrence(s) in')
+    # The replace_in_files summary header both wrappers parse (the tool names
+    # are checked below, in the TOOL-evidence lists alone).
+    'Serena TOOL-tier tools' = @('occurrence(s) in')
     # Gemini mode runs Antigravity (agy) only: both wrappers read MOE_AGY_COMMAND
     # and stop with the same not-found message, never a fallback to the Gemini CLI.
     'gemini mode (Antigravity)' = @('MOE_AGY_COMMAND', 'Antigravity CLI (agy) not found:', 'Install Antigravity, or set MOE_AGY_COMMAND to the agy binary path (the IDE may not see your shell PATH).')
@@ -193,6 +191,18 @@ foreach ($group in $required.Keys) {
         elseif (-not $inPs1) { $failures.Add("[$group] '$lit' is missing from moe-agent.ps1") }
         elseif (-not $inSh) { $failures.Add("[$group] '$lit' is missing from moe-agent.sh") }
     }
+}
+
+# Serena TOOL-tier tools: the editing calls whose successful result is TOOL
+# evidence (old names kept for older Serena installs). They also stand in the
+# Excellence --disallowedTools list, so they count only as whole words in each
+# launcher's TOOL-evidence list. A list that is not found reports every name.
+$shEvidence = [regex]::Match($sh, '(?m)^SERENA_TOOLS = \([^)]*\)').Value -replace '#.*'
+$psEvidence = @([regex]::Matches($ps1, '(?m)^[ \t]*\} elseif \(\$ToolName -match ''\(\^\|__\)\(.*$') | ForEach-Object { $_.Value }) -join "`n"
+foreach ($tool in 'replace_symbol_body', 'insert_after_symbol', 'insert_before_symbol', 'create_text_file', 'replace_regex',
+    'replace_content', 'replace_in_files', 'rename_symbol', 'safe_delete_symbol', 'delete_lines', 'replace_lines', 'insert_at_line') {
+    if (-not [regex]::IsMatch($psEvidence, "\b$tool\b")) { $failures.Add("[Serena TOOL-tier tools] '$tool' is missing from moe-agent.ps1") }
+    if (-not [regex]::IsMatch($shEvidence, "\b$tool\b")) { $failures.Add("[Serena TOOL-tier tools] '$tool' is missing from moe-agent.sh") }
 }
 
 # Per-role Claude defaults must be present and agree, as in parity-check.sh.

@@ -140,12 +140,48 @@ function workerArgs(engine) {
   return execFileSync(engine, args, { env: clean, encoding: 'utf8' }).trim().split(/\r?\n/);
 }
 
+// The 12 editing tools also stand in --disallowedTools. Misspell them in one launcher's
+// TOOL-evidence list alone: its parity check must report each of them, and nothing else.
+const evidence = {
+  'moe-agent.sh': /^SERENA_TOOLS = \([^)]*\)/gm,
+  'moe-agent.ps1': /^.*\} elseif \(\$ToolName -match '\(\^\|__\)\(.*$/gm,
+};
+
+async function parityWithoutEvidence(t, engine, launcher) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-parity-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  for (const file of ['moe-agent.sh', 'moe-agent.ps1', 'tests/parity-check.sh', 'tests/parity-check.ps1',
+    'tests/postflight.sh', 'tests/postflight.ps1', 'tests/postflight-fake-proxy.js']) {
+    fs.cpSync(path.join(scripts, file), path.join(root, 'scripts', file));
+  }
+  const editors = disallowed.filter(tool => tool.startsWith('mcp__')).map(tool => tool.split('__')[2]);
+  const target = path.join(root, 'scripts', launcher);
+  const mutated = fs.readFileSync(target, 'utf8').replace(evidence[launcher],
+    list => list.replace(new RegExp(`\\b(${editors.join('|')})\\b`, 'g'), '$&x'));
+  for (const name of editors) assert.match(mutated, new RegExp(`mcp__serena__${name}\\b`));
+  fs.writeFileSync(target, mutated);
+  const sh = engine === bash;
+  const check = path.join(root, 'scripts', 'tests', 'parity-check.' + (sh ? 'sh' : 'ps1'));
+  const args = sh ? [forward(check)] : ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', check];
+  const failed = await promisify(execFile)(engine, args, { env: clean, timeout: 150_000 })
+    .then(() => assert.fail('the parity check passed'), error => error);
+  const lines = (failed.stdout + failed.stderr).split(/\r?\n/).filter(line => /^(PARITY FAIL:| {2}- )/.test(line));
+  assert.deepEqual(lines.map(line => line.trim()).sort(), editors.map(name => sh
+    ? `PARITY FAIL: Serena TOOL-tier tools '${name}' missing from: ${launcher}`
+    : `- [Serena TOOL-tier tools] '${name}' is missing from ${launcher}`).sort());
+  assert.equal(failed.code, 1);
+}
+
 if (process.argv[2] === 'cli') fakeCli(process.argv.slice(3));
 else describe('Excellence', { concurrency: 4 }, () => {
   for (const engine of win ? [bash, 'powershell.exe', 'pwsh.exe'] : [bash]) {
     test(`${engine} Claude worker keeps its tools`, () => {
       assert.deepEqual(workerArgs(engine), ['--model', 'test']);
     });
+    for (const launcher of Object.keys(evidence)) {
+      test(`${engine} parity check reports Serena tools lost from the evidence list of ${launcher}`,
+        t => parityWithoutEvidence(t, engine, launcher));
+    }
     for (const row of engine === 'pwsh.exe' ? cases.slice(0, 1) : cases) {
       test(`${engine} ${row.cli} ${row.name}`, async t => {
         const { calls, stdout, codexConfig } = await launch(t, engine, row);

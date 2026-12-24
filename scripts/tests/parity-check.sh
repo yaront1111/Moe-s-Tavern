@@ -54,15 +54,18 @@ for prefix in 'MOE_COMMIT_' 'MOE_ATTR_' 'MOE_CHECKPOINT_' 'MOE_ATTRIBUTION_' 'MO
 done
 
 # ---- 2. Fixed vocabulary: every item must appear in BOTH files. --------------
+report_missing() { # $1 = label, $2 = item, $3 / $4 = 1 when moe-agent.sh / .ps1 has it
+  if [ "$3" -ne 1 ] || [ "$4" -ne 1 ]; then
+    fail "$1 '$2' missing from: $([ "$3" -eq 1 ] || printf 'moe-agent.sh ')$([ "$4" -eq 1 ] || printf 'moe-agent.ps1')"
+  fi
+}
 require_both() { # $1 = label, $2 = literal string
   local label="$1" needle="$2" in_sh=0 in_ps=0
   # Compare literals byte for byte. Git Bash grep can miss the non-BMP
   # PUSH-BLOCKED prefix in a UTF-8 locale even when both wrappers contain it.
   LC_ALL=C grep -Fq -- "$needle" "$SH" && in_sh=1
   LC_ALL=C grep -Fq -- "$needle" "$PS1" && in_ps=1
-  if [ "$in_sh" -ne 1 ] || [ "$in_ps" -ne 1 ]; then
-    fail "$label '$needle' missing from: $([ "$in_sh" -eq 1 ] || printf 'moe-agent.sh ')$([ "$in_ps" -eq 1 ] || printf 'moe-agent.ps1')"
-  fi
+  report_missing "$label" "$needle" "$in_sh" "$in_ps"
 }
 
 # Reason / outcome codes named by the design (spelled identically in both).
@@ -321,12 +324,19 @@ done
 
 # Serena TOOL-tier tools: the editing calls whose successful result is TOOL
 # evidence (old names kept for older Serena installs), and the replace_in_files
-# summary header both wrappers parse.
+# summary header both wrappers parse. The tool names also stand in the Excellence
+# --disallowedTools list, so they count only as whole words in each launcher's
+# TOOL-evidence list. A list that is not found reports every name.
+sh_evidence="$(sed -n '/^SERENA_TOOLS = (/,/)/{s/#.*//;p;}' "$SH")"
+ps_evidence="$(grep -- "^[[:space:]]*} elseif ([$]ToolName -match '(^|__)(" "$PS1" || true)"
 for tool in replace_symbol_body insert_after_symbol insert_before_symbol create_text_file replace_regex \
-  replace_content replace_in_files rename_symbol safe_delete_symbol delete_lines replace_lines insert_at_line \
-  'occurrence(s) in'; do
-  require_both "Serena TOOL-tier tools" "$tool"
+  replace_content replace_in_files rename_symbol safe_delete_symbol delete_lines replace_lines insert_at_line; do
+  in_sh=0 in_ps=0
+  grep -Fqw -- "$tool" <<<"$sh_evidence" && in_sh=1
+  grep -Fqw -- "$tool" <<<"$ps_evidence" && in_ps=1
+  report_missing "Serena TOOL-tier tools" "$tool" "$in_sh" "$in_ps"
 done
+require_both "Serena TOOL-tier tools" 'occurrence(s) in'
 
 # Per-role claude default models must match (a one-sided edit once left the sh
 # worker/qa seats on the old model while the ps1 moved on).
