@@ -91,7 +91,7 @@
   ],
   "planRevision": 1,
   "status": "REVIEW",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "qa-ea1df29e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -128,7 +128,7 @@
   ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T18:53:05.053Z",
-  "updatedAt": "2026-12-24T02:49:51.440Z",
+  "updatedAt": "2026-12-24T02:50:08.983Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:02:20.782Z",
@@ -142,7 +142,8 @@
   },
   "contextFetchedBy": [
     "architect-3c03da39",
-    "worker-fd09310e"
+    "worker-fd09310e",
+    "qa-ea1df29e"
   ],
   "tier": "heavy",
   "model": "claude-opus-5-6",

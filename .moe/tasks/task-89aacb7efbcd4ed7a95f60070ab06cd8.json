@@ -12,12 +12,13 @@
     {
       "stepId": "step-1",
       "description": "In both parity checks, look for the 12 Serena tool names of the group \"Serena TOOL-tier tools\" inside each launcher's TOOL-evidence list instead of anywhere in the file. 'occurrence(s) in' stays a whole-file literal. Do not change the launchers.\n\nThe lists:\n- moe-agent.sh: the `SERENA_TOOLS = (...)` tuple, three lines.\n- moe-agent.ps1: the two `} elseif ($ToolName -match '(^|__)(...)$')` lines of Get-MoeToolWrittenPaths. The `if` in Register-MoeToolWrite repeats three of the names; it must not count, nor may comments or `serena_changed`.\n\nMatch whole names, so a misspelled `insert_at_linex` counts as lost. If a list cannot be found, the check reports all 12 names as missing; under `set -euo pipefail` a plain grep without a match would end parity-check.sh silently. Failure lines keep naming the tool and the launcher.\n\nTest, in scripts/tests/excellence-seat.test.mjs (it already has the names and the engines): copy both launchers, both parity checks, postflight.sh, postflight.ps1 and postflight-fake-proxy.js to a temp folder with the same layout. For each launcher in turn, misspell all 12 names in its evidence list only, and assert that the `mcp__serena__` names of the disallow list are still there. Run parity-check.sh for the bash engine and parity-check.ps1 for the two PowerShell engines. Expect a non-zero exit and exactly 12 failures, one per name, each naming that launcher. The exact count also shows that the unchanged launcher passes. See this test fail with the old checks first: parity-check.sh passes on such a copy today.",
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "affectedFiles": [
         "scripts/tests/parity-check.sh",
         "scripts/tests/parity-check.ps1",
         "scripts/tests/excellence-seat.test.mjs"
-      ]
+      ],
+      "startedAt": "2026-12-24T02:56:36.950Z"
     },
     {
       "stepId": "step-2",
@@ -34,7 +35,7 @@
   ],
   "planRevision": 1,
   "status": "WORKING",
-  "assignedWorkerId": null,
+  "assignedWorkerId": "worker-f7e5d48e",
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -46,7 +47,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:15:15.018Z",
-  "updatedAt": "2026-12-24T02:13:52.203Z",
+  "updatedAt": "2026-12-24T02:56:36.950Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:23.424Z",
@@ -58,7 +59,8 @@
     "plannedDistinctFileCount": 3
   },
   "contextFetchedBy": [
-    "architect-3d3fe1bb"
+    "architect-3d3fe1bb",
+    "worker-f7e5d48e"
   ],
   "dependsOn": [
     "task-2212bc3267d949518d44847fa5ceb889"
@@ -90,5 +92,6 @@
     "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
     "sessionId": "architect-3d3fe1bb@2026-12-24T02:10:36Z",
     "at": "2026-12-24T02:13:52.203Z"
-  }
+  },
+  "workStartedAt": "2026-12-24T02:56:36.950Z"
 }

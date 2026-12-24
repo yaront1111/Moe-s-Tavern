@@ -65,8 +65,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 1,
@@ -75,17 +75,26 @@
   "parentTaskId": null,
   "priority": "MEDIUM",
   "order": 549.7,
-  "comments": [],
+  "comments": [
+    {
+      "id": "comment-7cd1fb6efad74cc399eabb9209569c58",
+      "author": "qa-1833b315",
+      "content": "QA evidence for 979ecf9d beyond the gate. The verdict is in the approval summary.\n\nScenario Z, cut out of postflight.ps1 and run through its codex.cmd: all runs pass on Windows PowerShell 5.1 and pwsh 7. Controls: 3f68eda4 fails on both (\"headless codex argv must carry [exec]\"), ac328f5a passes. npm's own codex.cmd template also passes every argument on.\n\nCommitted tests against older launchers: 13 of 13 new or changed rows pass with the fix. With the ps1 launcher of 3f68eda4, 7 fail, including both codex.cmd rows. With both launchers of ac328f5a, all 13 fail.\n\nOther suites on 979ecf9d, on Windows, no failures: delivery/acceptance 6/6 (real launcher through a codex.cmd), taskless-handoff 182/182, account-wait-attempt 15/15, team-launch-quoting, daemon-autostart-argv, seat-registration, moe-account-lease. The three gate test files on Linux: 69 passed, 3 PowerShell-only rows skipped.\n\nRed, but not from this task:\n- literal-project-path \"powershell.exe codex\": known, task-a208b354.\n- protected-agent-command: the Git guard refuses because my temp folder is inside the control checkout. The 9 rows I compared give the same 7 red and 2 green with the launchers of ac328f5a. I stopped the full file early, so the rest is not compared.\n- moe-tool-shell \"powershell.exe: worker\": timed out while I ran ten suites at once, passes alone.\n\nNot blocking: the bash reader knows only its own one-line form of developer_instructions. If a PowerShell seat has rewritten the shared .codex/config.toml in the meantime, bash prints the warning and does not pass that text. DoD 2 allows this, because the warning names it.",
+      "timestamp": "2026-12-24T02:55:57.790Z"
+    }
+  ],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T02:00:34.475Z",
+  "updatedAt": "2026-12-24T02:57:41.373Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
     "executedStepCount": 8,
     "rejectCount": 1,
-    "reopenCount": 1
+    "reopenCount": 1,
+    "doneAt": "2026-12-24T02:56:02.582Z",
+    "wallClockMs": 17659590
   },
   "contextFetchedBy": [
     "governor-29e35503",
@@ -139,10 +148,11 @@
   "planApprovedAt": "2026-12-23T22:11:55.287Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-24T01:49:20Z",
-    "at": "2026-12-24T02:00:30.909Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T02:00:30Z",
+    "at": "2026-12-24T02:57:41.373Z"
   },
   "workStartedAt": "2026-12-24T01:34:57.966Z",
   "reviewStartedAt": "2026-12-24T02:00:03.923Z",
@@ -196,7 +206,7 @@
     }
   ],
   "unattributedPaths": [],
-  "reviewCompletedAt": "2026-12-24T01:49:19.721Z",
+  "reviewCompletedAt": "2026-12-24T02:56:02.582Z",
   "rejectionDetails": {
     "failedDodItems": [
       "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
@@ -253,5 +263,8 @@
         }
       ]
     }
-  ]
+  ],
+  "completedAt": "2026-12-24T02:56:02.582Z",
+  "reviewSummary": "Approved: 979ecf9d on top of 3f68eda4. Its tree is the candidate's tree, and it is on origin/moe/work-2026-10-24. This round is +17/-11 lines, the whole task +161/-8.\n\nGate re-run word for word on a snapshot of 979ecf9d: exit 0, 230/230 node tests with none skipped, both parity checks, 24/24 vitest. Lint passes.\n\nThe rejected defect is fixed: scenario Z of postflight.ps1 (real launcher through codex.cmd) passes on Windows PowerShell 5.1 and pwsh 7. 3f68eda4 fails it on both.\n\nDoD, checked with the real launchers, real codex 0.180.0, a throwaway account and a mock provider:\n1. Untrusted account: codex exec lists and calls mcp__serena__read_memory from moe-agent.ps1 (5.1 through codex.cmd, pwsh with codex.exe) and from moe-agent.sh. With the launcher from before the task, the same lookup finds only moe.\n2. Untrusted account: the developer text and CLAUDE.md each arrive once. A config without developer_instructions prints the warning.\n3. Trusted account: Serena starts once, with the same arguments as before the task, from both launchers.\n4. The 13 new or changed test rows pass. With the launchers from before the task all 13 fail, in bash and PowerShell.\n\nNot run: the full postflight suites (gate budget), and an interactive codex seat on Linux.\n\nFound on the way, not caused by this task: on an untrusted account an interactive codex seat (the governor's default) first waits at codex's own \"Trust this folder?\" question. Once answered, it has the Serena tools. Filed as task-25da5fbb.\n\nOther suites, reds that are not from this task, and one small note are in my comment on the task.",
+  "requiredCheckAtDone": null
 }

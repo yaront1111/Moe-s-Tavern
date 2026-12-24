@@ -1,0 +1,28 @@
+{
+  "id": "task-25da5fbbb37b4ada814789a292f7e7fc",
+  "epicId": "epic-be924fb8",
+  "title": "bug: an interactive Codex seat waits at Codex's folder-trust question on an account that does not trust the project",
+  "description": "Found by qa-1833b315 while reviewing task-2212bc32, which did not cause it: the launcher from before that task (ac328f5a) does the same.\n\nOn a Codex account with no trust entry for the project, an interactive Codex seat stops before its session starts. Codex 0.180.0 shows \"Folder access ... Trust this folder? ... 1. Trust and continue, 2. Back to Agent Command Center\" and waits for a key, even with --yolo. Until someone answers, no MCP server starts and no request is sent. Headless `codex exec` seats are not affected: they print a warning and run, and since task-2212bc32 they have the Serena tools.\n\nWho it affects: Codex seats are interactive by default only for the governor; other roles with -Interactive. If a launch leases an account that does not trust the project, nobody may be there to press the key. On this machine codex.1, codex.2 and ~/.codex all trust D:\\projexts\\moes today, so it would show with a new account or another project. It has not been seen in a real seat yet.\n\nMeasured on 2026-12-24 on Windows with a throwaway CODEX_HOME, --no-daemon and a mock provider: moe-agent.ps1 on Windows PowerShell 5.1 (codex.exe and codex.cmd) and moe-agent.sh in Git Bash all stop there. After \"Trust and continue\", Codex writes the trust entry into the account and the session starts with the moe and Serena tools. Not measured: Linux and WSL. The probe is described in mem:gotcha-codex-untrusted-project-config.\n\nThis is the Codex twin of task-7a0b1881, which fixed the same stop for Claude accounts by accepting the trust in the leased account. The plan of task-2212bc32 chose not to write trust into a Codex account, so decide first whether the launcher may do that here.",
+  "definitionOfDone": [
+    "An interactive Codex seat launched by moe-agent.ps1 or moe-agent.sh on an account with no trust entry for the project does not wait unnoticed at the trust question: its session starts without a key press, or the launcher says what it is waiting for on the console and in #governors",
+    "Headless codex exec launches, and launches on an account that already trusts the project, behave as today",
+    "A launcher test covers the untrusted interactive seat in both launchers and fails without the fix"
+  ],
+  "taskRails": [],
+  "implementationPlan": [],
+  "planRevision": 0,
+  "status": "BACKLOG",
+  "assignedWorkerId": null,
+  "branch": null,
+  "prLink": null,
+  "reopenCount": 0,
+  "reopenReason": null,
+  "createdBy": "QA",
+  "parentTaskId": null,
+  "priority": "MEDIUM",
+  "order": 550.7,
+  "comments": [],
+  "hasPendingQuestion": false,
+  "createdAt": "2026-12-24T02:55:32.090Z",
+  "updatedAt": "2026-12-24T02:55:32.090Z"
+}
