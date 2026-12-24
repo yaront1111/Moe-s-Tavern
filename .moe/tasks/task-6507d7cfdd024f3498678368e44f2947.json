@@ -32,8 +32,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -45,7 +45,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T01:40:38.005Z",
-  "updatedAt": "2026-12-24T02:17:25.054Z",
+  "updatedAt": "2026-12-24T02:22:38.720Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:24.331Z",
@@ -55,11 +55,14 @@
     "firstClaimAt": "2026-12-24T02:10:46.120Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-24T02:22:16.573Z",
+    "wallClockMs": 690453
   },
   "contextFetchedBy": [
     "architect-3c03da39",
-    "worker-82ddd80a"
+    "worker-82ddd80a",
+    "qa-ea1df29e"
   ],
   "tier": "standard",
   "effort": "high",
@@ -84,10 +87,11 @@
   "planApprovedAt": "2026-12-24T02:12:19.370Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-24T02:12:14Z",
-    "at": "2026-12-24T02:17:25.054Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-24T02:16:40Z",
+    "at": "2026-12-24T02:22:38.720Z"
   },
   "workStartedAt": "2026-12-24T02:13:06.991Z",
   "reviewStartedAt": "2026-12-24T02:15:28.072Z",
@@ -126,5 +130,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T02:22:16.573Z",
+  "reviewCompletedAt": "2026-12-24T02:22:16.573Z",
+  "reviewSummary": "Reviewed completion aa4b87d9 (on moe/work-2026-10-24, pushed; its tree equals candidate tree 8df4668c). 5 files, +36/-28, all comment lines: 0 non-comment lines changed.\nRe-ran task.verification verbatim in a clone snapshot at aa4b87d9: exit 0 (npm ci, tsc --noEmit, 3 doc test files 38/38, git grep no match). The same grep finds 6 lines on parent 979ecf9d, so it is not vacuous.\nAlso: 10 test files 578/578 (policy, taskStore, taskExecutionPolicy, profileRollout, qaApprove, stateModules, dependencyUnblock, deliveryProjection, acceptance, version); parity-check.sh and npm run lint pass. Full daemon suite not run (comment-only change).\nChecked the new wording against the code: assertExecutionProfileReady refuses verified-local only while held readiness is not ready; under legacy, evaluateDeliveryEvidence judges a verified-local task's checks but not its landing; assertProgressionReady runs before planSubmissionSnapshot on submission; the unchecked-approval guard is as described. DoD met: all three files named in the description, plus types/schema.ts and state/profileRollout.ts.\nA search with wrapped comment lines joined found no other unconditional-refusal comment outside the frozen benchmark workload sources; reportBlocked.ts 'empty under the default policy' is scoped to legacy/observe consumers and is correct.",
+  "requiredCheckAtDone": null
 }

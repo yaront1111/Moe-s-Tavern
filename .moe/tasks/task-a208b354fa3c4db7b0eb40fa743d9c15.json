@@ -8,10 +8,31 @@
     "node --test scripts/tests/literal-project-path.test.mjs passes on Windows, with no assertion in it removed or weakened."
   ],
   "taskRails": [],
-  "implementationPlan": [],
-  "planRevision": 0,
-  "status": "PLANNING",
-  "assignedWorkerId": "architect-1e17afb8",
+  "implementationPlan": [
+    {
+      "stepId": "step-1",
+      "description": "In `Invoke-MoeCliExitGuard` (scripts/moe-agent.ps1), in the `*.ps1` branch, make the `-Command` text first set the location to the folder that is passed to `.Start(...)`, and only then run `& $call`. Read `(Get-Location -PSProvider FileSystem).ProviderPath` once and use it for both. Quote the folder with the same `EscapeSingleQuotedStringContent` expression as the CLI words. Keep the location call after `$ErrorActionPreference='Stop'`, so a folder that cannot be entered stops the launch.\n\nWrite the location call as a script block that is interpolated into the string, like `$enterLaunchDir` in scripts/moe-team.ps1: `{ Set-Location -LiteralPath $args[0] }`, called as `& {$enter} '<folder>'`. The G1 scan in literal-project-path.test.mjs reports a cmdlet name that appears only inside a string. Add a one-line comment with the reason: Windows PowerShell 5.1 started in a folder whose path has [ or ] takes $PSHOME as its location.\n\nChange nothing for .exe, .cmd and .bat. No new test is needed: the existing row \"powershell.exe codex: literal project launch and completion\" fails before this change and covers it. Do not edit the test files.",
+      "status": "PENDING",
+      "affectedFiles": [
+        "scripts/moe-agent.ps1"
+      ]
+    },
+    {
+      "stepId": "step-2",
+      "description": "Verify on Windows with the native Windows node, not a WSL node, which skips the Windows rows and still exits 0:\n`node --test scripts/tests/literal-project-path.test.mjs scripts/tests/prompt-cache-launcher.test.mjs`\nPass means exit 0, 0 failed and 0 skipped. The second file holds the exit guard's own rows. The two files run side by side; allow about 11 minutes on a busy host.",
+      "status": "PENDING",
+      "affectedFiles": []
+    },
+    {
+      "stepId": "step-3",
+      "description": "Adversarial self-review of this diff. Check the quoting of a folder that has `'`, `$`, `;` and a space, that the CLI's argv and exit code are unchanged, and that no test file changed.",
+      "status": "PENDING",
+      "affectedFiles": []
+    }
+  ],
+  "planRevision": 1,
+  "status": "WORKING",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -23,16 +44,56 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T00:02:20.640Z",
-  "updatedAt": "2026-12-24T02:10:30.216Z",
+  "updatedAt": "2026-12-24T02:21:38.999Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:22.324Z",
     "seq": 1
   },
   "metrics": {
-    "firstClaimAt": "2026-12-24T02:10:25.671Z"
+    "firstClaimAt": "2026-12-24T02:10:25.671Z",
+    "plannedStepCount": 3,
+    "plannedDistinctFileCount": 1
   },
   "contextFetchedBy": [
     "architect-1e17afb8"
-  ]
+  ],
+  "dependsOn": [
+    "task-2212bc3267d949518d44847fa5ceb889"
+  ],
+  "tier": "light",
+  "effort": "high",
+  "model": "claude-sonnet-5-6",
+  "codexModel": "gpt-6-luna",
+  "stepsCompleted": [],
+  "failedDodItems": [],
+  "planSubmittedAt": "2026-12-24T02:21:09.538Z",
+  "executionContract": {
+    "checkRefs": [
+      "node --test scripts/tests/literal-project-path.test.mjs scripts/tests/prompt-cache-launcher.test.mjs"
+    ]
+  },
+  "planningNotes": {
+    "codebaseInsights": "Cause confirmed by the architect on a snapshot of 979ecf9d: the codex row failed there with cwd C:\\Windows\\System32\\WindowsPowerShell\\v1.0. With only the step 1 change, every row of both test files and parity-check.sh passed (rows run in parallel groups by name, not as the one gate command)."
+  },
+  "executionPolicySnapshot": {
+    "version": 2,
+    "profile": "legacy",
+    "planRevision": 1,
+    "deliveryPolicy": "legacy"
+  },
+  "planSourceBasis": {
+    "version": 1,
+    "commit": "aa4b87d9ba854a5fedf93496be39a2d14669ce8b",
+    "planRevision": 1
+  },
+  "planApprovedAt": "2026-12-24T02:21:09.573Z",
+  "approvedPlanRevision": 1,
+  "lastCommitOutcome": {
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "architect-1e17afb8@2026-12-24T02:10:17Z",
+    "at": "2026-12-24T02:21:38.999Z"
+  }
 }
