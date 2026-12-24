@@ -100,9 +100,9 @@ function checkCodexOverrides(args, config) {
   assert.ok(serena, 'the fixture must generate a Serena transport');
   assert.deepEqual(overrides.filter(arg => arg.startsWith('mcp_servers.serena=')).map(normalizeQuotes),
     [`mcp_servers.serena={command=${serena[1]},args=${serena[2]},default_tools_approval_mode="approve"}`]);
-  const instructions = config.match(/^developer_instructions = """(?:\r?\n)?([\s\S]+?)"""/m);
+  const instructions = config.match(/^developer_instructions = """([\s\S]+?)"""/m);
   assert.ok(instructions, 'the fixture must generate developer instructions');
-  assert.deepEqual(overrides.filter(arg => arg.startsWith('developer_instructions=')), [`developer_instructions=${instructions[1]}`]);
+  assert.deepEqual(overrides.filter(arg => arg.startsWith('developer_instructions=')), [`developer_instructions=${instructions[1].trim()}`]);
   const fallback = config.match(/^project_doc_fallback_filenames = (.+)$/m);
   assert.ok(fallback, 'the fixture must generate fallback filenames');
   assert.deepEqual(overrides.filter(arg => arg.startsWith('project_doc_fallback_filenames=')).map(normalizeQuotes),

@@ -249,17 +249,21 @@ const runPs = (engine, dir, name, script, env = {}) => {
 const developer = "Use Moe's tools (moe.*).";
 const serenaTable = '[mcp_servers.serena]\ncommand = "/path with spaces/serena-ü"\nargs = ["--project", "/project 漢"]\ndefault_tools_approval_mode = "approve"\n';
 for (const [ext, engine] of engines) {
-  const instruction = ext === 'ps1' ? `${developer}\n` : developer;
-  const configInstructions = `developer_instructions = """${ext === 'ps1' ? '\n' : ''}${instruction}"""\n`;
+  const instruction = ext === 'ps1' ? `\n${developer}\n` : developer;
+  const configInstructions = `developer_instructions = """${instruction}"""\n`;
   const fallback = 'project_doc_fallback_filenames=["CLAUDE.md", ".codex/agent-instructions.md"]';
   const table = 'mcp_servers.serena={command="/path with spaces/serena-ü",args=["--project", "/project 漢"],default_tools_approval_mode="approve"}';
   const withQuotes = value => ext === 'ps1' ? value.replaceAll('"', "'") : value;
-  for (const [label, instructions, server, expected, warns] of [
-    ['excludes Serena subtables', configInstructions, serenaTable + '[mcp_servers.serena.tools.x]\nenabled = false\n',
-      [withQuotes(table), `developer_instructions=${instruction}`, withQuotes(fallback)], false],
-    ['omits an absent Serena section', configInstructions, '', [`developer_instructions=${instruction}`, withQuotes(fallback)], false],
+  const overrides = [withQuotes(table), `developer_instructions=${developer}`, withQuotes(fallback)];
+  const cases = [
+    ['excludes Serena subtables', configInstructions, serenaTable + '[mcp_servers.serena.tools.x]\nenabled = false\n', overrides, false],
+    ['omits an absent Serena section', configInstructions, '', [`developer_instructions=${developer}`, withQuotes(fallback)], false],
     ['warns without developer instructions', '', serenaTable, [withQuotes(table), withQuotes(fallback)], true],
-  ]) {
+  ];
+  if (ext === 'ps1') {
+    cases.push(['preserves later arguments through codex.cmd', configInstructions, serenaTable, [...overrides, 'exec', '--json'], false, true]);
+  }
+  for (const [label, instructions, server, expected, warns, viaCmd] of cases) {
     test(`${engine}: Codex project override ${label}`, t => {
       const dir = mkdtempSync(path.join(tmpdir(), 'moe codex config '));
       t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -270,8 +274,9 @@ for (const [ext, engine] of engines) {
       let result;
       if (ext === 'ps1') {
         const fn = between(read(ext), 'function Get-CodexMoeServerOverride(', '\nfunction Get-MoeInstallPath');
+        if (viaCmd) writeFileSync(path.join(dir, 'codex.cmd'), '@"%MOE_TEST_NODE%" "%MOE_TEST_FAKE%" %*\r\n');
         result = runPs(engine, dir, 'override.ps1', `${fn}\n$overrides = @(Get-CodexProjectOverrides $env:MOE_TEST_CONFIG)
-& $env:MOE_TEST_NODE $env:MOE_TEST_FAKE @overrides`,
+${viaCmd ? '& "$PSScriptRoot\\codex.cmd" @overrides exec --json' : '& $env:MOE_TEST_NODE $env:MOE_TEST_FAKE @overrides'}`,
           { MOE_TEST_CONFIG: config, MOE_TEST_NODE: process.execPath, MOE_TEST_FAKE: fake });
       } else {
         const fn = between(read(ext), 'codex_moe_server_override() {', '# For grok: write project-scoped');

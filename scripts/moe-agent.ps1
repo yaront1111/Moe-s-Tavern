@@ -357,7 +357,8 @@ function Get-CodexProjectOverrides([string]$ConfigPath) {
     }
 
     $top = $sections[0]
-    if ($top -cmatch '(?ms)^developer_instructions[ \t]*=[ \t]*"""(?:\r?\n)?(.+?)"""') {
+    # Capture just the generated line: a newline cuts off the rest of codex.cmd's argv.
+    if ($top -cmatch '(?m)^developer_instructions[ \t]*=[ \t]*"""(?:\r?\n)?([^\r\n]+?)(?:\r?\n)?"""') {
         'developer_instructions=' + $Matches[1]
     } else {
         Write-Host '[WARN] Codex project config has no developer_instructions; mcp_servers.serena and project_doc_fallback_filenames may also be missing.' -ForegroundColor Yellow
