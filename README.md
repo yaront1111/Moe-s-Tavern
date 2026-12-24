@@ -29,14 +29,14 @@ Start with one small task. As you add agents, the same board keeps their plans, 
 | --- | --- |
 | **A live board inside your IDE** | Organize work into epics and tasks, inspect plans and implementation steps, and follow progress from Backlog to Done. JetBrains is the primary interface; a VS Code / Antigravity extension is also included. |
 | **Plan approval before implementation** | Review proposed steps and affected files in the default **CONTROL** mode. Choose SPEED or TURBO when you want more automation. |
-| **Agents with distinct jobs** | Give planning, implementation, and QA their own roles. Add a governor to help monitor the team and surface blockers. |
+| **Agents with distinct jobs** | An architect plans, a worker implements, and QA reviews. A governor coordinates the team. Start Excellence to find repeated work and propose shared tools. |
 | **Your choice of coding CLI** | Launch Claude Code, Codex, Antigravity (agy), Grok Build, or GitHub Copilot CLI. Pick different providers for different roles. |
 | **Several Claude accounts, one team** | Sign in each of your Claude subscription accounts once. Moe shows every account's 5-hour and weekly usage and moves Claude Code agents to the next account at a switch point you set, between steps and never mid-step. |
 | **Coordination for parallel work** | Use teams, task dependencies, chat channels, and @mentions to coordinate agents. File overlap warnings help flag potential collisions. |
 | **Context that survives a session** | Keep tasks, plans, decisions, and handoffs with your project. Add [Serena](docs/MEMORY.md) for shared agent memory across sessions. |
 | **Git history tied to tasks** | Agent launchers create task-linked commits, checkpoints, and recovery refs so you can inspect what landed and investigate interrupted work. |
 | **Project rules and reusable practices** | Configure project rules (rails) and role guidance. Bundled skills cover planning, testing, debugging, and review; global required and forbidden patterns are checked in submitted plans. |
-| **Project Toolbox** | Share owner-approved project checks and tools with agents. [Learn about the Toolbox](#project-toolbox). |
+| **Project Toolbox** | Share shell commands and owner-approved VM tools with agents. [Learn about the Toolbox](#project-toolbox). |
 | **Excellence dashboard** | Review recurring findings from selected project runs in JetBrains. [See how to start it](#excellence-dashboard). |
 | **VM mode** | Isolate worker, QA, and required-check sessions in local virtual machines. [See VM mode](#vm-mode). |
 
@@ -62,6 +62,7 @@ flowchart LR
 | **Worker** | Implement the approved plan and record verification results. |
 | **QA** | Review the result against the Definition of Done; approve it or request changes. |
 | **Governor** | Monitor team activity, help resolve coordination problems, and escalate blockers. |
+| **Excellence** | Look for recurring problems and repeated work, propose rule changes, and file shared tool ideas in Backlog for the owner to consider. |
 
 For a first task, ask Moe to document your project's setup and test commands. Review the architect's proposed scope, let the worker write the guide, then inspect QA's findings and the Git diff. Use the same workflow for features, bug fixes, and refactors.
 
@@ -157,7 +158,7 @@ These examples use Claude Code. For Codex, add `-Command codex` on Windows or `-
 
 Moe starts Codex with `--yolo` by default. This skips Codex approval prompts and disables its sandbox. For a restricted launch, set [`MOE_CODEX_SANDBOX`](docs/CONFIGURATION.md#agent-scripts) to `workspace-write` or `read-only`.
 
-The architect, worker and QA each run `codex exec` once per task. After the architect submits a plan and finishes its handoff, Moe starts a fresh Codex process for the next task. Governors stay interactive. Use `-Interactive` or `--interactive` for a hands-on session and close it to let Moe finish the task.
+The architect, worker and QA each run `codex exec` once per task. After the architect submits a plan and finishes its handoff, Moe starts a fresh Codex process for the next task. Governors stay interactive. Excellence runs once per request. Use `-Interactive` or `--interactive` for a hands-on session and close it to let Moe finish the task.
 
 </details>
 
@@ -250,11 +251,18 @@ More: [rotation rules](docs/MCP_SERVER.md#claude-account-rotation) · [environme
 
 ## Project Toolbox
 
-The Project Toolbox lets agents discover and run owner-approved project tools, including shared checks declared in `moe-toolbox.json`. It is off by default: the project owner must approve the exact tool version before it can run. Toolbox runs are advisory, never required checks, and no Moe command runs a patch recipe yet. Runs require the installed toolbox host and an approved VM environment. See the [Toolbox guide](docs/TOOLBOX.md) for setup and operation.
+Use `moe-toolbox.json` to share two kinds of project checks. Agents can search `moe.toolbox` for both:
+
+- **Shared commands** run in the agent's shell with `moe-tool <id>`. They need no approval or VM. Workers and QA inside a Moe VM cannot search the library or use `moe-tool`, but can run the entry's shell command directly.
+- **VM tools** need the installed toolbox host, an approved VM environment and the owner's approval of the exact tool version.
+
+Both kinds of results are advisory, never required checks. No Moe command runs a patch recipe yet. See the [Toolbox guide](docs/TOOLBOX.md) for examples.
 
 ## Excellence dashboard
 
-In JetBrains, click the gear in the Moe tool window (**Project Settings**), open the **Excellence** tab and click **Start** to review recurring findings from selected project runs. Excellence is off until started, makes no model calls or board edits, and its drafts grant no approval. It is available in JetBrains only. See [Excellence in the Toolbox guide](docs/TOOLBOX.md#excellence).
+In JetBrains, open **Project Settings** (the gear in the Moe tool window), choose the **Excellence** tab and click **Start** to review recurring findings from selected project runs. This JetBrains-only observer is off until started, makes no model calls or board edits, and grants no approvals.
+
+The **Excellence agent** uses a model and can file Backlog tasks. Start it separately from **Agents → Excellence** in JetBrains, not **All Agents**, or use the [command-line launchers](docs/DEVELOPMENT.md#running-agents). See [Excellence in the Toolbox guide](docs/TOOLBOX.md#excellence).
 
 ## VM mode
 
@@ -277,7 +285,7 @@ Customize [role guidance](docs/roles/) and [agent skills](docs/skills/) for your
 | [Claude accounts troubleshooting](docs/TROUBLESHOOTING.md#claude-account-rotation-issues) | [Claude account rotation](docs/MCP_SERVER.md#claude-account-rotation) |
 | [Contributing](CONTRIBUTING.md) | [Releasing](docs/RELEASING.md) · [JetBrains Marketplace](docs/MARKETPLACE.md) |
 
-Role guides: [Architect](docs/roles/architect.md) · [Worker](docs/roles/worker.md) · [QA](docs/roles/qa.md) · [Governor](docs/roles/governor.md).
+Role guides: [Architect](docs/roles/architect.md) · [Worker](docs/roles/worker.md) · [QA](docs/roles/qa.md) · [Governor](docs/roles/governor.md) · [Excellence](docs/roles/excellence.md).
 
 ## Contribute
 

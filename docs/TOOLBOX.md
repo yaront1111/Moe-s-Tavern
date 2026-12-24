@@ -1,10 +1,76 @@
-# Write a project toolbox tool
+# Project toolbox
 
-A tool is project code plus a manifest entry, not a Moe extension. This guide
-adds an advisory check for an empty orders file. For the full call contract,
-scopes and refusals, see [Project Toolbox in the MCP reference](MCP_SERVER.md#project-toolbox).
+## Shared commands
 
-## Add and run your first tool
+Before a large job, search `moe.toolbox` for a command that fits. Every role
+can use shared commands, with or without a task. They need neither approval
+nor a VM. Read the command first: it runs with your shell's permissions,
+not in the daemon.
+
+For example, put this in `moe-toolbox.json` at the project root (or append
+the entry to an existing `commands` list):
+
+```jsonc
+{
+  "protocol": 1,
+  "commands": [{
+    "id": "test-file",
+    "purpose": "Run one Node test file",
+    "run": "node --test <file>",
+    "lines": 8
+  }]
+}
+```
+
+For a smoke test, save `import test from 'node:test'; test('orders', () => {});`
+as `orders.test.mjs` in the project root. In a Moe agent's shell, run
+`moe-tool test-file orders.test.mjs` from the project's Git checkout.
+Here is the result on Node 24 (log path shortened):
+
+```text
+passed (exit 0, 418 ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 198.3261
+…\orders\logs\moe-tools\test-file.60300118594db6dcb7fdf564257c569620c6a33b43b1c50fa8b20f4ed2790eaa.1.log
+```
+
+`moe-tool <id> [arguments]` reads the entry in your worktree and runs it
+from the project root there. Arguments fill `<placeholders>` in order;
+use a standalone placeholder for each value. Repeating a name reuses its
+value. Missing arguments are an error; extra ones go at the end. `lines`
+sets how many lines of output to show from the end (1–1000, default 40).
+
+- An identical call waits for a running job or returns its saved result,
+  including a failure. The id, `run` text, arguments, platform and source
+  must match. Source includes the commit, local edits and non-ignored
+  untracked files, excluding Moe state. A result marked `sourceChanged`
+  is not reused.
+- To start a new run, put `--fresh` **before** the id:
+  `moe-tool --fresh test-file orders.test.mjs`. Use it when something
+  outside the source changed, such as an environment variable.
+- If the wait ends (default 540 seconds), `still running` and exit 75
+  mean the job continues. Repeat the call **without** `--fresh` to wait again.
+- `moe.toolbox` search and describe include `last` when a saved result exists.
+  Call `{ "action": "result", "tool": "test-file" }` for up to five recent
+  results. Check the arguments and commit: history is by id, not a match
+  against your checkout. A result is information, not proof of a required check.
+
+A worker or QA seat **inside a Moe VM** has neither `moe.toolbox` to search
+the library nor `moe-tool`. It can still run the entry's `run` text in its
+own shell, for example `node --test orders.test.mjs`.
+
+## Add and run your first VM tool
+
+Choose a VM tool when a check needs isolated execution, pinned code and
+declared inputs, or structured findings. This example checks for an empty
+orders file. See [Project Toolbox in the MCP reference](MCP_SERVER.md#project-toolbox)
+for scopes and refusals.
 
 1. Save this as `tools/orders-present.mjs` in your project. Create
    `data/orders.json` with a JSON array, for example `[]` to see a finding.
@@ -64,7 +130,7 @@ process.exitCode = !complete ? 2 : findings.length ? 1 : 0;
    The owner reviews the committed tool and copies the exact entry from
    `TOOL_NOT_APPROVED` into `.moe/project.json` at `settings.toolbox.approvals`.
    Call `describe` again once the settings reload and take its `identity`.
-5. From a standalone MCP session without seat fields, call `run` with that
+5. From a standalone MCP session or a seat holding no task, call `run` with that
    tool and identity, `scope: "project"`, `args: { "data": "data/orders.json" }`,
    and a fresh `invocationId` (`inv-` plus 32 lowercase hex digits). This needs
    the installed toolbox host and an owner-approved VM environment in
@@ -119,12 +185,16 @@ its files; if the approval is still listed, no new one is needed. Add the id to
 
 ## Operate the toolbox
 
-For the project owner. Everything starts off, and each step is its own decision.
-None of them enables `verified-local` or approves production use.
+Approvals apply only to VM tools. Adding a command id to `settings.toolbox.disabled`
+hides it from search and makes `moe-tool` refuse it. This does not block the
+underlying shell command.
 
-1. **Off.** With no entry in `settings.toolbox.approvals`, no tool runs.
+For VM tools, the owner decides each step separately. None of these steps
+enables `verified-local` or approves production use.
+
+1. **Off.** With no entry in `settings.toolbox.approvals`, no VM tool runs.
 2. **Read-only pilot.** Approve one `diagnostics` tool, and list the check VM's
-   exact id in `settings.checkEnvironments`; without one nothing runs. An
+   exact id in `settings.checkEnvironments`; without one no VM tool runs. An
    `on-demand` tool runs when called. An `after-step` or `before-review` tool
    also runs by itself after a worker's steps, until `complete_task` cancels it.
    It reads the candidate or a preview of the isolated worktree, never a shared
@@ -135,14 +205,19 @@ None of them enables `verified-local` or approves production use.
    rule a second one for its tool (`RecipeDefinition` in [SCHEMA.md](SCHEMA.md)).
    No Moe command runs a recipe yet.
 
-To go back, edit `settings.toolbox`: add an id to `disabled` to stop one tool,
+To go back, edit `settings.toolbox`: add an id to `disabled` to stop one VM tool,
 remove its entry to revoke one version, or empty `approvals` to stop them all.
 To return to an approved version, restore its manifest entry and files. An
 on-demand run in flight finishes on its own pin; an automatic one is discarded.
 
 ### Excellence
 
-In JetBrains, the Excellence tab of Moe Project Settings controls an observer
+The owner starts the [Excellence agent](roles/excellence.md) for one pass.
+It uses a model to look for repeated work and recurring problems, proposes
+rule changes or files tasks in BACKLOG, then reports and stops. It never
+claims a task or edits project files.
+
+The **Excellence tab** in JetBrains Moe Project Settings is separate. It controls an observer
 that is off until started, calls no model or tool, and changes nothing on the
 board. VS Code only says that it is unavailable there.
 

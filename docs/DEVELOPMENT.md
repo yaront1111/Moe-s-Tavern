@@ -166,6 +166,7 @@ The agent scripts handle daemon startup, MCP config, role documentation injectio
 .\scripts\moe-agent.ps1 -Role architect -Project "C:\your\project"
 .\scripts\moe-agent.ps1 -Role worker -ProjectName "MyProject"
 .\scripts\moe-agent.ps1 -Role qa -Project "C:\your\project"
+.\scripts\moe-agent.ps1 -Role excellence -Project "C:\your\project"
 ```
 
 **Mac / Linux (Bash):**
@@ -173,16 +174,22 @@ The agent scripts handle daemon startup, MCP config, role documentation injectio
 ./scripts/moe-agent.sh --role architect --project /your/project
 ./scripts/moe-agent.sh --role worker --project-name "MyProject"
 ./scripts/moe-agent.sh --role qa --project /your/project
+./scripts/moe-agent.sh --role excellence --project /your/project
 ```
 
+The owner starts [Excellence](roles/excellence.md) for one pass. It joins
+the `Excellence` team by default, never claims a task and reports to the owner.
+Claude opens a TUI for follow-up questions; Codex runs once by default.
+The wrapper does not loop for this role, even with `-Loop` / `--loop`.
+
 Key flags:
-- `-Role` / `--role`: `architect`, `worker`, `qa`, or `governor`
+- `-Role` / `--role`: `architect`, `worker`, `qa`, `governor` or `excellence`
 - `-Project` / `--project`: Path to your project
 - `-ProjectName` / `--project-name`: Look up project from `~/.moe/projects.json` registry
 - `-Command` / `--command`: Agent CLI to run (`claude`, `codex`, `gemini`, `grok`, or custom path). `grok` is xAI's Grok Build — install with `irm https://x.ai/cli/install.ps1 | iex` (or `npm install -g @xai-official/grok`) on Windows, `curl -fsSL https://x.ai/cli/install.sh | bash` on Mac/Linux/WSL; auth via `XAI_API_KEY` or `grok login`
-- `-CodexExec` / `--codex-exec` forces `codex exec`, including for a governor. Architects, workers and QA already default to one process per task. `-Interactive` / `--interactive` requests a TUI. Both modes default to `--yolo` (see [sandbox settings](./CONFIGURATION.md#agent-scripts)). If the installed codex rejects the wrapper's launch argv, the seat stops with `MOE_CLI_ARGV_REJECTED` plus a `@governors` line in `#general` and deregisters (the task returns to the queue) instead of relaunch-looping; `MOE_DISABLE_ARGV_PROBE=1` skips that probe
-- `-GrokExec` / `--grok-exec`: Force the `grok` CLI headless (`--prompt-file --yolo`) for roles that default to the interactive TUI (architect/governor); worker/qa are headless already. The wrapper writes `<project>/.grok/config.toml` (`[mcp_servers.moe]`, plus `[mcp_servers.serena]` when Serena is installed) on every launch
-- `-NoLoop` / `--no-loop`: Run once and exit (default: poll for new tasks every 30s)
+- `-CodexExec` / `--codex-exec` forces `codex exec`, including for a governor. Architects, workers and QA already default to one process per task; Excellence defaults to one process per pass. `-Interactive` / `--interactive` requests a TUI. Both modes default to `--yolo` (see [sandbox settings](./CONFIGURATION.md#agent-scripts)). If the installed codex rejects the wrapper's launch argv, the seat stops with `MOE_CLI_ARGV_REJECTED` plus a `@governors` line in `#general` and deregisters (the task returns to the queue) instead of relaunch-looping; `MOE_DISABLE_ARGV_PROBE=1` skips that probe
+- `-GrokExec` / `--grok-exec`: Force the `grok` CLI headless (`--prompt-file --yolo`) for roles that default to the interactive TUI (architect/governor/excellence); worker/qa are headless already. The wrapper writes `<project>/.grok/config.toml` (`[mcp_servers.moe]`, plus `[mcp_servers.serena]` when Serena is installed) on every launch
+- `-NoLoop` / `--no-loop`: Run once and exit (auto-claiming seats normally poll for new tasks every 30s)
 - `-PollInterval` / `--poll-interval`: Seconds between polls (default: 30)
 - `-ListProjects` / `--list-projects`: Show registered projects
 - `-AutoClaim:$false` / `--no-auto-claim`: Don't auto-claim a task on start
@@ -203,7 +210,7 @@ Key flags:
 
 Every helper returns values instead of `break`/`continue`, every git call runs with `-C <toplevel>` (porcelain paths are toplevel-relative even under `git -C <subdir>`; `show-prefix` converts declared project-relative paths) and `GIT_TERMINAL_PROMPT=0`. Ctrl+C / SIGTERM run a best-effort teardown rescue (`Invoke-MoeTeardownRescue` / `teardown_rescue`: one snapshot, rescue ref `[reason=teardown]`, no push, idempotent) from the ps1 outer `finally` / bash `EXIT` trap **before** deregister — the ps1 `Console.CancelKeyPress` / `PowerShell.Exiting` handlers are inert on PowerShell 5.1. A console-window close, SIGKILL or OOM runs nothing; the persisted baseline makes the next pre-flight of that task (or the BLOCKED-hold / resume-cap idle paths) land a recovery checkpoint first (`MOE_CHECKPOINT_RECOVERED task=<id> sha=<sha>`). Pre-flight also lists lingering `refs/moe/rescue/<taskId>/*` (`[rescue] N rescue ref(s)`) into the agent's dynamic context, and injects the shared-checkout notice (K foreign dirty paths; never revert/stash/`git add -A` them; report every touched path in `complete_step.modifiedFiles`; BLOCKED is a wait state). End-of-session continuity is the agent's responsibility — it writes a Serena `task-<id>-handoff` memory before stopping (see `docs/MEMORY.md`). Post-flight RPC failures are logged as warnings and never block the next wrapper iteration.
 
-Loop flags are now explicit on both platforms:
+Except for Excellence, use these loop flags on both platforms:
 - Bash: `--loop` explicitly opts into polling loop mode; `--no-loop` forces one run and exit.
 - PowerShell: `-Loop` explicitly opts into polling loop mode; `-NoLoop` forces one run and exit.
 - Default behavior is preserved for back-compat: auto-claiming agents poll for new tasks when the poll interval is positive; interactive/no-loop modes stay single-shot. Passing both loop and no-loop flags is a usage error (exit 2).

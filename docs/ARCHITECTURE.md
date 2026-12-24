@@ -109,6 +109,25 @@ Key behaviors:
 - Reads `.moe/daemon.json` to discover port.
 - Forwards newline-delimited MCP JSON-RPC from stdin to daemon `/mcp`.
 
+### Agent roles
+
+The architect plans, the worker implements and QA reviews. The governor
+coordinates the team. The owner starts Excellence for one pass to find
+repeated work and propose rule changes or file shared tool tasks in BACKLOG.
+Neither governor nor Excellence claims a task.
+
+The daemon takes the team role first, otherwise the worker id prefix
+(`architect-`, `worker-`, `qa-`, `governor-` or `excellence-`). It filters
+`tools/list` by role. Only Excellence also has a role-wide allowlist at
+`tools/call`; individual tools still enforce their own rules.
+
+For a [shared command](TOOLBOX.md#shared-commands), the agent searches
+`moe.toolbox` and runs `moe-tool` in its shell. The runner uses the caller's
+worktree and saves results in the control project's `logs/moe-tools/`. The
+daemon reads those results but never executes the command. Inside a Moe VM,
+workers and QA have neither library search nor `moe-tool`, but can run the
+manifest's `run` text in the guest shell.
+
 ---
 
 ## Communication Protocols
@@ -132,6 +151,7 @@ Plugin → Server commands:
 - `UPDATE_SETTINGS`
 - `EXCELLENCE` (`status` / `start` / `stop` / `restart`), answered to the requester alone as `EXCELLENCE_STATUS`
 
+The JetBrains Excellence tab controls an observer, not the Excellence agent.
 The Excellence observer (`server/excellence.ts`) is one in-memory lease per project server,
 off until a client starts it. `start`, `stop` and `restart` send back the `revision` of the last
 status as `ifRevision`; a stale one changes nothing and returns the current status. A lease
@@ -616,7 +636,7 @@ only the daemon's evaluation of a certified report counts.
     (`MOE_SEAT_CAPACITY_WAIT`) and never falls back to the host.
   - WSL: under verified-local, worker and QA seats run the native PowerShell wrapper with Windows Multipass. JetBrains
     Start Agent picks it even with "Run Agents in WSL" on, and `moe-agent.sh` refuses verified-local inside WSL
-    (`MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED`). Architect and governor seats keep their usual launch, WSL included.
+    (`MOE_VERIFIED_LOCAL_WSL_UNSUPPORTED`). Architect, governor and Excellence seats keep their usual launch, WSL included.
   - Credentials: a claude seat sends the leased account's VM credential, read through
     `moe-account-lease.mjs vm-credential <id> <configDir> <claude command>`: a minted VM token when one is stored
     (`accounts vm-token <id>`, optional, valid about a year), else the short-lived access token of the account's own

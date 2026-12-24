@@ -202,11 +202,11 @@ interface ProjectSettings {
   // Owner-edited in .moe/project.json only; read live by readToolboxTrust.
   // Absent or null approves nothing. Invalid shapes are refused.
   // tool is a manifest tool or a patch recipe's kind (see RecipeDefinition).
-  // reviewTaskId belongs only to an Excellence proposal (exc- plus 60 hex) and
+  // reviewTaskId belongs only to an Excellence observer draft (exc- plus 60 hex) and
   // names the DONE task that qualified this identity. Without it, no trust.
   toolbox?: {
     approvals?: Array<{ project: string; tool: string; identity: string; reviewTaskId?: string }>;
-    disabled?: string[];
+    disabled?: string[];         // VM tool or shared command ids
   } | null;
 
   // Branch a worker is expected to be on when it calls moe.complete_task:
@@ -229,7 +229,7 @@ interface ProjectSettings {
   // Plan-size thresholds enforced by moe.submit_plan: warn past the warn
   // values, hard-reject past the max values. Distinct files = union of
   // affectedFiles across all steps. maxTasksPerEpic is checked at
-  // moe.create_task instead and is ADVISORY (a warning — creation never fails).
+  // moe.create_task instead and is ADVISORY (exceeding it only warns).
   taskSizing?: {
     warnSteps?: number;          // default: 8
     maxSteps?: number;           // default: 12
@@ -353,6 +353,36 @@ interface ProjectSettings {
   "updatedAt": "2025-02-02T15:30:00Z"
 }
 ```
+
+---
+
+## Shared commands
+
+The project root's `moe-toolbox.json` is a UTF-8 manifest (at most 256 KiB)
+with `protocol: 1` and `tools`, `commands` or both. With `commands` present,
+`tools` may be empty. Each list holds at most 64 entries. A `commands` list
+must be nonempty; each entry has only these fields:
+
+```typescript
+interface ToolboxCommand {
+  id: string;       // ^[a-z][a-z0-9-]{0,63}$, unique across both lists
+  purpose: string;  // what the command does, at most 200 Unicode code points
+  run: string;      // shell text with optional <placeholders>, at most 300 code points
+  lines?: number;   // output lines from the end, integer 1–1000 (default 40)
+}
+```
+
+`purpose` and `run` must each be one nonblank line without controls, lone
+surrogates or Unicode line or paragraph separators. A command has no VM
+tool identity or approval. See the [worked example](TOOLBOX.md#shared-commands).
+
+For each finished job `moe-tool` writes `logs/moe-tools/<id>.<key>.<number>.json`
+in the control project, beside the full `.log`. The daemon only reads these
+results. A result records `id`, `run`, `args`, `platform`, `source` (digest),
+`commit`, `localChanges`, `workerId` and `taskId` (either id can be null),
+`startedAt` (ISO), `durationMs`, `exitCode`, `text` (up to 4096 UTF-8 bytes)
+and `log` (path). `sourceChanged: true` means the runner could not confirm
+unchanged source at the end.
 
 ---
 
@@ -599,7 +629,7 @@ interface Task {
   critiqueBlockCount?: number;                  // +1 per critique block that flips the row to PLANNING (moe.submit_plan_critique, or submit_plan's size critic under taskSizing.autoCritique); at 2 a block stops flipping; cleared by qa_approve and every reopen
 
   // Creation
-  createdBy: 'HUMAN' | 'WORKER' | 'ARCHITECT' | 'QA' | 'GOVERNOR';
+  createdBy: 'HUMAN' | 'WORKER' | 'ARCHITECT' | 'QA' | 'GOVERNOR' | 'EXCELLENCE';
                                  // Widened additively for attribution: create_task resolves the caller's
                                  // role from workerId, so agent-created rows record who actually filed them
   parentTaskId: string | null;   // For subtasks
@@ -1274,10 +1304,12 @@ type WorkerStatus =
 
 **File:** `.moe/teams/{team-id}.json`
 
-Teams are logical groupings of workers. Teams can be role-based (architect/worker/qa) or project-wide (no role). Team members bypass the per-epic per-status constraint, allowing multiple workers to work on different tasks in the same epic simultaneously.
+Teams are logical groupings of workers. Teams can be role-based (architect/worker/qa/governor) or project-wide (no role). Team members bypass the per-epic per-status constraint, allowing multiple workers to work on different tasks in the same epic simultaneously.
+
+`TeamRole` also describes the role of a seat. No team has the Excellence role: `moe.create_team` refuses `excellence`. On a team without a role, the `excellence-` worker id prefix supplies it.
 
 ```typescript
-type TeamRole = 'architect' | 'worker' | 'qa' | 'governor';
+type TeamRole = 'architect' | 'worker' | 'qa' | 'governor' | 'excellence';
 
 interface Team {
   // Identity
