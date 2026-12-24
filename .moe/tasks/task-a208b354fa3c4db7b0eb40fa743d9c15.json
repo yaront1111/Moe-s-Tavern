@@ -45,8 +45,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -58,7 +58,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-24T00:02:20.640Z",
-  "updatedAt": "2026-12-24T03:03:37.998Z",
+  "updatedAt": "2026-12-24T03:09:08.645Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:22.324Z",
@@ -68,7 +68,9 @@
     "firstClaimAt": "2026-12-24T02:10:25.671Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 1,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-24T03:08:54.714Z",
+    "wallClockMs": 3509043
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -111,10 +113,11 @@
   "planApprovedAt": "2026-12-24T02:21:09.573Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-82ddd80a@2026-12-24T02:56:02Z",
-    "at": "2026-12-24T03:02:47.144Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T03:03:14Z",
+    "at": "2026-12-24T03:09:08.645Z"
   },
   "workStartedAt": "2026-12-24T02:56:29.661Z",
   "reviewStartedAt": "2026-12-24T03:02:06.400Z",
@@ -145,5 +148,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T03:08:54.714Z",
+  "reviewCompletedAt": "2026-12-24T03:08:54.714Z",
+  "reviewSummary": "Reviewed completion c2971841 (parent d435efd5, on moe/work-2026-10-24): only scripts/moe-agent.ps1, +7/-3. No test file changed; no duplication or dead code.\nDoD1: PASS. The codex row FAILS on a git-archive snapshot of d435efd5 (cwd ...\\WindowsPowerShell\\v1.0) and passes now. Extra PS 5.1.26100 probe of the delivered guard region, 8 folder names (plain, [x], lone [, lone ], backtick, curly quote, $;'q', [ab] beside a matching sibling): right cwd, argv unchanged, exit 7 kept.\nDoD2: PASS. Gate re-run on Windows node v24.16.0 (win32): node --test scripts/tests/literal-project-path.test.mjs scripts/tests/prompt-cache-launcher.test.mjs -> exit 0, 181/181, 0 skipped, 192 s.\nAlso: ParseFile 0 errors, BOM kept, parity-check.sh and npm run lint pass (run at HEAD 3da421a7, which leaves moe-agent.ps1 and both gate test files unchanged).\nNot run: full postflight suites (gate budget) and the GitHub CI job.",
+  "requiredCheckAtDone": null
 }
