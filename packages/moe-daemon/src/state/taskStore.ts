@@ -229,8 +229,9 @@ function derivePlanRevision(
  * snapshot is the floor and is kept whole (version, profile and captured
  * deliveryPolicy); only planRevision advances, so neither a project rollback
  * nor a stale revision can downgrade it or fill a v1 one in. There is no policy
- * ranking: anything else captures the live settings. Today the strict
- * progression check refuses every verified-local submission before this runs.
+ * ranking: anything else captures the live settings. The strict progression
+ * check runs first, so a verified-local submission gets here only while the
+ * daemon's held readiness is ready.
  *
  * Error handling: a malformed stored snapshot or malformed live settings throw
  * INVALID_INPUT, so the submission is refused before any write.
@@ -297,8 +298,9 @@ function isNewProgression(
  * live one floored by a stored verified-local snapshot, stale revision or not.
  * Claim admission and waiters belong to CQ-M01e.
  *
- * Error handling: a malformed snapshot or setting throws INVALID_INPUT and
- * verified-local throws EXECUTION_PROFILE_NOT_READY, both before any write.
+ * Error handling: a malformed snapshot or setting throws INVALID_INPUT, and
+ * verified-local throws EXECUTION_PROFILE_NOT_READY while the daemon's held
+ * readiness is not ready, both before any write.
  */
 function assertProgressionReady(
   state: StateManager,
@@ -584,9 +586,10 @@ export async function updateTask(
   }
   // Strict readiness, also before any write (and before the capture below).
   assertProgressionReady(state, task, normalizedUpdates, normalizedUpdates.status ?? task.status, event);
-  // A strict profile may not approve unchecked. Behind the readiness gate
-  // above, which still refuses every verified-local progression. Automatic
-  // approvals always carry the revision their submission committed (CQ-F05).
+  // A strict profile may not approve unchecked. The readiness gate above
+  // refuses verified-local only while not ready, so once ready this guard is
+  // what enforces that. Automatic approvals always carry the revision their
+  // submission committed (CQ-F05).
   const reviewed = event === 'PLAN_APPROVED' || event === 'PLAN_AUTO_APPROVED' ? daemonOwned?.approvedPlanRevision : undefined;
   if (event === 'PLAN_APPROVED' && reviewed === undefined &&
     resolveTaskExecutionProfile(state.project?.settings, task.executionPolicySnapshot) === 'verified-local') {

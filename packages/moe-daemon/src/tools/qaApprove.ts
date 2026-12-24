@@ -151,14 +151,16 @@ export function qaApproveTool(_state: StateManager): ToolDefinition {
       // before the Review write, the updateTask, the touchWorker and every chat
       // side effect, so a refusal moves not one byte. The policy is the TASK's
       // (resolveTaskDeliveryPolicy, the selection evaluateDeliveryEvidence uses),
-      // never the bare live setting: a stored verified-local snapshot is refused
-      // EXECUTION_PROFILE_NOT_READY even after a rollback to legacy, and a
-      // malformed snapshot or setting INVALID_INPUT, both before any attestation
-      // is read. That must happen here: CQ-M01c's store backstop refuses DONE
-      // only inside updateTask, after recordReview has persisted an 'approve'
-      // Review. An unrecognised policy is refused as invalid input, never read as
-      // the default. Under the default policy evaluation is satisfied at once, and
-      // the soft gate below stays the whole commit gate, exactly as before.
+      // never the bare live setting: while the daemon's held readiness is not
+      // ready, a stored verified-local snapshot is refused
+      // EXECUTION_PROFILE_NOT_READY even after a rollback to legacy. A malformed
+      // snapshot or setting is INVALID_INPUT. Both come before any attestation is
+      // read. That must happen here: CQ-M01c's store backstop refuses DONE only
+      // inside updateTask, after recordReview has persisted an 'approve' Review.
+      // An unrecognised policy is refused as invalid input, never read as the
+      // default. Under the default policy a legacy or observe task is satisfied at
+      // once; a verified-local task's owed checks are judged but its landing is
+      // not. So for both the soft gate below stays the whole commit gate.
       const autoCommitOn = state.project?.settings?.autoCommit !== false;
       const deliveryPolicy = resolveTaskDeliveryPolicy(state.project?.settings, task);
       const attestations = readDeliveryAttestations(params, deliveryPolicy);

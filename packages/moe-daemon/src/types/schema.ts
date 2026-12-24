@@ -207,7 +207,7 @@ export interface PlanPathSource {
 }
 
 export interface ProjectSettings {
-  /** Absent = legacy. Observe never weakens deliveryPolicy; verified-local is not yet runnable. */
+  /** Absent = legacy. Observe never weakens deliveryPolicy; verified-local is refused while the daemon's held readiness is not ready. */
   executionProfile?: ExecutionProfile;
   approvalMode: 'CONTROL' | 'SPEED' | 'TURBO';
   speedModeDelayMs: number;

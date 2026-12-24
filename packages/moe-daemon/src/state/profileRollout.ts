@@ -132,8 +132,8 @@ function storedProfile(settings: ProjectSettings): ExecutionProfile | 'unreadabl
 /**
  * StateManager.updateSettings: validate, write project.json, record the profile
  * transition, then emit SETTINGS_UPDATED. The validator runs first and unchanged,
- * so its unconditional readiness refusal keeps its exact shape; the capability
- * gate runs after it and only refuses. A failed write leaves memory unchanged and
+ * so its readiness refusal keeps its exact shape; the capability gate runs
+ * after it and only refuses. A failed write leaves memory unchanged and
  * records nothing. The record is awaited, so it is on disk before the emit; an
  * append failure is logged and swallowed by the activity-log contract and never
  * fails or reverts the change.

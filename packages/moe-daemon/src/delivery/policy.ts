@@ -26,7 +26,7 @@
 //     protectedEntries must equal it (a changed, removed or added protected file
 //     is held until a new approval revision re-measures it), and each approved
 //     command needs its own passing run, matched exactly as the gate's.
-//   - STRONG (CQ-V04, verified-local tasks only; unreachable until certified):
+//   - STRONG (CQ-V04, verified-local tasks only):
 //     a required check counts only through trustedPassedOn, an authenticated
 //     observation (isAuthenticatedCheckRun, never a moe.record_check_run report)
 //     with outcome exactly passed, at the current approved revision, in an
@@ -41,9 +41,9 @@
 //     under every deliveryPolicy, legacy (set, absent or null) included: legacy
 //     adds no landing evidence and never excuses the checks (task-43088e9b).
 //
-// Which policy applies is per task (resolveTaskDeliveryPolicy): legacy and
-// observe tasks keep the live settings.deliveryPolicy, and a strict task is
-// refused until verified-local is certified.
+// Which policy applies is per task (resolveTaskDeliveryPolicy): every task gets
+// the live settings.deliveryPolicy, and a strict task is refused while the
+// daemon's held readiness is not ready.
 //
 // Fail closed: an unreadable record or failed lookup reports the evidence missing.
 // Evaluation throws, rather than answers, when the task's policy cannot be
@@ -166,12 +166,15 @@ export function resolveDeliveryPolicy(settings: { deliveryPolicy?: unknown } | n
  * The delivery policy that applies to `task`: the one selection qa_approve and
  * evaluateDeliveryEvidence share. Strictness is decided exactly as the CQ-M01c
  * store backstop and CQ-M01e claim admission decide it: the live profile,
- * floored by a stored verified-local snapshot (stale revision or not). A strict
- * task throws EXECUTION_PROFILE_NOT_READY before any policy is read, so neither
- * the live policy, an attestation nor an absent captured policy can stand in for
- * the proof it owes. Legacy and observe tasks get the LIVE resolveDeliveryPolicy;
- * a captured deliveryPolicy is identity only and never consulted. A malformed
- * snapshot or setting throws INVALID_INPUT. Pure: reads only.
+ * floored by a stored verified-local snapshot (stale revision or not). While the
+ * daemon's held readiness is not ready, a strict task throws
+ * EXECUTION_PROFILE_NOT_READY before any policy is read, so neither the live
+ * policy, an attestation nor an absent captured policy can stand in for the proof
+ * it owes. Every other task, a strict one once ready included, gets the LIVE
+ * resolveDeliveryPolicy (evaluateDeliveryEvidence then judges a strict task's
+ * owed checks even under legacy); a captured deliveryPolicy is identity only and
+ * never consulted. A malformed snapshot or setting throws INVALID_INPUT. Pure:
+ * reads only.
  */
 export function resolveTaskDeliveryPolicy(
   settings: { executionProfile?: unknown; deliveryPolicy?: unknown } | null | undefined,
