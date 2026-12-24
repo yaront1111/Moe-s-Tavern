@@ -1098,13 +1098,17 @@ function Start-MoeCliExitGuard([System.IO.StreamWriter]$HelperInput) {
 # Does what `& $Command @Arguments` does, under the armed guard, and returns the exit code.
 function Invoke-MoeCliExitGuard([string[]]$Arguments) {
     $cli = @($script:CliExitGuardFile) + $Arguments
+    $dir = (Get-Location -PSProvider FileSystem).ProviderPath
     if ($script:CliExitGuardFile -like '*.ps1') {
         # A script (npm's codex.ps1) needs a host. -Command, not -File: -File waits for the end of a piped stdin.
         # A packaged pwsh (MSIX) starts its programs outside the job, so there codex's leftovers are only left.
-        $call = @($cli | ForEach-Object { "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_) + "'" }) -join ' '
-        $cli = @((Get-Process -Id $PID).Path, '-NoProfile', '-Command', "`$ErrorActionPreference='Stop'; & $call; exit `$LASTEXITCODE")
+        $quote = { "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($args[0]) + "'" }
+        $call = @($cli | ForEach-Object { & $quote $_ }) -join ' '
+        # Windows PowerShell 5.1 started in a folder whose path has [ or ] takes $PSHOME as its location.
+        $enter = { Set-Location -LiteralPath $args[0] }
+        $cli = @((Get-Process -Id $PID).Path, '-NoProfile', '-Command', "`$ErrorActionPreference='Stop'; & {$enter} $(& $quote $dir); & $call; exit `$LASTEXITCODE")
     }
-    $script:CliExitGuard.Start((ConvertTo-MoeArgumentLine $cli), (Get-Location -PSProvider FileSystem).ProviderPath)
+    $script:CliExitGuard.Start((ConvertTo-MoeArgumentLine $cli), $dir)
     while (-not $script:CliExitGuard.Pump()) { }
     return $script:CliExitGuard.ExitCode
 }
