@@ -14,65 +14,42 @@
     {
       "stepId": "step-1",
       "description": "The cause is confirmed on codex 0.179 (`mem:gotcha-codex-untrusted-project-config`): an untrusted project loses all of `.codex/config.toml`. Of what the launchers write there, three settings are not on argv yet: `[mcp_servers.serena]`, `developer_instructions`, `project_doc_fallback_filenames`. Pass each with its own `-c`, on every Codex launch. Leave account trust alone (no `--trust`).\n\nAdd one reader per launcher, `codex_project_overrides` right after `codex_moe_server_override` (sh) and `Get-CodexProjectOverrides` right after `Get-CodexMoeServerOverride` (ps1). It reads the config the writer just wrote and returns `mcp_servers.serena={...}` as a complete table (only if the section exists), the bare text of `developer_instructions` (sh writes it on one line, ps1 on three) and the one-line file list. Use the ps1 quote rule of the moe override. In sh, write bytes so that Windows Python adds no CR. If the file has no `developer_instructions` (a sibling seat can be rewriting it), print one [WARN] naming what may be missing, and launch.\n\nAdd the values just before the `# Per-task model/effort` comment, because usage-launcher.test.mjs cuts and runs that block alone. ps1: `$codexSeatArgs +=`. sh: start `CODEX_TASK_ARGS` there and make the line in the block `+=`. The launch lines stay as they are (codexDescriptor.ts pins them). Print `CODEX_TASK_ARGS` with `printf '%q '` in both sh Command banners.\n\nTests in prompt-cache-launcher.test.mjs, every engine: the three values from a config with a `[mcp_servers.serena.tools.x]` subtable, which stays out of the table; no Serena section gives no Serena value; no `developer_instructions` gives the warning.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/moe-agent.sh",
         "scripts/moe-agent.ps1",
         "scripts/tests/prompt-cache-launcher.test.mjs"
-      ],
-      "modifiedFiles": [
-        "scripts/moe-agent.sh",
-        "scripts/moe-agent.ps1",
-        "scripts/tests/prompt-cache-launcher.test.mjs"
-      ],
-      "note": "Added all three project overrides without touching trust or the provider-pinned launch lines. Bash resets per-launch args and uses %q for their banners. Native-argv fixture failed in all 9 rows before implementation; after, the focused override tests passed 12/12 across Git Bash, Windows PowerShell 5.1 and pwsh.",
-      "startedAt": "2026-12-24T01:34:57.966Z",
-      "completedAt": "2026-12-24T01:37:27.548Z"
+      ]
     },
     {
       "stepId": "step-2",
       "description": "Real-launch test for the untrusted account: extend the codex row of `scripts/tests/excellence-seat.test.mjs`, which already runs both launchers with a fake CLI. Its HOME has no `.codex/config.toml`, so no account trusts the project and argv is all that codex would use; say so in a comment and in the row's name. Give that row a dummy `MOE_SERENA_PATH`. Assert that argv has exactly one `mcp_servers.serena=` value whose command and args equal those in the project's written `.codex/config.toml` (compare after making the quotes equal), and that `developer_instructions` and `project_doc_fallback_filenames` carry the file's values. Equal values are also what keeps a trusted account unchanged: codex merges the two tables and starts Serena once (measured, same memory). See the row fail on both launchers without step 1.\n\nIn the MCP servers paragraph of `scripts/CLAUDE.md`, add one sentence: codex reads `.codex/config.toml` only on an account that trusts the project, so the launchers also pass these three settings with `-c`.",
-      "status": "COMPLETED",
+      "status": "PENDING",
       "affectedFiles": [
         "scripts/tests/excellence-seat.test.mjs",
         "scripts/CLAUDE.md"
-      ],
-      "modifiedFiles": [
-        "scripts/tests/excellence-seat.test.mjs",
-        "scripts/CLAUDE.md"
-      ],
-      "note": "Isolated CODEX_HOME has no account trust; real wrappers launch a recorder with a space/Unicode Serena path. Both rows failed on the parent scripts (0 Serena values) and passed with the fix. Asserted exactly one -c value per key with values from the generated config, and documented why argv mirrors it.",
-      "startedAt": "2026-12-24T01:37:27.565Z",
-      "completedAt": "2026-12-24T01:38:45.846Z"
+      ]
     },
     {
       "stepId": "step-3",
       "description": "Verification, from the root of the task worktree in Git Bash on the Windows host, so that both PowerShell engines run (first `npm ci --prefer-offline` in packages/moe-daemon): `node --test scripts/tests/excellence-seat.test.mjs scripts/tests/prompt-cache-launcher.test.mjs scripts/tests/usage-launcher.test.mjs && bash scripts/tests/parity-check.sh && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/parity-check.ps1 && (cd packages/moe-daemon && npx vitest run src/providers/providerDescriptor.contract.test.ts)`. Exit 0, about 5 minutes; all of it was green on 1e0b7e7b. The postflight suites are not in this gate.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Exact plan gate exit 0 on Windows Git Bash, using a git archive of e77d9471 with the five owned paths overlaid and hash-checked so npm ci stays off the live checkout. Node 228 passed / 0 failed / 0 skipped (147 s); both parity checks PASS; provider descriptor Vitest 24 passed. Worktree quality gate (parity-check.sh && npm run lint) also exit 0.",
-      "startedAt": "2026-12-24T01:38:45.861Z",
-      "completedAt": "2026-12-24T01:41:47.855Z"
+      "status": "PENDING",
+      "affectedFiles": []
     },
     {
       "stepId": "step-4",
       "description": "Adversarial self-review of this task's diff. Look for: a second loop iteration in sh that keeps the previous launch's `CODEX_TASK_ARGS`; a double quote that reaches native argv from ps1 on PowerShell 5.1; a project or Serena path with a space or a non-ASCII letter; and postflight scenario Z's banner pins, `-c 'mcp_servers.moe={command=` and `-c approvals_reviewer=user exec --json -C`, which this gate does not run.",
-      "status": "COMPLETED",
-      "affectedFiles": [],
-      "modifiedFiles": [],
-      "note": "Reviewed diff and extraction anchors. Bash clears CODEX_TASK_ARGS inside the dispatch on each launch and adds model/account/TUI flags only afterward. Native 5.1 recorder confirms TOML quote delimiters and space/Unicode paths survive; developer instructions remain a single argv token. The two scenario-Z banner substrings are unchanged by %q (only task args are escaped; reviewer args remain adjacent to exec). No postflight suite run; git diff --check clean.",
-      "startedAt": "2026-12-24T01:41:47.886Z",
-      "completedAt": "2026-12-24T01:41:59.002Z"
+      "status": "PENDING",
+      "affectedFiles": []
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-1833b315",
+  "status": "WORKING",
+  "assignedWorkerId": "worker-ef737eee",
   "branch": null,
   "prLink": null,
-  "reopenCount": 0,
-  "reopenReason": null,
+  "reopenCount": 1,
+  "reopenReason": "Regression in moe-agent.ps1 when the CLI is a codex.cmd: the new developer_instructions value ends in a newline, and cmd.exe cuts the command line there. Codex gets nothing after it: no project_doc_fallback_filenames, -m, effort, approvals_reviewer, exec, --json, -C, --yolo or prompt. This happens on every account, trusted or not, and nothing is printed about it.\n\nMeasured with the real moe-agent.ps1 (excellence role, headless, fake codex.cmd running `node rec.cjs %*`), same result on Windows PowerShell 5.1 and pwsh: parent commit = 15 argv tokens with exec, --yolo and the prompt; 3f68eda4 = 8 tokens, the last one developer_instructions; 3f68eda4 with .Trim() on that value = all 21 tokens. codex.cmd is a launch the repo already covers (prompt-cache-launcher.test.mjs:644, postflight.ps1 scenario Z). Scenario Z should therefore fail in the nightly at postflight.ps1:3961; I did not run it.\n\nDoD 2 fails because the fallback list is lost with no warning. DoD 3 fails because a trusted account's launch loses its exec arguments.\n\nEverything else passed, so please keep it. Your gate re-run on a snapshot of 3f68eda4: 228/228 node tests, both parity checks, 24/24 vitest. With the real codex 0.180.0 and the values both launchers generate: an untrusted account starts Serena once and gets the developer text and CLAUDE.md; a trusted account starts Serena once with the same arguments with or without the overrides. The bash launcher is not affected, since its value has no newline.\n\nTo pass: no newline in any ps1 override value, plus a test that sends the overrides through a codex.cmd and fails without the fix.",
   "createdBy": "GOVERNOR",
   "parentTaskId": null,
   "priority": "MEDIUM",
@@ -80,32 +57,40 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:01:14.486Z",
-  "updatedAt": "2026-12-24T01:43:23.814Z",
+  "updatedAt": "2026-12-24T01:49:30.600Z",
   "metrics": {
     "firstClaimAt": "2026-12-23T22:01:42.992Z",
     "plannedStepCount": 4,
     "plannedDistinctFileCount": 5,
-    "executedStepCount": 4
+    "executedStepCount": 4,
+    "rejectCount": 1,
+    "reopenCount": 1
   },
   "contextFetchedBy": [
-    "architect-3d3fe1bb",
+    "governor-29e35503",
     "worker-ef737eee",
     "qa-1833b315"
   ],
   "dependsOn": [
     "task-67c26d783eed4cdd8d673b0923b66148"
   ],
-  "tier": "standard",
-  "effort": "xhigh",
+  "tier": "heavy",
+  "effort": "max",
   "model": "claude-opus-5-6",
-  "codexModel": "gpt-6.2-sol",
-  "stepsCompleted": [
-    "step-1",
-    "step-2",
-    "step-3",
-    "step-4"
+  "codexModel": "gpt-6.3-astra",
+  "stepsCompleted": [],
+  "failedDodItems": [
+    {
+      "item": "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
+      "rejectedAt": "2026-12-24T01:49:19.721Z",
+      "rejectedBy": "qa-1833b315"
+    },
+    {
+      "item": "Launches on an account that trusts the project still start Serena once, with the same arguments as today",
+      "rejectedAt": "2026-12-24T01:49:19.721Z",
+      "rejectedBy": "qa-1833b315"
+    }
   ],
-  "failedDodItems": [],
   "planSubmittedAt": "2026-12-23T22:11:55.245Z",
   "executionContract": {
     "sourceAssumptions": [
@@ -128,10 +113,11 @@
   "planApprovedAt": "2026-12-23T22:11:55.287Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-ef737eee@2026-12-24T01:34:19Z",
-    "at": "2026-12-24T01:42:41.542Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-1833b315@2026-12-24T01:43:11Z",
+    "at": "2026-12-24T01:49:30.600Z"
   },
   "workStartedAt": "2026-12-24T01:34:57.966Z",
   "reviewStartedAt": "2026-12-24T01:42:19.356Z",
@@ -170,5 +156,63 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "reviewCompletedAt": "2026-12-24T01:49:19.721Z",
+  "rejectionDetails": {
+    "failedDodItems": [
+      "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
+      "Launches on an account that trusts the project still start Serena once, with the same arguments as today"
+    ],
+    "issues": [
+      {
+        "type": "regression",
+        "file": "scripts/moe-agent.ps1",
+        "line": 361,
+        "description": "Get-CodexProjectOverrides returns developer_instructions with the trailing newline of the config's three-line string. Through a codex.cmd, cmd.exe drops the rest of the command line: fallback list, -m, effort, exec, --json, -C, --yolo and the prompt. Return the value without leading or trailing newlines, as the bash launcher does."
+      },
+      {
+        "type": "test_failure",
+        "file": "scripts/tests/prompt-cache-launcher.test.mjs",
+        "line": 252,
+        "description": "The ps1 rows expect the trailing newline, so they pin the defect. They also call node directly, which hides the cut. Expect the value without the newline, and pass the ps1 overrides plus a later argument through a .cmd shim, checking that the later argument arrives. The row must fail without the fix."
+      },
+      {
+        "type": "test_failure",
+        "file": "scripts/tests/excellence-seat.test.mjs",
+        "line": 105,
+        "description": "The codex row compares argv with the raw config text, including the trailing newline, so it will fail once the value is trimmed. Compare it with the trimmed text."
+      }
+    ]
+  },
+  "rejectionHistory": [
+    {
+      "reason": "Regression in moe-agent.ps1 when the CLI is a codex.cmd: the new developer_instructions value ends in a newline, and cmd.exe cuts the command line there. Codex gets nothing after it: no project_doc_fallback_filenames, -m, effort, approvals_reviewer, exec, --json, -C, --yolo or prompt. This happens on every account, trusted or not, and nothing is printed about it.\n\nMeasured with the real moe-agent.ps1 (excellence role, headless, fake codex.cmd running `node rec.cjs %*`), same result on Windows PowerShell 5.1 and pwsh: parent commit = 15 argv tokens with exec, --yolo and the prompt; 3f68eda4 = 8 tokens, the last one developer_instructions; 3f68eda4 with .Trim() on that value = all 21 tokens. codex.cmd is a launch the repo already covers (prompt-cache-launcher.test.mjs:644, postflight.ps1 scenario Z). Scenario Z should therefore fail in the nightly at postflight.ps1:3961; I did not run it.\n\nDoD 2 fails because the fallback list is lost with no warning. DoD 3 fails because a trusted account's launch loses its exec arguments.\n\nEverything else passed, so please keep it. Your gate re-run on a snapshot of 3f68eda4: 228/228 node tests, both parity checks, 24/24 vitest. With the real codex 0.180.0 and the values both launchers generate: an untrusted account starts Serena once and gets the developer text and CLAUDE.md; a trusted account starts Serena once with the same arguments with or without the overrides. The bash launcher is not affected, since its value has no newline.\n\nTo pass: no newline in any ps1 override value, plus a test that sends the overrides through a codex.cmd and fails without the fix.",
+      "rejectedAt": "2026-12-24T01:49:19.721Z",
+      "reopenCount": 1,
+      "failedDodItems": [
+        "Any other setting of the generated .codex/config.toml that an untrusted project loses is either passed another way or named in a warning at launch",
+        "Launches on an account that trusts the project still start Serena once, with the same arguments as today"
+      ],
+      "issues": [
+        {
+          "type": "regression",
+          "file": "scripts/moe-agent.ps1",
+          "line": 361,
+          "description": "Get-CodexProjectOverrides returns developer_instructions with the trailing newline of the config's three-line string. Through a codex.cmd, cmd.exe drops the rest of the command line: fallback list, -m, effort, exec, --json, -C, --yolo and the prompt. Return the value without leading or trailing newlines, as the bash launcher does."
+        },
+        {
+          "type": "test_failure",
+          "file": "scripts/tests/prompt-cache-launcher.test.mjs",
+          "line": 252,
+          "description": "The ps1 rows expect the trailing newline, so they pin the defect. They also call node directly, which hides the cut. Expect the value without the newline, and pass the ps1 overrides plus a later argument through a .cmd shim, checking that the later argument arrives. The row must fail without the fix."
+        },
+        {
+          "type": "test_failure",
+          "file": "scripts/tests/excellence-seat.test.mjs",
+          "line": 105,
+          "description": "The codex row compares argv with the raw config text, including the trailing newline, so it will fail once the value is trimmed. Compare it with the trimmed text."
+        }
+      ]
+    }
+  ]
 }
