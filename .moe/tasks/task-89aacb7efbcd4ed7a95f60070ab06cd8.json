@@ -40,14 +40,20 @@
     {
       "stepId": "step-3",
       "description": "Adversarial self-review of this task's diff. Look for: a name that still passes because it is found outside the list (rename_symbol, safe_delete_symbol and replace_in_files occur in several places); a sed or grep option that macOS bash 3.2 tools lack; a PowerShell match that ignores letter case.",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "affectedFiles": [],
-      "startedAt": "2026-12-24T03:00:56.115Z"
+      "modifiedFiles": [
+        "scripts/tests/parity-check.sh",
+        "scripts/tests/parity-check.ps1"
+      ],
+      "note": "Self-review found one hole: a commented-out `} elseif` line or a commented-out name in the SERENA_TOOLS tuple still counted. Fixed (ps1 line anchored to its start; `#...` stripped from the tuple). Scratch probes on both checks (list renamed, sh name commented out, ps elseif line commented out) each report exactly the lost names. Case: .NET static regex is case-sensitive. sed/grep/herestring use no GNU-only options; not run on macOS.",
+      "startedAt": "2026-12-24T03:00:56.115Z",
+      "completedAt": "2026-12-24T03:03:46.458Z"
     }
   ],
   "planRevision": 1,
-  "status": "WORKING",
-  "assignedWorkerId": "worker-f7e5d48e",
+  "status": "REVIEW",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -59,7 +65,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:15:15.018Z",
-  "updatedAt": "2026-12-24T03:00:56.115Z",
+  "updatedAt": "2026-12-24T03:04:25.017Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:23.424Z",
@@ -69,7 +75,7 @@
     "firstClaimAt": "2026-12-24T02:10:41.179Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 2
+    "executedStepCount": 3
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -85,7 +91,8 @@
   "lowEffortEligible": true,
   "stepsCompleted": [
     "step-1",
-    "step-2"
+    "step-2",
+    "step-3"
   ],
   "failedDodItems": [],
   "planSubmittedAt": "2026-12-24T02:13:22.083Z",
@@ -103,11 +110,43 @@
   "planApprovedAt": "2026-12-24T02:13:22.120Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "nothing",
-    "kind": "checkpoint",
-    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
-    "sessionId": "architect-3d3fe1bb@2026-12-24T02:10:36Z",
-    "at": "2026-12-24T02:13:52.203Z"
+    "outcome": "committed",
+    "kind": "completion",
+    "sessionId": "worker-f7e5d48e@2026-12-24T02:56:07Z",
+    "at": "2026-12-24T03:04:25.017Z"
   },
-  "workStartedAt": "2026-12-24T02:56:36.950Z"
+  "workStartedAt": "2026-12-24T02:56:36.950Z",
+  "reviewStartedAt": "2026-12-24T03:04:00.663Z",
+  "verification": {
+    "command": "node --test scripts/tests/excellence-seat.test.mjs && bash scripts/tests/parity-check.sh && pwsh -NoProfile -File scripts/tests/parity-check.ps1",
+    "exitCode": 0,
+    "outputTail": "ℹ tests 20\nℹ suites 1\nℹ pass 20\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 92770.2846\nPASS parity-check.sh\nPASS parity-check.ps1",
+    "reportedAt": "2026-12-24T03:04:00.663Z",
+    "source": "agent-reported"
+  },
+  "filesModified": [
+    "scripts/tests/parity-check.sh",
+    "scripts/tests/parity-check.ps1",
+    "scripts/tests/excellence-seat.test.mjs"
+  ],
+  "completionSummary": "parity-check.sh and parity-check.ps1 now look for the 12 Serena editing tool names as whole words only in each launcher's TOOL-evidence list (the SERENA_TOOLS tuple in moe-agent.sh; the `} elseif ($ToolName -match '(^|__)(…` lines in moe-agent.ps1), so the --disallowedTools copies no longer count. A list that is not found reports all 12; commented-out lines or names do not count. 'occurrence(s) in' is still a whole-file check. Launchers unchanged. New cases in excellence-seat.test.mjs misspell the names in one launcher's list only (2 launchers x bash, PS 5.1, pwsh 7); all 6 failed before the fix. Run on the final bytes: 20/20 node tests, 0 skipped; parity-check.sh, parity-check.ps1 (pwsh 7 and 5.1) and npm run lint pass. Not run on macOS or Linux.",
+  "commits": [
+    {
+      "sha": "3da421a7220395637fe5ce5ee4ccce39df473ab6",
+      "ref": "refs/heads/moe/work-2026-10-24",
+      "kind": "completion",
+      "role": "worker",
+      "sessionId": "worker-f7e5d48e@2026-12-24T02:56:07Z",
+      "paths": [
+        "scripts/tests/excellence-seat.test.mjs",
+        "scripts/tests/parity-check.ps1",
+        "scripts/tests/parity-check.sh"
+      ],
+      "recordedBy": "worker-f7e5d48e",
+      "recordedAt": "2026-12-24T03:04:25.017Z",
+      "status": "REVIEW",
+      "pushed": true
+    }
+  ],
+  "unattributedPaths": []
 }
