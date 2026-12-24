@@ -121,6 +121,7 @@ export function addCommentTool(_state: StateManager): ToolDefinition {
       const boundedComments = comments.length > MAX_COMMENTS_PER_TASK
         ? comments.slice(-MAX_COMMENTS_PER_TASK)
         : comments;
+      const droppedComments = comments.length - boundedComments.length;
       const updated = await state.updateTask(
         params.taskId,
         { comments: boundedComments, hasPendingQuestion: false },
@@ -143,6 +144,10 @@ export function addCommentTool(_state: StateManager): ToolDefinition {
         taskId: updated.id,
         commentId: comment.id,
         totalComments: Array.isArray(updated.comments) ? updated.comments.length : 0,
+        ...(droppedComments > 0 && {
+          droppedComments,
+          droppedHint: `This task keeps only its newest ${MAX_COMMENTS_PER_TASK} comments: storing this one removed the oldest ${droppedComments}. If the task collects notes other tasks rely on, keep them in a file and name it in a comment.`
+        }),
         ...relay
       };
     }
