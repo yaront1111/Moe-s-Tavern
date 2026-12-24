@@ -52,8 +52,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-306f7beb",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -65,7 +65,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T22:15:15.018Z",
-  "updatedAt": "2026-12-24T03:05:02.488Z",
+  "updatedAt": "2026-12-24T03:10:07.394Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-24T02:10:23.424Z",
@@ -75,7 +75,9 @@
     "firstClaimAt": "2026-12-24T02:10:41.179Z",
     "plannedStepCount": 3,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 3
+    "executedStepCount": 3,
+    "doneAt": "2026-12-24T03:09:54.471Z",
+    "wallClockMs": 3553292
   },
   "contextFetchedBy": [
     "architect-3d3fe1bb",
@@ -111,10 +113,11 @@
   "planApprovedAt": "2026-12-24T02:13:22.120Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-f7e5d48e@2026-12-24T02:56:07Z",
-    "at": "2026-12-24T03:04:30.327Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-306f7beb@2026-12-24T03:04:52Z",
+    "at": "2026-12-24T03:10:07.394Z"
   },
   "workStartedAt": "2026-12-24T02:56:36.950Z",
   "reviewStartedAt": "2026-12-24T03:04:00.663Z",
@@ -149,5 +152,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T03:09:54.471Z",
+  "reviewCompletedAt": "2026-12-24T03:09:54.471Z",
+  "reviewSummary": "Reviewed completion 3da421a7 (tree dc5dd3e3 = candidate, on moe/work-2026-10-24): 3 test files, +68/-12, launchers unchanged, no dead code.\nRe-ran on that HEAD: excellence-seat.test.mjs 20/20 (0 skipped); parity-check.sh PASS; parity-check.ps1 PASS on pwsh 7 and 5.1; npm run lint OK.\nDoD 1: removed each of the 12 names, one at a time, from each launcher's evidence list: all 24 cases fail both checks, naming only that name and launcher. A renamed or commented-out list also fails.\nDoD 2: both checks pass unmodified.\nLinux (WSL): parity-check.sh and the 2 bash parity tests pass. macOS not run.\nOut of scope: prompt-cache-witness.mjs has its own SERENA_TOOLS copy that these checks never covered.",
+  "requiredCheckAtDone": null
 }
