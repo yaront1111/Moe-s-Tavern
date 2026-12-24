@@ -29,8 +29,8 @@
     }
   ],
   "planRevision": 1,
-  "status": "REVIEW",
-  "assignedWorkerId": "qa-ea1df29e",
+  "status": "DONE",
+  "assignedWorkerId": null,
   "branch": null,
   "prLink": null,
   "reopenCount": 0,
@@ -46,7 +46,7 @@
   "comments": [],
   "hasPendingQuestion": false,
   "createdAt": "2026-12-23T21:34:54.025Z",
-  "updatedAt": "2026-12-24T01:41:49.102Z",
+  "updatedAt": "2026-12-24T01:44:10.937Z",
   "planningEntry": {
     "from": "BACKLOG",
     "at": "2026-12-23T22:00:21.834Z",
@@ -56,7 +56,9 @@
     "firstClaimAt": "2026-12-23T22:12:21.617Z",
     "plannedStepCount": 1,
     "plannedDistinctFileCount": 3,
-    "executedStepCount": 1
+    "executedStepCount": 1,
+    "doneAt": "2026-12-24T01:44:02.173Z",
+    "wallClockMs": 12700556
   },
   "contextFetchedBy": [
     "architect-1e17afb8",
@@ -87,10 +89,11 @@
   "planApprovedAt": "2026-12-23T22:13:55.686Z",
   "approvedPlanRevision": 1,
   "lastCommitOutcome": {
-    "outcome": "committed",
-    "kind": "completion",
-    "sessionId": "worker-c83cf41f@2026-12-24T01:37:33Z",
-    "at": "2026-12-24T01:41:33.734Z"
+    "outcome": "nothing",
+    "kind": "checkpoint",
+    "code": "MOE_COMMIT_NOTHING_TO_COMMIT",
+    "sessionId": "qa-ea1df29e@2026-12-24T01:41:45Z",
+    "at": "2026-12-24T01:44:10.937Z"
   },
   "workStartedAt": "2026-12-24T01:38:13.048Z",
   "reviewStartedAt": "2026-12-24T01:41:10.141Z",
@@ -125,5 +128,9 @@
       "pushed": true
     }
   ],
-  "unattributedPaths": []
+  "unattributedPaths": [],
+  "completedAt": "2026-12-24T01:44:02.173Z",
+  "reviewCompletedAt": "2026-12-24T01:44:02.173Z",
+  "reviewSummary": "Reviewed ac328f5a (on moe/work-2026-10-24, tree matches the candidate): docs only, +18/-15 in MCP_SERVER.md, SCHEMA.md, CONFIGURATION.md.\nDoD 1: every passage named in the description now applies EXECUTION_PROFILE_NOT_READY only while the daemon's held readiness is not ready, and INVALID_INPUT stays unconditional. Checked against assertExecutionProfileReady, executionAdmissionRefusal (route check after readiness), resolveTaskDeliveryPolicy/evaluateDeliveryEvidence (checks judged under legacy once ready), the taskStore approval guard and the completeTask guard order. The extra sentences (complete_task, /ws store paragraph, CONFIGURATION rollback) are in the approved plan and accurate. No unconditional refusal left among the grep hits in the three files.\nDoD 2: re-ran task.verification verbatim (HEAD 3f68eda4, which differs from ac328f5a only under scripts/): 4 files, 41/41, exit 0. Also account-trust-docs.test.mjs 6/6 and git diff --check clean.",
+  "requiredCheckAtDone": null
 }
