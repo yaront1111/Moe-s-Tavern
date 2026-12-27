@@ -15,6 +15,7 @@ const clean = Object.fromEntries(Object.entries(process.env)
 const forward = p => p.replaceAll('\\', '/');
 const powershell = ['powershell.exe', 'pwsh.exe'];
 const args = ['a b', 'foo|bar'];
+const ENDED = '.scratch/worker-ended/tmp-AbC123';
 const real = p => fs.realpathSync.native(p);
 
 function bash() {
@@ -87,7 +88,14 @@ require(FAKE_PROXY);
     FAKE_PROXY: forward(path.join(scripts, 'tests', 'postflight-fake-proxy.js')),
     FAKE_PROJECT: forward(project), FAKE_WORKTREE: forward(worktree), FAKE_EXIT: row.fail ? '7' : '0',
   };
-  if (row.protected) Object.assign(env, { MOE_RUNTIME_PROTECTED: '1', MOE_REPO_SCRATCH: '1' });
+  if (row.protected) {
+    Object.assign(env, { MOE_RUNTIME_PROTECTED: '1', MOE_REPO_SCRATCH: '1', MOE_SCRATCH_KEEP_MIN: '0' });
+    // Left by a seat that the daemon no longer lists.
+    fs.mkdirSync(path.join(project, '.moe', 'workers'));
+    fs.mkdirSync(path.join(project, ENDED, 'target'), { recursive: true });
+    fs.writeFileSync(path.join(project, ENDED, 'target', 'CACHEDIR.TAG'), 'Signature: 8a477f597d28d172789f06886806bc55');
+    fs.writeFileSync(path.join(project, ENDED, 'notes.md'), 'keep');
+  }
   if (row.unavailable) {
     fs.symlinkSync(path.join(project, '.moe'), path.join(home, '.moe'), win ? 'junction' : 'dir');
     env.FAKE_NO_START_FILES = '1';
@@ -198,6 +206,7 @@ else describe('moe-tool in agent shells', { concurrency: 2 }, () => {
           checkCommands(f, trace[at], engine, row);
         }
         checkPath(f, trace[at - 1], trace[at], trace.slice(at + 1), row);
+        if (row.protected) assert.deepEqual(fs.readdirSync(path.join(f.project, ENDED)), ['notes.md'], stdout + stderr);
       });
     }
   }

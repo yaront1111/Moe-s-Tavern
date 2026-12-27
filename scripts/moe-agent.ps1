@@ -732,6 +732,16 @@ if ($env:MOE_REPO_SCRATCH -ceq '1' -or (-not $env:MOE_REPO_SCRATCH -and $moeScra
     Write-Host "[OK] Moe agent temp: $moeSeatTemp"
 }
 
+# Twin of prune_seat_scratch, for the loop top: once before the first claim and
+# once after each CLI run, when no session of this seat is open. It frees the
+# build caches and source copies that ended sessions left in the temp folders.
+$script:MoeScratchPrunedAt = 'never'
+function Invoke-MoeScratchPrune {
+    if (-not $moeSeatTemp -or $script:MoeScratchPrunedAt -eq $script:CliLaunchedAt) { return }
+    $script:MoeScratchPrunedAt = $script:CliLaunchedAt
+    & node $moeTempHelper --prune $projectPath.ProviderPath $WorkerId
+}
+
 # Graceful deregister, fired from multiple exit paths. The top-level `finally`
 # below covers normal exits, but it is SKIPPED on a console-window close
 # (CTRL_CLOSE_EVENT) and some Ctrl+C edge cases — leaving the worker holding its
@@ -10886,6 +10896,8 @@ do {
     # for the whole checkout. A worktree-mode control checkout only, so shared mode
     # runs nothing new; it never stops the seat or changes this iteration.
     try { Invoke-MoeWorktreeSweep } catch { Write-Host "[WARN] the worktree sweep failed in PowerShell: $_" -ForegroundColor Yellow }
+    # The build caches and source copies that ended sessions left in the temp folders.
+    try { Invoke-MoeScratchPrune } catch { Write-Host "[WARN] the temp folder prune failed in PowerShell: $_" -ForegroundColor Yellow }
 
     # -------- Pre-flight: perform startup rituals BEFORE spawning the CLI --------
     $script:MoeVmRoute = $false; $script:iterClaimArgs = $claimRpcArgs

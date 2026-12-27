@@ -68,14 +68,29 @@ The launcher checks that Git ignores the seat's folder and creates a self-ignori
 It stops before claiming a task if it cannot create a private directory. Commands
 that explicitly specify their own output paths keep using those paths.
 
-After the seat and its children exit, inspect the individual `tmp-*` folder for
-exports and evidence before deleting it. Keep other seats' files and recovery
-worktrees intact. Remove the profile marker to resume inheriting the system temp
-directory on future launches.
+Before its first claim and after each CLI run, the launcher deletes from these
+`tmp-*` folders what a build tool or Git can make again:
+
+- build caches with a standard `CACHEDIR.TAG` file, such as Cargo's `target`, and
+  each `node_modules`;
+- in a plain copy of the project, the files whose content Git has.
+
+It does this in its own seat's folder and, at most once an hour for the project,
+in the folders of seats that the daemon no longer lists. It stops after about a
+minute, and the next time goes on. A cache or copy that changed in the last 6
+hours stays (`MOE_SCRATCH_KEEP_MIN`), because a shared command can outlive the
+session that started it. Everything else stays: notes, scripts, logs, new and
+changed source files, clones and worktrees.
+
+Before you delete the rest of a `tmp-*` folder, wait until the seat and its
+children exit, and inspect the folder for evidence. Keep other seats' files and
+recovery worktrees intact. Remove the profile marker to resume inheriting the
+system temp directory on future launches.
 
 | Variable | Description | Default | Example |
 |----------|-------------|---------|---------|
 | `MOE_REPO_SCRATCH` | Use `1` for project-local temp or `0` to inherit the caller's temp settings for this launch | Follow the user profile marker | `1` |
+| `MOE_SCRATCH_KEEP_MIN` | Minutes that an unchanged build cache or source copy stays in a project-local temp folder after its session. `0` keeps none; anything but digits is `360` | `360` | `1440` |
 | `MOE_WORKER_ID` | Worker identifier | Generated per launch | `worker-1` |
 | `MOE_SESSION_ID` | Set by the launchers on every launch as `<workerId>@<preflight-iso>` (the sessionId for `moe.record_commit`, and the one `moe-proxy` stamps onto the execution tools). Wrapper-only RPCs (post-flight and adoption `get_context` reads) blank it for that one call so they mint no receipt | Set per launch | `worker-1@2026-10-26T09:50:41Z` |
 | `MOE_ATTEMPT_ID` / `MOE_ATTEMPT_GENERATION` | Set after a claim (or the held task of a resume) only once the attempt record verifies against the store; both blank otherwise, and reset at the top of each loop so no CLI inherits a previous task's attempt | Set per verified claim | `attempt-0a1b…` / `3` |

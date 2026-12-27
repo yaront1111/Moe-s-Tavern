@@ -999,6 +999,16 @@ if [ "$USE_REPO_SCRATCH" = true ]; then
     printf '[OK] Moe agent temp: %s\n' "$seat_temp"
 fi
 
+# Twin of Invoke-MoeScratchPrune, for the loop top: once before the first claim
+# and once after each CLI run, when no session of this seat is open. It frees the
+# build caches and source copies that ended sessions left in the temp folders.
+SCRATCH_PRUNED_AT=never
+prune_seat_scratch() {
+    if [ "$USE_REPO_SCRATCH" != true ] || [ "$SCRATCH_PRUNED_AT" = "$CLI_LAUNCHED_AT" ]; then return 0; fi
+    SCRATCH_PRUNED_AT=$CLI_LAUNCHED_AT
+    "$NODE_CMD" "$SCRIPT_DIR/moe-agent-scratch.mjs" --prune "$PROJECT" "$WORKER_ID"
+}
+
 # serena_ignore_override ROOT -- hand Serena git's own ignore sources (docs/MEMORY.md,
 # "Serena startup ignore override"). Serena 1.6's startup .gitignore walk ignores
 # .git/info/exclude and core.excludesFile, so it walked every tree they exclude (15-23 min
@@ -10838,6 +10848,8 @@ while [ "$LOOP_RUNNING" = true ]; do
     # for the whole checkout. A worktree-mode control checkout only, so shared mode
     # runs nothing new; it never stops the seat or changes this iteration.
     worktree_orphan_sweep || true
+    # The build caches and source copies that ended sessions left in the temp folders.
+    prune_seat_scratch || true
 
     # -------- Pre-flight: perform startup rituals BEFORE spawning the CLI --------
     # Claim the next task, fetch context, read chat backlog.
