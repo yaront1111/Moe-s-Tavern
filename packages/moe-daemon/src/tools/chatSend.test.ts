@@ -67,7 +67,9 @@ describe('moe.chat_send reports a loop-guard pause', () => {
     expect(paused.hint).toContain('stored but woke nobody');
     expect(paused.hint).toContain('Routing resumes in 2 min, when the oldest of those hops leaves the window');
     expect(paused.hint).toContain('or as soon as a human posts in #architects');
-    expect(paused.hint).toContain("moe.add_comment on the recipient's task reaches them now");
+    expect(paused.hint).toContain('moe.add_comment relays mentions to the task channel or #general');
+    expect(paused.hint).toContain('that channel can be paused too');
+    expect(paused.hint).toContain('routing.routingTargets');
     expect((await h.state.getMessages(channel)).map((m) => m.id)).toContain(paused.messageId);
 
     // A later post names the time left, counted from the same oldest hop.
