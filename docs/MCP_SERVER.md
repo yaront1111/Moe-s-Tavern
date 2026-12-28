@@ -2707,7 +2707,7 @@ Send a chat message to a channel. Parses @mentions and returns routing info.
   success: true, messageId, channel, timestamp,
   routingTargets: string[],
   routingPaused: boolean,  // the channel's loop guard stored this message without routing it
-  hint?: string            // only when routingPaused: why nobody woke, when routing resumes, what reaches the seat now
+  hint?: string            // only when routingPaused: why nobody woke, when routing resumes, how to check a comment relay
 }
 ```
 
@@ -2727,9 +2727,10 @@ Send a chat message to a channel. Parses @mentions and returns routing info.
   routing resumes. The pause lifts by itself once the oldest hop in the window
   ages out of it. Refused posts are not hops, so retrying never extends a pause.
   A human message (`@continue` included) resets the channel at once; the daemon's
-  own `system` lines neither count nor reset. To reach a seat while its channel is
-  paused, `moe.add_comment` on its task: the comment's @mention is relayed to the
-  task's channel, else `#general`, and wakes it unless that channel is paused too.
+  own `system` lines neither count nor reset. `moe.add_comment` does not bypass
+  the guard: it relays mentions to the task's channel or, if none, `#general`.
+  This can be the very channel that refused the original message. Check the
+  comment result's `routing.routingTargets` for the recipient, not just `success`.
 - `replyTo` must name a message of the same channel, whatever its age: the check
   reads the newest 1 MiB of the channel's log first, then scans the whole file.
   An id the channel does not hold is refused `INVALID_INPUT` (`field: replyTo`).

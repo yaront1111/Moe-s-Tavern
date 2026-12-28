@@ -75,7 +75,7 @@ export function chatSendTool(_state: StateManager): ToolDefinition {
         replyTo: params.replyTo
       });
       const hint = routingPaused
-        ? `${state.mentionRouter.pausedHint(channel.id, channel.name)} moe.add_comment on the recipient's task reaches them now.`
+        ? `${state.mentionRouter.pausedHint(channel.id, channel.name)} moe.add_comment relays mentions to the task channel or #general; that channel can be paused too. Check routing.routingTargets for the recipient.`
         : undefined;
       if (sender !== 'human') {
         await state.touchWorker(sender);
