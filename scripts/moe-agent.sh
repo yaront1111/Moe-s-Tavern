@@ -9917,19 +9917,20 @@ try {
     const identity = git(project, ['rev-parse', '--absolute-git-dir']);
     if (identity.status === 128 && /^fatal: not a git repository\b/.test(identity.stderr || '')) {
         // A broken/redirected repository is not an ordinary non-Git project.
-        if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR'].some(k => process.env[k])) throw Error('identity');
+        if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'MOE_WORKTREE_PATH'].some(k => process.env[k])) throw Error('identity');
+        // The launcher's scratch ceiling excludes any enclosing checkout from discovery.
+        const ceilings = (process.env.GIT_CEILING_DIRECTORIES || '').split(path.delimiter).filter(path.isAbsolute).map(path.normalize);
         for (let dir = path.resolve(project);;) {
             try { fs.lstatSync(path.join(dir, '.git')); throw Error('identity'); }
             catch (e) { if (e.code !== 'ENOENT') throw e; }
-            const parent = path.dirname(dir); if (parent === dir) break; dir = parent;
+            const parent = path.dirname(dir); if (parent === dir || ceilings.includes(parent)) break; dir = parent;
         }
         process.exit(0); // No Git protection is claimed.
     }
     const gitdir = native(value(identity));
     const top = value(git(project, ['rev-parse', '--is-bare-repository'])) === 'true'
         ? gitdir : value(git(project, ['rev-parse', '--show-toplevel']));
-    const original = native(value(git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks'])));
-    for (const p of [gitdir, original, temp]) if (!path.isAbsolute(p) || /[\x00-\x1f\x7f]/.test(p)) throw Error('path');
+    if (!path.isAbsolute(temp) || /[\x00-\x1f\x7f]/.test(temp)) throw Error('path');
     root = fs.mkdtempSync(path.join(temp, 'moe-git-guard-'));
     fs.chmodSync(root, 0o700);
     if (win) {
@@ -9941,21 +9942,42 @@ try {
         const psenv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
         value(cp.spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(acl, 'utf16le').toString('base64')], { env: psenv, encoding: 'utf8', timeout: 10000, maxBuffer: 1048576 }));
     }
-    const hooks = native(path.join(root, 'hooks')), config = native(path.join(root, 'config'));
-    fs.mkdirSync(hooks, { mode: 0o700 });
-    let names;
-    try { names = fs.readdirSync(original); } catch (e) { if (e.code !== 'ENOENT') throw e; names = []; }
-    for (const name of new Set(['pre-commit', 'pre-push', ...names])) {
-        const target = shell(native(path.join(original, name)));
-        const deny = ['pre-commit', 'pre-push'].includes(name)
-            ? 'if [ "${MOE_ALLOW_AGENT_GIT_WRITES:-}" != 1 ]; then\n  echo "MOE_AGENT_GIT_REFUSED: the wrapper lands the work" >&2\n  exit 1\nfi\n' : '';
-        fs.writeFileSync(path.join(hooks, name), '#!/bin/sh\n' + deny + `if [ -x ${target} ] && [ ! -d ${target} ]; then exec ${target} "$@"; fi\nexit 0\n`, { mode: 0o700 });
+    // Wrapper landings run outside this process-only overlay. A task can commit
+    // its own work locally, but an accidental push there must not reach a ref.
+    const added = {};
+    const hooksPath = (cwd, e = env) => native(value(git(cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks'], e)));
+    const protect = (top, gitdir, base, index, refuse) => {
+        const original = hooksPath(top);
+        for (const p of [gitdir, original]) if (!path.isAbsolute(p) || /[\x00-\x1f\x7f]/.test(p)) throw Error('path');
+        const hooks = native(path.join(base, 'hooks')), config = native(path.join(base, 'config'));
+        fs.mkdirSync(hooks, { mode: 0o700 });
+        let names;
+        try { names = fs.readdirSync(original); } catch (e) { if (e.code !== 'ENOENT') throw e; names = []; }
+        for (const name of new Set([...refuse, ...names])) {
+            const target = shell(native(path.join(original, name)));
+            const deny = refuse.includes(name)
+                ? 'if [ "${MOE_ALLOW_AGENT_GIT_WRITES:-}" != 1 ]; then\n  echo "MOE_AGENT_GIT_REFUSED: the wrapper lands the work" >&2\n  exit 1\nfi\n' : '';
+            fs.writeFileSync(path.join(hooks, name), '#!/bin/sh\n' + deny + `if [ -x ${target} ] && [ ! -d ${target} ]; then exec ${target} "$@"; fi\nexit 0\n`, { mode: 0o700 });
+        }
+        // Wildmatch, config-value quoting and shell quoting are independent layers.
+        fs.writeFileSync(config, '[core]\n hooksPath = "' + hooks.replace(/[\\"]/g, '\\$&') + '"\n', { mode: 0o600 });
+        const key = `includeIf.gitdir${win ? '/i' : ''}:${gitdir.replace(/[\\*?[]/g, '\\$&')}.path`;
+        added[`GIT_CONFIG_KEY_${index}`] = key;
+        added[`GIT_CONFIG_VALUE_${index}`] = config;
+        added.GIT_CONFIG_COUNT = String(index + 1);
+        if (hooksPath(top, { ...env, ...added }) !== hooks) throw Error('validation');
+    };
+    protect(top, gitdir, root, n, ['pre-commit', 'pre-push']);
+    const task = process.env.MOE_WORKTREE_PATH;
+    if (task) {
+        if (n >= 2147483646 || !path.isAbsolute(task)) throw Error('config');
+        const taskDir = native(value(git(task, ['rev-parse', '--absolute-git-dir'])));
+        const common = cwd => native(value(git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir'])));
+        if (taskDir === gitdir || common(task) !== common(top)) throw Error('identity');
+        const base = path.join(root, 'task');
+        fs.mkdirSync(base, { mode: 0o700 });
+        protect(task, taskDir, base, n + 1, ['pre-push']);
     }
-    // Wildmatch, config-value quoting and shell quoting are independent layers.
-    fs.writeFileSync(config, '[core]\n hooksPath = "' + hooks.replace(/[\\"]/g, '\\$&') + '"\n', { mode: 0o600 });
-    const key = `includeIf.gitdir${win ? '/i' : ''}:${gitdir.replace(/[\\*?[]/g, '\\$&')}.path`;
-    const added = { [`GIT_CONFIG_KEY_${n}`]: key, [`GIT_CONFIG_VALUE_${n}`]: config, GIT_CONFIG_COUNT: String(n + 1) };
-    if (native(value(git(top, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks'], { ...env, ...added }))) !== hooks) throw Error('validation');
     fs.writeFileSync(path.join(root, "env.json"), JSON.stringify(added), { mode: 0o600 });
     fs.writeFileSync(path.join(root, "env"), Object.entries(added).map(([k,v]) => k+"="+v+"\0").join(""), { mode: 0o600 });
     process.stdout.write(root);
@@ -9982,7 +10004,9 @@ prepare_agent_git_guard() {
     AGENT_GIT_GUARD_ENV=()
     [ -n "$AGENT_GIT_GUARD_ROOT" ] || return 0
     while IFS= read -r -d '' entry; do AGENT_GIT_GUARD_ENV+=("$entry"); done < "$AGENT_GIT_GUARD_ROOT/env"
-    [ ${#AGENT_GIT_GUARD_ENV[@]} -eq 3 ]
+    local expected=3
+    if [ -n "${MOE_WORKTREE_PATH:-}" ]; then expected=5; fi
+    [ ${#AGENT_GIT_GUARD_ENV[@]} -eq "$expected" ]
 }
 agent_git_exec() (
     if [ "${CLI_TYPE:-}" = codex ] && [ -n "${ACCOUNT_LEASED_ID:-}" ]; then

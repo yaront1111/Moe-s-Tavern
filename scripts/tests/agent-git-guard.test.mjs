@@ -100,6 +100,8 @@ function fixture(t, cli, hooks, status = 'REVIEW', mode = '') {
   f.cli = path.join(root, cli + (win ? '.ps1' : ''));
   write(f.cli, win ? `& ${psquote(process.execPath)} ${psquote(source)} cli @args\n` : `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(source)} cli "$@"\n`); fs.chmodSync(f.cli, 0o755);
   f.env = { ...clean, HOME: f.home, USERPROFILE: f.home, GUARD_FIXTURE: JSON.stringify(f), GUARD_HOOK_LOG: f.hooklog,
+    // Project-local TEMP may itself be in a checkout. Never discover it or use a network remote.
+    GIT_CEILING_DIRECTORIES: root, GIT_ALLOW_PROTOCOL: 'file',
     MOE_PROXY_PATH: path.join(scripts, 'tests', 'postflight-fake-proxy.js'), MOE_NODE_COMMAND: process.execPath,
     MOE_ACCOUNT_ROTATION: 'off', MOE_DISABLE_HEARTBEAT: '1', FAKE_TASK_STATUS: status, FAKE_SCOPE_PEERS_ACTIVE: '1',
     GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: f.original,
@@ -125,7 +127,7 @@ function launch(f, cli, interactive, concurrent = false) {
       (pin ? ' } finally { [Console]::OutputEncoding=$guardEncoding }' : '') + ' }');
     args.splice(4, args.length, driver);
   }
-  if (concurrent) return new Promise(resolve => execFile(shell, args, { cwd: f.repo, env: f.env, timeout: 90000, maxBuffer: 1048576 }, e => resolve(e?.code || 0)));
+  if (concurrent) return new Promise(resolve => execFile(shell, args, { cwd: f.repo, env: f.env, timeout: win ? 180000 : 90000, maxBuffer: 1048576 }, e => resolve(e ? e.code || 1 : 0)));
   return run(shell, args, f.repo, f.env, f.mode === 'non-git' ? 'cli stdin\n' : undefined);
 }
 if (process.argv[2] === 'cli') agent();
@@ -200,6 +202,32 @@ if (process.argv[2] !== 'cli') {
     assert.equal(cut('moe-agent.ps1', "$program = @'\n", "\n'@\n"), program);
     assert.match(program, /'PSMODULEPATH'/);
   });
+  test('a provisioned task can commit locally but cannot push from its linked worktree after a failed cd', t => {
+    const f = fixture(t, 'custom', false);
+    const temp = path.dirname(f.result);
+    const runGuard = worktree => run(process.execPath, ['-', f.repo, temp, 'git'], f.repo,
+      { ...f.env, MOE_WORKTREE_PATH: worktree }, program);
+    const r = runGuard(f.worktree);
+    assert.equal(r.status, 0, r.stderr);
+    const env = { ...f.env, ...JSON.parse(fs.readFileSync(path.join(r.stdout, 'env.json'), 'utf8')) };
+    const before = git(f.repo, ['ls-remote', 'origin']);
+    git(f.worktree, ['commit', '--allow-empty', '-m', 'local checkpoint'], env);
+    const push = run(f.shell, ['-c', 'cd missing-scratch; git push origin HEAD:refs/heads/agent-write'], f.worktree, env);
+    assert.match(push.stderr, /MOE_AGENT_GIT_REFUSED/);
+    assert.notEqual(push.status, 0);
+    assert.equal(git(f.repo, ['ls-remote', 'origin']), before);
+    assert.equal(run('git', ['hook', 'run', 'pre-commit'], f.worktree,
+      { ...env, GUARD_DENY_ORIGINAL: '1' }).status, 23, 'local commits still delegate to the original hook');
+    assert.equal(run('git', ['hook', 'run', 'pre-commit'], f.repo, env).status, 1, 'control remains guarded');
+    assert.equal(git(f.scratch, ['config', '--get', 'core.hooksPath'], env), f.original);
+    git(f.worktree, ['push', 'origin', 'HEAD:refs/heads/wrapper'], f.env);
+    assert.match(git(f.repo, ['ls-remote', 'origin']), /refs\/heads\/wrapper/);
+    for (const invalid of [f.repo, f.scratch, path.join(f.repo, 'missing-task')]) {
+      const failed = runGuard(invalid);
+      assert.equal(failed.status, 1);
+      assert.match(failed.stderr, /MOE_AGENT_GIT_GUARD_FAILED/);
+    }
+  });
   test('full temporary storage explains the guard refusal without exposing paths or leaving hooks behind', t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moe-guard-storage-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -255,7 +283,9 @@ if (process.argv[2] !== 'cli') {
     other.env = { ...f.env, GUARD_FIXTURE: JSON.stringify({ ...other, env: undefined }) };
     const first = launch(f, 'custom', true, true), second = launch(other, 'custom', true, true);
     try {
-      for (let end = Date.now() + 30000; (!fs.existsSync(f.result) || !fs.existsSync(other.result)) && Date.now() < end;) await new Promise(r => setTimeout(r, 50));
+      // Two cold PowerShell launches can take over 30 s before the fake CLIs are ready.
+      for (let end = Date.now() + (win ? 90000 : 30000); (!fs.existsSync(f.result) || !fs.existsSync(other.result)) && Date.now() < end;) await new Promise(r => setTimeout(r, 50));
+      assert.ok(fs.existsSync(f.result) && fs.existsSync(other.result), 'both seats must start before the guard check');
       const a = JSON.parse(fs.readFileSync(f.result)), b = JSON.parse(fs.readFileSync(other.result));
       assert.notEqual(a.hooks, b.hooks); assert.ok(fs.existsSync(a.hooks) && fs.existsSync(b.hooks));
       write(f.result + '.release', ''); assert.equal(await first, 0);
