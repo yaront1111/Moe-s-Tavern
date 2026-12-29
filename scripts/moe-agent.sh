@@ -9540,6 +9540,7 @@ FIRST_RUN=true
 RESUME_TRACK_TASK_ID=""
 RESUME_ATTEMPTS=0
 RESUME_ESCALATED=false
+PAUSED_REVIEW_TASK_ID=""
 RESUME_MAX_ATTEMPTS="${MOE_RESUME_MAX_ATTEMPTS:-5}"
 case "$RESUME_MAX_ATTEMPTS" in
     ''|*[!0-9]*) RESUME_MAX_ATTEMPTS=5 ;;
@@ -10787,6 +10788,25 @@ while [ "$LOOP_RUNNING" = true ]; do
     if [ "$AUTO_CLAIM" = true ]; then
         echo -e "${BLUE}Pre-flight: joining chat, claiming task, loading context...${NC}"
 
+        # Even an empty chat_read/chat_wait touches the worker. After the last
+        # reviewer exited, poll without a worker id so reviewStaleTimeoutMs can
+        # run. Only the daemon decides when the assignment ends.
+        if [ -n "$PAUSED_REVIEW_TASK_ID" ]; then
+            PAUSED_ARGS=$($PYTHON_CMD -c 'import json,sys; print(json.dumps({"ids":[sys.argv[1]]}))' "$PAUSED_REVIEW_TASK_ID") || continue
+            PAUSED_LIST=$(moe_rpc list_tasks "$PAUSED_ARGS") || continue
+            $PYTHON_CMD -c '
+import json,sys
+rows = json.load(sys.stdin)["tasks"]
+if not isinstance(rows, list) or any(t.get("id") == sys.argv[1] and t.get("status") == "REVIEW" and
+                                    t.get("assignedWorkerId") == sys.argv[2] for t in rows):
+    sys.exit(1)
+' "$PAUSED_REVIEW_TASK_ID" "$WORKER_ID" 2>/dev/null <<< "$PAUSED_LIST" || continue
+            PAUSED_REVIEW_TASK_ID=""
+            RESUME_TRACK_TASK_ID=""
+            RESUME_ATTEMPTS=0
+            RESUME_ESCALATED=false
+        fi
+
         # Re-register before any chat call. A pruned or DEAD worker record makes
         # chat refuse this seat's reply as an unknown sender and keeps no read
         # cursor, so a mention would relaunch it in vain on every idle pass.
@@ -11095,8 +11115,16 @@ except Exception:
                     # The CLI keeps dying on this task without finishing it.
                     # Stop burning sessions: escalate once to #general (governor
                     # or human can release_task / investigate) and idle.
+                    if [ "$ROLE" = qa ] && [ "$RESUME_TASK_STATUS" = REVIEW ]; then
+                        PAUSED_REVIEW_TASK_ID="$RESUME_TASK_ID"
+                    fi
                     if [ "$RESUME_ESCALATED" = false ] && [ -n "$GENERAL_CHANNEL_ID" ]; then
-                        ESCALATION_MSG="@governors $WORKER_ID: CLI session ended $((RESUME_ATTEMPTS - 1)) times in a row while still holding $RESUME_TASK_ID (${RESUME_TASK_STATUS:-?}); wrapper is pausing auto-resume. release_task to reassign, or investigate why sessions keep dying mid-task."
+                        ESCALATION_MSG="@governors $WORKER_ID: CLI session ended $((RESUME_ATTEMPTS - 1)) times in a row while still holding $RESUME_TASK_ID (${RESUME_TASK_STATUS:-?}); wrapper is pausing auto-resume."
+                        if [ -n "$PAUSED_REVIEW_TASK_ID" ]; then
+                            ESCALATION_MSG+=" Waiting for the daemon's REVIEW timeout without refreshing seat activity."
+                        else
+                            ESCALATION_MSG+=" release_task to reassign, or investigate why sessions keep dying mid-task."
+                        fi
                         RESUME_ESCALATION_ARGS=$($PYTHON_CMD -c "import json,sys; print(json.dumps({'channel':sys.argv[1],'workerId':sys.argv[2],'content':sys.argv[3]}))" "$GENERAL_CHANNEL_ID" "$WORKER_ID" "$ESCALATION_MSG" 2>/dev/null || true)
                         moe_rpc chat_send "$RESUME_ESCALATION_ARGS" > /dev/null 2>&1 || true
                         RESUME_ESCALATED=true
