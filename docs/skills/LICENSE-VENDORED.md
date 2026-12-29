@@ -11,9 +11,7 @@ The following skills are vendored from [obra/superpowers](https://github.com/obr
 - `receiving-code-review/`
 - `systematic-debugging/`
 - `test-driven-development/`
-- `using-git-worktrees/`
 - `verification-before-completion/`
-- `writing-plans/`
 
 Each vendored skill has a `SOURCE.md` next to its `SKILL.md` recording the upstream path, commit, and any local modifications.
 
@@ -82,7 +80,7 @@ SOFTWARE.
 
 The following skills were authored fresh for Moe and are licensed under the project's main license:
 
-- `moe-planning/`
+- `moe-planning/` (its placeholder list is adapted from `writing-plans` in `obra/superpowers`, listed above)
 - `explore-before-assume/`
 - `adversarial-self-review/`
 - `moe-qa-loop/`

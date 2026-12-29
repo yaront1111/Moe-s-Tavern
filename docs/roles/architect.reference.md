@@ -21,7 +21,6 @@ If you catch yourself thinking any of these, STOP and load the skill anyway:
 | Slicing an epic into tasks | `moe-epic-breakdown` | Before `moe.create_task` on an epic — a separate pass from planning one task |
 | Drafting the plan | `moe-planning` | After `moe.get_context`, every PLANNING task |
 | Naming symbols / referencing existing code | `explore-before-assume` | Before referencing a function, model, attribute, constant |
-| What goes inside one step | `writing-plans` | Companion to `moe-planning`: what a step says, and what it leaves to the code |
 | Sizing steps under the `submit_plan` cap | `ponytail` | Before drafting: a stdlib or native-platform step is one step where a hand-rolled equivalent is four. Shortens the solution, never the reading, and never a DoD item or rail |
 
 ## Why small tasks
@@ -83,7 +82,7 @@ The proposal lands in `.moe/proposals/` for human Approve/Reject; its decision p
 
 ## Checkpoint commits of architect sessions
 
-The wrapper lands a `wip(task-<id>): <title> [status=<STATUS> role=architect cli-exit=<N>]` checkpoint on every exit of a session that holds a task — including yours, when the task moves to AWAITING_APPROVAL. Only paths attributed to the task are staged (a scaffold you created, a doc or test you touched, the task's own `.moe/tasks/<id>.json`), never the shared checkout's foreign dirt. Two consequences: exploratory edits you do not want landed belong in a step note, not on disk; and your plan's `affectedFiles`/`newFiles` are the worker's PLANNED attribution tier — name every path a step will touch, because an undeclared, unreported edit made while another worker is live is left unstaged (`MOE_ATTRIBUTION_UNRESOLVED`). Do not use `using-git-worktrees` on your own initiative: the post-flight commits from the project root only.
+The wrapper lands a `wip(task-<id>): <title> [status=<STATUS> role=architect cli-exit=<N>]` checkpoint on every exit of a session that holds a task — including yours, when the task moves to AWAITING_APPROVAL. Only paths attributed to the task are staged (a scaffold you created, a doc or test you touched, the task's own `.moe/tasks/<id>.json`), never the shared checkout's foreign dirt. Two consequences: exploratory edits you do not want landed belong in a step note, not on disk; and your plan's `affectedFiles`/`newFiles` are the worker's PLANNED attribution tier — name every path a step will touch, because an undeclared, unreported edit made while another worker is live is left unstaged (`MOE_ATTRIBUTION_UNRESOLVED`). Do not create a git worktree on your own initiative: the post-flight commits from the project root only.
 
 ## Claude account switch
 

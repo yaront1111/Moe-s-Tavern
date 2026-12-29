@@ -36,6 +36,16 @@ Leave out:
 - an "Error handling:" or "Tests:" line on a step that has no failure path or behavior of its own;
 - your exploration: what you read, what you ruled out, how the code came to be this way.
 
+**Leave no placeholder.** Each of these is a plan failure:
+
+- "TBD", "TODO", "implement later", "fill in details";
+- "add error handling" or "handle edge cases" without the failure path or the edge case;
+- "write tests for the above" without the cases;
+- an implementation step that names no file;
+- a type or method whose name changes from one step to the next.
+
+"Same change as step 2, in `other/file.py`" is fine: describe it once and point at it.
+
 A step is usually a few hundred characters. This one, for an imaginary billing module, is complete:
 
 > In `src/billing/invoice.ts`, make `totalFor(invoice)` skip lines with `voided: true`; today it sums them. Use `isBillable` from `lines.ts` for the check, not a new one. Tests in `invoice.test.ts`: one voided line among billable ones, and an invoice whose lines are all voided (total 0). `invoiceView.test.ts` pins the string "No billable lines", so keep it.

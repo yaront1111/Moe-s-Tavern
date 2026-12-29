@@ -41,7 +41,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { RETIRED_SKILLS } from '../generated/skillFiles.js';
+import { RETIRED_SKILLS, holdsProjectData } from '../generated/skillFiles.js';
 import { logger } from './logger.js';
 
 export interface ClaudeSkillsLinkResult {
@@ -152,13 +152,17 @@ export function linkClaudeSkills(projectRoot: string): ClaudeSkillsLinkResult {
 /**
  * Remove what we put at `target` for a skill that no longer has a source: a
  * link left dangling, or a copy carrying the generated marker. Anything else
- * stays: a link that still resolves, and a skill the user wrote.
+ * stays: a link that still resolves, a skill the user wrote, and a copy holding
+ * data the project made with it.
  */
 function removeOwnEntry(target: string): void {
   try {
     if (fs.lstatSync(target).isSymbolicLink()) {
       if (!fs.existsSync(target)) fs.unlinkSync(target);
-    } else if (fs.readFileSync(path.join(target, 'SKILL.md'), 'utf-8').includes(GENERATED_MARKER)) {
+    } else if (
+      fs.readFileSync(path.join(target, 'SKILL.md'), 'utf-8').includes(GENERATED_MARKER) &&
+      !holdsProjectData(target)
+    ) {
       fs.rmSync(target, { recursive: true, force: true });
     }
   } catch {
