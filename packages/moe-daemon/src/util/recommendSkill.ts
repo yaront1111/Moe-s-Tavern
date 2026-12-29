@@ -6,15 +6,14 @@
  *
  * Each recommendation carries a `reason` so the spawned agent sees WHY the
  * skill is being recommended right now, not just the name. The reason is
- * what lets the agent recognize itself in the condition ("oh, I'm about to
- * submit a plan — yes, I should load writing-plans first") instead of
+ * what lets the agent recognize itself in the condition ("oh, this is my final
+ * step — yes, I should load adversarial-self-review first") instead of
  * rationalizing past a bare name ("moe-planning sounds like drafting, I'm
  * blocking, doesn't apply").
  *
  * Phases the daemon can detect from state machine position:
  *   - architect, epic created (slicing pass ahead)      → moe-epic-breakdown
  *   - architect, fresh PLANNING task                    → moe-planning
- *   - architect, before submit_plan                     → writing-plans
  *   - worker,    on first start_step (unfamiliar code)  → explore-before-assume
  *   - worker,    on test-touching step                  → test-driven-development
  *   - worker,    on any other mid-plan step             → ponytail
@@ -54,7 +53,6 @@ export type Role = 'architect' | 'worker' | 'qa';
 export type SkillTrigger =
   | 'epic_breakdown'           // architect, epic just created — slicing pass before create_task
   | 'planning_entry'           // architect, fresh PLANNING task
-  | 'before_submit_plan'       // architect, plan drafted
   | 'first_start_step'         // worker, opening a step
   | 'test_step'                // worker, step touches tests
   | 'implementation_step'      // worker, mid-plan step: not the first, not test-touching, not the final
@@ -69,7 +67,6 @@ const TABLE: Record<Role, Partial<Record<SkillTrigger, SkillRecommendation>>> = 
   architect: {
     epic_breakdown:     { name: 'moe-epic-breakdown',            reason: 'You just created an epic. Load this before create_task — it decides where to cut and how small: many small tasks (1-3 files, under an hour each), not a few big ones. Oversized plans get rejected downstream.' },
     planning_entry:     { name: 'moe-planning',                  reason: 'You are starting a fresh PLANNING task. Load this before drafting the plan — it sets the plan shape the runtime expects: the simplest change that meets the DoD, in short steps, with one verification step at the end. Do not skip it as trivial.' },
-    before_submit_plan: { name: 'writing-plans',                 reason: 'You are about to call submit_plan. Load this first and cut each step to what the worker cannot read in the code.' },
   },
   worker: {
     first_start_step:     { name: 'explore-before-assume',         reason: 'First step in code you have not verified. Load this before editing so you build on what actually exists, not assumptions.' },

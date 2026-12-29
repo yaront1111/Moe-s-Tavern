@@ -4,10 +4,9 @@
 // (726 plans, October-November 2026), under instructions that told architects to
 // write for a reader with no access to the code and to paste the code in. The
 // role docs and planning skills now ask for the simplest change in short steps.
-// These assertions fail if a document drifts back (writing-plans is vendored, so
-// a re-vendor would restore the old premise), if a copy in src/generated/ goes
-// stale (an IDE user only ever sees the generated copy), or if a document names
-// a step-text threshold other than the one submit_plan warns on.
+// These assertions fail if a document drifts back, if a copy in src/generated/
+// goes stale (an IDE user only ever sees the generated copy), or if a document
+// names a step-text threshold other than the one submit_plan warns on.
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -44,7 +43,6 @@ const SUBJECTS: Subject[] = [
     bundle: SUBAGENT_DOCS, key: 'moe-code-reviewer.md', source: ['agents', 'moe-code-reviewer.md'],
     required: ['Fail on proven duplication', 'dead code', 'legacy'],
   },
-  skill('writing-plans', ['has the repository open', `warns past ${WARN}`]),
 ];
 
 const here = path.dirname(fileURLToPath(import.meta.url));

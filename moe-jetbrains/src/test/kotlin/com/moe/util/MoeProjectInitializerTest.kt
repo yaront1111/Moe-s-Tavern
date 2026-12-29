@@ -259,7 +259,7 @@ class MoeProjectInitializerTest {
     }
 
     // Regression: stamping JSON by extension would inject "moeGeneratedSha" into
-    // a skill's vendored data payload (ros2-skill ships robot profiles). Only the
+    // a skill's vendored data payload (ros2-skill shipped robot profiles). Only the
     // top-level skills manifest may carry the marker.
     @Test
     fun `stampSkillFile leaves skill-vendored json data untouched`() {

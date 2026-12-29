@@ -9,13 +9,6 @@ describe('recommendSkillFor', () => {
     });
   });
 
-  it('recommends writing-plans for architect before submit_plan', () => {
-    expect(recommendSkillFor('architect', 'before_submit_plan')).toMatchObject({
-      name: 'writing-plans',
-      reason: expect.any(String),
-    });
-  });
-
   it('recommends explore-before-assume for worker on first start_step', () => {
     expect(recommendSkillFor('worker', 'first_start_step')).toMatchObject({
       name: 'explore-before-assume',
@@ -75,7 +68,6 @@ describe('recommendSkillFor', () => {
   it('every reason string is non-empty', () => {
     const triggers: Array<[Parameters<typeof recommendSkillFor>[0], Parameters<typeof recommendSkillFor>[1]]> = [
       ['architect', 'planning_entry'],
-      ['architect', 'before_submit_plan'],
       ['worker', 'first_start_step'],
       ['worker', 'test_step'],
       ['worker', 'implementation_step'],
@@ -108,7 +100,6 @@ describe('recommendSkillFor', () => {
       'systematic-debugging',
       'test-driven-development',
       'verification-before-completion',
-      'writing-plans',
     ]);
   });
 });

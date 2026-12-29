@@ -120,7 +120,7 @@ object MoeProjectInitializer {
      */
     internal fun stampSkillFile(relName: String, rawContent: String): String {
         // ONLY the top-level skills manifest gets the JSON marker. Never stamp by
-        // extension: a skill can vendor its own .json data files (ros2-skill ships
+        // extension: a skill can vendor its own .json data files (ros2-skill shipped
         // robot profiles) and injecting a key into those corrupts real payloads.
         if (relName == "manifest.json") return stampJsonMarker(rawContent)
         if (!relName.endsWith(".md")) return rawContent

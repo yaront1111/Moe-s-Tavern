@@ -115,18 +115,13 @@ describe('writeSkillFiles', () => {
     expect(SKILL_FILES['moe-epic-breakdown/SKILL.md']).toBeDefined();
   });
 
-  // Regression: stamping JSON by extension injected "moeGeneratedSha" into
-  // ros2-skill's vendored robot profile — a real data payload, not a Moe doc.
+  // Regression: stamping JSON by extension injected "moeGeneratedSha" into a
+  // robot profile a skill shipped — a real data payload, not a Moe doc.
   // Only the top-level skills manifest may carry the marker.
   it('never injects a marker into a skill-vendored data file', () => {
     for (const [rel, content] of Object.entries(SKILL_FILES)) {
       if (rel.endsWith('.md')) continue;
       expect(content, `${rel} must be vendored byte-for-byte`).not.toContain('moeGeneratedSha');
-    }
-    const profile = SKILL_FILES['ros2-skill/.profiles/lekiwi_profile.json'];
-    if (profile) {
-      expect(JSON.parse(profile).moeGeneratedSha).toBeUndefined();
-      expect(profile.trimStart().startsWith('{\n  "schema_version"')).toBe(true);
     }
   });
 
@@ -176,6 +171,28 @@ describe('writeSkillFiles', () => {
       writeSkillFiles(moePath);
 
       expect(fs.readFileSync(retiredMd(), 'utf-8')).toBe(custom);
+    });
+
+    // ros2-skill saves what a project makes with it inside its own directory.
+    it.each([
+      ['a scanned robot profile', '.profiles/mybot_profile.json'],
+      ['the sample profile, changed since it shipped', '.profiles/lekiwi_profile.json'],
+      ['a parameter preset', '.presets/slow.json'],
+      ['a captured image', '.artifacts/camera.jpg'],
+    ])('is kept while it holds %s', (_what, rel) => {
+      const dir = path.join(moePath, 'skills', 'ros2-skill');
+      const own = path.join(dir, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(own), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\n# moe-generated: sha=000000000000\nname: ros2-skill\n---\n\nOLD BODY');
+      fs.writeFileSync(own, 'MINE');
+
+      writeSkillFiles(moePath);
+      expect(fs.readFileSync(own, 'utf-8')).toBe('MINE');
+
+      // Nothing of the project's left in it: the next start removes the skill.
+      fs.rmSync(own);
+      writeSkillFiles(moePath);
+      expect(fs.existsSync(dir)).toBe(false);
     });
   });
 });

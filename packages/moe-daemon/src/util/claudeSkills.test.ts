@@ -190,6 +190,18 @@ describe('linkClaudeSkills', () => {
       expect(hasEntry(root)).toBe(false);
     });
 
+    it('keeps a copied entry that holds data the project made with the skill', () => {
+      const root = makeProject();
+      writeEntry(root, BODY);
+      const own = path.join(entry(root), '.profiles', 'mybot_profile.json');
+      fs.mkdirSync(path.dirname(own));
+      fs.writeFileSync(own, 'MINE');
+
+      linkClaudeSkills(root);
+
+      expect(fs.readFileSync(own, 'utf-8')).toBe('MINE');
+    });
+
     it('keeps a skill of that name the user wrote', () => {
       const root = makeProject();
       const userBody = `---\nname: ${retired}\ndescription: mine\n---\nUser owns this.\n`;

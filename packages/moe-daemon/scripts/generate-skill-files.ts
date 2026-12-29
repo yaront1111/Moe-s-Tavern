@@ -22,7 +22,7 @@ const outPath = path.join(__dirname, '..', 'src', 'generated', 'skillFiles.ts');
 // Skills an earlier pack shipped and this one does not. Name a skill here in
 // the commit that deletes its docs/skills directory: nothing else removes the
 // copy a project already has, and its seats would go on being offered it.
-const RETIRED_SKILLS = ['regression-check'];
+const RETIRED_SKILLS = ['regression-check', 'ros2-skill', 'system-design', 'using-git-worktrees', 'writing-plans'];
 
 if (!fs.existsSync(skillsDir)) {
   console.log('docs/skills not found — skipping skillFiles.ts regeneration (using committed version)');
@@ -58,7 +58,7 @@ function sha12(s: string): string {
  */
 function stampSkillFile(relPath: string, rawContent: string): string {
   // ONLY the top-level skills manifest gets the JSON marker. Never stamp by
-  // extension: a skill can vendor its own .json data files (ros2-skill ships
+  // extension: a skill can vendor its own .json data files (ros2-skill shipped
   // robot profiles) and injecting a key into those corrupts real payloads.
   if (relPath === 'manifest.json') return stampJsonMarker(rawContent);
   if (!relPath.endsWith('.md')) return rawContent;
@@ -135,6 +135,7 @@ const output = `// =============================================================
 // Regenerate: npm run generate-skill-files (runs automatically on build)
 // =============================================================================
 
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { atomicWriteText } from '../util/atomicWrite.js';
@@ -168,6 +169,33 @@ export const SKILL_LICENSE = \`${escapeTemplateLiteral(
  * it under .claude/skills.
  */
 export const RETIRED_SKILLS: string[] = ${JSON.stringify(RETIRED_SKILLS)};
+
+// The sample profile ros2-skill shipped until 2026-09: the only file the pack
+// itself ever put in a dot-folder. LF, trimmed, first 12 of the sha256.
+const SAMPLE_PROFILE_SHA = '3e2101824ca4';
+
+/**
+ * True when a retired skill's directory holds something the project made with it.
+ * ros2-skill saves robot profiles, parameter presets and captured images in
+ * dot-folders beside its SKILL.md. A project that has any still uses the skill,
+ * so its copy stays; the unchanged sample profile does not count.
+ */
+export function holdsProjectData(skillDir: string): boolean {
+  const isSample = (file: string): boolean =>
+    path.basename(file) === 'lekiwi_profile.json' &&
+    crypto
+      .createHash('sha256')
+      .update(fs.readFileSync(file, 'utf-8').replace(/\\r\\n/g, '\\n').trimEnd())
+      .digest('hex')
+      .startsWith(SAMPLE_PROFILE_SHA);
+  return fs
+    .readdirSync(skillDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('.'))
+    .some((entry) => {
+      const dotDir = path.join(skillDir, entry.name);
+      return fs.readdirSync(dotDir).some((name) => !isSample(path.join(dotDir, name)));
+    });
+}
 
 const GENERATED_MARKER_RE = /^<!--\\s*moe-generated:\\s*sha=([a-f0-9]{6,64})\\s*-->/;
 // YAML-comment form used for frontmatter docs (SKILL.md), where an HTML comment
@@ -211,7 +239,8 @@ function shouldUpgradeSkillFile(onDisk: string, bundled: string): boolean {
  *   marker line opts a file out of future auto-upgrades).
  * - Non-markdown assets (vendored templates etc.) stay create-only.
  * - A retired skill (RETIRED_SKILLS) is removed when its SKILL.md still carries
- *   the marker; without one it is the user's own skill and stays.
+ *   the marker; without one it is the user's own skill and stays. It also stays
+ *   while it holds data the project made with it (holdsProjectData).
  */
 export function writeSkillFiles(moePath: string): void {
   const skillsDir = path.join(moePath, 'skills');
@@ -259,7 +288,7 @@ export function writeSkillFiles(moePath: string): void {
   for (const name of RETIRED_SKILLS) {
     const dir = path.join(skillsDir, name);
     const skillMd = path.join(dir, 'SKILL.md');
-    if (fs.existsSync(skillMd) && markerSha(fs.readFileSync(skillMd, 'utf-8'))) {
+    if (fs.existsSync(skillMd) && markerSha(fs.readFileSync(skillMd, 'utf-8')) && !holdsProjectData(dir)) {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }

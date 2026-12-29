@@ -634,9 +634,3 @@ void variant_usage() {
 //     return a / b;
 // }
 ```
-
----
-
-## Related Skills
-
-- [[system-design]] - Systems programming
