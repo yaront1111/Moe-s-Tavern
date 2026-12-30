@@ -7877,7 +7877,7 @@ function Invoke-MoeLandLeaseRpc([string]$Tool, [string]$Deadline, [hashtable]$Ex
 # L3: $true with no qualityGate (no lease call) or once this task holds the lease;
 # $false with MOE_COMMIT_FAILED_LAND_LEASE, any queue entry or late grant left for
 # Release-MoeLandLease. A wait value it refuses makes no RPC; an earlier landing's
-# unreleased lease gets its one retry first. Twin: acquire_land_lease.
+# unreleased lease gets a final cleanup first. Twin: acquire_land_lease.
 function Acquire-MoeLandLease([string]$Target, [hashtable]$Settings, [hashtable]$Res, [hashtable]$L) {
     if (-not $Settings.configuredGate) { return $true }
     $w = if ($env:MOE_LAND_LEASE_WAIT_SEC) { $env:MOE_LAND_LEASE_WAIT_SEC } else { '1800' }
@@ -7914,15 +7914,21 @@ function Acquire-MoeLandLease([string]$Target, [hashtable]$Settings, [hashtable]
     return $false
 }
 # L14, idempotent: drops this task's lease or queue entry (never forced; pinned to the
-# grant when its acquiredAt is known) under a 5s deadline. A failure warns and keeps it
-# for one retry (the next Acquire-MoeLandLease, else the outer finally), the lease's
-# expiry the backstop; it never changes a landing's outcome. Twin: release_land_lease.
-function Release-MoeLandLease {
+# grant when its acquiredAt is known). A loop seat can spend hours on its next task.
+# Retry a committed landing's pinned grant here, with a fresh 5s deadline, before
+# returning to the loop. Keep failed cleanup for the next acquire or exit as before.
+# Twin: release_land_lease.
+function Release-MoeLandLease([string]$Outcome) {
     $l = $script:MoeLandLease
     if (-not $l) { return $true }
     $extra = if ($l.At) { @{ ifAcquiredAt = $l.At } } else { @{} }
-    if (Invoke-MoeLandLeaseRpc 'release_resource' ([string]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 5000)) $extra) { $script:MoeLandLease = $null; return $true }
-    Write-Host "[WARN] MOE_LAND_LEASE_RELEASE_FAILED: task $($l.TaskId) -- release_resource for $($l.Id) failed or got no answer; a failed release is retried once (before the next lease, else at exit), and the lease's expiry is the backstop." -ForegroundColor Yellow
+    $tries = if ($Outcome -ceq 'committed' -and $l.At) { 2 } else { 1 }
+    for ($i = 1; $i -le $tries; $i++) {
+        $deadline = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 5000
+        if (Invoke-MoeLandLeaseRpc 'release_resource' ([string]$deadline) $extra) { $script:MoeLandLease = $null; return $true }
+        $note = if ($i -lt $tries) { 'retrying this grant now' } else { 'lease expiry is the backstop' }
+        Write-Host "[WARN] MOE_LAND_LEASE_RELEASE_FAILED: task $($l.TaskId) -- release_resource for $($l.Id) failed or got no answer; $note." -ForegroundColor Yellow
+    }
     return $false
 }
 
@@ -8042,7 +8048,7 @@ function Invoke-MoeWorktreeCompletion([hashtable]$Settings, [hashtable]$M) {
         $res.StopLoop = $true
         Set-MoeCtrlCDeferred $false
     } finally {
-        try { Release-MoeLandLease | Out-Null } catch {}
+        try { Release-MoeLandLease $res.Outcome | Out-Null } catch {}
         $ErrorActionPreference = $prev
     }
     return $res
@@ -12871,7 +12877,7 @@ $mentionsJson
     try { Invoke-MoeTeardownRescue } catch {}
     try { Complete-MoePostflight | Out-Null } catch {}
     try { Remove-MoeGateWorkspace | Out-Null } catch {}
-    # The land lease's one retry (WT-10 L14), ahead of the deregister: a release that
+    # The land lease's final cleanup (WT-10 L14), ahead of the deregister: a release that
     # failed, or a Ctrl+C that ended the landing while it was held or queued.
     try { Release-MoeLandLease | Out-Null } catch {}
     # Drop this session's live-session marker. Measured on Windows PowerShell

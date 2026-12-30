@@ -294,7 +294,7 @@ cleanup_temp() {
         finalize_postflight || true
     fi
     if [ "$(type -t cleanup_gate_workspace)" = function ]; then cleanup_gate_workspace || true; fi
-    # The land lease's one retry (WT-10 L14), ahead of the deregister: a release that
+    # The land lease's final cleanup (WT-10 L14), ahead of the deregister: a release that
     # failed, or a signal that ended the landing while it was held or queued.
     if [ "$(type -t release_land_lease)" = function ]; then release_land_lease || true; fi
     # Drop this session's live-session marker. This is the union of BOTH
@@ -8278,7 +8278,7 @@ print(k,int(time.time()*1000),at)' "$1" "$LAND_LEASE_TASK" 2>/dev/null || echo b
 # acquire_land_lease TARGET -- L3. 0: no qualityGate (no lease call), or this task
 # holds the lease; 1: MOE_COMMIT_FAILED_LAND_LEASE, with any queue entry or late
 # grant left for release_land_lease. A wait value it refuses makes no RPC; an
-# earlier landing's unreleased lease gets its one retry first.
+# earlier landing's unreleased lease gets a final cleanup first.
 acquire_land_lease() {
     local w="${MOE_LAND_LEASE_WAIT_SEC:-1800}" budget dl now at kind left tool=acquire_resource reply
     [ -n "${QUALITY_GATE:-}" ] || return 0
@@ -8308,18 +8308,21 @@ acquire_land_lease() {
     esac
     return 1
 }
-# release_land_lease -- L14, idempotent: drops this task's lease or queue entry (never
-# forced; pinned to the grant when its acquiredAt is known) under a 5s deadline. A
-# failure warns and keeps it for one retry (the next acquire_land_lease, else the exit
-# trap), the lease's expiry the backstop; it never changes a landing's outcome.
+# release_land_lease [OUTCOME] -- L14, never forced. A loop seat can spend hours on
+# its next task. Retry a committed landing's pinned grant here, with a fresh 5s deadline,
+# before returning to the loop. Keep failed cleanup for the next acquire or exit as before.
 release_land_lease() {
-    local now
+    local now i note tries=1
     [ -n "${LAND_LEASE_RID:-}" ] || return 0
-    now=$(land_now_ms) || now=""
-    if land_lease_rpc release_resource "${now:+$((now + 5000))}" "$LAND_LEASE_AT" >/dev/null; then
-        LAND_LEASE_RID=""; LAND_LEASE_AT=""; return 0
-    fi
-    echo -e "${YELLOW}[WARN]${NC} MOE_LAND_LEASE_RELEASE_FAILED: task $LAND_LEASE_TASK -- release_resource for $LAND_LEASE_RID failed or got no answer; a failed release is retried once (before the next lease, else at exit), and the lease's expiry is the backstop."
+    if [ "${1:-}" = committed ] && [ -n "$LAND_LEASE_AT" ]; then tries=2; fi
+    for ((i = 1; i <= tries; i++)); do
+        now=$(land_now_ms) || now=""
+        if land_lease_rpc release_resource "${now:+$((now + 5000))}" "$LAND_LEASE_AT" >/dev/null; then
+            LAND_LEASE_RID=""; LAND_LEASE_AT=""; return 0
+        fi
+        if [ "$i" -lt "$tries" ]; then note="retrying this grant now"; else note="lease expiry is the backstop"; fi
+        echo -e "${YELLOW}[WARN]${NC} MOE_LAND_LEASE_RELEASE_FAILED: task $LAND_LEASE_TASK -- release_resource for $LAND_LEASE_RID failed or got no answer; $note."
+    done
     return 1
 }
 
@@ -8448,7 +8451,7 @@ land_worktree_completion() {
             record_commit_rpc "$LAND_OUTCOME" completion "" "refs/heads/$target" "$LAND_CODE" "$LAND_MESSAGE" "" "" "" || true
         fi
     fi
-    if [ -n "$why" ]; then take_unlanded_route "$why"; else release_land_lease || true; fi
+    if [ -n "$why" ]; then take_unlanded_route "$why"; else release_land_lease "$LAND_OUTCOME" || true; fi
     LAND_SUMMARY_SHA="${LAND_SHA:-${LAND_RESCUE_SHA:-none}}"; LAND_SUMMARY_KIND=completion; LAND_SUMMARY_PATHS="$LAND_N_PATHS"
     LAND_SUMMARY_INFERRED=0; LAND_SUMMARY_UNATTR=0; LAND_SUMMARY_HELD=""; LAND_SUMMARY_OUTCOME="$LAND_OUTCOME"; LAND_SUMMARY_CODE="${LAND_CODE:-}"
 }
