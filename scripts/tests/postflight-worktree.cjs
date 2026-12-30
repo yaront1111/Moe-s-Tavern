@@ -1099,7 +1099,7 @@ async function wtGate(){
   assert.deepEqual([parents(p.top,c),git(p.top,'rev-parse',c+'^{tree}').trim(),done(p).map(x=>[x.outcome,x.sha])],[[peer],m[1],[['committed',c]]],'C is not the gated M on B');
   leased(p,r,1,'{2}');
   // A failing gate and a gate writing .moe/x (MOE_WORKTREE_GATE_INTEGRITY) land nothing; a refused
-  // release is retried once at exit.
+  // release is retried in post-flight.
   for(const [n,writes,knobs] of [['fail',{'src/a.txt':'two\n'},{WT_GATE_EXIT:'3'}],['moe',{},{WT_GATE_MOE:'1'}],['release',{},{FAKE_LEASE_MODE:'release-fail-once'}]]){
     fs.rmSync(log,{force:true});
     const before=mainOf(p),fail=n!=='release';r=await landRun(p,'wt-gate-'+n,writes,{...k,...knobs});
@@ -1109,7 +1109,10 @@ async function wtGate(){
     leased(p,r,fail?1:2);
   }
   assert.ok(r.log.split('MOE_LAND_LEASE_RELEASE_FAILED').length===2&&JSON.parse(read(path.join(p.dir,'.moe','resources','git-land-main.json'))).holders.length===0,
-    'no single MOE_LAND_LEASE_RELEASE_FAILED, or the exit did not release'+tail(r.log));
+    'no single MOE_LAND_LEASE_RELEASE_FAILED, or the retry did not release'+tail(r.log));
+  const releases=leases(p).filter(x=>x.tool==='release_resource').map(x=>x.args);
+  assert.ok(r.log.includes('retrying this grant now')&&releases[0].ifAcquiredAt,'no pinned retry in post-flight'+tail(r.log));
+  assert.deepEqual(releases[1],releases[0],'the retry changed the release fence');
   // Two lost rounds: contention after exactly two gate runs, nothing published.
   await landRun(p,'wt-gate-exhausted-0',{'src/a.txt':'four\n'},mid);
   fs.rmSync(log,{force:true});const c2=mainOf(p);
@@ -1248,21 +1251,24 @@ function leaseUnits(){
       `for w in "\${@:${ids.length+1}}"; do land_lease_budget "$w" || echo bad; done`,'_',...ids,...waits],{encoding:'utf8',env:{...inherited,PYTHON_CMD:py}});
   assert.deepEqual(String(r.stdout).trim().split(/\r?\n/),want,'the lease id or the wait parser: '+r.stderr);
 }
-// An earlier landing's failed release gets its one retry, as its own task and pinned to its grant, before the
-// next acquire replaces it; a retry that fails again warns and the new lease still proceeds.
+// An earlier failed release gets a last cleanup before the next acquire replaces it. A committed
+// landing retries its own pinned grant before returning, without another acquire or exit trap.
 function leaseRetry(){
   const grant='{"success":true,"granted":true,"lease":{"taskId":"task-new","acquiredAt":"t2"}}';
   const r=win?cp.spawnSync(engine,['-NoProfile','-NonInteractive','-Command',[...['Get-MoeLandLeaseId','Get-MoeLandLeaseBudget','Invoke-MoeLandLeaseRpc','Acquire-MoeLandLease','Release-MoeLandLease'].map(wrapperFn),
       "$log = [System.Collections.Generic.List[string]]::new(); $preflightTaskId = 'task-new'; $WorkerId = 'w'; function Write-Host([object]$Object, $ForegroundColor) { $log.Add([string]$Object) }",
       `function Invoke-MoeRpc {\n param([Parameter()][string]$Tool, [object]$Args)\n $log.Add("rpc $Tool $($Args.taskId) $(if ($Args.ifAcquiredAt) { $Args.ifAcquiredAt } else { '-' })")\n if ($Tool -cne 'release_resource') { '${grant}' | ConvertFrom-Json }\n}`,
       "$script:MoeLandLease = @{ Id = 'git-land-main'; TaskId = 'task-old'; At = 't1' }; $ok = Acquire-MoeLandLease 'main' @{ configuredGate = 'gate' } @{} @{}",
-      '$log; "rc=$(if ($ok) { 0 } else { 1 }) $($script:MoeLandLease.TaskId) $($script:MoeLandLease.At)"'].join('\n')],{encoding:'utf8'})
+      '$log.Add("rc=$(if ($ok) { 0 } else { 1 }) $($script:MoeLandLease.TaskId) $($script:MoeLandLease.At)")',
+      'Release-MoeLandLease committed | Out-Null; $log'].join('\n')],{encoding:'utf8'})
     :cp.spawnSync(engine,['-c',[...['land_now_ms','land_lease_id','land_lease_budget','land_lease_rpc','land_lease_read','acquire_land_lease','release_land_lease'].map(wrapperFn),
       'exec 3>&1; WORKER_ID=w QUALITY_GATE=gate LAND_TASK_ID=task-new LAND_LEASE_RID=git-land-main LAND_LEASE_TASK=task-old LAND_LEASE_AT=t1',
       `moe_rpc() { $PYTHON_CMD -c 'import json,sys; a=json.loads(sys.argv[2]); print("rpc",sys.argv[1],a["taskId"],a.get("ifAcquiredAt","-"))' "$1" "$2" >&3; [ "$1" != release_resource ] && echo '${grant}'; }`,
-      'acquire_land_lease main; echo "rc=$? $LAND_LEASE_TASK $LAND_LEASE_AT"'].join('\n')],{encoding:'utf8',env:{...inherited,PYTHON_CMD:py}});
+      'acquire_land_lease main; echo "rc=$? $LAND_LEASE_TASK $LAND_LEASE_AT"; release_land_lease committed || true'].join('\n')],{encoding:'utf8',env:{...inherited,PYTHON_CMD:py}});
   assert.deepEqual(String(r.stdout).trim().split(/\r?\n/).map(l=>l.replace(/ -- .*/,'')),['rpc release_resource task-old t1','[WARN] MOE_LAND_LEASE_RELEASE_FAILED: task task-old',
-    'rpc acquire_resource task-new -','[OK] task task-new holds the land lease git-land-main.','rc=0 task-new t2'],'the retry before the next lease: '+r.stderr);
+    'rpc acquire_resource task-new -','[OK] task task-new holds the land lease git-land-main.','rc=0 task-new t2',
+    'rpc release_resource task-new t2','[WARN] MOE_LAND_LEASE_RELEASE_FAILED: task task-new',
+    'rpc release_resource task-new t2','[WARN] MOE_LAND_LEASE_RELEASE_FAILED: task task-new'],'the pinned release retries: '+r.stderr);
 }
 
 // WT-11 (design §2.5): a completion that publishes nothing parks T on a rescue ref, records its failed row pushed:false
