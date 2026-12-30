@@ -5362,7 +5362,9 @@ function Build-MoeTempIndexTree([string]$Top, [string]$IndexFile, [string]$OldSh
     foreach ($c in @($Candidates)) {
         $spec = ":(literal)$($c.Path)"
         $a = Invoke-MoeGit -Top $Top -IndexFile $IndexFile -GitArgs @('add', '--', $spec)
-        if ($a.Rc -ne 0) {
+        # A deletion whose path $OldSha lacks too (a pending merge's seed) matches nothing in add:
+        # it is staged already, and the entry check below still catches one that is not.
+        if ($a.Rc -ne 0 -and $c.Blob -ne 'D') {
             $dropped += @{ Path = $c.Path; Code = 'MOE_ATTR_MISSING' }
             continue
         }

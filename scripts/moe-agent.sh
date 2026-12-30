@@ -5536,7 +5536,9 @@ moe_temp_index_build() {
         blob="${rest%%"$MOE_TAB"*}"
         p="${rest#*"$MOE_TAB"}"
         [ -n "$p" ] || continue
-        if ! GIT_INDEX_FILE="$TI_INDEX" git -C "$MOE_TOP" add -- ":(literal)$p" >/dev/null 2>&1; then
+        # A deletion whose path BASE lacks too (a pending merge's seed) matches nothing in add:
+        # it is staged already, and the entry check below still catches one that is not.
+        if ! GIT_INDEX_FILE="$TI_INDEX" git -C "$MOE_TOP" add -- ":(literal)$p" >/dev/null 2>&1 && [ "$blob" != "D" ]; then
             printf 'MOE_ATTR_MISSING\t%s\0' "$p" >> "$dropped_out"
             continue
         fi
