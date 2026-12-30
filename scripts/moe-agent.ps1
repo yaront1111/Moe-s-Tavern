@@ -9346,6 +9346,7 @@ if ($teamContext) {
 $script:ResumeTrackTaskId = ""
 $script:ResumeAttempts = 0
 $script:ResumeEscalated = $false
+$script:PausedReviewTaskId = ""
 $resumeMaxAttempts = 5
 if ($env:MOE_RESUME_MAX_ATTEMPTS -match '^\d+$') { $resumeMaxAttempts = [int]$env:MOE_RESUME_MAX_ATTEMPTS }
 
@@ -10759,6 +10760,22 @@ do {
     if ($AutoClaim) {
         Write-Host "Pre-flight: joining chat, claiming task, loading context..." -ForegroundColor Cyan
 
+        # Even an empty chat_read/chat_wait touches the worker. After the last
+        # reviewer exited, poll without a worker id so reviewStaleTimeoutMs can
+        # run. Only the daemon decides when the assignment ends.
+        if ($script:PausedReviewTaskId) {
+            $pausedList = Invoke-MoeRpc -Tool 'list_tasks' -Args @{ ids = @($script:PausedReviewTaskId) }
+            if ($pausedList.tasks -isnot [array]) { continue }
+            $stillHeld = $pausedList.tasks | Where-Object {
+                $_.id -ceq $script:PausedReviewTaskId -and $_.status -eq 'REVIEW' -and $_.assignedWorkerId -ceq $WorkerId
+            }
+            if ($stillHeld) { continue }
+            $script:PausedReviewTaskId = ""
+            $script:ResumeTrackTaskId = ""
+            $script:ResumeAttempts = 0
+            $script:ResumeEscalated = $false
+        }
+
         # Re-register before any chat call. A pruned or DEAD worker record makes
         # chat refuse this seat's reply as an unknown sender and keeps no read
         # cursor, so a mention would relaunch it in vain on every idle pass.
@@ -10989,9 +11006,17 @@ do {
                     # baseline) so the escalation points at committed work.
                     $resumeStatusForRecovery = if ($resumeInfo.PSObject.Properties['status']) { [string]$resumeInfo.status } else { "" }
                     Invoke-MoeIdleRecovery ([string]$resumeInfo.taskId) $resumeStatusForRecovery
+                    if ($Role -eq 'qa' -and $resumeStatusForRecovery -eq 'REVIEW') {
+                        $script:PausedReviewTaskId = [string]$resumeInfo.taskId
+                    }
                     if (-not $script:ResumeEscalated -and $generalChannelId) {
                         $resumeStatusForMsg = if ($resumeInfo.PSObject.Properties['status']) { [string]$resumeInfo.status } else { "?" }
-                        $escalation = "@governors ${WorkerId}: CLI session ended $($script:ResumeAttempts - 1) times in a row while still holding $($resumeInfo.taskId) ($resumeStatusForMsg); wrapper is pausing auto-resume. release_task to reassign, or investigate why sessions keep dying mid-task."
+                        $escalation = "@governors ${WorkerId}: CLI session ended $($script:ResumeAttempts - 1) times in a row while still holding $($resumeInfo.taskId) ($resumeStatusForMsg); wrapper is pausing auto-resume."
+                        if ($script:PausedReviewTaskId) {
+                            $escalation += " Waiting for the daemon's REVIEW timeout without refreshing seat activity."
+                        } else {
+                            $escalation += " release_task to reassign, or investigate why sessions keep dying mid-task."
+                        }
                         Invoke-MoeRpc -Tool "chat_send" -Args @{ channel = $generalChannelId; workerId = $WorkerId; content = $escalation } | Out-Null
                         $script:ResumeEscalated = $true
                     }

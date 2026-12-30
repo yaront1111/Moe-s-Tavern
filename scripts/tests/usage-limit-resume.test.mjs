@@ -64,6 +64,11 @@ function shScript(dir) {
     'moe_rpc() {',
     '    printf \'%s\\t%s\\n\' "$1" "$2" >> "$RPC_LOG"',
     '    if [ "$1" = report_account_usage ] && [ "${REPORT_FAILS:-}" = 1 ]; then return 1; fi',
+    '    if [ "$1" = list_tasks ]; then',
+    '        if [ "$PASS" = 4 ]; then return 1; fi',
+    '        if [ "$PASS" = 5 ]; then printf \'{"tasks":[{"id":"task-held","status":"REVIEW","assignedWorkerId":"qa-test"}]}\';',
+    '        else printf \'{"tasks":[{"id":"task-held","status":"REVIEW","assignedWorkerId":null}]}\'; fi; return 0',
+    '    fi',
     '    printf \'{"success":true}\'',
     '}',
     'preflight_landing() { :; }',
@@ -72,8 +77,11 @@ function shScript(dir) {
     'PASS=0',
     'while [ "$PASS" -lt "$PASSES" ]; do',
     '    PASS=$((PASS + 1))',
+    '    if [ "$HELD_STATUS" = REVIEW ]; then WORKER_ID=qa-test ROLE=qa; fi',
+    between(src, '        echo -e "${BLUE}Pre-flight: joining chat, claiming task, loading context...', '        # Re-register before any chat call.'),
+    '    echo "active preflight $PASS"',
     // Pre-flight: claim_next_task answers alreadyAssigned with the held task.
-    '    RESUME_TASK_ID=task-held RESUME_TASK_TITLE=held RESUME_TASK_STATUS=PLANNING',
+    '    RESUME_TASK_ID=task-held RESUME_TASK_TITLE=held RESUME_TASK_STATUS=$HELD_STATUS',
     between(src, '            if [ -n "$RESUME_TASK_ID" ]; then\n                if [ "$RESUME_TRACK_TASK_ID" != "$RESUME_TASK_ID" ]; then',
       '            if [ "$HAS_NEXT" = "true" ] || [ -n "$RESUME_TASK_ID" ]; then'),
     '    if [ -z "$RESUME_TASK_ID" ]; then echo "PASS $PASS idle"; continue; fi',
@@ -100,6 +108,11 @@ function ps1Script(dir) {
     '    param([Parameter(Mandatory = $true)][string]$Tool, [object]$Args)',
     '    [IO.File]::AppendAllText($env:RPC_LOG, "$Tool`t$($Args | ConvertTo-Json -Compress -Depth 6)`n", $utf8)',
     "    if ($Tool -eq 'report_account_usage' -and $env:REPORT_FAILS -eq '1') { return $null }",
+    "    if ($Tool -eq 'list_tasks') {",
+    '        if ($pass -eq 4) { return $null }',
+    "        $owner = if ($pass -eq 5) { 'qa-test' } else { $null }",
+    "        return [pscustomobject]@{tasks = @([pscustomobject]@{id='task-held'; status='REVIEW'; assignedWorkerId=$owner})}",
+    '    }',
     '    return [pscustomobject]@{ success = $true }',
     '}',
     'function Invoke-MoeIdleRecovery { param($TaskId, $Status) }',
@@ -118,8 +131,11 @@ function ps1Script(dir) {
     between(src, 'function Clear-MoeAccountLease {', 'function Get-MoeAccountLease {'),
     between(src, '# Sends the latest usage sample (written by the stream parser, the statusline,', '# --- Verified-local seat VM (CQ-M07n3)'),
     'for ($pass = 1; $pass -le [int]$env:PASSES; $pass++) {',
+    "    if ($env:HELD_STATUS -eq 'REVIEW') { $WorkerId = 'qa-test'; $Role = 'qa' }",
+    between(src, '        Write-Host "Pre-flight: joining chat, claiming task, loading context...', '        # Re-register before any chat call.'),
+    '    Write-Host "active preflight $pass"',
     // Pre-flight: claim_next_task answers alreadyAssigned with the held task.
-    "    $resumeInfo = [pscustomobject]@{ taskId = 'task-held'; status = 'PLANNING' }",
+    "    $resumeInfo = [pscustomobject]@{ taskId = 'task-held'; status = $env:HELD_STATUS }",
     between(src, '            if ($resumeInfo) {\n                if ($script:ResumeTrackTaskId -ne [string]$resumeInfo.taskId) {',
       '            # Worker is registered by team-setup join_team (above) when teams are'),
     '    if (-not $resumeInfo) { [Console]::Out.WriteLine("PASS $pass idle"); continue }',
@@ -135,7 +151,7 @@ function ps1Script(dir) {
   ].join('\n');
 }
 
-function run(t, ext, engine, { passes, exit = 0, sample = '', reportFails = false }) {
+function run(t, ext, engine, { passes, exit = 0, sample = '', reportFails = false, status = 'PLANNING' }) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'moe-usage-limit-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const rpcLog = path.join(dir, 'rpc.log');
@@ -146,7 +162,7 @@ function run(t, ext, engine, { passes, exit = 0, sample = '', reportFails = fals
   const r = spawnSync(engine, args, {
     encoding: 'utf8', timeout: 120000,
     env: cleanEnv({ RPC_LOG: ext === 'sh' ? fwd(rpcLog) : rpcLog, PASSES: String(passes), CLI_EXIT: String(exit),
-      SAMPLE: sample, REPORT_FAILS: reportFails ? '1' : '' }),
+      SAMPLE: sample, REPORT_FAILS: reportFails ? '1' : '', HELD_STATUS: status }),
   });
   assert.equal(r.status, 0, `${engine} exited ${r.status}\n${r.stdout}\n${r.stderr}`);
   const rpcs = fs.readFileSync(rpcLog, 'utf8').split('\n').filter(Boolean).map((line) => line.split('\t'));
@@ -163,6 +179,18 @@ const LIMIT = JSON.stringify({ accountId: 'acct-2', windows: { five_hour: { perc
 
 for (const [ext, engine] of ENGINES) {
   const skip = (ext === 'sh' && !PYTHON && 'no python 3') || (!runs(ext, engine) && `${engine} is not available`);
+
+  test(`${engine}: a capped REVIEW does not renew its own lease with idle preflights`, { skip }, t => {
+    // Cap on pass 3. Pass 4 has no answer, 5 still belongs to us, 6 is free.
+    const r = run(t, ext, engine, { passes: 6, status: 'REVIEW' });
+    assert.deepEqual(r.out.match(/active preflight \d/g), [1, 2, 3, 6].map(n => 'active preflight ' + n));
+    assert.equal(count(r.chats, 'pausing auto-resume'), 1);
+    assert.equal(count(r.chats, 'REVIEW timeout'), 1);
+    assert.deepEqual(r.rpcs.filter(([tool]) => tool === 'list_tasks').map(([, body]) => JSON.parse(body)),
+      Array(3).fill({ ids: ['task-held'] }));
+    assert.ok(!r.rpcs.some(([tool]) => tool === 'release_task'));
+    assert.match(r.passLines.at(-1), /PASS 6 launched .*attempts=1/);
+  });
 
   test(`${engine}: fast exit-0 runs claude stopped at the usage limit never pause auto-resume`, { skip }, (t) => {
     const r = run(t, ext, engine, { passes: 8, sample: LIMIT });
@@ -206,6 +234,7 @@ for (const [ext, engine] of ENGINES) {
         ['launched', 'launched', 'idle', 'idle', 'idle'], r.out);
       for (const line of r.passLines.filter((l) => l.includes('launched'))) assert.match(line, /failed=false relaunch=false /);
       assert.equal(count(r.chats, 'pausing auto-resume'), 1, r.chats.join('\n'));
+      assert.ok(!r.rpcs.some(([tool]) => tool === 'list_tasks'), 'a held plan keeps polling normally');
       assert.match(r.chats.find((c) => c.includes('pausing auto-resume')), new RegExp(`CLI session ended ${CAP} times in a row while still holding task-held`));
       assert.ok(r.out.includes('Auto-resume cap reached'), r.out);
     });
