@@ -7680,10 +7680,16 @@ function Invoke-MoeWorktreeRounds([hashtable]$Git, [string]$Ref, [hashtable]$Res
                 $Res.Code = 'MOE_COMMIT_FAILED_GATE'; $L.Msg = "the merged tree $m on $b was not frozen, recorded and passed by the check VMs ($code)"; return $false
             }
         } elseif ($Settings.configuredGate) {
-            $frozen = $null; $gated = $false
+            $frozen = $null; $gated = $false; $stage = 'freeze'
             try {
                 try { $frozen = New-MoeFrozenCandidate $Git $m $b } catch {}
-                $gated = $frozen -and (Send-MoeCandidate $preflightTaskId $frozen $Res.Branch $Git) -and (Invoke-MoeFrozenGate $Git $frozen $Settings.configuredGate -WorktreeMode)
+                if ($frozen) {
+                    $stage = 'record_candidate'
+                    if (Send-MoeCandidate $preflightTaskId $frozen $Res.Branch $Git) {
+                        $stage = 'qualityGate'
+                        $gated = Invoke-MoeFrozenGate $Git $frozen $Settings.configuredGate -WorktreeMode
+                    } elseif ($script:MoeEvidenceUnavailable) { $stage += ' (attempt unavailable)' }
+                }
             } finally {
                 # Twin: finish_gate_observation. An interrupted gate was never verified: no pass, whatever its exit code.
                 if ($frozen -and $script:MoeGate -and $script:MoeGate.Started -and -not $script:MoeGate.Recorded) {
@@ -7695,7 +7701,7 @@ function Invoke-MoeWorktreeRounds([hashtable]$Git, [string]$Ref, [hashtable]$Res
                 }
             }
             if (-not $gated) {
-                $Res.Code = 'MOE_COMMIT_FAILED_GATE'; $L.Msg = "the merged tree $m on $b was not frozen, recorded and passed by the qualityGate"; return $false
+                $Res.Code = 'MOE_COMMIT_FAILED_GATE'; $L.Msg = "the merged tree $m on $b failed at stage=$stage"; return $false
             }
         }
         if (-not (Test-MoeWorktreeStrongIntent $m $b $(if ($Settings.configuredGate) { $frozen } else { $null }) $Git.GitDir $Res $L)) { return $false }

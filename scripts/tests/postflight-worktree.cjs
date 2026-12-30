@@ -1078,6 +1078,19 @@ function leased(p,r,releases=1,gates='+'){
   for(const x of L)assert.deepEqual([x.args.resourceId,x.args.taskId,x.args.workerId,/^\d+$/.test(x.deadline)],['git-land-main',TASK,WID,true],'a lease call '+JSON.stringify(x));
   assert.ok(L.filter(x=>x.tool!=='release_resource').every(x=>x.deadline===L[0].deadline),'the acquire and its waits carry different deadlines');
 }
+// The same gate retry covers a snapshot failure, a refused candidate and a failed check.
+// Only the last of these runs the command. The failed ledger message feeds the chat alert.
+async function wtGateStages(){
+  for(const [stage,knobs] of [['record_candidate',{FAKE_EVIDENCE_MODE:'record_candidate-refuse'}],
+    ['freeze',{WT_GIT_FAIL:'commit-tree'}],['qualityGate',{WT_GATE_EXIT:'3'}]]){
+    const name='wt-gate-'+stage,p=repo(name,{settings:{...LANDS,qualityGate:gateCmd()}}),b=mainOf(p),log=path.join(root,name+'.jsonl');
+    await landRun(p,name+'-0',{'src/a.txt':'task\n'});
+    const r=await landRun(p,name,{},{...REVIEW,WT_GATE_LOG:log,...knobs}),row=done(p)[0];
+    assert.deepEqual([mainOf(p),row?.code,retryOf(p)?.reason,rows(log).length],
+      [b,'MOE_COMMIT_FAILED_GATE','gate',stage==='qualityGate'?1:0],stage+tail(r.log));
+    assert.ok(row.message.includes('stage='+stage)&&r.log.includes('stage='+stage),stage+': '+row.message+tail(r.log));
+  }
+}
 async function wtGate(){
   const log=path.join(root,'wt-gate-gate.jsonl'),runs=()=>rows(log),mid={FAKE_CTX_IS_EPIC_FINAL:'false',WT_GATE_LOG:log},k={...REVIEW,...mid};
   const p=repo('wt-gate',{settings:{...LANDS,qualityGate:gateCmd(),qualityGateScope:'epicFinal'}}),b=mainOf(p);
@@ -2052,6 +2065,7 @@ Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link
   'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-no-change':wtQaNoChange,'wt-qa-park':wtQaPark,codes});
 cases['wt-follow-lock']=wtFollowLock;
 cases['wt-settings']=wtSettings;
+cases['wt-gate-stages']=wtGateStages;
 cases['wt-recover-strong']=wtRecoverStrong;
 const only=process.env.MOE_WORKTREE_ONLY?process.env.MOE_WORKTREE_ONLY.split(',').map(s=>s.trim()).filter(Boolean):null;
 (async()=>{
