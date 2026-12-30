@@ -745,6 +745,59 @@ function record(on: On, workerId: string, currentTaskId?: string | null) {
   })
 }
 
+test('a dropped main response pages governors once for the held task, without forwarding API text or ending the session', async ($, on) => {
+  mock.env(on, LOOP_SEAT)
+  const clock = mock.clock(on)
+  record(on, 'architect-1', 'task-1')
+  const seen = engine(on)
+  await $.turn.start({ text: 'plan', turnId: 't1' })
+  const stop = () => $.classic.StopFailure({ error: 'unknown', error_details: 'private detail',
+    last_assistant_message: 'API Error: Connection lost mid-response. private text' })
+  await stop()
+  await stop()
+  await $.turn.complete({ ...TURN, turnId: 't1' })
+  await clock.advance(EXIT_DELAY_MS)
+  expect(seen.stopFailures).toBe(2)
+  expect(seen.calls.map(({ tool_use_id, ...args }) => args)).toEqual([{
+    tool: 'mcp__moe__moe_chat_send', workerId: 'architect-1', channel: '#governors',
+    content: 'MOE_TURN_STOPPED: architect-1 holds task-1. Claude stopped: Connection lost mid-response. Check the terminal; the seat may be waiting at the prompt.',
+  }])
+  expect(seen.commands).toEqual([])
+  expect(seen.aborted).toEqual([])
+  await $.turn.start({ text: 'continue', turnId: 't2' })
+  await $.classic.StopFailure({ error: 'server_error', error_details: 'not for chat' })
+  expect(seen.calls.length).toBe(2)
+  expect(String(seen.calls[1]?.content).includes('Claude stopped: server_error.')).toBe(true)
+})
+
+test('a refused alert does not repeat a failed hook, leave the session or start work', async ($, on) => {
+  mock.env(on, LOOP_SEAT)
+  record(on, 'architect-1', 'task-1')
+  const seen = engine(on, { chat_send: 'refused' })
+  await $.turn.start({ text: 'plan', turnId: 't1' })
+  await $.classic.StopFailure({ error: 'unknown' })
+  expect(seen.stopFailures).toBe(1)
+  expect(seen.calls.length).toBe(1)
+  expect(seen.toasts).toEqual(['Moe: could not notify governors of this stopped turn.'])
+  expect(seen.commands).toEqual([])
+})
+
+for (const [label, task, agent, world] of [
+  ['idle', null, undefined, {}], ['unreadable', undefined, undefined, {}],
+  ['unsafe task id', 'task-1 @all', undefined, {}], ['subagent', 'task-1', 'agent-1', {}],
+  ['headless', 'task-1', undefined, { surfaces: () => [] }],
+] as const) {
+  test(`a failed ${label} turn does not page governors`, async ($, on) => {
+    mock.env(on, LOOP_SEAT)
+    record(on, 'architect-1', task)
+    const seen = engine(on, {}, usage, world)
+    await $.turn.start({ text: 'plan', turnId: 't1' })
+    await $.classic.StopFailure({ error: 'server_error', agent_id: agent })
+    expect(seen.stopFailures).toBe(1)
+    expect(seen.calls).toEqual([])
+  })
+}
+
 for (const tool of ['claim_next_task', 'wait_for_task', 'submit_plan']) {
   test(`a one-plan seat refuses ${tool} before the submitting turn ends, then exits once`, async ($, on) => {
     mock.env(on, LOOP_SEAT)

@@ -1,4 +1,4 @@
-import type { EngineInterface, Register, SessionRateLimit, Timer, ToolCallResult } from 'claude-code'
+import type { EngineInterface, McpToolCallInput, Register, SessionRateLimit, Timer, ToolCallResult } from 'claude-code'
 
 // An interactive Moe seat (the wrapper loads this mod only for a claude TUI
 // whose loop relaunches it) ends its session when Moe says so, and the wrapper
@@ -30,6 +30,8 @@ import type { EngineInterface, Register, SessionRateLimit, Timer, ToolCallResult
 // So the mod names its own CLI just before /exit, and 60 s later, with no main
 // turn running, terminates it. A refused /exit or a failed termination asks for
 // /exit by hand, and the next main turn that ends tries again.
+// A server or unknown API error on a held task instead alerts #governors:
+// a live wrapper heartbeat can hide a TUI waiting at its prompt.
 // Fails open: an error leaves the call as it was.
 
 export const MARK = 'ACCOUNT-SWITCH:'
@@ -113,6 +115,8 @@ type Session = {
   planSubmitted?: boolean
   /** The main loop's running turn. */
   turnId?: string
+  /** At most one terminal API error alert per main turn. */
+  failureReported?: boolean
   /** A main turn is running: the mod never terminates the CLI under it. */
   running: boolean
   /** The exit attempt in flight. One that ends with the session still up clears it, so the next main turn's end tries again. */
@@ -166,17 +170,39 @@ async function reportRefusal($: EngineInterface, spent: readonly SessionRateLimi
 
 const SAFE_ID = /^[A-Za-z0-9._-]+$/
 
-/** The wrapper's loop claims for this seat and its record names no task: the session's work is over. */
-async function holdsNoTask($: EngineInterface): Promise<boolean> {
+/** Only a readable loop seat can prove a held task or an idle session. */
+async function loopSeat($: EngineInterface) {
   const workerId = await $.env.get('MOE_WORKER_ID')
-  if (!workerId || !SAFE_ID.test(workerId) || !(await $.env.get('MOE_SESSION_ENDS_WHEN_IDLE'))) return false
+  if (!workerId || !SAFE_ID.test(workerId) || !(await $.env.get('MOE_SESSION_ENDS_WHEN_IDLE'))) return
   const root = (await $.env.get('MOE_PROJECT_PATH')) || '.'
   try {
     const worker: unknown = JSON.parse(await $.fs.read(`${root}/.moe/workers/${workerId}.json`))
-    return typeof worker === 'object' && worker !== null && !(worker as { currentTaskId?: unknown }).currentTaskId
+    if (typeof worker === 'object' && worker !== null) {
+      return { workerId, taskId: (worker as { currentTaskId?: unknown }).currentTaskId }
+    }
   } catch {
-    return false // no readable record: keep the session
+    return // no readable record: keep the session
   }
+}
+
+async function holdsNoTask($: EngineInterface): Promise<boolean> {
+  const seat = await loopSeat($)
+  return !!seat && !seat.taskId
+}
+
+// The TUI can sit at the prompt while the launcher still heartbeats. Alert only:
+// no new turn, /exit or release. Never send API details or assistant text to chat.
+async function reportStoppedTurn($: EngineInterface, session: Session, reason: string) {
+  const turn = session.turnId
+  const seat = await loopSeat($)
+  if (!seat || typeof seat.taskId !== 'string' || !SAFE_ID.test(seat.taskId) || !(await $.session.surfaces()).length) return
+  if (session.turnId !== turn || session.pending || session.failureReported) return
+  session.failureReported = true
+  const content = `MOE_TURN_STOPPED: ${seat.workerId} holds ${seat.taskId}. Claude stopped: ${reason}. Check the terminal; the seat may be waiting at the prompt.`
+  const r = await $.tool.call({
+    tool: 'mcp__moe__moe_chat_send', workerId: seat.workerId, channel: '#governors', content,
+  } as McpToolCallInput).catch(() => undefined)
+  if (!r || r.isError || r.deny !== undefined) $.ui.toast('Moe: could not notify governors of this stopped turn.')
 }
 
 /** Why the pending instruction ends the session. */
@@ -304,6 +330,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       session.turnId = e.turnId
       session.running = true
+      session.failureReported = false
     }
     return next(e)
   })
@@ -376,11 +403,16 @@ export const register: Register = on => {
     return done
   }).catch(($, e, next) => next(e))
 
-  // A hard limit before any switch point was reported: the seat cannot work on,
-  // and the statusline sample already tells the daemon the account is spent.
   on('classic.StopFailure', async ($, e, next) => {
     const done = await next(e)
-    if (e.error !== 'rate_limit' || e.agent_id !== undefined || session.pending) return done
+    if (e.agent_id !== undefined || session.pending) return done
+    if (e.error === 'server_error' || e.error === 'unknown') {
+      const lost = [e.error_details, e.last_assistant_message].some(s => typeof s === 'string' && s.includes('Connection lost mid-response'))
+      try { await reportStoppedTurn($, session, lost ? 'Connection lost mid-response' : e.error) } catch { /* alert only */ }
+    }
+    // A hard limit before any switch point was reported: the seat cannot work on,
+    // and the statusline sample already tells the daemon the account is spent.
+    if (e.error !== 'rate_limit') return done
     await checkHardLimit($, session)
     leave($, session)
     return done
