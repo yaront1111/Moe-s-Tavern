@@ -5915,6 +5915,8 @@ cleanup_gate_workspace() {
 }
 freeze_candidate() {
     local old="$1" tree="$2"
+    # Reset on every merge round. A failed freeze or candidate write never ran the gate.
+    FROZEN_FAILED_STAGE=freeze
     FROZEN_TREE="$tree"; FROZEN_BASE="$old"; FROZEN_COMMIT=""
     FROZEN_BASE_REVISION="$old"
     if [ -n "$old" ]; then
@@ -5925,7 +5927,9 @@ freeze_candidate() {
     fi
     FROZEN_CANDIDATE_ID=$($PYTHON_CMD -c 'import uuid;print("cand-"+uuid.uuid4().hex)') || return 1
     # noevidence (the migration, WT-10M): no Candidate record, and nothing else changes.
-    [ "${3:-}" = noevidence ] || record_candidate_rpc
+    FROZEN_FAILED_STAGE=record_candidate
+    [ "${3:-}" = noevidence ] || record_candidate_rpc || return $?
+    FROZEN_FAILED_STAGE=""
 }
 # run_frozen_gate [worktree [noevidence]]: no argument is today's full shared checkout
 # (rail 4); `worktree` is the .moe-free sparse arm WT-10 calls (WT-S §2.2 L6), and
@@ -8083,7 +8087,9 @@ wt_land_rounds() {
                 LAND_CODE=MOE_COMMIT_FAILED_GATE; LAND_MESSAGE="the merged tree $m on $b was not frozen, recorded and passed by the check VMs (${CHECK_DISPATCH_CODE:-no dispatch})"; return 1
             fi
         elif [ -n "${QUALITY_GATE:-}" ] && ! { freeze_candidate "$b" "$m" && run_frozen_gate worktree; }; then
-            LAND_CODE=MOE_COMMIT_FAILED_GATE; LAND_MESSAGE="the merged tree $m on $b was not frozen, recorded and passed by the qualityGate"; return 1
+            LAND_CODE=MOE_COMMIT_FAILED_GATE; LAND_MESSAGE="the merged tree $m on $b failed at stage=${FROZEN_FAILED_STAGE:-qualityGate}"
+            if [ "$FROZEN_FAILED_STAGE" = record_candidate ] && [ "${GATE_EVIDENCE_UNAVAILABLE:-false}" = true ]; then LAND_MESSAGE+=" (attempt unavailable)"; fi
+            return 1
         fi
         wt_strong_intent "$m" "$b" || return 1
         LAND_N_PATHS=0
