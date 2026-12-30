@@ -106,11 +106,12 @@ function repo(name,{task=TASK,sub='',settings={}}={}){
   return {name,top,dir,task,W,branch:'refs/heads/moe/task/'+task,
     ws:(o={})=>JSON.stringify({mode:'worktree',path:W,branch:'moe/task/'+task,target:'main',...o})};
 }
-// A commit made with plumbing (HEAD's tree plus files), so the control checkout never moves.
+// A commit made with plumbing (HEAD's tree plus files; null deletes one), so the control checkout never moves.
 function commitOn(p,ref,files,base='HEAD'){
   const env={GIT_INDEX_FILE:path.join(root,p.name+'.index')};
   git(p.top,'read-tree',base,{env});
   for(const [f,b] of Object.entries(files)){
+    if(b===null){git(p.top,'update-index','--force-remove','--',f,{env});continue;}
     const blob=git(p.top,'hash-object','-w','--stdin',{input:b}).trim();
     git(p.top,'update-index','--add','--cacheinfo',`100644,${blob},${f}`,{env});
   }
@@ -1434,6 +1435,22 @@ async function wtResume(){
   assert.deepEqual([parents(p.top,c),['src/a.txt','src/m.txt','src/p.txt','.gemini/g.md'].map(f=>git(p.top,'show',`${c}:${f}`)),parents(p.top,l2)[1],mh(),retryOf(p),finals(p)],
     [[b],['resolved\n','main m\n','partial\n','main g\n'],b,null,null,[['landed',c]]],'the resolved landing'+tail(r.log));
 }
+// The resume's merge brings in B's deletion of a file that T still has. The landing index starts from that merge, so it
+// has no entry left to remove: the deletion lands with the merge and is no staging drop, which would refuse it whole.
+async function wtResumeDeleted(){
+  const p=repo('wt-resume-deleted',{settings:LANDS});
+  commitOn(p,'refs/heads/main',{'src/gone.txt':'old\n'});
+  await landRun(p,'wt-resume-deleted-0',{'src/a.txt':'task a\n'});
+  const t=revOf(p.top,p.branch),b=commitOn(p,'refs/heads/main',{'src/a.txt':'main a\n','src/gone.txt':null},mainOf(p)),
+    names=x=>git(p.top,'ls-tree','--name-only',x,'src/').trim().split('\n');
+  let r=await landRun(p,'wt-resume-deleted-1',{},REVIEW);
+  assert.deepEqual([names(t),names(b),(retryOf(p)||{}).paths],[['src/a.txt','src/gone.txt'],['src/a.txt'],['src/a.txt']],
+    'wt-resume-deleted-1: T without the file, B with it, or no conflict-routed landingRetry'+tail(r.log));
+  r=await landRun(p,'wt-resume-deleted-2',{'src/a.txt':'resolved\n'},REVIEW);
+  const c=mainOf(p);
+  assert.deepEqual([parents(p.top,c),git(p.top,'show',c+':src/a.txt'),names(c),revOf(p.W,'MERGE_HEAD'),git(p.W,'status','--porcelain'),retryOf(p),finals(p)],
+    [[b],'resolved\n',['src/a.txt'],null,'',null,[['landed',c]]],'wt-resume-deleted-2: the landing with B\'s deletion'+tail(r.log));
+}
 // A non-conflict unlanded route (gate) stores no paths, so the resume's conflict is outside landingRetry.paths: only the
 // `--diff-filter=U` half of L2's marker scan can catch the markers a completion keeps there (task-c6436215).
 async function wtResumeUnmerged(){
@@ -2048,7 +2065,7 @@ Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link
   'wt-replay-peer':()=>wtReplayPeer('cleanup'),'wt-replay-replace':()=>wtReplayPeer('replace'),
   'wt-serena-yml':wtSerenaYml,'serena-ignore':serenaIgnore,'serena-ignore-off':serenaIgnoreOff,'serena-ignore-wt':serenaIgnoreWt,
   'wt-contention':wtContention,'lease-units':leaseUnits,'lease-retry':leaseRetry,'wt-gate':wtGate,'wt-lease-fails':wtLeaseFails,'wt-lease-signal':wtLeaseSignal,
-  'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
+  'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-deleted':wtResumeDeleted,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
   'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-no-change':wtQaNoChange,'wt-qa-park':wtQaPark,codes});
 cases['wt-follow-lock']=wtFollowLock;
 cases['wt-settings']=wtSettings;
