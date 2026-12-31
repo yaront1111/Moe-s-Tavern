@@ -12954,7 +12954,19 @@ PYEOF
         # Do NOT "fix" this by raising the limit: MAX_TASK_LIST_LIMIT is 500,
         # which only moves the same silent cliff further out.
         POSTFLIGHT_CTX_ARGS=$($PYTHON_CMD -c "import json,sys; print(json.dumps({'taskId':sys.argv[1]}))" "$PREFLIGHT_TASK_ID" 2>/dev/null || true)
-        POSTFLIGHT_CTX=$(moe_rpc_unserved get_context "$POSTFLIGHT_CTX_ARGS" 2>/dev/null || echo "")
+        # A lost reply can leave a REVIEW with only a task-branch checkpoint.
+        # moe_rpc writes daemon refusals to stderr. Retry only a silent failure,
+        # not a refusal. Both replies go through the same id guard below.
+        if ! POSTFLIGHT_CTX=$(moe_rpc_unserved get_context "$POSTFLIGHT_CTX_ARGS" 2>&1); then
+            if [ -z "$POSTFLIGHT_CTX" ] && [ -n "$POSTFLIGHT_CTX_ARGS" ]; then
+                RETRY_CTX_ARGS=$($PYTHON_CMD -c "import json,sys; print(json.dumps({'taskId':sys.argv[1],'sections':['task.id','task.status','task.reopenCount','task.implementationPlan','task.isEpicFinal','epic.id']}))" "$PREFLIGHT_TASK_ID" 2>/dev/null || true)
+                if [ -n "$RETRY_CTX_ARGS" ]; then
+                    POSTFLIGHT_CTX=$(moe_rpc_unserved get_context "$RETRY_CTX_ARGS" 2>/dev/null) || POSTFLIGHT_CTX=""
+                fi
+            else
+                POSTFLIGHT_CTX=""
+            fi
+        fi
         FINAL_STATUS=""
         FINAL_REOPEN_COUNT="0"
         IS_EPIC_FINAL="true"
@@ -13076,11 +13088,11 @@ except Exception:
         # agent simply didn't finish); an unresolved status is loud on stdout
         # AND in chat. Best-effort throughout: it must never abort the loop.
         if [ -n "$STATUS_LOOKUP_ERROR" ]; then
-            echo -e "${YELLOW}[WARN]${NC} post-flight status lookup failed for task $PREFLIGHT_TASK_ID: $STATUS_LOOKUP_ERROR. Cannot tell whether it reached REVIEW, so auto-commit+push is being skipped -- check the working tree and commit manually."
+            echo -e "${YELLOW}[WARN]${NC} post-flight status lookup failed for task $PREFLIGHT_TASK_ID: $STATUS_LOOKUP_ERROR. No completion. Check the session result for a status=UNKNOWN checkpoint."
             if [ -n "${GENERAL_CHANNEL_ID:-}" ]; then
                 STATUS_CHAT_ARGS=$($PYTHON_CMD -c "import json,sys; print(json.dumps({'channel':sys.argv[1],'workerId':sys.argv[2],'content':sys.argv[3]}))" \
                     "$GENERAL_CHANNEL_ID" "$WORKER_ID" \
-                    "PUSH-BLOCKED: post-flight status lookup failed for task $PREFLIGHT_TASK_ID ($STATUS_LOOKUP_ERROR); auto-commit skipped and the work may be sitting uncommitted" 2>/dev/null || true)
+                    "PUSH-BLOCKED: post-flight status lookup failed for task $PREFLIGHT_TASK_ID ($STATUS_LOOKUP_ERROR); @governors check the session result for a status=UNKNOWN checkpoint, not a completion" 2>/dev/null || true)
                 moe_rpc chat_send "$STATUS_CHAT_ARGS" > /dev/null 2>&1 || true
             fi
         fi

@@ -12616,6 +12616,15 @@ $mentionsJson
         $statusLookupError = $null
         try {
             $ctxResp = Invoke-MoeRpcUnserved -Tool "get_context" -Args @{ taskId = $preflightTaskId }
+            # A lost reply can leave a REVIEW with only a task-branch checkpoint.
+            # Retry the read once, never a daemon refusal. Keep the same id guard
+            # and include the plan for the resume budget and epic fields for the gate.
+            if ($null -eq $ctxResp -and $script:MoeRpcFailure -in @('transport', 'invalid payload')) {
+                $ctxResp = Invoke-MoeRpcUnserved -Tool "get_context" -Args @{
+                    taskId = $preflightTaskId
+                    sections = @('task.id', 'task.status', 'task.reopenCount', 'task.implementationPlan', 'task.isEpicFinal', 'epic.id')
+                }
+            }
             $matched = if ($ctxResp) { $ctxResp.task } else { $null }
             if (-not $matched -or -not $matched.id) {
                 $statusLookupError = "get_context returned no task"
@@ -12682,13 +12691,13 @@ $mentionsJson
         # agent simply didn't finish); an unresolved status is loud on stdout
         # AND in chat. Best-effort throughout: it must never abort the loop.
         if ($statusLookupError) {
-            Write-Host "[WARN] post-flight status lookup failed for task ${preflightTaskId}: $statusLookupError. Cannot tell whether it reached REVIEW, so auto-commit+push is being skipped — check the working tree and commit manually." -ForegroundColor Yellow
+            Write-Host "[WARN] post-flight status lookup failed for task ${preflightTaskId}: $statusLookupError. No completion. Check the session result for a status=UNKNOWN checkpoint." -ForegroundColor Yellow
             if ($generalChannelId) {
                 try {
                     Invoke-MoeRpc -Tool "chat_send" -Args @{
                         channel  = $generalChannelId
                         workerId = $WorkerId
-                        content  = "PUSH-BLOCKED: post-flight status lookup failed for task ${preflightTaskId} ($statusLookupError); auto-commit skipped and the work may be sitting uncommitted"
+                        content  = "PUSH-BLOCKED: post-flight status lookup failed for task ${preflightTaskId} ($statusLookupError); @governors check the session result for a status=UNKNOWN checkpoint, not a completion"
                     } | Out-Null
                 } catch {}
             }
