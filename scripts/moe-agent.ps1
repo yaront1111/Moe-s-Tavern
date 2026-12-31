@@ -3279,16 +3279,30 @@ function Test-MoeTaskBranchLanded([string]$Top, [string]$Ref, [string]$TaskId) {
     return ($t.Length -gt 0 -and "$(@($merged.Out) | Select-Object -First 1)" -ceq $t)
 }
 
-# Refuse this worker seat before any CLI launch: print the code, park the task
-# with one moe.report_blocked, stop the sidecar and exit 1 (the pass's finally
-# deregisters, as for MOE_CLI_ARGV_REJECTED). `exit` is flow control, so no
-# catch swallows it. Twin: worktree_stop.
-function Stop-MoeWorktreeSeat([string]$Code, [string]$Detail) {
+# Refuse this task before any CLI launch. Only the W/.moe guard can return,
+# and only after the daemon parked the row and freed this looping worker.
+# All other refusals exit 1 (the pass's finally deregisters). Twin: worktree_stop.
+function Stop-MoeWorktreeSeat([string]$Code, [string]$Detail, [bool]$Reused = $false) {
     Write-Host "[ERROR] ${Code}: $Detail" -ForegroundColor Red
     $blocked = $null
     try { $blocked = Invoke-MoeRpc -Tool 'report_blocked' -Args @{ taskId = $preflightTaskId; workerId = $WorkerId; reason = "${Code}: $Detail" } } catch { $blocked = $null }
     if ($null -eq $blocked) { Write-Host "[WARN] moe.report_blocked failed for $preflightTaskId; the seat stops anyway." -ForegroundColor Yellow }
     Stop-HeartbeatSidecar
+    if ($Code -ceq 'MOE_WORKTREE_MOE_PRESENT' -and $Reused -and $loopEnabled -and $blocked -is [pscustomobject]) {
+        $handoff = $blocked.sessionHandoff
+        if ($blocked.success -is [bool] -and $blocked.success -and
+            $blocked.seatFreed -is [bool] -and $blocked.seatFreed -and
+            $blocked.taskId -is [string] -and $blocked.taskId -ceq $preflightTaskId -and
+            $blocked.taskStatus -is [string] -and $blocked.taskStatus -ceq 'BLOCKED' -and
+            $blocked.workerStatus -is [string] -and $blocked.workerStatus -ceq 'IDLE' -and
+            $handoff -is [pscustomobject] -and $handoff.action -is [string] -and $handoff.action -ceq 'END_SESSION' -and
+            $handoff.workerId -is [string] -and $handoff.workerId -ceq $WorkerId -and
+            $handoff.taskId -is [string] -and $handoff.taskId -ceq $preflightTaskId) {
+            Write-Host "[worktree] Parked $preflightTaskId for inspection; continuing with a fresh pre-flight."
+            $script:MoeWorktreeParked = $true
+            return
+        }
+    }
     exit 1
 }
 
@@ -3651,7 +3665,9 @@ function Install-MoeTaskWorktree([string]$Top, [string]$W, [string]$Branch, [str
     }
     $dotMoe = Join-Path $W '.moe'
     if ((Test-Path -LiteralPath $dotMoe) -or (Test-MoeSymlink $dotMoe)) {
-        Stop-MoeWorktreeSeat 'MOE_WORKTREE_MOE_PRESENT' "$W/.moe exists; a worktree never holds .moe files, so a human must inspect it"
+        # A fresh sparse checkout that contains .moe could fail for every task.
+        Stop-MoeWorktreeSeat 'MOE_WORKTREE_MOE_PRESENT' "$W/.moe exists; a worktree never holds .moe files, so a human must inspect it" -Reused (-not ($added -or $finish))
+        return
     }
     $script:MoeWtMode = 'worktree'; $script:MoeWtPath = $W; $script:MoeWtBranch = $Branch; $script:MoeWtTarget = $Target
     Write-Host "[worktree] $verb $W on $Branch"
@@ -11321,8 +11337,12 @@ If moe.wait_for_task returns hasChatMessage:true, call moe.chat_read on chatMess
 
     # -------- Worktree provisioning (worker seats; design §1) --------
     # Before the pre-flight baseline, so a refusal leaves no fresh baseline; not
-    # gated on autoCommit. Provisions W or stops the seat (Initialize-MoeWorktree).
-    if ($AutoClaim -and $preflightOk -and $preflightTaskId -and $Role -eq 'worker') { Initialize-MoeWorktree $preflightTaskId $claim $preflightContext }
+    # gated on autoCommit. Never start a baseline or CLI for a parked row.
+    if ($AutoClaim -and $preflightOk -and $preflightTaskId -and $Role -eq 'worker') {
+        $script:MoeWorktreeParked = $false
+        Initialize-MoeWorktree $preflightTaskId $claim $preflightContext
+        if ($script:MoeWorktreeParked) { continue }
+    }
     # REVIEW claims are always shared: QA relies on the pre-claim settings gate.
     if ($script:MoeVmRoute -and $Role -eq 'worker' -and $preflightOk -and $preflightTaskId -and $script:MoeWtMode -cne 'worktree') {
         Stop-MoeVerifiedLocalSeat MOE_VERIFIED_LOCAL_SHARED_MODE_UNSUPPORTED "the claim for $preflightTaskId is in shared mode; the VM route runs only in worktree mode, so no job runs."

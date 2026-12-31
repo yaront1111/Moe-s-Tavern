@@ -52,6 +52,67 @@ const engines = windows
   ? [['bash', 'C:/Program Files/Git/bin/bash.exe'], ['powershell', 'powershell.exe'], ['pwsh', 'pwsh.exe']]
   : [['bash', '/bin/bash']];
 
+// Run the real refusal, W/.moe guard and loop dispatch without a daemon or CLI.
+// A second pass stands for a fresh claim of an unrelated, healthy task.
+for (const [engine, executable] of engines) {
+  test(`${engine}: a parked worktree skips the unsafe task without stopping the worker loop`, t => {
+    const bash = engine === 'bash';
+    const src = bash ? sh : ps;
+    const stop = between(src, bash ? 'worktree_stop() {' : 'function Stop-MoeWorktreeSeat(', '\n}\n') + '\n}';
+    const guard = between(src, bash ? '    if [ -e "$w/.moe" ]' : "    $dotMoe = Join-Path $W '.moe'", '\n}\n');
+    const dispatch = between(src, '    # -------- Worktree provisioning', '    # REVIEW claims');
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe-blocked-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(path.join(dir, '.moe'));
+    const file = path.join(dir, bash ? 'check.sh' : 'check.ps1');
+    writeFileSync(file, bash ? `set -e
+ROLE=worker AUTO_CLAIM=true PREFLIGHT_OK=true WORKER_ID=worker-a LOOP_ENABLED=$1 added=$2 finish=false
+PYTHON_CMD=${windows ? 'python' : 'python3'} RED='' NC='' YELLOW='' w=.
+exec 3>&1
+moe_rpc() { echo "$1" >&3; echo "$REPLY_JSON"; }
+stop_heartbeat_sidecar() { :; }
+${stop}
+provision_worktree() {
+    if [ "$PREFLIGHT_TASK_ID" = task-b ]; then return; fi
+${guard}
+}
+for PREFLIGHT_TASK_ID in task-a task-b; do
+${dispatch}
+    echo "launch:$PREFLIGHT_TASK_ID"
+done` : `\ufeff$ErrorActionPreference = 'Stop'
+$Role = 'worker'; $AutoClaim = $preflightOk = $true; $WorkerId = 'worker-a'; $W = '.'
+$loopEnabled = $args[0] -eq 'true'; $added = $args[1] -eq 'true'; $finish = $false
+function Invoke-MoeRpc { param([string]$Tool) [Console]::WriteLine($Tool); $env:REPLY_JSON | ConvertFrom-Json }
+function Stop-HeartbeatSidecar {}
+${stop}
+function Initialize-MoeWorktree {
+    if ($preflightTaskId -eq 'task-b') { return }
+${guard}
+}
+foreach ($preflightTaskId in 'task-a','task-b') {
+${dispatch}
+    "launch:$preflightTaskId"
+}`);
+    const handoff = { action: 'END_SESSION', workerId: 'worker-a', taskId: 'task-a' };
+    const ok = { success: true, taskId: 'task-a', taskStatus: 'BLOCKED', workerStatus: 'IDLE', seatFreed: true, sessionHandoff: handoff };
+    for (const [reply, loop, expected, added = false] of [
+      [ok, true, 0], [ok, false, 1], [{ success: true }, true, 1],
+      [ok, true, 1, true], [{ ...ok, workerStatus: 'CODING' }, true, 1],
+      [{ ...ok, taskStatus: 'WORKING' }, true, 1], [{ ...ok, seatFreed: false }, true, 1],
+      [{ ...ok, seatFreed: 'true' }, true, 1], [{ ...ok, taskId: 'task-b' }, true, 1],
+      [{ ...ok, sessionHandoff: { ...handoff, workerId: 'worker-b' } }, true, 1],
+    ]) {
+      const args = bash ? ['--noprofile', '--norc', './check.sh'] : ['-NoProfile', '-NonInteractive', '-File', file];
+      const r = spawnSync(executable, [...args, String(loop), String(added)], { encoding: 'utf8', cwd: dir, timeout: 20000,
+        env: { ...baseEnv, REPLY_JSON: JSON.stringify(reply) } });
+      const out = r.stdout + r.stderr;
+      assert.equal(r.status, expected, out);
+      assert.match(out, /MOE_WORKTREE_MOE_PRESENT/);
+      assert.deepEqual(out.match(/^report_blocked$|^launch:.*$/gm), expected ? ['report_blocked'] : ['report_blocked', 'launch:task-b'], out);
+    }
+  });
+}
+
 function render(engine, executable, options = {}) {
   const o = { role: 'worker', cli: 'claude', interactive: false, loop: true, auto: true, claimed: false, noTask: true, resume: false, claimFailed: false, entryFailed: false, ...options };
   const bool = value => String(value);

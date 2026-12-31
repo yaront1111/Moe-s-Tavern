@@ -303,7 +303,7 @@ Codes a worktree-mode wrapper prints (`[ERROR]` codes also park the task through
 | `MOE_WORKTREE_MODE_MISMATCH` | A claim's mode disagrees with the bytes: a shared-mode claim whose `moe/task/<id>` holds worktree bytes, or task commits on another ref that the target lacks, recorded after the task's last completion on the target (an epic or PR head recorded before that landing does not count). Land or rescue them first. The seat stops. |
 | `MOE_WORKTREE_CREATE_FAILED` | W could not be created or reused: the target is not a local branch, W is registered on another ref, `git worktree list` or `ls-tree` failed. The seat stops. |
 | `MOE_WORKTREE_PATH_TOO_LONG` | W plus its longest path exceeds 240 characters and `core.longpaths` is off. The seat stops. |
-| `MOE_WORKTREE_MOE_PRESENT` | W contains `.moe`. A human must inspect it; the seat stops, removal and the sweep refuse it. |
+| `MOE_WORKTREE_MOE_PRESENT` | W contains `.moe`. A human must inspect it. No CLI runs there; removal and the sweep refuse it. On reuse only, a looping worker returns to pre-flight if the daemon confirms the row is blocked and this seat is free. Otherwise the seat stops. |
 | `MOE_WORKTREE_CONFIG_RETRY` | Info: `.git/config` was locked by another git process; the pre-flight step retries (up to 5). |
 | `MOE_WORKTREE_LINK_FAILED` | A shared link into W (Serena memory, skills) could not be made; nothing is changed, and Serena is off for that launch. |
 | `MOE_WORKTREE_SERENA_OUTSIDE` | The configured Serena root is outside the control checkout, so Serena does not see W. |
