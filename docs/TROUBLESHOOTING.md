@@ -751,16 +751,15 @@ paginated away; the epic-final check that drives `qualityGate` scope uses a sepa
 siblings. Raising the unscoped limit is *not* a fix — `MAX_TASK_LIST_LIMIT` is 500, so that only
 moves the same silent cliff further out.
 
-Two sharp edges worth knowing if you touch this code: `get_context`'s task projection carries no
-`epicId` and no `order` (the resolved `epic` object comes back alongside it), and an unresolvable
-`taskId` **falls back to the caller's own current task** rather than erroring — so the wrapper checks
-`task.id` against the id it asked for and treats a mismatch as a failed lookup.
+If the proxy loses the reply, the wrapper asks once more for just the fields it needs. It does
+not retry a daemon refusal. Older daemons could return the caller's current task for an unknown
+id. On either read the wrapper checks `task.id` and rejects a different task.
 
-A failed lookup is no longer indistinguishable from "the task genuinely isn't in REVIEW". It now
-prints `[WARN] post-flight status lookup failed for task <id>: …` and posts a
-`PUSH-BLOCKED: post-flight status lookup failed for task <id>` message to `#general` — and still lands
-a `wip(… status=UNKNOWN …)` checkpoint, because the task id is certain even when its status is not. A
-real non-REVIEW status lands a `wip(...)` checkpoint instead of the old quiet no-op.
+If the lookup still fails, the wrapper prints `[WARN] post-flight status lookup failed for task <id>`
+and tags `@governors` in a `PUSH-BLOCKED:` message in `#general`. Check the following session-end
+message and `task.commits`. A `status=UNKNOWN` checkpoint on the task branch preserves work, but is
+not a completion on the delivery branch. If a worker submitted the task for review and only that
+checkpoint landed, it needs a worker session to finish the landing before QA can review it.
 
 **Note:** the fleet runs the wrapper scripts and launcher bundled into the **installed** plugin, not
 the ones in your working tree. Fixing this in the repo does nothing until you rebuild and reinstall:

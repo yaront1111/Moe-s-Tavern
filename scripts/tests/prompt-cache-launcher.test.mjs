@@ -322,6 +322,62 @@ for (const [ext, engine] of engines) {
 }
 
 for (const [ext, engine] of engines) {
+  test(`${engine}: retry a lost post-flight read once, not a refusal or foreign task`, t => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'moe postflight '));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const source = read(ext);
+    const lookup = between(source, ext === 'ps1' ? '        $statusLookupError = $null' : '        POSTFLIGHT_CTX_ARGS=', '        # A lookup that FAILED');
+    const reply = '{"task":{"id":"task-t","status":"REVIEW","reopenCount":2,"isEpicFinal":false}}';
+    const other = reply.replace('task-t', 'task-foreign');
+    const cases = 'ok lost refused foreign wrongretry down';
+    const result = ext === 'ps1' ? runPs(engine, dir, 'lookup.ps1', `
+function Update-ResumeBudgetOnProgress {}
+function Invoke-MoeRpcUnserved {
+    param([Parameter(Mandatory)][string]$Tool, [object]$Args)
+    if ($Tool -ne 'get_context' -or $Args.taskId -ne 'task-t') { throw 'wrong lookup' }
+    if ($Args.sections) {
+        if ($case -eq 'wrongretry') { return '${other}' | ConvertFrom-Json }
+        if ($case -ne 'down') { return '${reply}' | ConvertFrom-Json }
+    }
+    if ($case -eq 'ok') { return '${reply}' | ConvertFrom-Json }
+    if ($case -eq 'foreign') { return '${other}' | ConvertFrom-Json }
+    $script:MoeRpcFailure = if ($case -eq 'refused') { 'daemon refusal' } else { 'transport' }
+    return $null
+}
+$preflightTaskId = 'task-t'
+foreach ($case in '${cases}'.Split(' ')) {
+    $finalStatus = ''; $finalReopenCount = 0; $isEpicFinal = $true
+    ${lookup}
+    if ($statusLookupError) { 'failed' } else { "$finalStatus $finalReopenCount $isEpicFinal" }
+}`) : runSh(engine, dir, 'lookup.sh', `
+rearm_resume_on_progress() { :; }
+moe_rpc_unserved() {
+    [[ "$1" == get_context && "$2" == *task-t* ]] || return 1
+    if [[ "$2" == *sections* ]]; then
+        if [ "$mode" = wrongretry ]; then echo '${other}'; return; fi
+        if [ "$mode" != down ]; then echo '${reply}'; return; fi
+    fi
+    case "$mode" in
+        ok) echo '${reply}' ;;
+        foreign) echo '${other}' ;;
+        refused) echo "MCP daemon refusal" >&2; return 1 ;;
+        *) return 1 ;;
+    esac
+}
+PREFLIGHT_TASK_ID=task-t
+for mode in ${cases}; do
+    ${lookup}
+    if [ -n "$STATUS_LOOKUP_ERROR" ]; then echo failed; else echo "$FINAL_STATUS $FINAL_REOPEN_COUNT $IS_EPIC_FINAL"; fi
+done`);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.deepEqual(result.stdout.trim().toLowerCase().split(/\r?\n/),
+      ['review 2 false', 'review 2 false', 'failed', 'failed', 'failed', 'failed']);
+    assert.match(source, /PUSH-BLOCKED: post-flight status lookup failed .*@governors.*status=UNKNOWN/);
+    assert.doesNotMatch(source, /post-flight status lookup failed .*commit manually/);
+  });
+}
+
+for (const [ext, engine] of engines) {
   if (ext !== 'ps1') continue;
   test(`${engine}: Codex manual launches still receive private context`, t => {
     const dir = mkdtempSync(path.join(tmpdir(), 'moe manual cache '));
