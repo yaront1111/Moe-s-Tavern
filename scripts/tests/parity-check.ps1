@@ -94,7 +94,7 @@ $required = [ordered]@{
         'MOE_COMPACT_WINDOW_DEFAULT', 'CLAUDE_CODE_PLUGIN_DIRS', 'MOE_DISABLE_COMPACTION_KEEPER', 'MOE_DISABLE_ACCOUNT_SWITCH_MOD',
         'MOE_CLAUDE_DEFAULT_EFFORT', 'ENABLE_CLAUDEAI_MCP_SERVERS', 'MOE_SEAT_AUTO_MEMORY', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
         'CLAUDE_CONFIG_DIR', 'MOE_ACCOUNT_ID', 'MOE_ACCOUNT_SAMPLE_FILE')
-    'launch-failure prose' = @('run the printed Command by hand', 'a CLI auto-update dropped a flag the wrapper passes')
+    'launch-failure prose' = @('compare the flags with the installed CLI help', 'Refer policy refusals for human review; do not retry them.')
     # Launch outage prose: the local lines, the @governors line, the launch
     # probe's prompt and the release's handoff note (what the next claimer
     # reads, and what releaseTask.ts must never count as an empty-progress
@@ -110,9 +110,9 @@ $required = [ordered]@{
         'This is a launch probe for workerId=',
         'after repeated launch failures: the wrapper launched it to see whether this CLI starts at all, and no task is bound to it (no task baseline or delivery tracking). If routed mentions are supplied, reply to each via moe.chat_send; otherwise reply OK. Then end your turn immediately.',
         ' Launch outage over: claiming resumes.', ': launch outage over, claiming resumes.',
-        'seat launch outage', "Seat outage, not a task refusal: this seat's CLI exited within ",
-        '), so this seat did no work in those launches; earlier progress on the task ', '(completed steps, commits, handoff notes) is untouched.',
-        'Everything the task had left before those launches: continue from its context, completed steps and earlier handoffs.', 'NO_ANSWER')
+        'seat launch outage', "Early exits: this seat's CLI exited within ",
+        '). Exit timing alone does not establish cause or progress. ', 'Check the terminal error and task history.',
+        'Verify completed steps, commits and handoffs. Refer policy refusals for human review; do not retry them.', 'NO_ANSWER')
     'resume-budget prose' = @('resume budget re-armed')
     # Verified-local VM route (CQ-M07m/M07n): the readiness read, the claim
     # marker, the seat CLI and account helper verbs, the job outcome marker and

@@ -3966,7 +3966,7 @@ else {
                     $scopeZSeatBad = @($scopeZSeatFile | Where-Object { $_.IndexOf($tempRoot.Replace('\', '/'), [System.StringComparison]::OrdinalIgnoreCase) -lt 0 })
                     if ($scopeZSeatFile.Count -lt 1 -or $scopeZSeatBad.Count -gt 0) { Write-Host ($scopeZArgs -join ' '); throw 'SCENARIO Z FAILED: the per-seat model_instructions_file override must point under $env:TEMP with forward slashes' }
                     if (-not $scopeZText.Contains('--yolo') -or -not $scopeZText.Contains("-c mcp_servers.moe={command=") -or -not $scopeZText.Contains("MOE_WORKER_ID='worker-scope-z'}}") -or -not $scopeZText.Contains('-c approvals_reviewer=user exec --json -C')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: the Command banner must show the seat override, JSON mode, the reviewer pin and --yolo' }
-                    if (-not $scopeZText.Contains('run the printed Command by hand')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: a fast non-zero exit must print the launch-failure argv hint' }
+                    if (-not $scopeZText.Contains('compare the flags with the installed CLI help')) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: a fast non-zero exit must print the launch-failure argv hint' }
                     if (-not (Test-Path -LiteralPath $scopeZConfig)) { Write-Host $scopeZText; throw 'SCENARIO Z FAILED: .codex/config.toml was not written' }
                     $scopeZToml = [System.IO.File]::ReadAllText($scopeZConfig)
                     foreach ($needle in @('[mcp_servers.moe]', '[mcp_servers.moe.env]', 'startup_timeout_sec = 120', 'tool_timeout_sec = 720', 'model_instructions_file = "agent-instructions.md"', 'model_reasoning_effort = "xhigh"', 'default_tools_approval_mode = "approve"')) {
@@ -4668,7 +4668,7 @@ if (mode === 'link') fs.symlinkSync('crlf-copy.txt', f, 'file');
                 # single-shot seat running. Run 1: the third fast exit releases
                 # the held task exactly once, and only AFTER that iteration's
                 # landing (its record_commit comes first), unforced, fenced by
-                # the pinned attempt, with a "Seat outage, not a task refusal:"
+                # the pinned attempt, with an "Early exits:"
                 # handoff that releaseTask.ts's refusal cascade cannot count; the
                 # @governors line says the task was released; the next iteration
                 # calls no claim_next_task and launches a taskless probe; that
@@ -4745,18 +4745,20 @@ try {
   assert.equal(rel.attemptId, 'attempt-postflight', 'the release must carry the pinned attempt');
   assert.equal(rel.generation, 7);
   const done = rel.handoffNote && rel.handoffNote.whatIsDone;
-  assert.ok(typeof done === 'string' && done.startsWith('Seat outage, not a task refusal:'), `whatIsDone: ${done}`);
+  assert.ok(typeof done === 'string' && done.startsWith('Early exits:'), `whatIsDone: ${done}`);
   // releaseTask.ts isEmptyProgressHandoff: these shapes feed the BACKLOG refusal cascade.
   const lowered = done.trim().toLowerCase();
   assert.ok(!['nothing', 'none', 'n/a', 'na'].includes(lowered) && !/^nothing\b/.test(lowered) && !/^no progress\b/.test(lowered),
     'whatIsDone reads as an empty-progress refusal');
-  for (const text of [`exited within ${failSec}s of launch 3 times in a row (last exit code 1)`, 'did no work', 'is untouched']) {
+  for (const text of [`exited within ${failSec}s of launch 3 times in a row (last exit code 1)`, 'Exit timing alone does not establish cause or progress.', 'Check the terminal error']) {
     assert.ok(done.includes(text), `whatIsDone lacks '${text}': ${done}`);
   }
   assert.ok(typeof rel.handoffNote.whatRemains === 'string' && rel.handoffNote.whatRemains.trim(), 'whatRemains is required');
   assert.ok(!chat.some((c) => c.includes('keeps its task; no release needed')), 'the outage line still says the task is kept');
   said(`@governors ${worker}: CLI exits within ${failSec}s of launch (exit 1, 3 in a row)`);
-  said('a CLI auto-update dropped a flag the wrapper passes');
+  said('Refer policy refusals for human review; do not retry them.');
+  assert.ok(!chat.some(c => c.includes('not a task problem')), 'an exit code is not a diagnosis');
+  assert.ok(rel.handoffNote.whatRemains.includes('do not retry them.'));
   said('this seat claims no new task until a launch probe succeeds (probes back off up to 1s, next in 1s)');
   said('Launch outage over: claiming resumes.');
   has('entering launch outage mode');

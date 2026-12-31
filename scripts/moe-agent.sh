@@ -9641,7 +9641,7 @@ COPILOT_EFFORT_RELAUNCH=false
 # STEP_LEASE_HELD or ATTEMPT_SUPERSEDED mean the row is not this seat's to
 # drop. whatIsDone must not read as an empty-progress handoff (releaseTask.ts
 # isEmptyProgressHandoff: "nothing", "none", "no progress ..."): three of those
-# in 24h park the task in BACKLOG, and a seat outage is not a task refusal.
+# in 24h park the task in BACKLOG. A fast exit alone proves neither progress nor refusal.
 # Twin: Invoke-MoeLaunchOutageRelease.
 launch_outage_release() {
     local args err
@@ -9650,10 +9650,10 @@ launch_outage_release() {
 import json, sys
 task, worker, aid, gen, sec, streak, code = sys.argv[1:]
 p = {'taskId': task, 'workerId': worker, 'reason': 'seat launch outage', 'handoffNote': {
-    'whatIsDone': ("Seat outage, not a task refusal: this seat's CLI exited within %ss of launch %s times in a row "
-                   "(last exit code %s), so this seat did no work in those launches; earlier progress on the task "
-                   "(completed steps, commits, handoff notes) is untouched." % (sec, streak, code)),
-    'whatRemains': 'Everything the task had left before those launches: continue from its context, completed steps and earlier handoffs.'}}
+    'whatIsDone': ("Early exits: this seat's CLI exited within %ss of launch %s times in a row "
+                   "(last exit code %s). Exit timing alone does not establish cause or progress. "
+                   "Check the terminal error and task history." % (sec, streak, code)),
+    'whatRemains': 'Verify completed steps, commits and handoffs. Refer policy refusals for human review; do not retry them.'}}
 if aid and gen.isdigit():
     p['attemptId'] = aid
     p['generation'] = int(gen)
@@ -12881,9 +12881,9 @@ PYEOF
         if [ "$LAUNCH_BACKOFF_POW" -gt 10 ]; then LAUNCH_BACKOFF_POW=10; fi
         LAUNCH_FAIL_BACKOFF_SEC=$(( LAUNCH_BACKOFF_BASE_SEC * (1 << LAUNCH_BACKOFF_POW) ))
         if [ "$LAUNCH_FAIL_BACKOFF_SEC" -gt "$LAUNCH_BACKOFF_MAX_SEC" ]; then LAUNCH_FAIL_BACKOFF_SEC="$LAUNCH_BACKOFF_MAX_SEC"; fi
-        echo -e "${YELLOW}[launch-failure]${NC} CLI exited $CLI_EXIT_FOR_LAUNCH after ${CLI_ELAPSED_SEC}s, before doing any work (streak $LAUNCH_FAIL_STREAK): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). Not counted against the resume budget; next relaunch in ${LAUNCH_FAIL_BACKOFF_SEC}s."
+        echo -e "${YELLOW}[launch-failure]${NC} CLI exited $CLI_EXIT_FOR_LAUNCH after ${CLI_ELAPSED_SEC}s (streak $LAUNCH_FAIL_STREAK). Check the terminal error. For exit 2, compare the flags with the installed CLI help. Not counted against the resume budget; next relaunch in ${LAUNCH_FAIL_BACKOFF_SEC}s."
         if [ "$LAUNCH_FAIL_STREAK" -eq 3 ]; then
-            LAUNCH_FAIL_HEAD="@governors $WORKER_ID: CLI exits within ${LAUNCH_FAIL_SEC}s of launch (exit $CLI_EXIT_FOR_LAUNCH, $LAUNCH_FAIL_STREAK in a row) - provider usage limit, credential problem, or an argv the installed CLI rejects (exit 2: a CLI auto-update dropped a flag the wrapper passes), not a task problem."
+            LAUNCH_FAIL_HEAD="@governors $WORKER_ID: CLI exits within ${LAUNCH_FAIL_SEC}s of launch (exit $CLI_EXIT_FOR_LAUNCH, $LAUNCH_FAIL_STREAK in a row). Check the terminal error. Exit timing alone does not establish cause or progress. Refer policy refusals for human review; do not retry them."
             # VM seats cannot run a taskless recovery probe. Keep their task
             # and use the same bounded backoff plus one escalation below. So
             # does a seat claude stopped at the usage limit: the limit resets on

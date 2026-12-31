@@ -9445,13 +9445,13 @@ $script:CopilotEffortRelaunch = $false
 # STEP_LEASE_HELD or ATTEMPT_SUPERSEDED mean the row is not this seat's to
 # drop. whatIsDone must not read as an empty-progress handoff (releaseTask.ts
 # isEmptyProgressHandoff: "nothing", "none", "no progress ..."): three of those
-# in 24h park the task in BACKLOG, and a seat outage is not a task refusal.
+# in 24h park the task in BACKLOG. A fast exit alone proves neither progress nor refusal.
 # Twin: launch_outage_release.
 function Invoke-MoeLaunchOutageRelease([string]$TaskId) {
     $script:LaunchOutageReleaseCode = 'NO_ANSWER'
     $note = @{
-        whatIsDone  = "Seat outage, not a task refusal: this seat's CLI exited within ${launchFailSec}s of launch $($script:LaunchFailStreak) times in a row (last exit code $cliExitForLaunch), so this seat did no work in those launches; earlier progress on the task (completed steps, commits, handoff notes) is untouched."
-        whatRemains = 'Everything the task had left before those launches: continue from its context, completed steps and earlier handoffs.'
+        whatIsDone  = "Early exits: this seat's CLI exited within ${launchFailSec}s of launch $($script:LaunchFailStreak) times in a row (last exit code $cliExitForLaunch). Exit timing alone does not establish cause or progress. Check the terminal error and task history."
+        whatRemains = 'Verify completed steps, commits and handoffs. Refer policy refusals for human review; do not retry them.'
     }
     $releaseArgs = @{ taskId = $TaskId; workerId = $WorkerId; reason = 'seat launch outage'; handoffNote = $note }
     if ($script:MoeAttemptId -and (Test-MoeGeneration $script:MoeAttemptGeneration)) {
@@ -12540,9 +12540,9 @@ $mentionsJson
         if ($script:ResumeAttempts -gt 0) { $script:ResumeAttempts-- }
         $launchBackoffPow = [math]::Min($script:LaunchFailStreak - 1, 10)
         $script:LaunchFailBackoffSec = [int][math]::Min($launchBackoffMaxSec, $launchBackoffBaseSec * [math]::Pow(2, $launchBackoffPow))
-        Write-Host "[launch-failure] CLI exited $cliExitForLaunch after ${cliElapsedSec}s, before doing any work (streak $($script:LaunchFailStreak)): provider usage limit, credential, a crash at launch, or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand). Not counted against the resume budget; next relaunch in $($script:LaunchFailBackoffSec)s." -ForegroundColor Yellow
+        Write-Host "[launch-failure] CLI exited $cliExitForLaunch after ${cliElapsedSec}s (streak $($script:LaunchFailStreak)). Check the terminal error. For exit 2, compare the flags with the installed CLI help. Not counted against the resume budget; next relaunch in $($script:LaunchFailBackoffSec)s." -ForegroundColor Yellow
         if ($script:LaunchFailStreak -eq 3) {
-            $script:LaunchFailHead = "@governors ${WorkerId}: CLI exits within ${launchFailSec}s of launch (exit $cliExitForLaunch, $($script:LaunchFailStreak) in a row) - provider usage limit, credential problem, or an argv the installed CLI rejects (exit 2: a CLI auto-update dropped a flag the wrapper passes), not a task problem."
+            $script:LaunchFailHead = "@governors ${WorkerId}: CLI exits within ${launchFailSec}s of launch (exit $cliExitForLaunch, $($script:LaunchFailStreak) in a row). Check the terminal error. Exit timing alone does not establish cause or progress. Refer policy refusals for human review; do not retry them."
             # VM seats cannot run a taskless recovery probe. Keep their task and use
             # the same bounded backoff plus one escalation below. So does a seat
             # claude stopped at the usage limit: the limit resets on its own, and

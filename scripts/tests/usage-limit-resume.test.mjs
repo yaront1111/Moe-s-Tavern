@@ -216,6 +216,8 @@ for (const [ext, engine] of ENGINES) {
     const r = run(t, ext, engine, { passes: 3, exit: 1 });
     assert.deepEqual(r.passLines.map((line) => line.match(/outage=(\w+)/)?.[1]), ['false', 'false', 'true'], r.out);
     assert.ok(r.out.includes('entering launch outage mode'), r.out);
+    assert.doesNotMatch(r.out, /before doing any work|not a task problem/);
+    assert.ok(r.out.includes('Check the terminal error'), r.out);
     assert.equal(count(r.chats, 'keeps its task; no release needed.'), 0, r.chats.join('\n'));
   });
 }
