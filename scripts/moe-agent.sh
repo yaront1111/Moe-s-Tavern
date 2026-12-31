@@ -2782,20 +2782,21 @@ print(p if isinstance(p,str) and re.fullmatch(r"[a-z][a-z-]{0,31}",p) else "-", 
 }
 
 moe_evidence_rpc() {
-    local tool="$1" args="$2" tries="${3:-1}" result n
+    local tool="$1" args="$2" tries="${3:-1}" result n gate_report=false
+    case "$tool" in record_candidate|record_check_run) gate_report=true ;; esac
     local expected="$SECURE_TEMP_DIR/evidence-expected.json" reply="$SECURE_TEMP_DIR/evidence-reply.json"
     printf '%s' "$args" > "$expected" || return 1
     for ((n=1;n<=tries;n++)); do
-        if [ "$tool" = record_check_run ]; then
+        if $gate_report; then
             # moe_rpc writes daemon refusals to stderr. Retry a missing reply
             # only, with the same id and payload; never run the gate again.
             if ! result=$(moe_rpc "$tool" "$args" 2>&1) && [ -n "$result" ]; then
-                echo "[WARN] record_check_run refused; not persisted evidence." >&2
+                echo "[WARN] $tool refused; not persisted evidence." >&2
                 return 1
             fi
             if [ -z "$result" ] || [ "$result" = null ]; then
                 if [ "$n" -ge "$tries" ]; then return 1; fi
-                echo "[WARN] record_check_run: no reply; retrying the same report." >&2
+                echo "[WARN] $tool: no reply; retrying the same report." >&2
                 sleep 1
                 continue
             fi
@@ -2822,7 +2823,7 @@ except Exception:
 PY
         then return 0; fi
         echo "[WARN] $tool invalid payload acknowledgement; not persisted evidence." >&2
-        if [ "$tool" = record_check_run ]; then return 1; fi
+        if $gate_report; then return 1; fi
     done
     return 1
 }
@@ -2908,7 +2909,7 @@ print(json.dumps(dict(taskId=t,attemptId=a,generation=int(g),workerId=w,id=c,bas
 ' "$LAND_TASK_ID" "$MOE_ATTEMPT_ID" "$MOE_ATTEMPT_GENERATION" "$WORKER_ID" "$FROZEN_CANDIDATE_ID" "$FROZEN_BASE_REVISION" "$FROZEN_TREE" "refs/heads/$LAND_BRANCH") || return 1
     # The strong profile's protected check files (task-ee10405f); every other landing keeps args.
     measured=$(protected_entries_json "$args") && args="$measured"
-    moe_evidence_rpc record_candidate "$args" && return 0
+    moe_evidence_rpc record_candidate "$args" 3 && return 0
     # A claim can supersede the attempt between the read above and the RPC.
     if ! detail=$(moe_attempt_read "$MOE_ATTEMPT_ID" "$MOE_ATTEMPT_GENERATION" 2>&1 >/dev/null); then
         GATE_EVIDENCE_UNAVAILABLE=true; GATE_EVIDENCE_DETAIL="${detail:-attempt not current}"

@@ -2173,14 +2173,15 @@ function Invoke-MoeReattachOwnAttempts {
     }
 }
 function Send-MoeEvidence([string]$Tool, [hashtable]$Payload, [int]$Tries = 1) {
+    $gateReport = $Tool -in @('record_candidate', 'record_check_run')
     for ($i = 0; $i -lt $Tries; $i++) {
         try {
             $r = Invoke-MoeRpc -Tool $Tool -Args $Payload
             # A lost reply may follow a durable write. Only replay the exact
-            # same check id and payload, never the gate or an explicit refusal.
-            if ($Tool -eq 'record_check_run' -and $null -eq $r -and $i + 1 -lt $Tries -and
+            # same candidate or check id and payload, never a refusal.
+            if ($gateReport -and $null -eq $r -and $i + 1 -lt $Tries -and
                 $script:MoeRpcFailure -in @('transport', 'invalid payload')) {
-                Write-Host "[WARN] record_check_run: no reply; retrying the same report." -ForegroundColor Yellow
+                Write-Host "[WARN] ${Tool}: no reply; retrying the same report." -ForegroundColor Yellow
                 Start-Sleep -Seconds 1
                 continue
             }
@@ -2203,7 +2204,7 @@ function Send-MoeEvidence([string]$Tool, [hashtable]$Payload, [int]$Tries = 1) {
             return $true
         } catch {
             Write-Host "[WARN] $Tool : $_; not persisted evidence." -ForegroundColor Yellow
-            if ($Tool -eq 'record_check_run') { return $false }
+            if ($gateReport) { return $false }
         }
     }
     return $false
@@ -2274,7 +2275,7 @@ function Send-MoeCandidate([string]$TaskId, [hashtable]$Frozen, [string]$Branch,
     # The strong profile's protected check files (task-ee10405f); every other landing keeps the payload.
     $measured = if ($Git) { Get-MoeProtectedEntries $Git $TaskId $Frozen.Tree } else { $null }
     if ($null -ne $measured) { $payload.protectedEntries = @($measured.Entries) }
-    if (Send-MoeEvidence 'record_candidate' $payload) { return $true }
+    if (Send-MoeEvidence 'record_candidate' $payload 3) { return $true }
     # A claim can supersede the attempt between the read above and the RPC.
     if (-not (Read-MoeAttempt $TaskId $script:MoeAttemptId $script:MoeAttemptGeneration)) { $script:MoeEvidenceUnavailable = $script:MoeAttemptReadError }
     return $false

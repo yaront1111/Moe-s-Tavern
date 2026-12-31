@@ -302,6 +302,13 @@ function evidenceRpc() {
   const refusal = (message, codeName) => process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,
     error:{code:-32002,message,data:{codeName:codeName || 'FIXTURE_REFUSED'}}}) + '\n');
   const mode = process.env.FAKE_EVIDENCE_MODE || '';
+  if (tool === 'record_candidate' && mode === 'candidate-lost-request' &&
+      readRows(rpcLog).filter(r => r.tool === tool).length === 1) process.exit(1);
+  if (tool === 'record_candidate' && mode === 'candidate-lost-ack' &&
+      !fs.existsSync(path.join(moe, 'candidates', args.id + '.json'))) {
+    candidateReply();
+    process.exit(1);
+  }
   // Lose only the first reply after persistence. An identical retry sees
   // the original durable record, not a second write with a new timestamp.
   if (mode === 'check-lost-ack' && tool === 'record_check_run') {
