@@ -3425,19 +3425,33 @@ task_branch_landed() {
     [ -n "$tree" ] && [ "${merged%%$'\n'*}" = "$tree" ]
 }
 
-# worktree_stop CODE DETAIL -- refuse this worker seat before any CLI launch:
-# print the code, park the task with one moe.report_blocked, stop the sidecar
-# and exit 1 (the EXIT trap deregisters, as for MOE_CLI_ARGV_REJECTED). Call it
-# from the main shell only, never inside $(...), a pipeline or a subshell,
-# where exit would not end the seat. Twin: Stop-MoeWorktreeSeat.
+# worktree_stop CODE DETAIL [REUSED] -- refuse this task before any CLI launch. Only
+# the W/.moe guard can return, and only after the daemon parked the row and
+# freed this looping worker. All other refusals exit 1 (the EXIT trap
+# deregisters). Main shell only, never a subshell. Twin: Stop-MoeWorktreeSeat.
 worktree_stop() {
-    local args
+    local args blocked
     printf '%b[ERROR]%b %s: %s\n' "$RED" "$NC" "$1" "$2"
     if ! args=$($PYTHON_CMD -c 'import json,sys; t,w,r=sys.argv[1:]; print(json.dumps({"taskId":t,"workerId":w,"reason":r}))' "$PREFLIGHT_TASK_ID" "$WORKER_ID" "$1: $2" 2>/dev/null) \
-        || ! moe_rpc report_blocked "$args" > /dev/null 2>&1; then
+        || ! blocked=$(moe_rpc report_blocked "$args" 2>/dev/null); then
+        blocked=""
         printf '%b[WARN]%b moe.report_blocked failed for %s; the seat stops anyway.\n' "$YELLOW" "$NC" "$PREFLIGHT_TASK_ID"
     fi
     stop_heartbeat_sidecar
+    if [ "$1" = MOE_WORKTREE_MOE_PRESENT ] && [ "${3:-}" = true ] && [ "$LOOP_ENABLED" = true ] && [ -n "$blocked" ] &&
+        $PYTHON_CMD -c '
+import json, sys
+t, w = sys.argv[1:]
+b = json.load(sys.stdin)
+h = b.get("sessionHandoff") or {}
+ok = (b.get("success") is True and b.get("seatFreed") is True and b.get("taskId") == t
+      and b.get("taskStatus") == "BLOCKED" and b.get("workerStatus") == "IDLE"
+      and h.get("action") == "END_SESSION" and h.get("workerId") == w and h.get("taskId") == t)
+sys.exit(0 if ok else 1)' "$PREFLIGHT_TASK_ID" "$WORKER_ID" 2>/dev/null <<< "$blocked"; then
+        printf '[worktree] Parked %s for inspection; continuing with a fresh pre-flight.\n' "$PREFLIGHT_TASK_ID"
+        WT_PREFLIGHT_PARKED=true
+        return 0
+    fi
     exit 1
 }
 
@@ -3684,7 +3698,11 @@ sys.stdout.write(mode + "\x1f" + ("1" if read else "0") + "\x1f" + t + "\x1f" + 
         fi
     fi
     if [ -e "$w/.moe" ] || [ -L "$w/.moe" ]; then
-        worktree_stop MOE_WORKTREE_MOE_PRESENT "$w/.moe exists; a worktree never holds .moe files, so a human must inspect it"
+        # A fresh sparse checkout that contains .moe could fail for every task.
+        local reused=false
+        if [ "$added" = false ] && [ "$finish" = false ]; then reused=true; fi
+        worktree_stop MOE_WORKTREE_MOE_PRESENT "$w/.moe exists; a worktree never holds .moe files, so a human must inspect it" "$reused"
+        return 0
     fi
     MOE_WT_MODE=worktree; MOE_WT_PATH="$w"; MOE_WT_BRANCH="$branch"; MOE_WT_TARGET="$target"
     printf '[worktree] %s %s on %s\n' "$verb" "$w" "$branch"
@@ -11810,8 +11828,12 @@ $PREFLIGHT_ROUTED_MENTIONS_JSON
 
     # -------- Worktree provisioning (worker seats; design §1) --------
     # Before the pre-flight landing, so a refusal leaves no fresh baseline; not
-    # gated on autoCommit. Provisions W or stops the seat (provision_worktree).
-    if [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_OK" = true ] && [ -n "$PREFLIGHT_TASK_ID" ] && [ "$ROLE" = worker ]; then provision_worktree; fi
+    # gated on autoCommit. Never start a baseline or CLI for a parked row.
+    if [ "$AUTO_CLAIM" = true ] && [ "$PREFLIGHT_OK" = true ] && [ -n "$PREFLIGHT_TASK_ID" ] && [ "$ROLE" = worker ]; then
+        WT_PREFLIGHT_PARKED=false
+        provision_worktree
+        if [ "$WT_PREFLIGHT_PARKED" = true ]; then continue; fi
+    fi
     # REVIEW claims are always shared: QA relies on the pre-claim settings gate.
     if [ "$VM_ROUTE" = true ] && [ "$ROLE" = worker ] && [ "$PREFLIGHT_OK" = true ] && [ -n "$PREFLIGHT_TASK_ID" ] && [ "${MOE_WT_MODE:-}" != worktree ]; then
         verified_local_refuse MOE_VERIFIED_LOCAL_SHARED_MODE_UNSUPPORTED "the claim for $PREFLIGHT_TASK_ID is in shared mode; the VM route runs only in worktree mode, so no job runs."
