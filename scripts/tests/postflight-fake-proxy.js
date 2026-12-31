@@ -302,6 +302,14 @@ function evidenceRpc() {
   const refusal = (message, codeName) => process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,
     error:{code:-32002,message,data:{codeName:codeName || 'FIXTURE_REFUSED'}}}) + '\n');
   const mode = process.env.FAKE_EVIDENCE_MODE || '';
+  // Lose only the first reply after persistence. An identical retry sees
+  // the original durable record, not a second write with a new timestamp.
+  if (mode === 'check-lost-ack' && tool === 'record_check_run') {
+    const file = path.join(moe, 'checks', args.id + '.json');
+    if (!fs.existsSync(file)) { checkReply(); process.exit(1); }
+    ok({success:true, duplicate:true, checkRun:JSON.parse(fs.readFileSync(file, 'utf8'))});
+    return true;
+  }
   if (mode === tool + '-refuse') { refusal('fixture persistence refused'); return true; }
   // receipt-conflict-finalize-lost: a receipt conflict whose every finalize is lost (task-a1f3723f).
   if (mode === tool + '-null' || (tool === 'finalize_attempt' && mode === 'receipt-conflict-finalize-lost')) { ok(null); return true; }

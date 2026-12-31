@@ -2176,6 +2176,14 @@ function Send-MoeEvidence([string]$Tool, [hashtable]$Payload, [int]$Tries = 1) {
     for ($i = 0; $i -lt $Tries; $i++) {
         try {
             $r = Invoke-MoeRpc -Tool $Tool -Args $Payload
+            # A lost reply may follow a durable write. Only replay the exact
+            # same check id and payload, never the gate or an explicit refusal.
+            if ($Tool -eq 'record_check_run' -and $null -eq $r -and $i + 1 -lt $Tries -and
+                $script:MoeRpcFailure -in @('transport', 'invalid payload')) {
+                Write-Host "[WARN] record_check_run: no reply; retrying the same report." -ForegroundColor Yellow
+                Start-Sleep -Seconds 1
+                continue
+            }
             if ($null -eq $r) { throw "transport failure or daemon refusal ($script:MoeRpcFailure)" }
             if ((Get-MoeProp $r 'success') -isnot [bool] -or $r.success -ne $true) { throw 'invalid payload acknowledgement' }
             if ($Tool -eq 'finalize_attempt') {
@@ -2193,7 +2201,10 @@ function Send-MoeEvidence([string]$Tool, [hashtable]$Payload, [int]$Tries = 1) {
                 if (($actual | ConvertTo-Json -Compress) -cne ($expected | ConvertTo-Json -Compress)) { throw "invalid $key acknowledgement" }
             }
             return $true
-        } catch { Write-Host "[WARN] $Tool : $_; not persisted evidence." -ForegroundColor Yellow }
+        } catch {
+            Write-Host "[WARN] $Tool : $_; not persisted evidence." -ForegroundColor Yellow
+            if ($Tool -eq 'record_check_run') { return $false }
+        }
     }
     return $false
 }
@@ -2299,7 +2310,8 @@ function Send-MoeCheckRun([hashtable]$Frozen, [hashtable]$Gate) {
         command=$Gate.Command; exitCode=$Gate.ExitCode; outputTail=(Read-MoeGateTail $Gate.Log -Interrupted:($Gate.Outcome -eq 'infra-failure'))
         runnerId=$script:MoeRunnerId; source='runner-observed'; workerId=$WorkerId }
     if ($Gate.Outcome) { $payload.outcome = [string]$Gate.Outcome }
-    return (Send-MoeEvidence 'record_check_run' $payload)
+    $tries = if ($Gate.Outcome -eq 'infra-failure') { 1 } else { 3 }
+    return (Send-MoeEvidence 'record_check_run' $payload $tries)
 }
 # The delivery receipt: the landing's last daemon call, from a journaled report
 # (Get-MoeReceiptJournalPath). Bookkeeping only: $false (a refusal, a lost
@@ -6082,7 +6094,11 @@ function Invoke-MoeFrozenGate([hashtable]$Git,[hashtable]$Frozen,[string]$Comman
             try { if (& $integrity $Frozen) { $gate.Outcome='passed' } } catch { }
         }
         $gate.Recorded=$true
-        if (-not $NoEvidence -and -not (Send-MoeCheckRun $Frozen $gate)) { throw 'qualityGate check persistence failed' }
+        if (-not $NoEvidence -and -not (Send-MoeCheckRun $Frozen $gate)) {
+            $detail = "stage=record_check_run: no confirmed record for $($gate.CheckId) (outcome=$($gate.Outcome))"
+            if ($WorktreeMode) { $script:MoeCheckRunFailure = $detail }
+            throw $detail
+        }
         if ($gate.ExitCode -ne 0) { throw "qualityGate failed (exit $($gate.ExitCode))" }
         if ($gate.Outcome -cne 'passed') { throw 'qualityGate tracked tree/index/HEAD mutation' }
         Write-Host '[OK] qualityGate passed.' -ForegroundColor Green
@@ -7991,6 +8007,7 @@ function Invoke-MoeWorktreeCompletion([hashtable]$Settings, [hashtable]$M) {
         Write-Host "[WARN] MOE_LAND_TARGET_MISMATCH: task $tid -- .moe/project.json names $st, but this attempt was cut from $target; it lands on $target." -ForegroundColor Yellow
     }
     $ref = "refs/heads/$target"; $rescue = $false
+    $script:MoeCheckRunFailure = ''
     $res = @{ Outcome = 'failed'; Kind = 'completion'; Sha = ''; Ref = ''; Code = 'MOE_COMMIT_FAILED'; Branch = $target; Landed = @()
         PathCount = 0; InferredCount = 0; SkippedCount = 0; UnattributedCount = 0; Pushed = $false; StopLoop = [bool]$l2.StopLoop; Held = '' }
     $script:MoeLandingResult = $res
@@ -8017,7 +8034,10 @@ function Invoke-MoeWorktreeCompletion([hashtable]$Settings, [hashtable]$M) {
             if ($co -eq 0) { $res.Code = 'MOE_LAND_TARGET_CHECKED_OUT'; $L.Msg = "$ref is checked out in a worktree" }
             elseif ($co -ne 1) { $L.Msg = 'git worktree list failed' }
             elseif (-not (Acquire-MoeLandLease $target $Settings $res $L)) { }
-            elseif (-not (Invoke-MoeWorktreeRounds $git $ref $res $L $Settings $M)) { $rescue = $true }
+            elseif (-not (Invoke-MoeWorktreeRounds $git $ref $res $L $Settings $M)) {
+                if ($script:MoeCheckRunFailure) { $L.Msg = $script:MoeCheckRunFailure }
+                $rescue = $true
+            }
         }
         $row = @{ taskId = $tid; kind = 'completion'; ref = $ref; status = $M.Status; role = $Role; workerId = $WorkerId; sessionId = $M.Sid; cliExitCode = $M.CliExit }
         if ($res.Outcome -eq 'committed') { Complete-MoeWorktreeLanding $res $L.Journal }

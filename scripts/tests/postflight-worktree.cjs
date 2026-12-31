@@ -1118,6 +1118,24 @@ async function wtGate(){
     'main, the contention row or the gate runs'+tail(r.log));
   leased(p,r,1,'{2}');
 }
+async function wtCheckAck(){
+  for(const [mode,count,land] of [['check-lost-ack',2,true],['record_check_run-null',3,false],
+    ['record_check_run-refuse',1,false],['record_check_run-malformed',1,false]]){
+    const p=repo(mode,{settings:{...LANDS,qualityGate:gateCmd()}}),b=mainOf(p),log=path.join(root,mode+'.jsonl');
+    const r=await landRun(p,mode,{'src/a.txt':'check once\n'},{...REVIEW,WT_GATE_LOG:log,FAKE_EVIDENCE_MODE:mode});
+    const checks=rpcs(p).filter(x=>x.tool==='record_check_run').map(x=>x.args),row=done(p)[0];
+    assert.deepEqual([rows(log).length,checks.length,checks[0]?.outcome],[1,count,'passed'],mode+tail(r.log));
+    for(const next of checks.slice(1))assert.deepEqual(next,checks[0],'retry changed the report');
+    if(land){
+      assert.notEqual(mainOf(p),b,tail(r.log));
+      assert.equal(row?.sha,mainOf(p),tail(r.log));
+      assert.equal(retryOf(p),null);
+    }else{
+      assert.deepEqual([mainOf(p),row?.code,retryOf(p)?.reason],[b,'MOE_COMMIT_FAILED_GATE','gate'],tail(r.log));
+      assert.match(row.message,/stage=record_check_run.*outcome=passed/);
+    }
+  }
+}
 // L3 fails closed with MOE_COMMIT_FAILED_LAND_LEASE: no candidate, gate or landing, and the lease or queue
 // entry is still released, as the lease is after a merge-tree failure. A refused wait value, and
 // MOE_DISABLE_QUALITY_GATE=1 (MOE_COMMIT_FAILED_GATE: it never skips a worktree gate), refuse before any lease call.
@@ -2050,6 +2068,7 @@ Object.assign(cases,{'config-fail':configFail,tooling,'link-fail':linkFail,'link
   'wt-contention':wtContention,'lease-units':leaseUnits,'lease-retry':leaseRetry,'wt-gate':wtGate,'wt-lease-fails':wtLeaseFails,'wt-lease-signal':wtLeaseSignal,
   'wt-unlanded':wtUnlanded,'wt-remote-rejected':wtRemoteRejected,'wt-resume':wtResume,'wt-resume-unmerged':wtResumeUnmerged,'wt-resume-retry-path':wtResumeRetryPath,'marker-scan':markerScan,'wt-teardown':wtTeardown,'wt-crash':wtCrash,
   'board-snapshot':boardSnapshot,'board-race':boardRace,'board-push':boardPush,'wt-board':wtBoard,'wt-guard':wtGuard,'wt-follow':wtFollow,'wt-follow-sites':wtFollowSites,'wt-follow-race':wtFollowRace,'wt-qa-gate':wtQaGate,'wt-qa-no-change':wtQaNoChange,'wt-qa-park':wtQaPark,codes});
+cases['wt-check-ack']=wtCheckAck;
 cases['wt-follow-lock']=wtFollowLock;
 cases['wt-settings']=wtSettings;
 cases['wt-recover-strong']=wtRecoverStrong;
