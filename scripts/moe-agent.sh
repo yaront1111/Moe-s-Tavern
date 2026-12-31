@@ -2782,13 +2782,30 @@ print(p if isinstance(p,str) and re.fullmatch(r"[a-z][a-z-]{0,31}",p) else "-", 
 }
 
 moe_evidence_rpc() {
-    local tool="$1" args="$2" tries="${3:-1}" result n
+    local tool="$1" args="$2" tries="${3:-1}" result n gate_report=false
+    case "$tool" in record_candidate|record_check_run) gate_report=true ;; esac
     local expected="$SECURE_TEMP_DIR/evidence-expected.json" reply="$SECURE_TEMP_DIR/evidence-reply.json"
     printf '%s' "$args" > "$expected" || return 1
     for ((n=1;n<=tries;n++)); do
-        if result=$(moe_rpc "$tool" "$args"); then
-            printf '%s' "$result" > "$reply" || return 1
-            if $PYTHON_CMD - "$tool" "$expected" "$reply" <<'PY'
+        if $gate_report; then
+            # moe_rpc writes daemon refusals to stderr. Retry a missing reply
+            # only, with the same id and payload; never run the gate again.
+            if ! result=$(moe_rpc "$tool" "$args" 2>&1) && [ -n "$result" ]; then
+                echo "[WARN] $tool refused; not persisted evidence." >&2
+                return 1
+            fi
+            if [ -z "$result" ] || [ "$result" = null ]; then
+                if [ "$n" -ge "$tries" ]; then return 1; fi
+                echo "[WARN] $tool: no reply; retrying the same report." >&2
+                sleep 1
+                continue
+            fi
+        elif ! result=$(moe_rpc "$tool" "$args"); then
+            echo "[WARN] $tool transport failure or daemon refusal; not persisted evidence." >&2
+            continue
+        fi
+        printf '%s' "$result" > "$reply" || return 1
+        if $PYTHON_CMD - "$tool" "$expected" "$reply" <<'PY'
 import json,sys
 try:
     tool,p,r=sys.argv[1:]; p=json.load(open(p,encoding='utf-8')); r=json.load(open(r,encoding='utf-8'))
@@ -2804,11 +2821,9 @@ try:
 except Exception:
     sys.exit(1)
 PY
-            then return 0; fi
-            echo "[WARN] $tool invalid payload acknowledgement; not persisted evidence." >&2
-        else
-            echo "[WARN] $tool transport failure or daemon refusal; not persisted evidence." >&2
-        fi
+        then return 0; fi
+        echo "[WARN] $tool invalid payload acknowledgement; not persisted evidence." >&2
+        if $gate_report; then return 1; fi
     done
     return 1
 }
@@ -2894,7 +2909,7 @@ print(json.dumps(dict(taskId=t,attemptId=a,generation=int(g),workerId=w,id=c,bas
 ' "$LAND_TASK_ID" "$MOE_ATTEMPT_ID" "$MOE_ATTEMPT_GENERATION" "$WORKER_ID" "$FROZEN_CANDIDATE_ID" "$FROZEN_BASE_REVISION" "$FROZEN_TREE" "refs/heads/$LAND_BRANCH") || return 1
     # The strong profile's protected check files (task-ee10405f); every other landing keeps args.
     measured=$(protected_entries_json "$args") && args="$measured"
-    moe_evidence_rpc record_candidate "$args" && return 0
+    moe_evidence_rpc record_candidate "$args" 3 && return 0
     # A claim can supersede the attempt between the read above and the RPC.
     if ! detail=$(moe_attempt_read "$MOE_ATTEMPT_ID" "$MOE_ATTEMPT_GENERATION" 2>&1 >/dev/null); then
         GATE_EVIDENCE_UNAVAILABLE=true; GATE_EVIDENCE_DETAIL="${detail:-attempt not current}"
@@ -2903,7 +2918,8 @@ print(json.dumps(dict(taskId=t,attemptId=a,generation=int(g),workerId=w,id=c,bas
 }
 
 record_check_run_rpc() {
-    local args
+    local args tries=3
+    if [ "${GATE_OUTCOME:-}" = infra-failure ]; then tries=1; fi
     args=$($PYTHON_CMD - "$FROZEN_CANDIDATE_ID" "$FROZEN_TREE" "$QUALITY_GATE" "$GATE_RC" "$MOE_RUNNER_ID" "$GATE_CHECK_ID" "$GATE_LOG" "$WORKER_ID" "${GATE_OUTCOME:-}" <<'PY'
 import json,sys
 c,t,command,rc,runner,cid,log,worker,outcome=sys.argv[1:]
@@ -2917,7 +2933,7 @@ if outcome: run['outcome']=outcome
 print(json.dumps(run))
 PY
     ) || return 1
-    moe_evidence_rpc record_check_run "$args"
+    moe_evidence_rpc record_check_run "$args" "$tries"
 }
 
 # The post-flight acknowledges only this seat's own FINALIZING attempt, under the
@@ -5985,7 +6001,12 @@ run_frozen_gate() {
     elif $integrity; then GATE_OUTCOME=passed
     else GATE_OUTCOME=inconclusive; fi
     GATE_RECORDED=true
-    [ "${2:-}" = noevidence ] || record_check_run_rpc || return 1
+    if [ "${2:-}" != noevidence ] && ! record_check_run_rpc; then
+        local detail="stage=record_check_run: no confirmed record for $GATE_CHECK_ID (outcome=$GATE_OUTCOME)"
+        if [ "${1:-}" = worktree ]; then WT_CHECK_RUN_FAILURE="$detail"; fi
+        echo "[WARN] $detail; refusing branch commit." >&2
+        return 1
+    fi
     if [ "$GATE_RC" -ne 0 ]; then
         echo "[WARN] qualityGate failed (exit $GATE_RC); refusing branch commit." >&2; return 1
     fi
@@ -8391,7 +8412,7 @@ replay_unlanded() {
 land_worktree_completion() {
     read_commit_settings
     local w="$1" branch="$2" work journal st="${CS_CONSOLIDATION_BRANCH:-main}" target="${MOE_WT_TARGET:-}" l2 l2msg rc=0 rescue=false why=""
-    local LAND_WT_PUB=remote QUALITY_GATE="${CS_QUALITY_GATE:-}"
+    local LAND_WT_PUB=remote QUALITY_GATE="${CS_QUALITY_GATE:-}" WT_CHECK_RUN_FAILURE=""
     MOE_UNLANDED_PATHS="$(create_secure_temp)/wt-unlanded-$$.z"; LAND_B=""
     : > "$MOE_UNLANDED_PATHS"
     no_git_remote && LAND_WT_PUB=local
@@ -8431,7 +8452,9 @@ land_worktree_completion() {
         if [ "$rc" -eq 0 ]; then LAND_CODE=MOE_LAND_TARGET_CHECKED_OUT; LAND_MESSAGE="refs/heads/$target is checked out in a worktree"
         elif [ "$rc" -ne 1 ]; then LAND_MESSAGE="git worktree list failed"
         elif ! acquire_land_lease "$target"; then :
-        elif ! wt_land_rounds "$journal" "$work"; then rescue=true
+        elif ! wt_land_rounds "$journal" "$work"; then
+            if [ -n "$WT_CHECK_RUN_FAILURE" ]; then LAND_MESSAGE="$WT_CHECK_RUN_FAILURE"; fi
+            rescue=true
         fi
     fi
     if [ "$LAND_OUTCOME" = committed ]; then
