@@ -511,9 +511,10 @@ JetBrains on macOS/Linux `scripts/install-mac.sh --with-plugin`; VS Code/Antigra
 wrapper keeps the argv it parsed at start). The default headless launch uses
 `codex -c <seat overrides> -c approvals_reviewer=user exec --json -C <project> --yolo --skip-git-repo-check`.
 Use [`MOE_CODEX_SANDBOX`](CONFIGURATION.md#agent-scripts) to override the default.
-The launch-failure line names this case
-(`… or an argv the installed CLI version rejects (exit 2 from codex; run the printed Command by hand)`),
-and `scripts/tests/parity-check.{sh,ps1}` fail if `--full-auto` ever comes back. The wrapper also probes its own
+An early exit alone does not diagnose a flag error or tell you how far the task got. Check the terminal
+error and task history. For exit 2, compare the flags with the installed CLI help. If a provider refused
+the task on policy grounds, stop and seek human review rather than retrying.
+`scripts/tests/parity-check.{sh,ps1}` fail if `--full-auto` ever comes back. The wrapper also probes its own
 argv once per process (`… --help`) before the first headless launch: a codex that rejects a flag now stops the
 seat with `[ERROR] MOE_CLI_ARGV_REJECTED: the installed codex (<version>) rejects the wrapper's launch argv -- <codex's
 error line>` plus a `@governors` line in `#general`, instead of relaunch-looping (`MOE_DISABLE_ARGV_PROBE=1` skips it).

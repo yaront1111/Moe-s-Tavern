@@ -4660,7 +4660,7 @@ EOF
      || ! grep -Fq -- "-c 'mcp_servers.moe={command=" "$TMP_DIR/scope-z.out" || ! grep -Fq -- 'MOE_WORKER_ID="worker-scope-z"}}'"'" "$TMP_DIR/scope-z.out" || ! grep -Fq -- '-c approvals_reviewer=user exec --json -C' "$TMP_DIR/scope-z.out"; then
     scope_fail Z "expected the Command banner to show the seat override, the reviewer pin and --yolo" "$TMP_DIR/scope-z.out"
   fi
-  if ! grep -Fq 'run the printed Command by hand' "$TMP_DIR/scope-z.out"; then
+  if ! grep -Fq 'compare the flags with the installed CLI help' "$TMP_DIR/scope-z.out"; then
     scope_fail Z "a fast non-zero exit must print the launch-failure argv hint" "$TMP_DIR/scope-z.out"
   fi
   # -- config writer --
@@ -5443,8 +5443,8 @@ if(JSON.stringify(got)!==JSON.stringify(want.sort())){console.error("skipped "+c
   # codex TUI does not loop, so its launch failures are what keep this
   # single-shot seat running. Run 1: the third fast exit releases the held task
   # exactly once, and only AFTER that iteration's landing (its record_commit
-  # comes first), unforced, fenced by the pinned attempt, with a "Seat outage,
-  # not a task refusal:" handoff that releaseTask.ts's refusal cascade cannot
+  # comes first), unforced, fenced by the pinned attempt, with an
+  # "Early exits:" handoff that releaseTask.ts's refusal cascade cannot
   # count; the @governors line says the task was released; the next iteration
   # calls no claim_next_task and launches a taskless probe; that probe runs past
   # MOE_LAUNCH_FAIL_SEC and exits 0, which ends the outage, and the seat claims
@@ -5508,18 +5508,20 @@ try {
   assert.equal(rel.attemptId, 'attempt-postflight', 'the release must carry the pinned attempt');
   assert.equal(rel.generation, 7);
   const done = rel.handoffNote && rel.handoffNote.whatIsDone;
-  assert.ok(typeof done === 'string' && done.startsWith('Seat outage, not a task refusal:'), `whatIsDone: ${done}`);
+  assert.ok(typeof done === 'string' && done.startsWith('Early exits:'), `whatIsDone: ${done}`);
   // releaseTask.ts isEmptyProgressHandoff: these shapes feed the BACKLOG refusal cascade.
   const lowered = done.trim().toLowerCase();
   assert.ok(!['nothing', 'none', 'n/a', 'na'].includes(lowered) && !/^nothing\b/.test(lowered) && !/^no progress\b/.test(lowered),
     'whatIsDone reads as an empty-progress refusal');
-  for (const text of [`exited within ${failSec}s of launch 3 times in a row (last exit code 1)`, 'did no work', 'is untouched']) {
+  for (const text of [`exited within ${failSec}s of launch 3 times in a row (last exit code 1)`, 'Exit timing alone does not establish cause or progress.', 'Check the terminal error']) {
     assert.ok(done.includes(text), `whatIsDone lacks '${text}': ${done}`);
   }
   assert.ok(typeof rel.handoffNote.whatRemains === 'string' && rel.handoffNote.whatRemains.trim(), 'whatRemains is required');
   assert.ok(!chat.some((c) => c.includes('keeps its task; no release needed')), 'the outage line still says the task is kept');
   said(`@governors ${worker}: CLI exits within ${failSec}s of launch (exit 1, 3 in a row)`);
-  said('a CLI auto-update dropped a flag the wrapper passes');
+  said('Refer policy refusals for human review; do not retry them.');
+  assert.ok(!chat.some(c => c.includes('not a task problem')), 'an exit code is not a diagnosis');
+  assert.ok(rel.handoffNote.whatRemains.includes('do not retry them.'));
   said('this seat claims no new task until a launch probe succeeds (probes back off up to 1s, next in 1s)');
   said('Launch outage over: claiming resumes.');
   has('entering launch outage mode');

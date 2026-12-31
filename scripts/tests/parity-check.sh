@@ -129,7 +129,7 @@ for env_name in GIT_TERMINAL_PROMPT PYTHONUTF8 PYTHON_BASIC_REPL MOE_DISABLE_CHE
 done
 
 # Launch-failure prose (the operator reads the same diagnosis from either wrapper).
-for prose in 'run the printed Command by hand' 'a CLI auto-update dropped a flag the wrapper passes'; do
+for prose in 'compare the flags with the installed CLI help' 'Refer policy refusals for human review; do not retry them.'; do
   require_both "launch-failure prose" "$prose"
 done
 
@@ -148,9 +148,9 @@ for prose in '[launch-outage]' 'launch failures in a row: entering launch outage
   'This is a launch probe for workerId=' \
   'after repeated launch failures: the wrapper launched it to see whether this CLI starts at all, and no task is bound to it (no task baseline or delivery tracking). If routed mentions are supplied, reply to each via moe.chat_send; otherwise reply OK. Then end your turn immediately.' \
   ' Launch outage over: claiming resumes.' ': launch outage over, claiming resumes.' \
-  'seat launch outage' "Seat outage, not a task refusal: this seat's CLI exited within " \
-  '), so this seat did no work in those launches; earlier progress on the task ' '(completed steps, commits, handoff notes) is untouched.' \
-  'Everything the task had left before those launches: continue from its context, completed steps and earlier handoffs.' NO_ANSWER; do
+  'seat launch outage' "Early exits: this seat's CLI exited within " \
+  '). Exit timing alone does not establish cause or progress. ' 'Check the terminal error and task history.' \
+  'Verify completed steps, commits and handoffs. Refer policy refusals for human review; do not retry them.' NO_ANSWER; do
   require_both "launch outage prose" "$prose"
 done
 
